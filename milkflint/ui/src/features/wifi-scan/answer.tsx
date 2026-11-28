@@ -144,7 +144,7 @@ export function ScanAnswer({
   rules: readonly RegRule[] | undefined;
   /** The bands the last scan listened on. */
   scanned: ReadonlySet<string>;
-  /** The radios (phys) being scanned now. */
+  /** The AP ifnames (or legacy phys) being scanned now. */
   listening: ReadonlySet<string>;
   scanning: boolean;
   /** The radios that can scan: on air. */
@@ -180,7 +180,10 @@ export function ScanAnswer({
                 key={r.radio}
                 radio={r}
                 a={bandAnswer(r, networks, rules, scanned.has(r.band))}
-                listening={scanning && r.phy !== undefined && listening.has(r.phy)}
+                listening={
+                  scanning &&
+                  ((r.ifname !== undefined && listening.has(r.ifname)) || (r.phy !== undefined && listening.has(r.phy)))
+                }
                 scanOne={
                   scannable.length > 1 &&
                   canScan && (
@@ -224,7 +227,8 @@ export function ScanAnswer({
           </Note>
         )}
         <p className="text-xs text-muted-foreground">
-          While a band scans, its devices can’t send or receive: a second or a few, as it listens on every channel.
+          Bands scan one after another. While a band scans, its devices can’t send or receive: a second or a few, as it listens on
+          every channel.
         </p>
       </div>
     </Card>

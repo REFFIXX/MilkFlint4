@@ -11,6 +11,8 @@ export interface Radio {
   radio: string;
   band: BandId;
   phy: string | undefined;
+  /** Running AP ifname used to trigger a scan (multi-radio bands may share one phy). */
+  ifname: string | undefined;
   /** Its access point is up and on a channel: it can scan. */
   online: boolean;
   /** Set to Auto (it picked its channel at start-up). */
@@ -19,6 +21,20 @@ export interface Radio {
   span: [number, number] | undefined;
   width: number;
   country: string | undefined;
+}
+
+/**
+ * Access-point ifnames to scan, one per band, in radio order. Deduped: MT7996
+ * multi-radio still has a distinct ifname per band, but a mistaken phy-based
+ * list used to repeat the same target and only scan 6 GHz.
+ */
+export function scanIfaces(radios: readonly Radio[]): string[] {
+  const out: string[] = [];
+  for (const r of radios) {
+    if (r.ifname === undefined || !r.online) continue;
+    if (!out.includes(r.ifname)) out.push(r.ifname);
+  }
+  return out;
 }
 
 /** The 20 MHz channels a country lets a radio start a network on. */

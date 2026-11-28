@@ -2,13 +2,17 @@
 // networks, and read what the last one found. The scan itself runs in the
 // background (/usr/libexec/milkflint/wifi-scan), since it takes seconds and
 // rpcd answers one call at a time; it writes its results to STATE.
+//
+// Callers pass access-point ifnames (not phy names): on MT7996 multi-radio
+// the bands share one phy, so a phy list would scan the wrong interfaces.
 'use strict';
 
 import { mkdir, readfile, rename, writefile } from 'fs';
 
 const STATE = '/tmp/milkflint/wifi-scan.json';
-// a scan that hasn't finished by then died (it gives up after 30 s)
-const STALE_S = 60;
+// a scan that hasn't finished by then died (wifi-scan allows ~90 s for three
+// sequential bands plus busy retries)
+const STALE_S = 120;
 
 function state() {
 	try {
@@ -23,25 +27,35 @@ function running(s) {
 	return s?.state == 'running' && time() - s.started < STALE_S;
 }
 
+function valid_iface(name) {
+	return type(name) == 'string'
+		&& match(name, /^[A-Za-z0-9][A-Za-z0-9._-]{0,14}$/)
+		&& readfile(`/sys/class/net/${name}/phy80211/name`) != null;
+}
+
 return {
 	'milkflint.wifiscan': {
-		// scan these radios (phys) from their access points, all at once;
-		// their devices hear nothing from them for the second or few it takes
+		// scan these access points, one band after another; their devices
+		// hear nothing from them for the second or few each scan takes
 		start: {
-			args: { phys: [] },
+			args: { ifaces: [] },
 			call: function(req) {
-				const phys = req.args.phys;
-				if (type(phys) != 'array' || !length(phys) || length(phys) > 8)
-					return { error: 'invalid phys' };
-				for (let p in phys)
-					if (type(p) != 'string' || !match(p, /^phy[0-9]+$/) || readfile(`/sys/class/ieee80211/${p}/index`) == null)
-						return { error: 'invalid phy' };
+				const ifaces = req.args.ifaces;
+				if (type(ifaces) != 'array' || !length(ifaces) || length(ifaces) > 8)
+					return { error: 'invalid ifaces' };
+				const unique = [];
+				for (let name in ifaces) {
+					if (!valid_iface(name))
+						return { error: 'invalid iface' };
+					if (index(unique, name) < 0)
+						push(unique, name);
+				}
 				if (running(state()))
 					return { error: 'busy' };
 				mkdir('/tmp/milkflint');
-				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'running', started: time(), phys }));
+				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'running', started: time(), ifaces: unique }));
 				rename(`${STATE}.tmp`, STATE);
-				system(`/usr/libexec/milkflint/wifi-scan ${join(' ', phys)} > /dev/null 2>&1 &`);
+				system(`/usr/libexec/milkflint/wifi-scan ${join(' ', unique)} > /dev/null 2>&1 &`);
 				return { started: true };
 			}
 		},

@@ -12,12 +12,22 @@ import { usePoll } from '@/hooks/use-poll';
 import { getRegulatory } from '@/lib/api/wireless';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
-import { getScan, loadRadios, type ScanState, startScan } from './api';
+import { getScan, loadRadios, type ScanState, scanTargets, startScan } from './api';
 import { ScanAnswer } from './answer';
 import { ChannelCrowding } from './crowding';
 import { NetworkSheet } from './detail';
 import { NetworkList } from './list';
-import { ago, allowedChannels, blockLabel, ownChannelsOf, quietestLabel, type Radio, scannedBands, STALE_AFTER_S } from './model';
+import {
+  ago,
+  allowedChannels,
+  blockLabel,
+  ownChannelsOf,
+  quietestLabel,
+  type Radio,
+  scannedBands,
+  scanIfaces,
+  STALE_AFTER_S,
+} from './model';
 import { type Blip, type OwnChannel, Radar } from './radar';
 import { bandLabel, bandOrder, channelLoads, emptyNarrower, layoutSectors, overlapMhz, quietest, spanOf } from './spectrum';
 
@@ -33,8 +43,8 @@ function Legend({ swatch, children }: { swatch: string; children: ReactNode }): 
 export function NearbyNetworks(): ReactElement {
   const radiosPoll = usePoll(loadRadios, 30_000);
   const radios = useMemo(() => radiosPoll.data ?? [], [radiosPoll.data]);
-  // a scan asked for here, until the router has it: the start time of the scan it replaces, and its radios
-  const [asked, setAsked] = useState<{ replaces: number | undefined; phys: string[] }>();
+  // a scan asked for here, until the router has it: the start time of the scan it replaces, and its APs
+  const [asked, setAsked] = useState<{ replaces: number | undefined; ifaces: string[] }>();
   const [fast, setFast] = useState(false);
   const starting = useRef(false);
   const scan = usePoll(getScan, fast ? 1000 : 60_000);
@@ -80,13 +90,14 @@ export function NearbyNetworks(): ReactElement {
     [radios],
   );
 
-  const scannable = radios.filter((r) => r.online && r.phy !== undefined);
-  const listening = new Set(running ? (state.phys ?? []) : (asked?.phys ?? []));
+  const scannable = radios.filter((r) => r.online && r.ifname !== undefined);
+  const listening = new Set(running ? scanTargets(state) : (asked?.ifaces ?? []));
   const selectedNetwork = networks.find((n) => n.bssid === selected);
   const failed = (shown?.radios ?? []).filter((r) => r.error !== null);
   const finishedAgo = shown?.finished === undefined || state === undefined ? undefined : state.now - shown.finished;
   const stale = !scanning && finishedAgo !== undefined && finishedAgo >= STALE_AFTER_S;
-  const longest = Math.max(0, ...(shown?.radios ?? []).map((r) => r.duration_ms ?? 0));
+  // sequential bands: wall time is the sum (not the longest single band)
+  const longest = (shown?.radios ?? []).reduce((sum, r) => sum + (r.duration_ms ?? 0), 0);
 
   const onScan = async (chosen: readonly Radio[]): Promise<void> => {
     // two clicks before the page redraws (a fast double click) ask for one scan
@@ -94,10 +105,10 @@ export function NearbyNetworks(): ReactElement {
     starting.current = true;
     setStartError(undefined);
     setSelected(undefined);
-    const phys = chosen.flatMap((r) => (r.phy === undefined ? [] : [r.phy]));
-    setAsked({ replaces: state?.started, phys });
+    const ifaces = scanIfaces(chosen);
+    setAsked({ replaces: state?.started, ifaces });
     try {
-      await startScan(phys);
+      await startScan(ifaces);
       scan.refresh();
     } catch (err) {
       setAsked(undefined);

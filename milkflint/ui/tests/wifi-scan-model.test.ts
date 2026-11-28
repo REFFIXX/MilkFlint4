@@ -12,6 +12,7 @@ import {
   quietestLabel,
   type Radio,
   scannedBands,
+  scanIfaces,
 } from '../src/features/wifi-scan/model.ts';
 import type { RegRule } from '../src/lib/api/wireless.ts';
 
@@ -19,6 +20,7 @@ const radio = (over: Partial<Radio> = {}): Radio => ({
   radio: 'radio0',
   band: '2g',
   phy: 'phy0',
+  ifname: 'wlan0',
   online: true,
   auto: false,
   channel: 6,
@@ -29,7 +31,16 @@ const radio = (over: Partial<Radio> = {}): Radio => ({
 });
 
 const fiveG = (over: Partial<Radio> = {}): Radio =>
-  radio({ radio: 'radio1', band: '5g', phy: 'phy1', channel: 36, span: [5170, 5250], width: 80, ...over });
+  radio({
+    radio: 'radio1',
+    band: '5g',
+    phy: 'phy1',
+    ifname: 'wlan1',
+    channel: 36,
+    span: [5170, 5250],
+    width: 80,
+    ...over,
+  });
 
 let next = 0;
 function heard(band: '2g' | '5g', channel: number, signal: number | null, width = 20, center?: number): ScannedNetwork {
@@ -155,4 +166,28 @@ test('labels and ages', () => {
   assert.equal(ago(30), 'just now');
   assert.equal(ago(150), '2 min ago');
   assert.equal(ago(2 * 86400), '2 d ago');
+});
+
+test('scan targets are AP ifnames, one per band, even when bands share a phy', () => {
+  const shared = [
+    radio({ ifname: 'wlan0', phy: 'phy0' }),
+    fiveG({ ifname: 'wlan0.1', phy: 'phy0' }),
+    radio({
+      radio: 'radio2',
+      band: '6g',
+      phy: 'phy0',
+      ifname: 'wlan0.2',
+      channel: 37,
+      span: [6115, 6195],
+      width: 80,
+    }),
+  ];
+  assert.deepEqual(scanIfaces(shared), ['wlan0', 'wlan0.1', 'wlan0.2']);
+  // the old phy-based list would have been ['phy0','phy0','phy0'] and only scanned 6 GHz
+  assert.deepEqual(
+    shared.map((r) => r.phy),
+    ['phy0', 'phy0', 'phy0'],
+  );
+  assert.deepEqual(scanIfaces([radio({ online: false }), fiveG()]), ['wlan1']);
+  assert.deepEqual(scanIfaces([radio(), radio({ ifname: 'wlan0' })]), ['wlan0']);
 });

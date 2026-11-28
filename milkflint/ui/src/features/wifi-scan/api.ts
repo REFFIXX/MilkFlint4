@@ -58,18 +58,26 @@ const scanState = z.object({
   started: z.number().optional(),
   finished: z.number().optional(),
   now: z.number(),
+  /** Access-point ifnames this scan was asked to listen on. */
+  ifaces: z.array(z.string()).optional(),
+  /** Pre-1.6.1 scans stored phy names; still accepted when reading old state. */
   phys: z.array(z.string()).optional(),
   radios: z.array(radio).optional(),
   networks: z.array(network).optional(),
 });
 export type ScanState = z.output<typeof scanState>;
 
-/** Scan these radios (phys) for nearby networks, in the background on the router. */
-export async function startScan(phys: readonly string[]): Promise<void> {
+/** Targets the running scan was asked for (ifnames, or legacy phys). */
+export function scanTargets(state: Pick<ScanState, 'ifaces' | 'phys'> | undefined): string[] {
+  return state?.ifaces ?? state?.phys ?? [];
+}
+
+/** Scan these access points for nearby networks, in the background on the router. */
+export async function startScan(ifaces: readonly string[]): Promise<void> {
   const res = await call(
     'milkflint.wifiscan',
     'start',
-    { phys },
+    { ifaces },
     z.object({ started: z.boolean().optional(), error: z.string().optional() }),
   );
   if (res.error !== undefined)
@@ -99,6 +107,7 @@ export async function loadRadios(): Promise<Radio[]> {
         radio,
         band,
         phy: r.iwinfo?.phy,
+        ifname,
         online: info?.frequency !== undefined,
         auto: String(r.config?.channel ?? 'auto') === 'auto',
         channel: info?.channel,
