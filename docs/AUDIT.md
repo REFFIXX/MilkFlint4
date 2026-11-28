@@ -1,7 +1,7 @@
 # MilkFlint4 security posture (audit note)
 
 **Scope:** MilkFlint4 firmware for GL.iNet GL-BE14000 (Flint 4), as of the **1.6.1** tree on `main` (1.7 prep ongoing)  
-**Kernel:** Linux **6.18.64** (`target/linux/mediatek`, `KERNEL_PATCHVER=6.18`; 1.7 targets **6.18.65+**)  
+**Kernel:** Linux **6.18.64** (`target/linux/mediatek`, `KERNEL_PATCHVER=6.18`)  
 **Base:** OpenWrt-derived image (LuCI + MilkFlint UI), not a vendor GL.iNet stock build  
 **Date:** 29 November 2026  
 

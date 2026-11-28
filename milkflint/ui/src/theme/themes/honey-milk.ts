@@ -1,7 +1,7 @@
-// Honey milk: MilkFlint's own colours, the default. Warm paper panels and
-// ink, one rust accent, as the first MilkFlint pages had them, with every
-// pair now meeting WCAG 2.2 AA (form borders at 3:1, which the originals
-// missed). Type, shape, layout and Home's widgets are Plain milk's.
+// Honey milk: MilkFlint's warm paper look (not the default — that is Monokai
+// milk). Ink, one rust accent, as the first MilkFlint pages had them, with
+// every pair now meeting WCAG 2.2 AA (form borders at 3:1, which the
+// originals missed). Type, shape, layout and Home's widgets are Plain milk's.
 import type { Theme } from '../contract.ts';
 import { amber, green, honeySeries as series, logo, paper, red, rust, sky } from '../primitives.ts';
 import { plainMilk } from './plain-milk.ts';
