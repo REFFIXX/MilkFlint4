@@ -26,7 +26,13 @@
           style.textContent = css;
           document.head.appendChild(style);
         }
-        var dark = scheme === 'dark' || (scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        // Missing choice → dark (Monokai milk dark). "system" follows the OS.
+        var dark =
+          scheme === 'light'
+            ? false
+            : scheme === 'dark' || scheme === null
+              ? true
+              : window.matchMedia('(prefers-color-scheme: dark)').matches;
         var root = document.documentElement;
         root.setAttribute('data-theme', theme && /^[a-z][a-z0-9-]*$/.test(theme) ? theme : 'monokai-milk');
         root.setAttribute('data-darkmode', dark ? 'true' : 'false');

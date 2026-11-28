@@ -26,7 +26,13 @@
           style.textContent = css;
           document.head.appendChild(style);
         }
-        var dark = scheme === 'dark' || (scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        // Missing choice → dark (Monokai milk dark). "system" follows the OS.
+        var dark =
+          scheme === 'light'
+            ? false
+            : scheme === 'dark' || scheme === null
+              ? true
+              : window.matchMedia('(prefers-color-scheme: dark)').matches;
         var root = document.documentElement;
         root.setAttribute('data-theme', theme && /^[a-z][a-z0-9-]*$/.test(theme) ? theme : 'monokai-milk');
         root.setAttribute('data-darkmode', dark ? 'true' : 'false');
@@ -36,8 +42,8 @@
     <link rel="modulepreload" crossorigin href="/milkflint/assets/react-B6PPDU_E.js">
     <link rel="modulepreload" crossorigin href="/milkflint/assets/button-B_lnITC0.js">
     <link rel="modulepreload" crossorigin href="/milkflint/assets/ubus-DwAbGDvY.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/on-request-CFzdibs5.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/es2015-DFDdegmU.js">
+    <link rel="modulepreload" crossorigin href="/milkflint/assets/on-request-CV46U8Gk.js">
+    <link rel="modulepreload" crossorigin href="/milkflint/assets/es2015-CMG1Q1zR.js">
     
   <script>
       fetch('/milkflint/manifest.json', { cache: 'no-store' })
