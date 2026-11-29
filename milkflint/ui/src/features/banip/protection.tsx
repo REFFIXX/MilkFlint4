@@ -10,6 +10,7 @@ import {
   ChevronDownIcon,
   GaugeIcon,
   GlobeIcon,
+  InfoIcon,
   ListIcon,
   PencilIcon,
   PlusIcon,
@@ -21,6 +22,7 @@ import { type ReactElement, useEffect, useId, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { Field } from '@/components/field';
+import { Note } from '@/components/note';
 import { SaveBar } from '@/components/save-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -535,7 +537,7 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
       <CardHeading
         icon={GlobeIcon}
         title="Countries"
-        description="Addresses given to a country or a whole region (ipdeny.com’s lists, by registry). Coming in by default: for a server at home; Out stops your devices reaching them."
+        description="Blocks by IP registry lists (ipdeny.com), not by where a VPN app claims to exit. Coming in covers the router and port forwards; Out stops your devices reaching those addresses."
         action={
           countryFeed !== undefined && (
             <Segmented
@@ -551,6 +553,13 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
         }
       />
       <CardContent className="flex flex-col gap-4">
+        {blocked.size > 0 && (
+          <Note tone="info" icon={<InfoIcon />} title="VPN exits often look “wrong”">
+            A commercial VPN set to Africa (or anywhere) usually still uses an address registered in another region. Port forwards
+            are blocked when the source address is on these lists — paste that exit IP into Lookup at the top of this page to see
+            if banIP would drop it.
+          </Note>
+        )}
         {blocked.size > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {[...regions].map((r) => (
