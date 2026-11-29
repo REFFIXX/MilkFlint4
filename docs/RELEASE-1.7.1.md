@@ -35,6 +35,11 @@ from MilkFlint4 **1.6** / **1.6.1**.
 - Nearby-network scan and radar scan cannot run at the same time on the shared
   MT7996 wiphy
 
+### Nearby networks (shared phy)
+- Sequential band scans now **keep** each band’s results before the next
+  `FLUSH` (MT7996 one-phy). Previously the last band could wipe 2.4 / 5 GHz
+  neighbours from the list while LuCI Channel Analysis still showed them
+
 Theme everywhere remains **Monokai milk**.
 
 ---

@@ -239,6 +239,7 @@ Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6
 - **mbedtls 3.6.8** — November 2026 advisory; release tarball hash pinned  
 - **Monokai milk + dark** for new browsers · no white first-paint flash · pre-1.7 “Follow system” migrates cleanly  
 - **Radar scan** — after DFS non-occupancy, 5 GHz falls back to channel **36** so the band returns; nearby ↔ radar mutually exclusive on the shared MT7996 wiphy  
+- **Nearby networks** — keep each band’s results across sequential `FLUSH` on the shared MT7996 phy (empty list while LuCI still saw neighbours)  
 - Hardening — VPN `profile_ok` bounds, LCD / AdGuard ACL trim  
 - Includes **1.6.1** nearby-scan fix (AP ifnames, bands sequential — no more `Object busy` on Scan every band)
 
