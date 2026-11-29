@@ -94,9 +94,13 @@ function reports(phy) {
 	return out;
 }
 
+// True when a 5 GHz AP is up on this wiphy. MT7996 shares one phy across
+// bands, so "any AP on the wiphy" would stay true while radio1 is down and
+// skip wifi up / the channel-36 NOP fallback.
 function ap_up(wiphy) {
 	for (let i in nl.request(c.NL80211_CMD_GET_INTERFACE, c.NLM_F_DUMP) ?? [])
-		if (i.wiphy == wiphy && i.iftype == c.NL80211_IFTYPE_AP)
+		if (i.wiphy == wiphy && i.iftype == c.NL80211_IFTYPE_AP &&
+		    i.wiphy_freq != null && i.wiphy_freq > 4900 && i.wiphy_freq < 5950)
 			return true;
 	return false;
 }
