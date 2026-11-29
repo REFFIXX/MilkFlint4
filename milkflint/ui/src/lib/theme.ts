@@ -9,18 +9,18 @@
 // so index.html can paint the right theme before the router has answered.
 import { useSyncExternalStore } from 'react';
 import { getThemeSettings, setThemeSettings } from '@/lib/api/themes';
+import { resolveSchemeChoice, SCHEME_KEY, SCHEME_MIGRATION_KEY, type SchemeChoice } from '@/lib/theme-scheme';
 import type { Theme } from '@/theme/contract';
 import { themeCss } from '@/theme/css';
 import { type CustomTheme, parseSettings, resolveCustom, type ThemeSettings } from '@/theme/custom';
 import { DEFAULT_THEME_ID, themes as builtIn } from '@/theme/themes';
 
 /** Light or dark; "system" follows the device. */
-export type SchemeChoice = 'light' | 'dark' | 'system';
+export type { SchemeChoice };
 /** Kept for the scheme switch's existing callers. */
 export type ThemeChoice = SchemeChoice;
 
 // The keys index.html reads too.
-const SCHEME_KEY = 'milkflint.theme';
 const THEME_KEY = 'milkflint.theme-id';
 const CUSTOM_KEY = 'milkflint.theme-custom';
 const CSS_KEY = 'milkflint.theme-css';
@@ -43,6 +43,19 @@ function keep(key: string, value: string | null): void {
   }
 }
 
+function storageKeys(): string[] {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k !== null) keys.push(k);
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
 function cachedSettings(): ThemeSettings {
   let custom: unknown;
   try {
@@ -53,10 +66,10 @@ function cachedSettings(): ThemeSettings {
   return parseSettings({ theme: load(THEME_KEY), custom });
 }
 
-const storedScheme = load(SCHEME_KEY);
-// Fresh browsers default to dark (Monokai milk dark). Explicit "system" still follows the OS.
-let scheme: SchemeChoice =
-  storedScheme === 'light' || storedScheme === 'dark' || storedScheme === 'system' ? storedScheme : 'dark';
+const resolved = resolveSchemeChoice(load(SCHEME_KEY), storageKeys(), load(SCHEME_MIGRATION_KEY) !== null);
+if (resolved.persist !== null) keep(SCHEME_KEY, resolved.persist);
+if (resolved.markMigrated) keep(SCHEME_MIGRATION_KEY, '1');
+let scheme: SchemeChoice = resolved.scheme;
 let settings: ThemeSettings = cachedSettings();
 let custom: readonly Theme[] = settings.custom.map((c) => resolveCustom(c, builtIn));
 let version = 0;
@@ -64,7 +77,6 @@ let snapshot = '';
 // none where there's no page: the tests import modules that import this one
 const media = typeof window === 'undefined' ? undefined : window.matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set<() => void>();
-
 function fallback(): Theme {
   const theme = builtIn.find((t) => t.id === DEFAULT_THEME_ID);
   if (theme === undefined) throw new Error('the default theme is missing from src/theme/themes');

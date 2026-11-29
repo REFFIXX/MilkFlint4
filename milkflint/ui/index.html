@@ -11,28 +11,56 @@
       // device's light/dark choice before first paint (no flash);
       // src/lib/theme.ts keeps them in step from then on.
       (function () {
+        // Keep in step with src/lib/theme-scheme.ts (resolveSchemeChoice).
+        var SCHEME_KEY = 'milkflint.theme';
+        var MIGRATION_KEY = 'milkflint.theme-scheme-v2';
         var scheme = null;
         var theme = null;
         var css = null;
+        var migrated = false;
         try {
-          scheme = localStorage.getItem('milkflint.theme');
+          scheme = localStorage.getItem(SCHEME_KEY);
           theme = localStorage.getItem('milkflint.theme-id');
-          // the router's custom themes, as this browser last saw them
           css = localStorage.getItem('milkflint.theme-css');
+          migrated = localStorage.getItem(MIGRATION_KEY) !== null;
         } catch (e) {}
+        if (scheme !== 'light' && scheme !== 'dark' && scheme !== 'system') {
+          if (!migrated) {
+            var returning = false;
+            try {
+              for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (k && k.indexOf('milkflint.') === 0 && k !== MIGRATION_KEY) {
+                  returning = true;
+                  break;
+                }
+              }
+            } catch (e) {}
+            scheme = returning ? 'system' : 'dark';
+            try {
+              localStorage.setItem(SCHEME_KEY, scheme);
+              localStorage.setItem(MIGRATION_KEY, '1');
+            } catch (e) {}
+          } else {
+            scheme = 'dark';
+            try {
+              localStorage.setItem(SCHEME_KEY, 'dark');
+            } catch (e) {}
+          }
+        } else if (!migrated) {
+          try {
+            localStorage.setItem(MIGRATION_KEY, '1');
+          } catch (e) {}
+        }
         if (css) {
           var style = document.createElement('style');
           style.id = 'mf-custom-themes';
           style.textContent = css;
           document.head.appendChild(style);
         }
-        // Missing choice → dark (Monokai milk dark). "system" follows the OS.
+        // "system" follows the OS; missing/new defaults are already resolved above.
         var dark =
-          scheme === 'light'
-            ? false
-            : scheme === 'dark' || scheme === null
-              ? true
-              : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          scheme === 'light' ? false : scheme === 'dark' ? true : window.matchMedia('(prefers-color-scheme: dark)').matches;
         var root = document.documentElement;
         root.setAttribute('data-theme', theme && /^[a-z][a-z0-9-]*$/.test(theme) ? theme : 'monokai-milk');
         root.setAttribute('data-darkmode', dark ? 'true' : 'false');
