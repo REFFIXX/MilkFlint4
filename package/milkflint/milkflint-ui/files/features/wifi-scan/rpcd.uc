@@ -52,6 +52,16 @@ return {
 				}
 				if (running(state()))
 					return { error: 'busy' };
+				// Radar scan takes the 5 GHz radio down into monitor mode; do
+				// not start a nearby scan on the same wiphy until it finishes.
+				try {
+					const radar = json(readfile('/tmp/milkflint/radar-scan.json') ?? 'null');
+					if ((radar?.state == 'starting' || radar?.state == 'running') &&
+					    type(radar.pid) == 'int' &&
+					    index(readfile(`/proc/${radar.pid}/cmdline`) ?? '', 'radar-scan') >= 0)
+						return { error: 'radar-busy' };
+				}
+				catch (e) {}
 				mkdir('/tmp/milkflint');
 				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'running', started: time(), ifaces: unique }));
 				rename(`${STATE}.tmp`, STATE);

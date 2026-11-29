@@ -208,15 +208,59 @@ catch (e) {
 
 system([ 'ip', 'link', 'set', IFNAME, 'down' ]);
 nl.request(c.NL80211_CMD_DEL_INTERFACE, 0, { dev: IFNAME });
-// unless something already started the network again, or the radio went
-// with a driver reload (whoever reloaded it brings Wi-Fi back; a second
-// `wifi up` meanwhile can leave the other band down)
-if (!ap_up(wiphy) && readfile(`/sys/class/ieee80211/${req.phy}/index`) != null)
+
+// Bring 5 GHz back. Radar heard during the listen puts those channels in
+// DFS non-occupancy (~30 min): if the radio's home channel is among them,
+// a plain `wifi up` leaves 5 GHz down until NOP ends — fall back to a
+// non-DFS channel so the band returns (reported on Flint 4 after all-channel
+// radar scans).
+function wait_ap(wiphy_id, tries) {
+	for (let i = 0; i < tries && !ap_up(wiphy_id); i++)
+		sleep(500);
+	return ap_up(wiphy_id);
+}
+
+function configured_channel(radio) {
+	const p = popen(`uci -q get wireless.${radio}.channel`);
+	const ch = trim(p.read('all') ?? '');
+	p.close();
+	return ch;
+}
+
+let restored = ap_up(wiphy);
+let channel_moved = null;
+if (!restored && readfile(`/sys/class/ieee80211/${req.phy}/index`) != null) {
 	system([ 'wifi', 'up', req.radio ]);
+	restored = wait_ap(wiphy, 40);
+	if (!restored) {
+		const ch = configured_channel(req.radio);
+		const dfs = dfs_states(req.phy);
+		const blocked = ch != '' && ch != 'auto' && dfs[+ch]?.state == 'unavailable';
+		const off = [];
+		for (let b in state.blocks)
+			for (let c in b.off_limits ?? [])
+				if (index(off, c) < 0)
+					push(off, c);
+		if (blocked || length(off)) {
+			log(`${req.radio}: home channel ${ch == '' ? '?' : ch} still down after radar scan` +
+				(length(off) ? ` (off limits: ${join(',', off)})` : '') +
+				'; moving to channel 36 so 5 GHz returns`);
+			system([ 'uci', 'set', `wireless.${req.radio}.channel=36` ]);
+			system([ 'uci', 'commit', 'wireless' ]);
+			system([ 'wifi', 'up', req.radio ]);
+			restored = wait_ap(wiphy, 60);
+			channel_moved = { from: ch == '' ? null : ch, to: '36' };
+		}
+	}
+}
+
 state.state = 'done';
 state.ended = time();
 state.stopped = stop_asked();
 state.error = error ?? lost;
+state.restored = restored;
+state.channel_moved = channel_moved;
 save();
 unlink(STOP);
-log(`radar scan ended${state.error ? ` (${state.error})` : ''}: ${req.radio} back on`);
+log(`radar scan ended${state.error ? ` (${state.error})` : ''}: ${req.radio} ${restored ? 'back on' : 'still down'}` +
+	(channel_moved ? ` (channel ${channel_moved.from ?? '?'} → 36)` : ''));

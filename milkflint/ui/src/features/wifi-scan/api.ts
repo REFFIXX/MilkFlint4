@@ -80,8 +80,12 @@ export async function startScan(ifaces: readonly string[]): Promise<void> {
     { ifaces },
     z.object({ started: z.boolean().optional(), error: z.string().optional() }),
   );
-  if (res.error !== undefined)
-    throw new Error(res.error === 'busy' ? 'A scan is already running.' : `The router refused the scan (${res.error}).`);
+  if (res.error !== undefined) {
+    if (res.error === 'busy') throw new Error('A scan is already running.');
+    if (res.error === 'radar-busy')
+      throw new Error('A 5 GHz radar scan is running. Wait for it to finish (or stop it), then try again.');
+    throw new Error(`The router refused the scan (${res.error}).`);
+  }
 }
 
 /** The last scan: running, or what it found. */

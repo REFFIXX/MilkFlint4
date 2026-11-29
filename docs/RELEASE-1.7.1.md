@@ -28,6 +28,13 @@ from MilkFlint4 **1.6** / **1.6.1**.
 - LCD Setup ACL: splash reload/restart only (`lcd-ctl` stays with Schedules crontab)
 - AdGuard ACL: unused feed `update_check` / `update` removed while the MilkFlint package feed is off
 
+### Radar scan / 5 GHz recovery
+- After a radar scan, if DFS non-occupancy left the home channel unusable (5 GHz
+  stays down for ~30 minutes), MilkFlint moves that radio to **channel 36** so
+  the band returns, and says so in the UI
+- Nearby-network scan and radar scan cannot run at the same time on the shared
+  MT7996 wiphy
+
 Theme everywhere remains **Monokai milk**.
 
 ---

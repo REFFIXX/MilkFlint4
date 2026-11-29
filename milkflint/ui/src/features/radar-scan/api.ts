@@ -73,6 +73,16 @@ const scanStatus = z.object({
   blocks: z.array(block).optional(),
   stopped: z.boolean().optional(),
   error: z.string().nullish(),
+  /** false when 5 GHz still had no AP after the scan ended */
+  restored: z.boolean().optional(),
+  /** home channel moved off a DFS NOP channel so 5 GHz could return */
+  channel_moved: z
+    .object({
+      from: z.string().nullable().optional(),
+      to: z.string(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ScanStatus = z.output<typeof scanStatus>;
 
@@ -94,8 +104,11 @@ export async function startScan(radio: string, phy: string, blocks: readonly Blo
     { radio, phy, blocks, seconds },
     z.object({ started: z.boolean().optional(), error: z.string().optional() }),
   );
-  if (res.error !== undefined)
-    throw new Error(res.error === 'busy' ? 'A radar scan is already running.' : `The router refused the scan (${res.error}).`);
+  if (res.error !== undefined) {
+    if (res.error === 'busy') throw new Error('A radar scan is already running.');
+    if (res.error === 'nearby-busy') throw new Error('Nearby networks is still scanning. Wait for it to finish, then try again.');
+    throw new Error(`The router refused the scan (${res.error}).`);
+  }
 }
 
 export async function stopScan(): Promise<void> {
