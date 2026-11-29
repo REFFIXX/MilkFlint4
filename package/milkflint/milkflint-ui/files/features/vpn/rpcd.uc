@@ -81,6 +81,14 @@ function as_list(v) {
 	return (type(v) == 'array') ? v : (v != null && v != '') ? [ v ] : [];
 }
 
+function optional_key(s) {
+	return type(s) == 'string' && (s == '' || is_key(s));
+}
+
+function short_str(s, max) {
+	return type(s) == 'string' && length(s) <= max ? s : null;
+}
+
 function profile_ok(p) {
 	if (type(p) != 'object')
 		return null;
@@ -88,20 +96,43 @@ function profile_ok(p) {
 		return null;
 	if (type(p.name) != 'string' || length(p.name) < 1 || length(p.name) > 64)
 		return null;
-	const out = {
+	if (!optional_key(p.private_key ?? '') || !optional_key(p.public_key ?? '') || !optional_key(p.preshared_key ?? ''))
+		return null;
+	const mtu = short_str(p.mtu ?? '', 8);
+	const endpoint_host = short_str(p.endpoint_host ?? '', 253);
+	const endpoint_port = short_str(p.endpoint_port ?? '51820', 5);
+	const keepalive = short_str(p.keepalive ?? '25', 5);
+	if (mtu == null || endpoint_host == null || endpoint_port == null || keepalive == null)
+		return null;
+	if (endpoint_port != '' && (!match(endpoint_port, /^[0-9]{1,5}$/) || +endpoint_port < 1 || +endpoint_port > 65535))
+		return null;
+	if (keepalive != '' && (!match(keepalive, /^[0-9]{1,5}$/) || +keepalive > 65535))
+		return null;
+	if (mtu != '' && !match(mtu, /^[0-9]{2,4}$/))
+		return null;
+	const addresses = filter(map(as_list(p.addresses), (a) => trim(`${a}`)), (a) => a != '');
+	const dns = filter(map(as_list(p.dns), (a) => trim(`${a}`)), (a) => a != '');
+	if (length(addresses) > 8 || length(dns) > 8)
+		return null;
+	for (let a in addresses)
+		if (length(a) > 64)
+			return null;
+	for (let d in dns)
+		if (length(d) > 64)
+			return null;
+	return {
 		id: p.id,
 		name: p.name,
-		private_key: (type(p.private_key) == 'string') ? p.private_key : '',
-		addresses: filter(map(as_list(p.addresses), (a) => trim(`${a}`)), (a) => a != ''),
-		mtu: (type(p.mtu) == 'string') ? p.mtu : '',
-		public_key: (type(p.public_key) == 'string') ? p.public_key : '',
-		preshared_key: (type(p.preshared_key) == 'string') ? p.preshared_key : '',
-		endpoint_host: (type(p.endpoint_host) == 'string') ? p.endpoint_host : '',
-		endpoint_port: (type(p.endpoint_port) == 'string') ? p.endpoint_port : '51820',
-		keepalive: (type(p.keepalive) == 'string') ? p.keepalive : '25',
-		dns: filter(map(as_list(p.dns), (a) => trim(`${a}`)), (a) => a != '')
+		private_key: p.private_key ?? '',
+		addresses,
+		mtu,
+		public_key: p.public_key ?? '',
+		preshared_key: p.preshared_key ?? '',
+		endpoint_host,
+		endpoint_port: endpoint_port == '' ? '51820' : endpoint_port,
+		keepalive: keepalive == '' ? '25' : keepalive,
+		dns
 	};
-	return out;
 }
 
 function load_profiles() {

@@ -26,10 +26,29 @@
           style.textContent = css;
           document.head.appendChild(style);
         }
-        var dark = scheme === 'dark' || (scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        // Missing choice → dark (Monokai milk dark). "system" follows the OS.
+        var dark =
+          scheme === 'light'
+            ? false
+            : scheme === 'dark' || scheme === null
+              ? true
+              : window.matchMedia('(prefers-color-scheme: dark)').matches;
         var root = document.documentElement;
         root.setAttribute('data-theme', theme && /^[a-z][a-z0-9-]*$/.test(theme) ? theme : 'monokai-milk');
         root.setAttribute('data-darkmode', dark ? 'true' : 'false');
+        // Temporary paint before CSS loads (OS-light browsers otherwise flash white).
+        // theme.ts removes #mf-boot-paint once the real theme CSS is applied.
+        var boot = document.createElement('style');
+        boot.id = 'mf-boot-paint';
+        boot.textContent =
+          'html{background-color:' +
+          (dark ? 'oklch(15% 0.016 320)' : 'oklch(97.4% 0.008 320)') +
+          ';color-scheme:' +
+          (dark ? 'dark' : 'light') +
+          '}';
+        document.head.appendChild(boot);
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', dark ? 'dark' : 'light dark');
       })();
     </script>
   </head>

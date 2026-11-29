@@ -36,9 +36,20 @@ export function paths(points: readonly (Point | undefined)[]): { line: string; a
     const first = r[0];
     const last = r[r.length - 1];
     if (first === undefined || last === undefined) continue;
-    const seg = r.map((p, i) => `${i === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join(' ');
+    // One sample: draw a full-width flat so the tile doesn't look like a sliver on the right edge.
+    const pts =
+      r.length === 1
+        ? [
+            { x: 0, y: first.y },
+            { x: 100, y: first.y },
+          ]
+        : r;
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    if (a === undefined || b === undefined) continue;
+    const seg = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join(' ');
     line += `${seg} `;
-    area += `${seg} L${fmt(last.x)} 100 L${fmt(first.x)} 100 Z `;
+    area += `${seg} L${fmt(b.x)} 100 L${fmt(a.x)} 100 Z `;
   }
   return { line: line.trim(), area: area.trim() };
 }

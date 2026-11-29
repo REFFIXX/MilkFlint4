@@ -54,7 +54,9 @@ function cachedSettings(): ThemeSettings {
 }
 
 const storedScheme = load(SCHEME_KEY);
-let scheme: SchemeChoice = storedScheme === 'light' || storedScheme === 'dark' ? storedScheme : 'system';
+// Fresh browsers default to dark (Monokai milk dark). Explicit "system" still follows the OS.
+let scheme: SchemeChoice =
+  storedScheme === 'light' || storedScheme === 'dark' || storedScheme === 'system' ? storedScheme : 'dark';
 let settings: ThemeSettings = cachedSettings();
 let custom: readonly Theme[] = settings.custom.map((c) => resolveCustom(c, builtIn));
 let version = 0;
@@ -99,6 +101,8 @@ function apply(): void {
   const root = document.documentElement;
   root.setAttribute('data-theme', theme.id);
   root.setAttribute('data-darkmode', dark ? 'true' : 'false');
+  // Drop the index.html pre-paint style once real theme CSS owns the canvas.
+  document.getElementById('mf-boot-paint')?.remove();
   snapshot = `${scheme}:${theme.id}:${dark ? 'dark' : 'light'}:${String(version)}`;
   for (const listener of listeners) listener();
 }
@@ -122,7 +126,8 @@ if (media !== undefined) {
 /** Light, dark or follow the device: this device's own choice. */
 export function setTheme(next: SchemeChoice): void {
   scheme = next;
-  keep(SCHEME_KEY, next === 'system' ? null : next);
+  // Persist "system" explicitly so a missing key can mean "default dark" for new browsers.
+  keep(SCHEME_KEY, next);
   apply();
 }
 
