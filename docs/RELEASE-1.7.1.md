@@ -1,19 +1,34 @@
-# MilkFlint4 1.7.1 — theme scheme migration
+# MilkFlint4 1.7.1 — mbedtls 3.6.8 + Monokai dark default
 
-Bugfix for **1.7**: browsers that had chosen **Follow system** before 1.7
-(stored as a missing localStorage key) were forced to **dark** after upgrade.
-
-Flash this if you are on **1.7**. Keep settings is fine.
+Security and UI polish on top of **1.6.1**. This is the **only** 1.7-line
+image to flash (the interim `v1.7` tag was withdrawn). Keep settings is fine
+from MilkFlint4 **1.6** / **1.6.1**.
 
 ---
 
-## Fix
+## Highlights
 
-Pre-1.7 removed `milkflint.theme` to mean “follow the OS.” 1.7 treats a
-missing key as the new **dark** default for first-time browsers. **1.7.1**
-migrates once: if any other `milkflint.*` preference is already present,
-null is restored as **system**; a truly empty browser still defaults to
-**dark**.
+### TLS / crypto
+- **mbedtls 3.6.7 → 3.6.8** (November 2026 advisory; release tarball hash pinned)
+
+### UI look & feel
+- **Monokai milk + dark** for new browsers (explicit **System** still follows the OS)
+- First paint no longer flashes white on OS-light devices before CSS loads
+- Light/dark body colour eases with theme motion tokens
+- Home sparklines draw a clean flat on the first sample (no right-edge sliver)
+- Page crawl covers **Startup** and **LCD Setup** (`verify-all-pages`)
+
+### Theme upgrade path
+- Browsers that had **Follow system** before this line (stored as a missing
+  `milkflint.theme` key) keep **system** after upgrade; only a truly empty
+  browser defaults to **dark**
+
+### Hardening
+- VPN client profiles: WireGuard keys and endpoint/mtu/port/keepalive/address bounds validated in `profile_ok`
+- LCD Setup ACL: splash reload/restart only (`lcd-ctl` stays with Schedules crontab)
+- AdGuard ACL: unused feed `update_check` / `update` removed while the MilkFlint package feed is off
+
+Theme everywhere remains **Monokai milk**.
 
 ---
 
