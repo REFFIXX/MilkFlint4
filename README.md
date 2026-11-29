@@ -232,6 +232,16 @@ LuCI stays the escape hatch under **Advanced**.
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 1.7.1
+
+Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6** / **1.6.1**.
+
+- **mbedtls 3.6.8** — November 2026 advisory; release tarball hash pinned  
+- **Monokai milk + dark** for new browsers · no white first-paint flash · pre-1.7 “Follow system” migrates cleanly  
+- **Radar scan** — after DFS non-occupancy, 5 GHz falls back to channel **36** so the band returns; nearby ↔ radar mutually exclusive on the shared MT7996 wiphy  
+- Hardening — VPN `profile_ok` bounds, LCD / AdGuard ACL trim  
+- Includes **1.6.1** nearby-scan fix (AP ifnames, bands sequential — no more `Object busy` on Scan every band)
+
 ### 1.6
 
 - **LCD Setup** — front-panel slideshow, ON / OFF / Idle, schedule hooks  
@@ -251,7 +261,7 @@ LuCI stays the escape hatch under **Advanced**.
 - Image ships `wpad-mbedtls`, `usteer`, `mesh11sd`  
 - Everything from **1.0.1**: LCD splash · **1.0**: Flint 4 / 6.18, Monokai milk, MilkFlint userspace defaults  
 
-Notes: [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
+Notes: [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-fc9867?style=flat-square" alt=""> Install</h2>
 
