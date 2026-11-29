@@ -874,12 +874,57 @@ function milkflintStub(object, method, params = {}) {
       };
     case 'milkflint.wifiscan results':
       return { scanning: false, radios: {}, results: [] };
-    case 'milkflint.radarscan status':
-      return { running: false, phy: null };
+    case 'milkflint.radarscan status': {
+      const now = Math.floor(Date.now() / 1000);
+      // Demo last-scan payload: DFS NOP forced a move to channel 36 (forum B5050).
+      return {
+        state: 'done',
+        alive: false,
+        now,
+        started: now - 900,
+        ended: now - 60,
+        seconds: 60,
+        radio: 'radio1',
+        phy: 'phy0',
+        stopped: false,
+        error: null,
+        restored: true,
+        channel_moved: { from: '100', to: '36' },
+        blocks: [
+          {
+            freq: 5500,
+            width: 80,
+            center: 5530,
+            channels: [100, 104, 108, 112],
+            status: 'radar',
+            started: now - 900,
+            ended: now - 840,
+            elapsed: 60,
+            heard_after: 12,
+            off_limits: [100, 104, 108, 112],
+            reports: [],
+          },
+          {
+            freq: 5580,
+            width: 80,
+            center: 5610,
+            channels: [116, 120, 124, 128],
+            status: 'clear',
+            started: now - 840,
+            ended: now - 780,
+            elapsed: 60,
+            off_limits: [],
+            reports: [],
+          },
+        ],
+      };
+    }
     case 'milkflint.radarscan reports':
       return { reports: [] };
     case 'milkflint.radarscan stop':
       return { stopping: true };
+    case 'milkflint.radarscan start':
+      return { error: 'busy' };
     case 'milkflint.upnp mappings':
       return { mappings: [] };
     case 'milkflint.bench status':

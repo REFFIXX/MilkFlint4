@@ -304,7 +304,13 @@ export function RadarScanPanel(): ReactElement {
             {s.started === undefined ? '' : `Started ${time(s.started)}`}
             {s.seconds === undefined ? '' : `, ${minutes(s.seconds)} per block`}
             {s.ended === undefined ? '' : `; ended ${time(s.ended)}`}
-            {active ? '. The 5 GHz network is off until it ends.' : '.'}
+            {active
+              ? '. The 5 GHz network is off until it ends.'
+              : s.channel_moved !== undefined && s.channel_moved !== null
+                ? `. 5 GHz moved from channel ${s.channel_moved.from ?? '?'} to ${s.channel_moved.to} so the band could return after radar.`
+                : s.restored === false
+                  ? '. 5 GHz did not come back — its channel may be off limits for up to about 30 minutes after radar.'
+                  : '.'}
           </>
         }
         {...(active
@@ -330,6 +336,24 @@ export function RadarScanPanel(): ReactElement {
         <div className="px-5 pt-3">
           <Note tone="warning" icon={<TriangleAlertIcon />}>
             {capitalize(s.error)}.
+          </Note>
+        </div>
+      )}
+      {!active && s.channel_moved !== undefined && s.channel_moved !== null && (
+        <div className="px-5 pt-3">
+          <Note tone="warning" icon={<TriangleAlertIcon />} title="5 GHz channel changed">
+            Radar (or a false detect) put the previous channel off limits for about 30 minutes. The radio was moved to channel{' '}
+            {s.channel_moved.to} so 5 GHz came back. You can pick another channel on Networks &amp; radios when the old one is
+            usable again.
+          </Note>
+        </div>
+      )}
+      {!active && s.restored === false && (s.channel_moved === undefined || s.channel_moved === null) && (
+        <div className="px-5 pt-3">
+          <Note tone="destructive" icon={<TriangleAlertIcon />} title="5 GHz is still down">
+            The scan ended but no access point came back. If radar was heard on its channel, that channel can stay off limits for
+            about 30 minutes (reboots usually do not shorten it). Use 2.4 GHz meanwhile, or set 5 GHz to a non-DFS channel such as
+            36 on Networks &amp; radios.
           </Note>
         </div>
       )}
@@ -446,7 +470,8 @@ export function RadarScanPanel(): ReactElement {
                   {plan.ok ? (
                     <Note tone="warning" icon={<WifiOffIcon />} title={plan.text}>
                       Its devices lose it until the scan ends, then reconnect (or use 2.4 GHz meanwhile). The router only listens
-                      there, sending nothing, so it keeps to the radar rules.
+                      there, sending nothing, so it keeps to the radar rules. If the chip takes noise for radar, those channels
+                      stay off limits for about 30 minutes — the scan may then move 5 GHz to channel 36 so the band comes back.
                     </Note>
                   ) : (
                     <p className={cn('text-sm', chosen.length > 0 ? 'text-destructive' : 'text-muted-foreground')}>{plan.text}</p>
@@ -517,7 +542,9 @@ export function RadarScanPanel(): ReactElement {
             <DialogDescription>
               The router listens for radar on {chosen.length === 1 ? 'one block' : `${String(chosen.length)} blocks`},{' '}
               {minutes(plan.ok ? seconds : 0)} each, with the 5 GHz network off. Devices on it lose it until the scan ends; if
-              this browser is one of them, the page catches up afterwards. You can stop the scan early.
+              this browser is one of them, the page catches up afterwards. You can stop the scan early. Hearing radar (or a false
+              detect) puts those channels off limits for about 30 minutes; if that includes your home channel, MilkFlint moves 5
+              GHz to channel 36 so the band returns.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
