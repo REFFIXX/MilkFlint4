@@ -17,9 +17,10 @@
 // (mac80211's software scan, as LuCI's Scan button does through iwinfo):
 // its devices hear nothing from it until it's back, a second or a few.
 // NL80211_SCAN_FLAG_AP lets an access point that's beaconing scan, and
-// FLUSH empties the radio's cache first, so only networks heard now are
-// listed. Information elements are parsed as IEEE 802.11-2020 9.4.2 lays
-// them out.
+// FLUSH empties the wiphy's cache first, so only networks heard now are
+// listed. Results are collected after each band before the next FLUSH
+// (shared MT7996 phy). Information elements are parsed as IEEE
+// 802.11-2020 9.4.2 lays them out.
 'use strict';
 
 import * as nl from 'nl80211';
@@ -382,6 +383,10 @@ for (let ifname in asked) {
 // drain stale events so a previous scan doesn't count for the first band
 nl.waitfor([ c.NL80211_CMD_NEW_SCAN_RESULTS, c.NL80211_CMD_SCAN_ABORTED ], 1);
 
+// Collect after each band. FLUSH is per-wiphy: on MT7996 the three bands share
+// one phy, so a later band's FLUSH would wipe earlier results if we only dumped
+// once at the end (LuCI Channel Analysis still shows neighbours; Nearby looks empty).
+const found = {};
 for (let r in radios) {
 	if (r.error)
 		continue;
@@ -394,15 +399,11 @@ for (let r in radios) {
 	}
 	const wait_err = await_scan(r.wiphy, deadline_ms);
 	r.duration_ms = int(now_ms() - t0);
-	if (wait_err)
+	if (wait_err) {
 		r.error = wait_err;
-}
-
-// a network heard by more than one radio (a radio that does several bands): its strongest
-const found = {};
-for (let r in radios) {
-	if (!r.ifname || r.error == 'scan aborted')
-		continue;
+		if (wait_err == 'scan aborted')
+			continue;
+	}
 	for (let b in nl.request(c.NL80211_CMD_GET_SCAN, c.NLM_F_DUMP, { dev: r.ifname }) ?? []) {
 		const n = b.bss ? network(b.bss, r.phy) : null;
 		if (!n || index(own, n.bssid) >= 0)
