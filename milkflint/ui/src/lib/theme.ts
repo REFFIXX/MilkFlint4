@@ -101,6 +101,8 @@ function apply(): void {
   const root = document.documentElement;
   root.setAttribute('data-theme', theme.id);
   root.setAttribute('data-darkmode', dark ? 'true' : 'false');
+  // Drop the index.html pre-paint style once real theme CSS owns the canvas.
+  document.getElementById('mf-boot-paint')?.remove();
   snapshot = `${scheme}:${theme.id}:${dark ? 'dark' : 'light'}:${String(version)}`;
   for (const listener of listeners) listener();
 }

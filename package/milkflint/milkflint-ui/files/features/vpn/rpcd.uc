@@ -104,9 +104,9 @@ function profile_ok(p) {
 	const keepalive = short_str(p.keepalive ?? '25', 5);
 	if (mtu == null || endpoint_host == null || endpoint_port == null || keepalive == null)
 		return null;
-	if (endpoint_port != '' && !match(endpoint_port, /^[0-9]{1,5}$/))
+	if (endpoint_port != '' && (!match(endpoint_port, /^[0-9]{1,5}$/) || +endpoint_port < 1 || +endpoint_port > 65535))
 		return null;
-	if (keepalive != '' && !match(keepalive, /^[0-9]{1,5}$/))
+	if (keepalive != '' && (!match(keepalive, /^[0-9]{1,5}$/) || +keepalive > 65535))
 		return null;
 	if (mtu != '' && !match(mtu, /^[0-9]{2,4}$/))
 		return null;

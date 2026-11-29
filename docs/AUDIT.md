@@ -1,6 +1,6 @@
 # MilkFlint4 security posture (audit note)
 
-**Scope:** MilkFlint4 firmware for GL.iNet GL-BE14000 (Flint 4), as of the **1.6.1** tree on `main` (1.7 prep ongoing)  
+**Scope:** MilkFlint4 firmware for GL.iNet GL-BE14000 (Flint 4), as of the **1.7** tree  
 **Kernel:** Linux **6.18.64** (`target/linux/mediatek`, `KERNEL_PATCHVER=6.18`)  
 **Base:** OpenWrt-derived image (LuCI + MilkFlint UI), not a vendor GL.iNet stock build  
 **Date:** 29 November 2026  
@@ -26,11 +26,11 @@ If someone needs a signed guarantee of continuous CVE chasing against a fixed LT
 
 ## What the image is built on
 
-| Layer | What 1.6.1 uses |
+| Layer | What 1.7 uses |
 | --- | --- |
 | SoC / board | MediaTek MT7988A + MT7996 (Filogic), `glinet_gl-be14000` |
 | Kernel | **6.18.64** (hash pinned in `target/linux/generic/kernel-6.18`) |
-| Crypto / TLS | **mbedtls 3.6.7** on the **v1.6.1** tag; **3.6.8** on the 1.7 prep branch |
+| Crypto / TLS | **mbedtls 3.6.8** |
 | Wireless stack | OpenWrt mac80211 + mt76 (board packages `kmod-mt7996*`) |
 | Web UI | MilkFlint React shell + LuCI under Advanced |
 | TLS for LuCI/UI | `luci-ssl` / uhttpd (mbedtls path) |

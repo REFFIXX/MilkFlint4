@@ -1044,19 +1044,26 @@ function handleCall(session, object, method, params = {}) {
   }
 
   if (object === 'iwinfo' && method === 'info') {
+    const device = String(params?.device ?? '');
+    const byDev = {
+      'phy0-ap0': { phy: 'phy0', channel: 1, frequency: 2412, txpower: 20, htmode: 'HE20', bssid: '94:83:c4:00:11:20' },
+      'phy1-ap0': { phy: 'phy1', channel: 36, frequency: 5180, txpower: 23, htmode: 'HE80', bssid: '94:83:c4:00:11:21' },
+      'phy2-ap0': { phy: 'phy2', channel: 37, frequency: 6135, txpower: 18, htmode: 'EHT160', bssid: '94:83:c4:00:11:22' },
+    };
+    const band = byDev[device] ?? byDev['phy1-ap0'];
     return ok({
-      phy: 'phy0',
+      phy: band.phy,
       ssid: 'MilkFlint',
-      bssid: '94:83:c4:00:11:22',
+      bssid: band.bssid,
       country: 'US',
       mode: 'Master',
-      channel: 36,
-      frequency: 5180,
-      txpower: 23,
+      channel: band.channel,
+      frequency: band.frequency,
+      txpower: band.txpower,
       quality: 70,
       quality_max: 70,
       noise: -92,
-      htmode: 'HE80',
+      htmode: band.htmode,
     });
   }
   if (object === 'iwinfo' && method === 'assoclist') {
