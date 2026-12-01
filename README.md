@@ -234,7 +234,7 @@ LuCI stays the escape hatch under **Advanced**.
 
 ### 1.8
 
-Latest candidate release. Features and fixes are listed in [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md).
+Radar, clock, and AdGuard history fixes · ntfy alerts · Cloudflare DDNS · Burrow VPN. Upgrade from **1.7.1**; see [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md).
 
 ### 1.7.1
 
