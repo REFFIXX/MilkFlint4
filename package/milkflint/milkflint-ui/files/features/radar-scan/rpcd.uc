@@ -126,14 +126,33 @@ return {
 				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'starting', started: time(), radio: a.radio, phy: a.phy, seconds,
 					blocks: map(blocks, (b) => ({ ...b, status: 'waiting' })) }));
 				rename(`${STATE}.tmp`, STATE);
-				system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/radar-scan' ]);
+				// Check that the worker was actually spawned. Leaving a pid-less
+				// `starting` state made the UI poll forever and its stop request was
+				// rejected by running(), which requires a live worker pid.
+				const rc = system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/radar-scan' ]);
+				if (rc != 0) {
+					writefile(`${STATE}.tmp`, sprintf('%J', { state: 'done', started: time(), ended: time(),
+						radio: a.radio, phy: a.phy, seconds, error: `could not start radar scan (status ${rc})`,
+						blocks: map(blocks, (b) => ({ ...b, status: 'failed' })) }));
+					rename(`${STATE}.tmp`, STATE);
+					return { error: 'could not start radar scan' };
+				}
 				return { started: true, seconds: length(blocks) * seconds };
 			}
 		},
 		// end the scan early: it stops listening within a second and brings 5 GHz back
 		stop: {
 			call: function() {
-				if (!running(state()))
+				const s = state();
+				// During the short window between spawning the worker and its first
+				// state write, still let Stop create the request marker. The worker
+				// removes it on start, so defer creation until it has taken ownership.
+				if (s?.state == 'starting' && !alive(s.pid)) {
+					mkdir(DIR);
+					writefile(STOP, '');
+					return { stopping: true, pending: true };
+				}
+				if (!running(s))
 					return { stopping: false };
 				mkdir(DIR);
 				writefile(STOP, '');

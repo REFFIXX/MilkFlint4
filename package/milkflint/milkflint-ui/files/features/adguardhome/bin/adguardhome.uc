@@ -38,7 +38,9 @@ export const WEB_PORT = 3000;
 // dnsmasq, which AdGuard Home asks for everything (and for devices' names)
 export const DNSMASQ = '127.0.0.1:53';
 export const API_USER = 'milkflint';
-export const QUERYLOG_DIR = '/tmp/adguardhome';
+// Keep query history in AdGuard Home's persistent work directory. /tmp is
+// cleared at every reboot, which also discarded the file-backed query log.
+export const QUERYLOG_DIR = '/srv/adguardhome/querylog';
 // at most this many lookups a second from one address (each IPv6 address
 // apart: a home network's devices share one /64)
 export const RATELIMIT = 300;
@@ -428,6 +430,10 @@ export function check_settings(tree, address, router_login) {
 	const add = (key, have, want, breaks, what) => push(out, { key, have, want, breaks, what });
 	if (!tree)
 		return [ { key: 'file', have: null, want: null, breaks: true, what: 'AdGuard Home’s settings file is missing or unreadable.' } ];
+	const querylog_dir = value(tree, 'querylog.dir_path');
+	if (querylog_dir != QUERYLOG_DIR)
+		add('querylog.dir_path', querylog_dir, QUERYLOG_DIR, false,
+			'Its query history is in temporary storage and is lost when the router reboots.');
 	const port = value(tree, 'dns.port');
 	if (port != `${DNS_PORT}`)
 		add('dns.port', port, `${DNS_PORT}`, true, `Its DNS port is ${port ?? 'not set'}, not ${DNS_PORT}: your devices’ lookups don’t reach it.`);
