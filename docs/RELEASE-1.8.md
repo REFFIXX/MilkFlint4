@@ -25,7 +25,8 @@ storage; existing custom query log paths are preserved.
   Burrow’s LuCI configuration and explains the impact of routing and kill
   switch choices.
 - **Dynamic DNS** has its own MilkFlint network page. It uses OpenWrt
-  `ddns-scripts` and LuCI’s provider-specific configuration and help.
+  `ddns-scripts`, including the Cloudflare provider extension, and LuCI’s
+  provider-specific configuration and help.
 - **ntfy notifications** can report new DHCP leases and interface-down events.
   Server, topic, optional access token, and event toggles are configured in
   MilkFlint. Credentials stay on the router; event delivery runs in the
