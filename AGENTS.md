@@ -10,6 +10,28 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 - Cloud agents: prefer `PATH=/usr/local/bin:$PATH` so Node **24.11** wins over `/exec-daemon` Node 22.
 - Research: Context.dev for OpenWrt/mt76; Context7 for Vitest/React/Vite; Supermemory for durable project memory.
 
+## Repository architecture
+
+- This repository is the OpenWrt build tree. Flint 4 configuration lives in `milkflint/diffconfig`; board support and device defaults live under `target/linux/mediatek`; MilkFlint packages live in `package/milkflint`; the React UI source lives in `milkflint/ui`.
+- The build uses pinned OpenWrt feeds from `feeds.conf.default`. Keep kernel modules aligned with this firmware's kernel/configuration; do not install snapshot `kmod-*` packages from openwrt.org.
+- The React UI is the primary everyday management interface. LuCI remains available for functions outside MilkFlint pages; preserve the Monokai milk relationship across the UI, Footstrap LuCI, and LCD branding.
+- UI theme values belong in the shared theme system under `milkflint/ui/src/theme`; feature pages should follow the existing feature, API, rpcd ACL, UCI, and shared-component patterns.
+
+## Hardware and compatibility
+
+- Target only the GL.iNet GL-BE14000 (Flint 4), MediaTek Filogic / MT7988A, kernel 6.18. Keep WAN PHY, radios, switch ports, LCD, fan, and upgrade behavior board-specific and explicit.
+- Treat RTL8261C / USXGMII 10G WAN recovery as mitigation for upstream PHY issues, not as a confirmed kernel fix. A hard PHY wedge may require a power cycle.
+- The MT7996 radios share a phy. Keep scans and recovery flows serialized where required, and validate changes that touch Wi-Fi, WED, RSS, or CAKE against the Flint 4 behavior.
+- Preserve upgrade compatibility. Treat UCI defaults, config migrations, and keep-settings behavior as user data; test migration paths before changing them.
+
+## Development guardrails
+
+- Check the current GitHub `main`, tags, release notes, and working tree before work. Local checkouts can lag the public repository; retain and inspect untracked work before syncing.
+- Prefer selective upstream fixes. Do not rebase mt76 or change kernel architecture without a WED/MU regression plan and explicit hardware validation.
+- Keep explanatory help focused on settings where a wrong choice can cause trouble. Reuse shared UI patterns instead of adding duplicate components or parallel systems.
+- UI check: `cd milkflint/ui && pnpm check` (Node ^24.11, pnpm, Playwright Chromium). A full firmware build is expensive; CI is intended for version tags or manual dispatch.
+- Keep `milkflint/diffconfig`, `docs/RELEASE-<version>.md`, version tags, and published artifacts consistent. Do not create a release or trigger a full firmware build as part of routine UI work.
+
 ## milkflint4 Cursor plugin
 
 Canonical copy lives in-repo:

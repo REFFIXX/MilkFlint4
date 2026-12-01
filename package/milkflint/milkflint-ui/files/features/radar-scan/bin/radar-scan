@@ -171,7 +171,6 @@ function listen(phy, b, seconds) {
 }
 
 mkdir(DIR);
-unlink(STOP);
 const req = json(readfile(REQUEST) ?? 'null');
 const pid = +readlink('/proc/self');
 const total = length(req.blocks) * req.seconds;

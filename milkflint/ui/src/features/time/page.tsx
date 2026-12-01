@@ -69,11 +69,22 @@ interface ClockOffsets {
   drift: number;
   /** The router's time zone offset from UTC right now (ms). */
   zone: number;
+  /** Router's epoch, anchored to the browser's monotonic clock. */
+  epoch: number;
+  sampledAt: number;
 }
 
 async function clockOffsets(): Promise<ClockOffsets> {
+  const before = performance.now();
   const [info, unix] = await Promise.all([getInfo(), getUnixtime()]);
-  return { drift: unix * 1000 - Date.now(), zone: (info.localtime - unix) * 1000 };
+  const after = performance.now();
+  const sampledAt = (before + after) / 2;
+  return {
+    drift: unix * 1000 - Date.now(),
+    zone: (info.localtime - unix) * 1000,
+    epoch: unix * 1000,
+    sampledAt,
+  };
 }
 
 /** A fact beside the clock: its label above, its value below. */
@@ -92,12 +103,13 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
   const [synced, setSynced] = useState(false);
   const drift = synced ? 0 : polled.data?.drift;
   const zone = polled.data?.zone;
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
+  const [shownMs, setShownMs] = useState<number>();
   const [syncing, setSyncing] = useState<string>();
 
   useEffect(() => {
     const t = window.setInterval(() => {
-      setNow(Date.now());
+      setNow(performance.now());
     }, 1000);
     return () => {
       window.clearInterval(t);
@@ -115,7 +127,15 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
     }
   };
 
-  const shown = drift === undefined || zone === undefined ? undefined : new Date(now + drift + zone);
+  // Keep the display anchored to the router's sampled epoch and the browser's
+  // monotonic clock. Date.now() can be stepped by NTP or the OS; re-anchoring
+  // from that wall clock made the displayed seconds jump and sometimes regress.
+  const candidate =
+    polled.data === undefined || zone === undefined ? undefined : polled.data.epoch + (now - polled.data.sampledAt) + zone;
+  // React's conditional render adjustment keeps this clock monotonic when a
+  // newly polled, second-rounded router sample is briefly behind the display.
+  if (candidate !== undefined && (shownMs === undefined || candidate > shownMs)) setShownMs(candidate);
+  const shown = shownMs === undefined ? undefined : new Date(Math.max(candidate ?? shownMs, shownMs));
   const off = drift !== undefined && Math.abs(drift) > 60_000;
   return (
     <Card className="gap-0 py-0">

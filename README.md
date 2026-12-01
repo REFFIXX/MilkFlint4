@@ -232,6 +232,10 @@ LuCI stays the escape hatch under **Advanced**.
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 1.8
+
+Radar, clock, and AdGuard history fixes · ntfy alerts · Cloudflare DDNS · Burrow VPN. Upgrade from **1.7.1**; see [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md).
+
 ### 1.7.1
 
 Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6** / **1.6.1**.
@@ -262,7 +266,7 @@ Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6
 - Image ships `wpad-mbedtls`, `usteer`, `mesh11sd`  
 - Everything from **1.0.1**: LCD splash · **1.0**: Flint 4 / 6.18, Monokai milk, MilkFlint userspace defaults  
 
-Notes: [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
+Notes: [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md) · [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-fc9867?style=flat-square" alt=""> Install</h2>
 

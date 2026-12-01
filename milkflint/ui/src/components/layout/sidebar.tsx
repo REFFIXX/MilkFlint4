@@ -1,8 +1,8 @@
-import { ChevronDownIcon, ExternalLinkIcon, LogOutIcon } from 'lucide-react';
+import { ChevronDownIcon, ExternalLinkIcon, LogOutIcon, PowerIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, useEffect, useId, useState } from 'react';
 import { menuBands, menuFor, type MenuGroup } from '@/features';
 import type { Feature, GroupId } from '@/features/types';
-import { type Board, firmwareName } from '@/lib/api/system';
+import { reboot, type Board, firmwareName } from '@/lib/api/system';
 import { href, type Route } from '@/lib/router';
 import { useRouterMode } from '@/lib/router-mode';
 import { logout } from '@/lib/session';
@@ -269,6 +269,17 @@ export function Sidebar({
       >
         <div className="flex items-center gap-1">
           <LuciLink className="flex-1" />
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('Restart MilkFlint now? Your network will be briefly unavailable.')) void reboot();
+            }}
+            aria-label="Reboot router"
+            title="Reboot router"
+            className={cn(itemClass, 'px-2.5')}
+          >
+            <PowerIcon className="size-4 text-sidebar-muted-foreground" />
+          </button>
           <button
             type="button"
             onClick={() => void logout()}
