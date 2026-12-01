@@ -62,3 +62,12 @@ Skills: `firmware-release`, `ui-check`, `openwrt-research`. Command: `/milkflint
 - LCD product direction: custom device status with **slideshow**, plus **ON / OFF / Idle** scheduling — extend beyond the current always-on splash from v1.0.1.
 - Upstream userspace reference trail: OddBlueDog MilkFlint (recent target `milkflint-0.91a`); MilkFlint4 stays on OpenWrt main / kernel 6.18 / GL-BE14000.
 - Theme source of truth: `milkflint/ui/src/theme/themes/monokai-milk.ts` and `DEFAULT_THEME_ID` in `themes/index.ts`.
+
+## Current UI direction (2026-12-01)
+
+- The current product requirement supersedes the older note above that LuCI remains available for functions outside MilkFlint pages: router users should not be sent to or exposed to the LuCI interface. Build the user-facing management flows in MilkFlint's Monokai milk React UI, with clear help for settings that can disrupt connectivity or security.
+- Keep LuCI libraries, rpcd methods, protocol support, or package backends only where MilkFlint still needs them internally. Do not remove backend packages until their runtime/API role is understood; remove or redirect user-facing LuCI routes only after native MilkFlint replacements preserve required behavior.
+- Planned 1.8.1 work: replace the Burrow LuCI link with a native MilkFlint page using the pinned Burrow `ubus` API for accounts, provider login, instances, status, apply/disconnect, and routing; add a native Dynamic DNS manager; complete the remaining firewall and Wi-Fi advanced workflows; add native backup restore; remove the global LuCI links and eliminate all other user-facing LuCI exits.
+- Burrow settings must be changed through Burrow's API, not direct writes to `/etc/config/burrow`, network, firewall, or DHCP. Burrow owns credential flows and safe updates to its stamped routing objects.
+- The 1.8 UI audit found LuCI links in the sidebar, login page, Burrow and DDNS pages, firewall zones, performance tuning, Wi-Fi driver/band settings, and backup restore. Search the UI source for `/cgi-bin/luci` before claiming the no-LuCI goal is complete.
+- Minor registry cleanup noted for follow-up: `dynamic-dns` is duplicated in `milkflint/ui/src/features/ids.ts`; `features/ssh` contains panels used by Router Access and is not a standalone feature page.
