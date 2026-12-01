@@ -460,7 +460,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
           <div className="flex flex-col gap-2 border-t pt-4">
             <h3 className="text-sm font-medium">Blocked by the log monitor</h3>
             <p className="text-xs text-muted-foreground">
-              Addresses that failed to sign in (SSH, LuCI…) and were added to the blocklist.
+              Addresses that failed to sign in to MilkFlint, SSH, or other services and were added to the blocklist.
             </p>
             <ul className="flex flex-col gap-1 text-xs">
               {data?.events.slice(0, 10).map((e, i) => (

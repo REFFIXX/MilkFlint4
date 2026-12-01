@@ -171,8 +171,8 @@ export function OffloadCard({
         {data.firewall === undefined ? (
           <p className="py-3.5 text-sm text-muted-foreground">
             The firewall has no defaults section to set it in.{' '}
-            <a href="/cgi-bin/luci/admin/network/firewall" target="_blank" rel="noreferrer" className="font-medium link">
-              Look at it in LuCI
+            <a href={href('firewall')} className="font-medium link">
+              Open Firewall settings
             </a>
             .
           </p>

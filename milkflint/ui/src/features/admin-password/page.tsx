@@ -73,17 +73,17 @@ function Jump({ onClick, children }: { onClick: () => void; children: ReactNode 
 const passwordAnswer: Record<AdminPassword, { badge: ReactElement; text: string; next: string }> = {
   set: {
     badge: <Badge variant="success">Password set</Badge>,
-    text: 'Signing in here, in LuCI and over SSH (the root account) needs it.',
+    text: 'Signing in to MilkFlint and over SSH (the root account) needs it.',
     next: 'Change it',
   },
   none: {
     badge: <Badge variant="warning">No password</Badge>,
-    text: 'Anyone on your network can sign in here, in LuCI and over SSH. A new or reset router starts without one, with Wi-Fi off, so only a device on a cable can get in until you set it.',
+    text: 'Anyone on your network can sign in to MilkFlint and over SSH. A new or reset router starts without one, with Wi-Fi off, so only a device on a cable can get in until you set it.',
     next: 'Set one',
   },
   'old-default': {
     badge: <Badge variant="warning">Default password</Badge>,
-    text: 'It’s the old default password, so anyone on your network can sign in here, in LuCI and over SSH.',
+    text: 'It’s the old default password, so anyone on your network can sign in to MilkFlint and over SSH.',
     next: 'Change it',
   },
 };
@@ -104,7 +104,7 @@ function PasswordCard({ password, onResult }: { password: AdminPassword; onResul
       setAdminPassword(pw === OLD_DEFAULT_PASSWORD ? 'old-default' : 'set');
       setPw('');
       setAgain('');
-      onResult({ phase: 'done', nothingChanged: false, note: 'Use it the next time you sign in here, in LuCI, or over SSH.' });
+      onResult({ phase: 'done', nothingChanged: false, note: 'Use it the next time you sign in to MilkFlint or over SSH.' });
     } catch (err) {
       onResult({ phase: 'failed', message: errorMessage(err) });
     } finally {
@@ -116,7 +116,7 @@ function PasswordCard({ password, onResult }: { password: AdminPassword; onResul
     <Card className="scroll-mt-6">
       <CardHeading
         title={none ? 'Set the admin password' : 'Change the admin password'}
-        description="The root account’s password, for these pages, LuCI and SSH. A few random words work well."
+        description="The root account’s password for MilkFlint and SSH. A few random words work well."
       />
       <form
         className="flex flex-col gap-4"
@@ -186,7 +186,7 @@ export function RouterAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Router access" description="Who can sign in to these pages, LuCI and SSH, HTTPS, and Dropbear’s keys." />
+      <PageHeader title="Router access" description="Who can sign in to MilkFlint and SSH, HTTPS, and Dropbear’s keys." />
       <div className="flex flex-col gap-4">
         {h.state.phase === 'moved' ? (
           <Moved url={h.state.url} fingerprint={h.fingerprint} />

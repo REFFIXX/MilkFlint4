@@ -168,9 +168,17 @@ test('clock marks fall on round times and clear of "now"', () => {
   assert.ok(hour.length >= 3 && hour.length <= 4);
   for (const t of hour) assert.equal((t.t - new Date(t.t * 1000).getTimezoneOffset() * 60) % 900, 0);
   assert.ok(hour.every((t) => t.t > start && t.t < start + 3600 * 0.95));
-  assert.equal(timeTicks(start, start + 86400).length, 6);
-  // a mark a day, minus the one that would sit on "now"
-  assert.equal(timeTicks(start, start + 7 * 86400).length, 6);
+  // The number of even marks depends on the local-time alignment of the span.
+  const day = timeTicks(start, start + 86400);
+  assert.ok(day.length >= 5 && day.length <= 6);
+  const week = timeTicks(start, start + 7 * 86400);
+  assert.ok(week.length >= 6 && week.length <= 7);
+  for (let i = 1; i < week.length; i++) {
+    const previous = week[i - 1];
+    const current = week[i];
+    assert.ok(previous && current);
+    assert.equal(current.t - previous.t, 86400);
+  }
 });
 
 test('loss marks count only lines that can lose, in the slice they happened', () => {

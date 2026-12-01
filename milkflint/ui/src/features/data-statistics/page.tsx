@@ -305,7 +305,7 @@ function HistoryCard({
 }
 
 const resetText = (day: string): string =>
-  day === 'custom' ? 'Starts again on a schedule set in LuCI.' : `Starts again on day ${day} of each month.`;
+  day === 'custom' ? 'Starts again on a custom schedule.' : `Starts again on day ${day} of each month.`;
 
 /** The totals for what's shown, and the period they cover (an earlier one can be picked). */
 function UsageAnswer({
@@ -582,7 +582,7 @@ export function DataStatisticsPage(): ReactElement {
                           Day {d} of each month
                         </SelectItem>
                       ))}
-                      {saved.day === 'custom' && <SelectItem value="custom">Custom (set in LuCI)</SelectItem>}
+                      {saved.day === 'custom' && <SelectItem value="custom">Custom (existing schedule)</SelectItem>}
                     </SelectContent>
                   </Select>
                 </Field>

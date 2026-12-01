@@ -214,8 +214,8 @@ export function SqmPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>SQM isn&apos;t installed</AlertTitle>
                 <AlertDescription>
-                  The sqm-scripts package is missing from this firmware image: install it with apk or in LuCI, or upgrade to a
-                  MilkFlint image.
+                  The sqm-scripts package is missing from this firmware image. Install it with apk or upgrade to a MilkFlint
+                  image.
                 </AlertDescription>
               </Alert>
             )}

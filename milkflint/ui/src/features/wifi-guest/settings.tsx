@@ -279,9 +279,7 @@ export function NetworkSettings({
   const enabledChanged = form.enabled !== net.form.enabled && setUp;
 
   // why it can't be changed here: shown in every theme
-  const addressFixed = net.addressFixed
-    ? `Set up differently in LuCI (Network → Interfaces → ${id}), so it’s left as it is here.`
-    : undefined;
+  const addressFixed = net.addressFixed ? `Set up differently outside MilkFlint (${id}), so it’s left as it is here.` : undefined;
   let addressHint: string | undefined;
   if (range !== undefined && !net.addressFixed)
     addressHint = `Devices get ${intToIp(Math.floor(range / 256) * 256 + 100)} to ${intToIp(Math.floor(range / 256) * 256 + 249)}, on a network of their own.`;

@@ -2,8 +2,8 @@
 // new tab), restart the router, or erase everything. A factory reset asks
 // for "reset" typed out, and says what the router is afterwards: no
 // password and Wi-Fi off, so only a cable reaches it.
-import { DownloadIcon, ExternalLinkIcon, LoaderCircleIcon, PowerIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { DownloadIcon, LoaderCircleIcon, PowerIcon, RotateCcwIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useId, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -14,10 +14,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { reboot } from '@/lib/api/system';
 import { errorMessage } from '@/lib/utils';
-import { factoryReset, saveBackup, waitForRouterAndReload } from './api';
+import { factoryReset, MAX_BACKUP_BYTES, restoreBackup, saveBackup, uploadBackup, waitForRouterAndReload } from './api';
 import { BackupFirst } from './backup-first';
 
-type Busy = 'restarting' | 'resetting' | undefined;
+type Busy = 'restarting' | 'resetting' | 'restoring' | undefined;
 
 /** What a factory reset leaves the router as. */
 const AFTER_RESET =
@@ -40,11 +40,13 @@ function Action({ title, children, action }: { title: string; children: ReactNod
 }
 
 export function BackupResetPage(): ReactElement {
-  const [dialog, setDialog] = useState<'restart' | 'reset'>();
+  const [dialog, setDialog] = useState<'restart' | 'reset' | 'restore'>();
   const [busy, setBusy] = useState<Busy>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [restoreFile, setRestoreFile] = useState<File>();
+  const restoreInput = useRef<HTMLInputElement>(null);
 
   const backup = async (): Promise<void> => {
     setError(undefined);
@@ -68,6 +70,37 @@ export function BackupResetPage(): ReactElement {
     await waitForRouterAndReload();
   };
 
+  const restore = async (): Promise<void> => {
+    if (restoreFile === undefined) return;
+    setDialog(undefined);
+    setBusy('restoring');
+    setError(undefined);
+    try {
+      await uploadBackup(restoreFile);
+      await restoreBackup();
+    } catch (err) {
+      setBusy(undefined);
+      setError(errorMessage(err));
+      return;
+    }
+    await waitForRouterAndReload();
+  };
+
+  const chooseRestore = (file: File | undefined): void => {
+    if (file === undefined) return;
+    setError(undefined);
+    if (file.size > MAX_BACKUP_BYTES) {
+      setError('This backup is larger than 32 MB. Choose a smaller configuration backup.');
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.tar.gz') && !file.name.toLowerCase().endsWith('.tgz')) {
+      setError('Choose an OpenWrt configuration backup ending in .tar.gz or .tgz.');
+      return;
+    }
+    setRestoreFile(file);
+    setDialog('restore');
+  };
+
   return (
     <>
       <PageHeader
@@ -78,43 +111,55 @@ export function BackupResetPage(): ReactElement {
         {busy !== undefined && (
           <Alert variant="info" role="status">
             <LoaderCircleIcon className="animate-spin" />
-            <AlertTitle>{busy === 'restarting' ? 'Restarting…' : 'Resetting to factory settings…'}</AlertTitle>
+            <AlertTitle>
+              {busy === 'restarting'
+                ? 'Restarting…'
+                : busy === 'restoring'
+                  ? 'Restoring settings…'
+                  : 'Resetting to factory settings…'}
+            </AlertTitle>
             <AlertDescription>
               {busy === 'restarting'
                 ? 'This usually takes about a minute. The page reloads when the router is back.'
-                : `${AFTER_RESET} Plug a cable in to set it up again.`}
+                : busy === 'restoring'
+                  ? 'The router is applying the backup and restarting. The page reloads when it is back.'
+                  : `${AFTER_RESET} Plug a cable in to set it up again.`}
             </AlertDescription>
           </Alert>
         )}
         {error !== undefined && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Backup failed</AlertTitle>
+            <AlertTitle>Backup or restore failed</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <Card className="gap-0 divide-y py-0">
           <Action
-            title="Backup"
+            title="Backup & restore"
             action={
               <>
                 <Button variant="outline" onClick={() => void backup()} disabled={busy !== undefined || saving}>
                   {saving ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />} Download backup
                 </Button>
-                <Button variant="ghost" asChild>
-                  <a href="/cgi-bin/luci/admin/system/flash" target="_blank" rel="noreferrer">
-                    Restore in LuCI <ExternalLinkIcon />
-                    <span className="sr-only">(opens in a new tab)</span>
-                  </a>
+                <Button variant="ghost" onClick={() => restoreInput.current?.click()} disabled={busy !== undefined || saving}>
+                  <UploadIcon /> Restore backup
                 </Button>
+                <input
+                  ref={restoreInput}
+                  type="file"
+                  accept=".tar.gz,.tgz,application/gzip"
+                  className="sr-only"
+                  onChange={(event) => {
+                    chooseRestore(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = '';
+                  }}
+                />
               </>
             }
           >
             <p>All your settings in one file, passwords included. Keep a copy before big changes.</p>
-            <p className="mt-1">
-              Restoring one is done in LuCI, OpenWrt’s own interface, which opens in a new tab on its Backup / Flash Firmware
-              page.
-            </p>
+            <p className="mt-1">Restore an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
           </Action>
           <Action
             title="Restart"
@@ -198,6 +243,33 @@ export function BackupResetPage(): ReactElement {
                   onClick={() => void run('reset')}
                 >
                   Erase and restart
+                </Button>
+              </DialogFooter>
+            </>
+          ) : dialog === 'restore' ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Restore this configuration?</DialogTitle>
+                <DialogDescription>
+                  {restoreFile?.name ?? 'The selected backup'} will replace the router’s current settings. The firmware itself is
+                  not changed.
+                </DialogDescription>
+              </DialogHeader>
+              <Note tone="warning" icon={<TriangleAlertIcon />} title="Check the backup before restoring">
+                Use a backup from this router or a compatible MilkFlint/OpenWrt build. Your current settings will be replaced, and
+                the router will restart.
+              </Note>
+              <DialogFooter>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setDialog(undefined);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button variant="destructive" disabled={restoreFile === undefined} onClick={() => void restore()}>
+                  Restore and restart
                 </Button>
               </DialogFooter>
             </>

@@ -26,8 +26,6 @@ import { RadioFields } from './radio-card';
 
 type Set = <K extends keyof RadioForm>(key: K, value: RadioForm[K]) => void;
 
-const LUCI_WIRELESS = '/cgi-bin/luci/admin/network/wireless';
-
 function StatusBadge({ live }: { live: LiveBand | undefined }): ReactElement | null {
   if (live === undefined) return null;
   switch (live.state) {
@@ -354,8 +352,8 @@ export function BandCard({
             {iface === undefined ? (
               <p className="py-4 text-sm text-muted-foreground">
                 This band has no network of its own.{' '}
-                <a href={LUCI_WIRELESS} target="_blank" rel="noreferrer" className="font-medium link">
-                  Set one up in LuCI
+                <a href={href('wifi')} className="font-medium link">
+                  Set it up in Networks &amp; radios
                 </a>
                 .
               </p>

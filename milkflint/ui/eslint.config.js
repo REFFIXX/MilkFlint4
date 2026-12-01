@@ -10,7 +10,7 @@ import tseslint from 'typescript-eslint';
 // Strict on purpose: type-checked rules, zero warnings (pnpm lint), and no
 // escape hatches without a reason.
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules']),
+  globalIgnores(['dist', 'node_modules', 'public/vendor/**']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',

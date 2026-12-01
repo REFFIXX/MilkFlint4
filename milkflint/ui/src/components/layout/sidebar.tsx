@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ExternalLinkIcon, LogOutIcon, PowerIcon } from 'lucide-react';
+import { ChevronDownIcon, LogOutIcon, PowerIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, useEffect, useId, useState } from 'react';
 import { menuBands, menuFor, type MenuGroup } from '@/features';
 import type { Feature, GroupId } from '@/features/types';
@@ -101,16 +101,6 @@ export function NavLink({
         <Icon className={cn('size-4 text-sidebar-muted-foreground', active && 'text-sidebar-primary-foreground')} />
       )}
       <span className="truncate">{feature.title}</span>
-    </a>
-  );
-}
-
-export function LuciLink({ className }: { className?: string }): ReactElement {
-  return (
-    <a href="/cgi-bin/luci/" target="_blank" rel="noreferrer" className={cn(itemClass, className)}>
-      <span className="flex-1">Open LuCI</span>
-      <ExternalLinkIcon className="size-3.5 text-sidebar-muted-foreground" />
-      <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }
@@ -268,7 +258,6 @@ export function Sidebar({
         )}
       >
         <div className="flex items-center gap-1">
-          <LuciLink className="flex-1" />
           <button
             type="button"
             onClick={() => {

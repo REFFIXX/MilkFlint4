@@ -6,7 +6,7 @@
 // the defaults open in a side sheet that shows the section as it will be
 // saved. Only what changed is written, so a policy a zone takes from the
 // defaults stays unset.
-import { CheckIcon, ExternalLinkIcon, PlusIcon, SettingsIcon, ShieldIcon, SquarePenIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, PlusIcon, SettingsIcon, ShieldIcon, SquarePenIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useId, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -343,7 +343,7 @@ function ZoneSheet({
                       .filter((n) => elsewhere.has(n))
                       .map((n) => `${n} is also in ${elsewhere.get(n) ?? ''}`)
                       .join('; ')}: a network belongs in one zone only.`
-                  : 'The interfaces it covers (LuCI: Network → Interfaces). A green dot is up.'}
+                  : 'The interfaces it covers. A green dot means the interface is up.'}
               </p>
             </div>
             <PolicyField
@@ -1001,10 +1001,8 @@ export function ZonesTab({
         <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
           Your firewall also has {cfg.ipsets > 0 && `${String(cfg.ipsets)} IP set${cfg.ipsets === 1 ? '' : 's'}`}
           {cfg.ipsets > 0 && cfg.includes > 0 && ' and '}
-          {cfg.includes > 0 && `${String(cfg.includes)} custom include${cfg.includes === 1 ? '' : 's'}`}; they keep working.
-          <a href="/cgi-bin/luci/admin/network/firewall" className="inline-flex items-center gap-1 link underline-offset-4">
-            Edit in LuCI <ExternalLinkIcon className="size-3" />
-          </a>
+          {cfg.includes > 0 && `${String(cfg.includes)} custom include${cfg.includes === 1 ? '' : 's'}`}; they keep working, but
+          are preserved, but are not editable in this version of MilkFlint.
         </p>
       )}
       {open?.kind === 'zone' && <ZoneSheet zone={open.zone} data={data} onClose={close} onSave={save} />}

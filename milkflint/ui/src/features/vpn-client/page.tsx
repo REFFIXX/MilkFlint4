@@ -766,7 +766,7 @@ export function VpnClientPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>Changed outside this page</AlertTitle>
                 <AlertDescription>
-                  Some of its parts were edited in LuCI or on another page (
+                  Some of its parts were changed outside this page or on another page (
                   {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}). Saving here puts them back
                   as this page sets them.
                   <Button
@@ -1102,9 +1102,9 @@ export function VpnClientPage(): ReactElement {
                         ))}
                       </ul>
                       <p className="border-t pt-3 text-xs text-muted-foreground">
-                        It’s OpenWrt’s own setup, so LuCI shows each part: Network → Interfaces ({CLIENT}, with the server as its
-                        peer, routes in table {CLIENT_TABLE}), Network → Routing (the rules that send marked devices there),
-                        Network → Firewall (zone {CLIENT}, the MARK rules, the kill switch’s block)
+                        This uses OpenWrt’s standard WireGuard interface ({CLIENT}, with the server as its peer, routes in table
+                        {CLIENT_TABLE}), routing rules that send marked devices there, firewall zone {CLIENT}, the MARK rules, and
+                        the kill switch’s block
                         {data.sqm ? ' and Network → SQM QoS' : ''}. The{' '}
                         <a href={`${href('firewall')}/rules`} className="font-medium link underline-offset-4">
                           Firewall page
@@ -1212,8 +1212,8 @@ export function VpnClientPage(): ReactElement {
             <DialogTitle>Remove the VPN?</DialogTitle>
             <DialogDescription>
               The WireGuard interface and its keys, its routing rules, its firewall zone, marks and kill switch
-              {data?.sqm === true ? ', and its Smart Queue' : ''} all go, here and in LuCI, and every device goes out directly. To
-              only pause it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              {data?.sqm === true ? ', and its Smart Queue' : ''} are removed, and every device goes out directly. To only pause
+              it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

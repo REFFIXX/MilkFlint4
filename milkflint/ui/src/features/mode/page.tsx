@@ -55,7 +55,7 @@ function ModeAnswer({ status }: { status: ModeStatus }): ReactElement {
       <Answer columns={3}>
         <AnswerCell title="Mode now" value={<Figure>Access point</Figure>}>
           {status.handmade === true
-            ? 'Set up outside this page (by hand or in LuCI).'
+            ? 'This mode was configured outside this page.'
             : 'Your main router runs the network; MilkFlint adds its Wi-Fi and ports.'}
         </AnswerCell>
         <AnswerCell

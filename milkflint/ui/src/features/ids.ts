@@ -28,7 +28,6 @@ export const featureIds = [
   'firewall',
   'port-forwards',
   'dynamic-dns',
-  'dynamic-dns',
   'adguardhome',
   'banip',
   'upnp',

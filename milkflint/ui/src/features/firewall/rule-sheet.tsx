@@ -754,7 +754,8 @@ export function RuleSheet({
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      {ruleVerb(f.target).verb} (<span className="font-mono">{f.target}</span>, set in LuCI; kept as it is).
+                      {ruleVerb(f.target).verb} (<span className="font-mono">{f.target}</span>, kept from the existing
+                      configuration).
                     </p>
                   )}
                 </div>
@@ -848,7 +849,8 @@ export function RuleSheet({
             )}
             {rule !== undefined && rule.extra.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                Also set, in LuCI or by hand, and kept as they are: <span className="font-mono">{rule.extra.join(', ')}</span>.
+                Other options from the existing configuration, kept as they are:{' '}
+                <span className="font-mono">{rule.extra.join(', ')}</span>.
               </p>
             )}
           </div>

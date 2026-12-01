@@ -75,7 +75,7 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
               aria-describedby={described}
             />
             <p id="password-hint" className="text-xs text-muted-foreground">
-              The router’s root password, the same one LuCI asks for.
+              Sign in with the router administrator password.
             </p>
             {error !== undefined && (
               <p id="login-error" role="alert" className="text-sm font-medium text-destructive">
@@ -101,12 +101,6 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
               className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground hover:underline"
             >
               Join a test bench
-            </a>
-            <a
-              href="/cgi-bin/luci/"
-              className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground hover:underline"
-            >
-              Advanced (LuCI)
             </a>
           </span>
           <ThemeToggle className="w-28" />

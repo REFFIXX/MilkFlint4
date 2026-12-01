@@ -556,7 +556,7 @@ function LogTerms({ o, set }: { o: Options; set: (n: OptionName, v: OptionValue)
   const [t, setT] = useState('');
   const presets = [
     { value: 'Exit before auth from', label: 'SSH (dropbear)' },
-    { value: 'luci: failed login', label: 'LuCI' },
+    { value: 'luci: failed login', label: 'Router web login' },
     { value: 'error: maximum authentication attempts exceeded', label: 'SSH (OpenSSH)' },
     { value: 'sshd.*Connection closed by.*\\[preauth\\]', label: 'SSH closed (OpenSSH)' },
     { value: 'SecurityEvent=\\"InvalidAccountID\\".*RemoteAddress=', label: 'Asterisk' },
@@ -685,7 +685,7 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
         banIP reads /etc/banip/banip.custom.feeds instead of its own catalogue when it isn’t empty. MilkFlint keeps it as banIP’s
         catalogue with your lists added, and again after an upgrade brings a new catalogue.{' '}
         {c.custom?.state === 'edited'
-          ? 'It was changed outside this page (by hand or LuCI): take it over to edit your lists here, or go back to banIP’s.'
+          ? 'It was changed outside this page: take it over to edit your lists here, or restore banIP’s defaults.'
           : own.length === 0
             ? 'You have no lists of your own now.'
             : `Yours: ${own.map((f) => f.name).join(', ')}.`}
@@ -952,7 +952,7 @@ export function AdvancedSheet({
           <div className="px-6">
             <SheetTitle className="pr-8">Advanced banIP settings</SheetTitle>
             <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
-              Everything else banIP takes, as in LuCI. Only what you change is saved; most of it restarts banIP for a moment.
+              All supported banIP settings. Only what you change is saved; most changes restart banIP briefly.
             </SheetDescription>
           </div>
           <Tabs

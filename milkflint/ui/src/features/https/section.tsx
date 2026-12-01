@@ -30,7 +30,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
     <Card id={id} className="scroll-mt-6">
       <CardHeading
         title="HTTPS"
-        description="An encrypted connection to these pages and LuCI, with the router’s own certificate. On by default, as on OpenWrt."
+        description="An encrypted connection to MilkFlint, with the router’s own certificate. On by default, as on OpenWrt."
         action={
           <Switch
             checked={form.https}
@@ -52,7 +52,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
             why={
               <>
                 Off, HTTP keeps working beside HTTPS. On, every request to the HTTP address is answered with a redirect to HTTPS,
-                so nothing you type here crosses the network unencrypted. It’s LuCI’s Redirect to HTTPS: uhttpd’s{' '}
+                so nothing you type here crosses the network unencrypted. It uses uhttpd’s{' '}
                 <span className="font-mono">redirect_https</span> option.
               </>
             }

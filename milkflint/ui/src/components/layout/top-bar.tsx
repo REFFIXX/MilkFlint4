@@ -8,7 +8,7 @@ import { logout } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { useDismiss } from './dismiss';
 import { PageSearch } from './page-search';
-import { Brand, LuciLink } from './sidebar';
+import { Brand } from './sidebar';
 import { ThemeToggle } from './theme-toggle';
 import { useDecorativeIcons, useNavUnderline } from '@/lib/presentation';
 import { useTheme } from '@/lib/theme';
@@ -190,7 +190,7 @@ function LogOut(): ReactElement {
  * The menu as a bar along the top, for themes whose layout puts it there
  * (wide screens only). Tools 'full': the tools on a row above the menu.
  * 'compact': one row, the menu between the product and the tools as icon
- * buttons (search, More with LuCI and light or dark, log out).
+ * buttons (search, More with appearance controls, log out).
  */
 export function TopBar({ active, board }: { active: Route; board: Board | undefined }): ReactElement {
   const { tools } = useTheme().theme.layout;
@@ -210,7 +210,6 @@ export function TopBar({ active, board }: { active: Route; board: Board | undefi
             <ToolPanel label="More" icon={EllipsisIcon}>
               {() => (
                 <div className="flex w-56 flex-col gap-2">
-                  <LuciLink />
                   <ThemeToggle />
                 </div>
               )}
@@ -227,7 +226,6 @@ export function TopBar({ active, board }: { active: Route; board: Board | undefi
         <Brand board={board} />
         <span className="flex-1" />
         <PageSearch className="w-64 shrink-0" />
-        <LuciLink className="px-2.5" />
         <ThemeToggle className="w-28 shrink-0" />
         <LogOut />
       </div>

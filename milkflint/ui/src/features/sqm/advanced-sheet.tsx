@@ -945,7 +945,7 @@ function QueueTab({
           <a href="#/tuning" className="font-medium text-foreground underline underline-offset-2">
             Performance Tuning
           </a>
-          . The limits, targets and ECN options LuCI shows are for fq_codel’s scripts, not CAKE.
+          . The limits, targets and ECN options available for fq_codel do not apply to CAKE.
         </p>
       </Group>
     </>
@@ -1004,7 +1004,7 @@ export function AdvancedSheet({
         <div className="px-6 pt-4">
           <SheetTitle className="pr-8">Advanced Smart Queue settings</SheetTitle>
           <SheetDescription id={`${id}-desc`} className="mt-0.5">
-            Everything sqm-scripts and CAKE take for {data.device}, as in LuCI. Only what you change is saved.
+            Supported sqm-scripts and CAKE settings for {data.device}. Only what you change is saved.
           </SheetDescription>
         </div>
         <Tabs

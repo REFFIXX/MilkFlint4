@@ -117,8 +117,7 @@ export function WhatItGets({
           </p>
         )}
         <p className="border-t pt-3 text-xs text-muted-foreground">
-          Set up as OpenWrt’s own guide does it, so it shows in LuCI too: Network → Interfaces ({form.id}), Wireless, Firewall,
-          and DHCP and DNS. On the{' '}
+          This guest network uses coordinated network, wireless, firewall, and DHCP settings. Manage its access on the{' '}
           <a href={zones} className="font-medium link underline-offset-4">
             Firewall page
           </a>{' '}

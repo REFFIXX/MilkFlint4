@@ -498,7 +498,7 @@ export function SchedulesPage(): ReactElement {
     <>
       <PageHeader
         title="Scheduled tasks"
-        description="Restart the router, turn Wi-Fi off and on, or run your own commands, at set times on the router’s clock. They’re root’s crontab, which LuCI’s Scheduled Tasks edits too."
+        description="Restart the router, turn Wi-Fi off and on, or run your own commands at set times on the router’s clock."
         actions={
           data !== undefined && (
             <Segmented<View>

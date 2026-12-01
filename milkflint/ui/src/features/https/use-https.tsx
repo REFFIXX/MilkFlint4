@@ -165,8 +165,7 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
       ),
     };
   }
-  if (!formOf(config).https)
-    return { badge: <Badge variant="secondary">Off</Badge>, text: 'This page and LuCI answer over HTTP only.' };
+  if (!formOf(config).https) return { badge: <Badge variant="secondary">Off</Badge>, text: 'MilkFlint answers over HTTP only.' };
   if (status.https.length === 0) {
     return {
       badge: <Badge variant="warning">Not answering yet</Badge>,
@@ -184,7 +183,7 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
     badge: <Badge variant="success">On</Badge>,
     text: (
       <>
-        This page and LuCI answer at{' '}
+        MilkFlint answers at{' '}
         {window.location.protocol === 'https:' ? (
           <span className="font-mono text-foreground">{site}</span>
         ) : (

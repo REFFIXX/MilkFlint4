@@ -60,8 +60,8 @@ export function NoNetwork(): ReactElement {
   return (
     <NotHere>
       This band has no network of its own.{' '}
-      <a href="/cgi-bin/luci/admin/network/wireless" target="_blank" rel="noreferrer" className="font-medium link">
-        Set one up in LuCI
+      <a href={href('wifi')} className="font-medium link">
+        Set it up in Networks &amp; radios
       </a>
       .
     </NotHere>

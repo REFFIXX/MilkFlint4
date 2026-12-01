@@ -1,6 +1,6 @@
 #!/bin/sh
-# Serve milkflint-ui at the router's address: uhttpd tries milkflint.html
-# before LuCI's index.html. LuCI itself stays at /cgi-bin/luci/.
+# Serve MilkFlint at the router's address and route legacy LuCI URLs back to
+# the native interface. Keep rpcd, ubus, cgi-io, and OpenWrt backend packages.
 case " $(uci -q get uhttpd.main.index_page) " in
 	*" milkflint.html "*) ;;
 	*)
@@ -8,6 +8,13 @@ case " $(uci -q get uhttpd.main.index_page) " in
 		uci commit uhttpd
 		;;
 esac
+
+# The router is managed through MilkFlint. Remove only uhttpd's stock LuCI
+# handler; retain any unrelated Lua handlers an image may have configured.
+if uci -q show uhttpd.main.lua_prefix | grep -Fq "='/cgi-bin/luci=/usr/lib/lua/luci/sgi/uhttpd.lua'"; then
+	uci -q del_list uhttpd.main.lua_prefix='/cgi-bin/luci=/usr/lib/lua/luci/sgi/uhttpd.lua'
+	uci commit uhttpd
+fi
 
 # Don't answer pings from the internet: OpenWrt's Allow-Ping rule only tells
 # scanners the address is in use (ShieldsUP's TruStealth fails on it). IPv4

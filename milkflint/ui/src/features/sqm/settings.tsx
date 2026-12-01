@@ -40,7 +40,7 @@ function gapText(gap: LinkGap, device: string): string {
     case 'overhead':
       return isPppoeDevice(device) ? 'the internet port’s overhead, short on a PPPoE session' : 'a PPPoE session’s overhead';
     case 'mechanism':
-      return 'tc’s size table instead of CAKE’s own (in LuCI)';
+      return 'tc’s size table instead of CAKE’s own';
   }
 }
 
@@ -238,8 +238,8 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
             milkflint.cake.dscp_restore, with sqm’s squash_dscp and squash_ingress.
             {!form.restoreDscp && data.squash.squash_dscp === '0' && (
               <span className="mt-1 block">
-                Downloads keep your provider’s marks now (set in LuCI). This needs CAKE to clear them, so they’re cleared, and
-                stay so if you turn it off again.
+                Downloads keep your provider’s marks now (from the existing configuration). This needs CAKE to clear them, so
+                they’re cleared, and stay so if you turn it off again.
               </span>
             )}
           </>

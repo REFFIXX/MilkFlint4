@@ -229,7 +229,7 @@ export function InternetPage(): ReactElement {
                       <SelectItem value="pppoe">PPPoE (username and password)</SelectItem>
                       <SelectItem value="static">Static IP</SelectItem>
                       {!['dhcp', 'pppoe', 'static'].includes(form.proto) && (
-                        <SelectItem value={form.proto}>{form.proto} (set in LuCI)</SelectItem>
+                        <SelectItem value={form.proto}>{form.proto} (configured outside this page)</SelectItem>
                       )}
                     </SelectContent>
                   </Select>

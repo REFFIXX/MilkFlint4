@@ -392,7 +392,7 @@ function DeviceSheet({
               <>
                 Its <span className="font-mono">allowed_ips</span> on peer <span className="font-mono">{peer.section}</span> of{' '}
                 {SERVER}
-                {peer.otherIps.length > 0 ? `, with ${peer.otherIps.join(', ')} kept as set in LuCI` : ''}.
+                {peer.otherIps.length > 0 ? `, with ${peer.otherIps.join(', ')} retained from the existing configuration` : ''}.
               </>
             }
             error={errors[`${at}-ip`]}
@@ -727,7 +727,7 @@ export function RemoteAccessPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>Changed outside this page</AlertTitle>
                 <AlertDescription>
-                  Some of its parts were edited in LuCI or on the Firewall page (
+                  Some of its parts were changed outside this page or on the Firewall page (
                   {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}). Saving here puts them back
                   as this page sets them.
                   <Button
@@ -817,7 +817,7 @@ export function RemoteAccessPage(): ReactElement {
                           [
                             'admin',
                             'This router’s settings',
-                            'These pages, LuCI and SSH, from anywhere. Off, devices still get DNS from it.',
+                            'MilkFlint and SSH, from anywhere. Off, devices still get DNS from it.',
                             `zone ${SERVER}’s input policy`,
                           ],
                           [
@@ -909,8 +909,8 @@ export function RemoteAccessPage(): ReactElement {
                       ))}
                     </ul>
                     <p className="border-t pt-3 text-xs text-muted-foreground">
-                      It’s OpenWrt’s own WireGuard setup, so LuCI shows it too: Network → Interfaces ({SERVER}, with a peer per
-                      device) and Network → Firewall. On the{' '}
+                      This uses OpenWrt’s standard WireGuard interface ({SERVER}, with a peer per device) and firewall zone. On
+                      the{' '}
                       <a href={`${href('firewall')}/zones`} className="font-medium link underline-offset-4">
                         Firewall page
                       </a>{' '}
@@ -992,8 +992,8 @@ export function RemoteAccessPage(): ReactElement {
           <DialogHeader>
             <DialogTitle>Remove remote access?</DialogTitle>
             <DialogDescription>
-              The WireGuard interface, every device’s keys, its firewall zone and rules all go, here and in LuCI, and every
-              device’s config stops working. To only pause it, turn it off instead.
+              The WireGuard interface, every device’s keys, its firewall zone and rules are removed, and every device’s config
+              stops working. To only pause it, turn it off instead.
               {dirty ? ' Changes you haven’t saved are dropped too.' : ''}
             </DialogDescription>
           </DialogHeader>

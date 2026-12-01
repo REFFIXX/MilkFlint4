@@ -21,8 +21,8 @@ define Package/milkflint-ui
 endef
 
 define Package/milkflint-ui/description
-  A web interface for the everyday settings, served at the router's address.
-  LuCI stays installed for everything else, under "Advanced".
+  MilkFlint's web interface for managing the router, served at its address.
+  OpenWrt RPC and system libraries provide its backend services.
   htdocs/ is built from milkflint/ui/ (pnpm package).
 endef
 
@@ -62,6 +62,7 @@ define Package/milkflint-ui/install
 	$(INSTALL_DATA) ./files/cake-ecn.hotplug $(1)/etc/hotplug.d/iface/12-milkflint-cake-ecn
 	$(INSTALL_DATA) ./files/wed-flowtable.hotplug $(1)/etc/hotplug.d/net/30-milkflint-flowtable
 	$(INSTALL_DATA) ./files/milkflint.html $(1)/www/milkflint.html
+	$(INSTALL_BIN) ./files/luci-redirect.cgi $(1)/www/cgi-bin/luci
 	$(INSTALL_DATA) ./files/acl.json $(1)/usr/share/rpcd/acl.d/milkflint-ui.json
 	$(INSTALL_DATA) ./files/rpcd.uc $(1)/usr/share/rpcd/ucode/milkflint
 	$(INSTALL_BIN) ./files/uci-defaults.sh $(1)/etc/uci-defaults/90-milkflint-ui

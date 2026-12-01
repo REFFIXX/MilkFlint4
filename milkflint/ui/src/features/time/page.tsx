@@ -275,7 +275,7 @@ export function TimePage(): ReactElement {
                 id="zonename"
                 label="Time zone"
                 {...explain(
-                  'Search by city or region, or by an abbreviation like GMT or CET. The zone’s name and its rule (such as GMT0BST,M3.5.0/1,M10.5.0) are written together, as LuCI writes them.',
+                  'Search by city or region, or by an abbreviation like GMT or CET. The zone’s name and its POSIX rule (such as GMT0BST,M3.5.0/1,M10.5.0) are stored together.',
                   ['system.@system[0].zonename', 'system.@system[0].timezone'],
                 )}
               >

@@ -18,7 +18,7 @@ export function CheckWarnings({ warnings }: { warnings: readonly string[] | unde
           : `The firewall skips ${String(sections)} settings it can’t use`}
       </AlertTitle>
       <AlertDescription>
-        OpenWrt’s firewall leaves these out, so they do nothing. Edit or delete them here or in LuCI. What it says:
+        OpenWrt’s firewall leaves these out, so they do nothing. Review or delete the affected entries here. What it says:
         <ul className="mt-1 flex flex-col gap-0.5 font-mono text-xs break-words">
           {warnings.map((w) => (
             <li key={w}>{w}</li>

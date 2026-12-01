@@ -45,6 +45,10 @@ jobs:
       - name: Feeds (packages / luci / …)
         run: |
           ./scripts/feeds update -a
+          # Extend the pinned Burrow ubus API with validated methods used by
+          # MilkFlint's native settings editor (no browser-side UCI writes).
+          git -C feeds/burrow apply --check "$GITHUB_WORKSPACE/package/milkflint/patches/feeds-burrow/100-milkflint-native-settings.patch"
+          git -C feeds/burrow apply "$GITHUB_WORKSPACE/package/milkflint/patches/feeds-burrow/100-milkflint-native-settings.patch"
           ./scripts/feeds install -a
           # 6.18 fix for v4l2loopback when ALL_KMODS pulls it in
           mkdir -p feeds/packages/kernel/v4l2loopback/patches

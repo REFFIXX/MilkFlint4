@@ -6,7 +6,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'https',
   title: 'HTTPS',
-  description: 'An encrypted connection to this page and LuCI.',
+  description: 'An encrypted connection to MilkFlint.',
   icon: LockIcon,
   group: 'security',
   order: 70,

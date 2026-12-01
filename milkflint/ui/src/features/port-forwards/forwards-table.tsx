@@ -115,7 +115,7 @@ function Notes({ r, data }: { r: Redirect; data: FirewallData }): ReactElement |
   if (r.target !== 'DNAT')
     notes.push(
       <span key="snat" className="text-xs text-muted-foreground">
-        source NAT: edit it in LuCI
+        Source NAT rule (not editable on this page)
       </span>,
     );
   return notes.length === 0 ? null : <span className="flex flex-wrap items-center gap-1.5">{notes}</span>;

@@ -4,6 +4,8 @@
 		"read": {
 			"ubus": {
 				"milkflint": [ "stats", "sqm_status", "neighbors", "pipeline", "processes" ],
+				"milkflint.dynamic_dns": [ "get" ],
+				"burrow": [ "instances" ],
 				"system": [ "board", "info" ],
 				"iwinfo": [ "devices", "info", "assoclist", "freqlist", "txpowerlist", "countrylist", "survey" ],
 				"network.interface": [ "dump" ],
@@ -20,9 +22,10 @@
 			"ubus": {
 				"uci": [ "set", "add", "delete", "rename", "order", "revert", "apply", "confirm", "rollback" ],
 				"system": [ "reboot" ],
+				"burrow": [ "apply_start", "disconnect", "rotate_now", "key_renew" ],
 				"luci": [ "setPassword", "setLocaltime" ]
 			},
-			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd" ]
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "ddns" ]
 		}
 	}
 }

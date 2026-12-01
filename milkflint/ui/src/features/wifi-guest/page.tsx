@@ -247,7 +247,7 @@ export function GuestWifiPage(): ReactElement {
             <DialogTitle>Remove {confirmRemove === undefined ? 'this network' : labelOf(confirmRemove.form)}?</DialogTitle>
             <DialogDescription>
               Its access points, its interface and address, its DHCP pool, its firewall zone and rules and its speed limit all go,
-              here and in LuCI. To only pause it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              here. To only pause it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
             </DialogDescription>
           </DialogHeader>
           {confirmRemove !== undefined && Object.keys(confirmRemove.aps).length > 0 && (
