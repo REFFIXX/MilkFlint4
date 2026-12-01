@@ -17,13 +17,14 @@ PROG=/usr/bin/AdGuardHome
 start_service() {
 	config_load adguardhome
 
-	local enabled config_file work_dir user group verbose gc maxprocs memlimit
+	local enabled config_file work_dir querylog_dir user group verbose gc maxprocs memlimit
 	config_get_bool enabled config enabled 0
 	[ "$enabled" = 1 ] || return 0
 	# MilkFlint as an access point: the main router answers DNS
 	[ "$(uci -q get milkflint.mode.mode)" != ap ] || return 0
 	config_get config_file config config_file /etc/adguardhome/AdGuardHome.yaml
 	config_get work_dir config work_dir /srv/adguardhome
+	querylog_dir=/srv/adguardhome/querylog
 	config_get user config user adguardhome
 	config_get group config group adguardhome
 	config_get_bool verbose config verbose 0
@@ -38,8 +39,14 @@ start_service() {
 	local config_dir
 	config_dir=$(dirname "$config_file")
 	[ "$config_dir" != /etc ] || { echo 'adguardhome: its settings need a directory of their own' >&2; return 1; }
-	mkdir -m 0700 -p "$config_dir" "$work_dir"
-	chown -R "$user:$group" "$config_dir" "$work_dir"
+	# Migrate the default file-backed query log from tmpfs on upgrades. Only
+	# change the exact path MilkFlint generated; a user's custom directory stays
+	# theirs. This migration must happen before AdGuard Home opens its config.
+	if [ -s "$config_file" ]; then
+		sed -i 's#^  dir_path: /tmp/adguardhome$#  dir_path: /srv/adguardhome/querylog#' "$config_file"
+	fi
+	mkdir -m 0700 -p "$config_dir" "$work_dir" "$querylog_dir"
+	chown -R "$user:$group" "$config_dir" "$work_dir" "$querylog_dir"
 	chmod 0600 "$config_file"
 
 	procd_open_instance adguardhome
@@ -60,7 +67,7 @@ start_service() {
 
 	# log: for the system log; procfs: it reads /proc/self/exe and /proc/net/arp
 	procd_add_jail adguardhome log procfs
-	procd_add_jail_mount_rw "$config_dir" "$work_dir"
+	procd_add_jail_mount_rw "$config_dir" "$work_dir" "$querylog_dir"
 	procd_add_jail_mount /etc/hosts /etc/ssl/certs
 	config_list_foreach config jail_mount procd_add_jail_mount
 	config_list_foreach config jail_mount_rw procd_add_jail_mount_rw

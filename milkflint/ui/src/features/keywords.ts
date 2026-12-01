@@ -19,6 +19,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'remote-access': 'wireguard vpn server phone laptop away from home',
   'vpn-client': 'wireguard vpn client provider privacy',
   'network-quality': 'ping jitter loss latency monitor quality',
+  notifications: 'notifications ntfy alert event interface down device joined webhook push',
+  'burrow-vpn': 'burrow vpn wireguard mullvad proton nord rotation kill switch provider',
   'test-bench': 'test speed devices together benchmark',
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
@@ -28,6 +30,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   banip: 'blocklist ban ip country asn threats',
   upnp: 'upnp nat-pmp ports games console',
   'port-forwards': 'port forward nat dmz open ports games console camera server',
+  'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',
   'wifi-driver':
     'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
   'system-overview': 'hardware model firmware memory storage about',
