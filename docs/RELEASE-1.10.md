@@ -56,7 +56,8 @@ MilkFlint4 1.10 builds directly on **MilkFlint4 1.8** (rolling in every improvem
 - TypeScript (`tsc -b`), ESLint (`--max-warnings 0`), and Prettier (`format:check`): passed.
 - Unit tests (`node ./tests/run-unit-tests.mjs` in WSL): **998/998 passed**.
 - Browser tests (`vitest run` with Playwright Chromium): **15 files, 105/105 passed**.
-- Production UI bundle packaged into `package/milkflint/milkflint-ui/htdocs/`.
+- Live full-route Chromium crawl (`scripts/verify-all-pages.mjs`): **44/44 routes passed** with zero console/HTTP errors and zero horizontal overflow at both **1440×900** and **4K (3840×2160)** in **Monokai milk dark** (with responsive QHD/4K `rem` and `--mf-content-max` scaling in `styles.css`).
+- Cross-checked all UI `ubus` and UCI calls against `rpcd.uc` and `acl.json` manifests (zero missing methods or permissions) and rebuilt `package/milkflint/milkflint-ui/htdocs/`.
 
 ## Upgrade
 

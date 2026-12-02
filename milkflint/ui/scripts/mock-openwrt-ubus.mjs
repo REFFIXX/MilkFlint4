@@ -926,7 +926,157 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.radarscan start':
       return { error: 'busy' };
     case 'milkflint.upnp mappings':
-      return { mappings: [] };
+      return {
+        mappings: [
+          {
+            proto: 'UDP',
+            ext_port: 3074,
+            int_addr: '192.168.1.50',
+            int_port: 3074,
+            desc: 'Xbox Live',
+            expires: 3200,
+            family: 'ipv4',
+          },
+          {
+            proto: 'TCP',
+            ext_port: 51413,
+            int_addr: 'fd00::50',
+            int_port: 51413,
+            desc: 'PCP Pin',
+            expires: 1800,
+            family: 'ipv6',
+            remote_addr: '2001:db8::1',
+            uid: 12,
+          },
+        ],
+      };
+    case 'milkflint.mode status':
+      return { mode: 'router' };
+    case 'milkflint.dynamic_dns get':
+      return {
+        services: [
+          {
+            '.name': 'myddns',
+            enabled: '0',
+            service_name: 'cloudflare.com-v4',
+            domain: 'home.example.com',
+            username: 'user@example.com',
+            password_set: true,
+            interface: 'wan',
+            use_ipv6: '0',
+            ip_source: 'network',
+            check_interval: '10',
+            force_interval: '72',
+          },
+        ],
+      };
+    case 'milkflint.notifications get':
+      return {
+        enabled: false,
+        server: 'https://ntfy.sh',
+        topic: '',
+        token_set: false,
+        new_device: true,
+        interface_down: true,
+      };
+    case 'milkflint.diagnostics overview':
+      return {
+        mode: 'router',
+        wan: {
+          iface: 'wan',
+          up: true,
+          proto: 'dhcp',
+          device: 'eth1',
+          ipv4: '203.0.113.10',
+          ipv6: '2001:db8::10',
+          gateway4: '203.0.113.1',
+          gateway6: 'fe80::1',
+          uptime: 86400,
+        },
+        dns_servers: ['127.0.0.1', '1.1.1.1'],
+        checks: {
+          gateway: { target: '203.0.113.1', ok: true, rtt_ms: 1.4 },
+          internet: { target: '1.1.1.1', ok: true, rtt_ms: 8.2 },
+          dns: { host: 'one.one.one.one', ok: true, rtt_ms: 4.1, addresses: ['1.1.1.1', '1.0.0.1'] },
+        },
+        neighbors: [
+          { ip: '192.168.1.50', mac: 'aa:bb:cc:11:22:33', dev: 'br-lan', family: 'ipv4', state: 'REACHABLE' },
+          { ip: 'fd00::50', mac: 'aa:bb:cc:11:22:33', dev: 'br-lan', family: 'ipv6', state: 'STALE' },
+        ],
+        routes: {
+          ipv4: ['default via 203.0.113.1 dev eth1', '192.168.1.0/24 dev br-lan scope link'],
+          ipv6: ['default via fe80::1 dev eth1 metric 512', 'fd00::/64 dev br-lan metric 1024'],
+        },
+      };
+    case 'milkflint.diagnostics run':
+      return {
+        tool: String(params.tool ?? 'ping'),
+        target: String(params.target ?? '1.1.1.1'),
+        family: String(params.family ?? 'ipv4'),
+        exit_code: 0,
+        duration_ms: 120,
+        truncated: false,
+        timed_out: false,
+        output: '4 packets transmitted, 4 packets received, 0% packet loss\nround-trip min/avg/max = 7.1/8.2/9.4 ms',
+        records: { A: ['1.1.1.1'] },
+        resolved: ['1.1.1.1'],
+      };
+    case 'milkflint.wifi_health status':
+      return {
+        wpad_full: true,
+        usteer_installed: true,
+        usteer_running: usteerRunning,
+        ifaces: [
+          {
+            name: 'wifinet1',
+            device: 'radio1',
+            ssid: 'MilkFlint',
+            disabled: false,
+            ieee80211r: true,
+            ieee80211k: true,
+            bss_transition: true,
+            mobility_domain: 'a1b2',
+            ft_over_ds: true,
+          },
+        ],
+        neighbors: [{ bssid: 'aa:bb:cc:dd:ee:01', ssid: 'MilkFlint', freq: 5180, signal: -64, load: 12, roam_events: 2 }],
+        mesh: {
+          installed: true,
+          running: meshRunning,
+          auto_config: false,
+          portal_detect: '1',
+          peers: [],
+        },
+        events: [{ raw: 'daemon.notice hostapd: phy1-ap0: AP-STA-CONNECTED aa:bb:cc:11:22:33', source: 'syslog' }],
+      };
+    case 'milkflint.contentfilter status':
+      return {
+        ready: { installed: true, enabled: true, state: 'active', answered: true, intercept: true },
+        stats_today: { queries: 1240, blocked: 87 },
+        person_ips: {},
+        curated_lists: [],
+      };
+    case 'milkflint.contentfilter catalog':
+      return {
+        groups: [
+          { id: 'social_network', name: 'Social network' },
+          { id: 'gaming', name: 'Gaming' },
+        ],
+        services: [
+          { id: 'tiktok', name: 'TikTok', group_id: 'social_network' },
+          { id: 'roblox', name: 'Roblox', group_id: 'gaming' },
+        ],
+      };
+    case 'milkflint.contentfilter querylog':
+      return { ok: true, items: [] };
+    case 'milkflint.contentfilter check_host':
+      return { ok: true, domain: String(params.domain ?? 'example.com'), reason: 'NotFilteredNotFound' };
+    case 'milkflint.contentfilter sync':
+    case 'milkflint.contentfilter quick_allow':
+    case 'milkflint.contentfilter quick_block':
+      return { ok: true };
+    case 'milkflint.contentfilter refresh_lists':
+      return { ok: true, updated: 0 };
     case 'milkflint.bench status':
     case 'milkflint.bench create':
     case 'milkflint.bench rotate':
@@ -1215,6 +1365,23 @@ function handleCall(session, object, method, params = {}) {
     return ok({ reloaded: true });
   }
 
+  if (object === 'burrow') {
+    if (method === 'providers')
+      return ok({
+        providers: [
+          {
+            id: 'proton',
+            name: 'Proton VPN',
+            unavailable: false,
+            capabilities: { login: 'srp', hop_modes: [{ id: 'single', label: 'Single hop' }] },
+          },
+        ],
+      });
+    if (method === 'accounts') return ok({ accounts: [] });
+    if (method === 'instances') return ok({ instances: [] });
+    return ok({});
+  }
+
   const stub = milkflintStub(object, method, params);
   if (stub !== undefined) return ok(stub);
 
@@ -1271,6 +1438,11 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ error: String(err) }));
       }
     });
+    return;
+  }
+  if (req.url === '/cgi-bin/milkflint-device-control' && req.method === 'POST') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ip: '192.168.1.50', mac: 'aa:bb:cc:11:22:33' }));
     return;
   }
   if (req.url === '/health') {

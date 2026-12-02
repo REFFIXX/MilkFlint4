@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Crawl every MilkFlint sidebar route against the mock ubus and report failures.
- * Expects Vite on :5288 and mock on :8088.
+ * Crawl every MilkFlint sidebar route against the mock ubus and verify:
+ * 1. Monokai milk dark defaults cleanly on initial load.
+ * 2. Every route renders without errors or Zod/RPC failures at 1440x900 AND 4K (3840x2160).
+ * 3. Zero horizontal overflow and proper 4K rem + container scaling on 3840x2160.
  */
 import { chromium } from 'playwright';
 
@@ -14,6 +16,7 @@ const featureIds = [
   'wifi',
   'wifi-guest',
   'wifi-roaming',
+  'wifi-health',
   'mesh',
   'wifi-scan',
   'radar-scan',
@@ -23,7 +26,10 @@ const featureIds = [
   'ipv6',
   'remote-access',
   'vpn-client',
+  'burrow-vpn',
+  'notifications',
   'network-quality',
+  'network-diagnostics',
   'test-bench',
   'data-statistics',
   'sqm',
@@ -31,6 +37,8 @@ const featureIds = [
   'wifi-driver',
   'firewall',
   'port-forwards',
+  'dynamic-dns',
+  'content-filtering',
   'adguardhome',
   'banip',
   'upnp',
@@ -72,52 +80,93 @@ async function login(page) {
   }
 }
 
-async function checkPage(page, id) {
+async function checkPage(page, id, require4k = false) {
   const hash = id === 'dashboard' ? '#/' : `#/${id}`;
   await page.goto(`${BASE}${hash}`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(900);
-  const body = (await page.locator('main, [role="main"], body').first().innerText()).slice(0, 4000);
-  const hits = failHints.filter((h) => body.includes(h));
-  const logoHasFour = await page.evaluate(() => {
+  await page.waitForTimeout(700);
+  const metrics = await page.evaluate(() => {
+    const body = (document.querySelector('main, [role="main"], body')?.innerText ?? '').slice(0, 4000);
     const svg = document.querySelector('aside svg, a[href*="dashboard"] svg, header svg');
-    if (!svg) return false;
-    return [...svg.querySelectorAll('path')].some((p) => (p.getAttribute('d') || '').includes('40.5 12.5'));
+    const logoHasFour = svg
+      ? [...svg.querySelectorAll('path')].some((p) => (p.getAttribute('d') || '').includes('40.5 12.5'))
+      : false;
+    const scrollW = document.documentElement.scrollWidth;
+    const innerW = window.innerWidth;
+    const rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const mainEl = document.querySelector('main');
+    const mainWidthPx = mainEl ? mainEl.getBoundingClientRect().width : 0;
+    const theme = document.documentElement.getAttribute('data-theme');
+    const darkmode = document.documentElement.getAttribute('data-darkmode');
+    return { body, logoHasFour, scrollW, innerW, rootFontPx, mainWidthPx, theme, darkmode };
   });
-  return { id, ok: hits.length === 0, hits, logoHasFour, snippet: body.replace(/\s+/g, ' ').slice(0, 180) };
+  const hits = failHints.filter((h) => metrics.body.includes(h));
+  const overflow = metrics.scrollW > metrics.innerW + 1;
+  const scaleBad = require4k && (metrics.rootFontPx < 18 || metrics.mainWidthPx <= 1536);
+  const ok = hits.length === 0 && !overflow && !scaleBad;
+  return {
+    id,
+    ok,
+    hits,
+    overflow,
+    scaleBad,
+    scrollW: metrics.scrollW,
+    innerW: metrics.innerW,
+    rootFontPx: metrics.rootFontPx,
+    mainWidthPx: Math.round(metrics.mainWidthPx),
+    theme: metrics.theme,
+    darkmode: metrics.darkmode,
+    logoHasFour: metrics.logoHasFour,
+  };
 }
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage();
-const consoleErrors = [];
-page.on('pageerror', (err) => consoleErrors.push(String(err)));
-page.on('console', (msg) => {
-  if (msg.type() === 'error') consoleErrors.push(msg.text());
-});
 
-await login(page);
-const results = [];
-for (const id of featureIds) {
-  try {
-    results.push(await checkPage(page, id));
-  } catch (err) {
-    results.push({ id, ok: false, hits: [String(err)], logoHasFour: false, snippet: '' });
+async function runPass(viewport, require4k) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  page.on('pageerror', (err) => consoleErrors.push(String(err)));
+  page.on('response', (res) => {
+    if (res.status() >= 400) consoleErrors.push(`HTTP ${res.status()} ${res.url()}`);
+  });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  await login(page);
+  const results = [];
+  for (const id of featureIds) {
+    try {
+      results.push(await checkPage(page, id, require4k));
+    } catch (err) {
+      results.push({ id, ok: false, hits: [String(err)], overflow: false, scaleBad: false });
+    }
   }
+  await context.close();
+  return {
+    viewport: `${viewport.width}x${viewport.height}`,
+    total: results.length,
+    passed: results.filter((r) => r.ok).length,
+    failed: results.filter((r) => !r.ok),
+    theme: results[0]?.theme,
+    darkmode: results[0]?.darkmode,
+    logoOk: results.some((r) => r.logoHasFour),
+    sample4k: require4k ? { rootFontPx: results[0]?.rootFontPx, mainWidthPx: results[0]?.mainWidthPx } : undefined,
+    consoleErrors: consoleErrors.slice(0, 20),
+  };
 }
 
-const failed = results.filter((r) => !r.ok);
-const logoOk = results.some((r) => r.logoHasFour);
-console.log(
-  JSON.stringify(
-    {
-      logoOk,
-      passed: results.length - failed.length,
-      failed: failed.length,
-      results: failed,
-      consoleErrors: consoleErrors.slice(0, 30),
-    },
-    null,
-    2,
-  ),
-);
+const desktop = await runPass({ width: 1440, height: 900 }, false);
+const uhd4k = await runPass({ width: 3840, height: 2160 }, true);
 await browser.close();
-process.exit(failed.length ? 1 : 0);
+
+const allOk =
+  desktop.failed.length === 0 &&
+  uhd4k.failed.length === 0 &&
+  desktop.consoleErrors.length === 0 &&
+  uhd4k.consoleErrors.length === 0 &&
+  uhd4k.theme === 'monokai-milk' &&
+  uhd4k.darkmode === 'true' &&
+  desktop.logoOk;
+
+console.log(JSON.stringify({ allOk, desktop, uhd4k }, null, 2));
+process.exit(allOk ? 0 : 1);

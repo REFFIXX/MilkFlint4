@@ -173,6 +173,30 @@
   }
 }
 
+/* Crisp desktop QHD & 4K scaling: gently enlarges base rem so typography,
+   cards, charts, sidebar and controls stay balanced on high-DPI / wide screens. */
+@media (min-width: 160rem) {
+  html {
+    font-size: 106.25%;
+  }
+  :root,
+  [data-theme] {
+    --mf-content-max: 110rem;
+    --mf-gutter: 2.5rem;
+  }
+}
+
+@media (min-width: 200rem) {
+  html {
+    font-size: 118.75%;
+  }
+  :root,
+  [data-theme] {
+    --mf-content-max: 122rem;
+    --mf-gutter: 3rem;
+  }
+}
+
 /* A text link: the action colour, underlined always or on hover as the theme says (--mf-link-underline).
    Hover only where there is hover, as Tailwind's hover: does, so a tap doesn't leave it underlined. */
 @utility link {

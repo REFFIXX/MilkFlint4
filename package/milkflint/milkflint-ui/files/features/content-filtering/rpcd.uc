@@ -187,8 +187,9 @@ const methods = {
 			let client_q = '';
 			if (pid) {
 				const ips = person_ip_map(cursor()).by_person[pid] ?? [];
-				if (length(ips))
-					client_q = `&client=${ips[0]}`;
+				const preferred = filter(ips, (a) => index(a, ':') < 0)[0] ?? ips[0];
+				if (preferred)
+					client_q = `&client=${replace(preferred, ':', '%3A')}`;
 			}
 			const r = agh.api('GET', `/control/filtering/check_host?name=${domain}${client_q}`, null, API_S);
 			if (type(r) != 'object')
