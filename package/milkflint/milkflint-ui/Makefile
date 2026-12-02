@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=milkflint-ui
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=MIT
 
 include $(INCLUDE_DIR)/package.mk
@@ -62,7 +62,10 @@ define Package/milkflint-ui/install
 	$(INSTALL_DATA) ./files/cake-ecn.hotplug $(1)/etc/hotplug.d/iface/12-milkflint-cake-ecn
 	$(INSTALL_DATA) ./files/wed-flowtable.hotplug $(1)/etc/hotplug.d/net/30-milkflint-flowtable
 	$(INSTALL_DATA) ./files/milkflint.html $(1)/www/milkflint.html
-	$(INSTALL_BIN) ./files/luci-redirect.cgi $(1)/www/cgi-bin/luci
+	# Install the redirect under a unique path, then replace luci-base's owned
+	# handler in postinst to avoid an opkg file ownership collision.
+	$(INSTALL_DIR) $(1)/usr/share/milkflint
+	$(INSTALL_BIN) ./files/luci-redirect.cgi $(1)/usr/share/milkflint/luci-redirect.cgi
 	$(INSTALL_DATA) ./files/acl.json $(1)/usr/share/rpcd/acl.d/milkflint-ui.json
 	$(INSTALL_DATA) ./files/rpcd.uc $(1)/usr/share/rpcd/ucode/milkflint
 	$(INSTALL_BIN) ./files/uci-defaults.sh $(1)/etc/uci-defaults/90-milkflint-ui
@@ -94,6 +97,11 @@ define Package/milkflint-ui/postinst
 #!/bin/sh
 root="$${IPKG_INSTROOT}"
 src="$${root}/usr/share/milkflint/luci-footstrap"
+redirect="$${root}/usr/share/milkflint/luci-redirect.cgi"
+if [ -f "$$redirect" ]; then
+	cp -f "$$redirect" "$${root}/www/cgi-bin/luci"
+	chmod 0755 "$${root}/www/cgi-bin/luci"
+fi
 [ -f "$$src/cascade.css" ] || exit 0
 mkdir -p "$${root}/www/luci-static/footstrap" "$${root}/www/luci-static/resources" \
 	"$${root}/usr/share/ucode/luci/template/themes/footstrap/partials"
