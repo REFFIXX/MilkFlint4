@@ -6,6 +6,7 @@ import { feature as backupReset } from './backup-reset/feature';
 import { feature as burrowVpn } from './burrow-vpn/feature';
 import { feature as banip } from './banip/feature';
 import { feature as clients } from './clients/feature';
+import { feature as contentFiltering } from './content-filtering/feature';
 import { feature as dashboard } from './dashboard/feature';
 import { feature as dataStatistics } from './data-statistics/feature';
 import { feature as deviceControl } from './device-control/feature';
@@ -78,6 +79,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   firewall,
   'port-forwards': portForwards,
   'dynamic-dns': dynamicDns,
+  'content-filtering': contentFiltering,
   adguardhome,
   banip,
   upnp,

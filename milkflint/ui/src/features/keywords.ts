@@ -30,6 +30,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
   tuning: 'performance rss rps gro offload steering irq cores',
   firewall: 'rules ports zones nat block forward allow drop reject preview exposure',
+  'content-filtering':
+    'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',
   adguardhome: 'ads adblock filtering dns blocklist trackers',
   banip: 'blocklist ban ip country asn threats',
   upnp: 'upnp nat-pmp pcp ipv6 pinholes ports games console',

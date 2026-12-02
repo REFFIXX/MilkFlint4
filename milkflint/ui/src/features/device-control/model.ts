@@ -506,6 +506,9 @@ export function personChanges(id: string, form: PersonForm | undefined, ctx: Sav
   });
   const owned: Owned[] = [
     { config: 'milkflint', name: id },
+    ...(form === undefined && milkflint.some((s) => s['.name'] === `cf_${id}`)
+      ? [{ config: 'milkflint' as const, name: `cf_${id}` }]
+      : []),
     ...(form === undefined ? everyRule.map((s) => s['.name']) : (existing?.owned ?? [])).map((name) => ({
       config: 'firewall',
       name,

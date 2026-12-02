@@ -34,6 +34,7 @@
 import { readfile, writefile, mkdir, access } from 'fs';
 import { cursor } from 'uci';
 import * as agh from './adguardhome.uc';
+import * as cf from './content-filter.uc';
 import * as vpn_dns from './vpn-dns.uc';
 
 const TICK_MS = 500;
@@ -48,9 +49,10 @@ const TABLE = 'milkflint_adguardhome';
 // the page writes it (a time) while it changes AdGuard Home's settings
 const PAUSE = '/var/run/milkflint/adguardhome.pause';
 
-let state = { state: 'starting', since: time(), reason: 'starting', checked: 0, home: [], intercept: [], restarts: 0, vpn: { state: 'off' } };
+let state = { state: 'starting', since: time(), reason: 'starting', checked: 0, home: [], intercept: [], restarts: 0, vpn: { state: 'off' }, contentfilter: null };
 const VPN_EVERY_S = 10;
 let vpn_at = 0;
+let cf_hash = null, cf_cfg = null, cf_ips = [];
 const vpn_uid = (() => {
 	const m = match(readfile('/etc/passwd') ?? '', regexp(`(^|\\n)${agh.VPN_USER}:[^:]*:([0-9]+):`));
 	return m ? +m[2] : null;
@@ -169,7 +171,7 @@ function ruleset() {
 				`\t\tmeta skuid ${vpn_uid} meta mark set meta mark & 0x0fffffff | ${agh.VPN_MARK} counter comment "MilkFlint: the VPN devices' lookups go out through the tunnel"\n` +
 				'\t}\n';
 	}
-	return text + '}\n';
+	return text + cf.enforcement_rules(cf_cfg, cf_ips) + '}\n';
 }
 
 // ---- devices sent through the VPN ---------------------------------------------
@@ -290,26 +292,48 @@ function in_subnet4(ip, cidr) {
 	return int(n(ip) / size) == int(n(m[1]) / size);
 }
 
-function devctl_people() {
+function devctl_people(profiles) {
 	const out = [];
 	cursor().foreach('milkflint', 'person', (p) => {
-		if (p.safesearch != '1' || !match(p['.name'], /^devctl_[a-z0-9]{4}$/))
+		const id = p['.name'];
+		if (!match(id, /^devctl_[a-z0-9]{4}$/))
+			return;
+		const prof = profiles?.[id]?.enabled ? profiles[id] : null;
+		if (p.safesearch != '1' && !prof)
 			return;
 		const macs = map(as_list(p.device), lc);
 		if (length(macs))
-			push(out, { id: p['.name'], name: p.name, macs });
+			push(out, { id, name: p.name, macs, safe: p.safesearch == '1', prof });
 	});
 	return out;
 }
 
-function devctl_clients(w, list, theirs) {
-	const people = devctl_people();
+function client_differs(cur, want) {
+	if (!cur)
+		return true;
+	if (sprintf('%J', sort([ ...(cur.ids ?? []) ])) != sprintf('%J', sort([ ...(want.ids ?? []) ])))
+		return true;
+	for (let k in [ 'use_global_settings', 'filtering_enabled', 'parental_enabled', 'safebrowsing_enabled', 'use_global_blocked_services' ])
+		if (cur[k] != want[k])
+			return true;
+	if (sprintf('%J', cur.safe_search ?? {}) != sprintf('%J', want.safe_search ?? {}))
+		return true;
+	if (sprintf('%J', sort([ ...(cur.blocked_services ?? []) ])) != sprintf('%J', sort([ ...(want.blocked_services ?? []) ])))
+		return true;
+	if (sprintf('%J', cur.blocked_services_schedule ?? { time_zone: 'Local' }) != sprintf('%J', want.blocked_services_schedule ?? { time_zone: 'Local' }))
+		return true;
+	return false;
+}
+
+function devctl_clients(w, list, theirs, cf_parsed) {
+	const profiles = cf_parsed?.profiles ?? {};
+	const people = devctl_people(profiles);
 	const vpn = (w.state == 'tunnel' || w.state == 'forwarder') ? [ ...(w.ids ?? []) ] : [];
 	const through_vpn = (a) => (a in vpn) || length(filter(vpn, (c) => in_subnet4(a, c))) > 0 ||
 		// the VPN takes whole IPv6 ranges too: a device's IPv6 lookups stay with it
 		(index(a, ':') >= 0 && length(filter(vpn, (c) => index(c, ':') >= 0)) > 0);
 	let engines = null;
-	const wanted = {}, skipped = {};
+	const wanted = {}, skipped = {}, person_ips = {}, enforced_ips = [];
 	for (let p in people) {
 		// the name a person goes by in AdGuard Home, made unique by their id
 		let name = `${agh.DEVCTL_PREFIX}${p.name ?? p.macs[0]}`;
@@ -322,57 +346,107 @@ function devctl_clients(w, list, theirs) {
 			else
 				push(ids, a);
 		}
-		wanted[name] = ids;
+		wanted[name] = { ids, person: p };
+		person_ips[p.id] = ids;
+		if (p.prof)
+			push(enforced_ips, ...ids);
 	}
 	for (let cl in list)
 		if (index(cl.name ?? '', agh.DEVCTL_PREFIX) == 0 && !(cl.name in wanted))
 			agh.api('POST', '/control/clients/delete', { name: cl.name }, API_S);
-	for (let name, ids in wanted) {
+	for (let name, spec in wanted) {
+		const ids = spec.ids;
+		const p = spec.person;
+		const prof = p.prof;
 		const cur = filter(list, (cl) => cl.name == name)[0];
 		if (!length(ids)) {
 			if (cur)
 				agh.api('POST', '/control/clients/delete', { name }, API_S);
 			continue;
 		}
-		if (cur && sprintf('%J', sort([ ...(cur.ids ?? []) ])) == sprintf('%J', sort([ ...ids ])) && cur.safe_search?.enabled == true)
-			continue;
-		// every search engine AdGuard Home's own SafeSearch setting has, on
-		if (!engines) {
-			engines = {};
-			let global = agh.api('GET', '/control/safesearch/status', null, API_S);
-			if (type(global) != 'object')
-				global = { enabled: true, youtube: true };
-			for (let k, v in global)
-				if (type(v) == 'bool')
-					engines[k] = true;
+		// every search engine AdGuard Home's own SafeSearch setting has, on (when safesearch-only)
+		let ss = null;
+		if (prof) {
+			ss = cf.safesearch_object(prof.safesearch, prof.safesearch_engines);
 		}
-		const data = cur ? { ...cur, ids, safe_search: { ...(cur.safe_search ?? {}), ...engines } } : {
-			name, ids, upstreams: [], tags: [],
-			use_global_settings: true, use_global_blocked_services: true,
-			filtering_enabled: true, parental_enabled: false, safebrowsing_enabled: false,
-			safe_search: engines,
+		else {
+			if (!engines) {
+				engines = {};
+				let global = agh.api('GET', '/control/safesearch/status', null, API_S);
+				if (type(global) != 'object')
+					global = { enabled: true, youtube: true };
+				for (let k, v in global)
+					if (type(v) == 'bool')
+						engines[k] = true;
+			}
+			ss = { ...(cur?.safe_search ?? {}), ...engines };
+		}
+		const want_fields = prof ? {
+			ids,
+			use_global_settings: false,
+			filtering_enabled: prof.ads,
+			parental_enabled: prof.adult,
+			safebrowsing_enabled: prof.malware,
+			safe_search: ss,
+			use_global_blocked_services: false,
+			blocked_services: cf.expand_services(prof.categories, prof.services),
+			blocked_services_schedule: cf.build_schedule(prof.schedule_enabled, prof.schedule_days, prof.schedule_start, prof.schedule_stop)
+		} : {
+			ids,
+			use_global_settings: cur ? cur.use_global_settings : true,
+			filtering_enabled: cur ? cur.filtering_enabled : true,
+			parental_enabled: cur ? cur.parental_enabled : false,
+			safebrowsing_enabled: cur ? cur.safebrowsing_enabled : false,
+			safe_search: ss,
+			use_global_blocked_services: cur ? cur.use_global_blocked_services : true,
+			blocked_services: cur?.blocked_services ?? [],
+			blocked_services_schedule: cur?.blocked_services_schedule ?? { time_zone: 'Local' }
+		};
+		if (!client_differs(cur, want_fields))
+			continue;
+		const data = cur ? { ...cur, ...want_fields } : {
+			name, upstreams: [], tags: [],
 			ignore_querylog: false, ignore_statistics: false,
-			upstreams_cache_enabled: false, upstreams_cache_size: 0
+			upstreams_cache_enabled: false, upstreams_cache_size: 0,
+			...want_fields
 		};
 		if (cur)
 			agh.api('POST', '/control/clients/update', { name, data }, API_S);
 		else
 			agh.api('POST', '/control/clients/add', data, API_S);
 	}
-	return { people: length(people), skipped };
+	return { people: length(people), skipped, person_ips, enforced_ips };
 }
 
 function vpn_sync() {
 	const w = vpn_wanted();
+	const cf_parsed = cf.read_config(cursor());
+	cf_cfg = cf_parsed.global;
 	// Device control's clients first: they let go of what the VPN's client takes
 	const have = agh.api('GET', '/control/clients', null, API_S);
+	let dc_res = null;
 	if (type(have) == 'object') {
 		const theirs = {};
 		for (let cl in have.clients ?? [])
 			if (!agh.own_client(cl.name))
 				for (let id in cl.ids ?? [])
 					theirs[id] = cl.name;
-		state.devctl = devctl_clients(w, have.clients ?? [], theirs);
+		dc_res = devctl_clients(w, have.clients ?? [], theirs, cf_parsed);
+		cf_ips = dc_res.enforced_ips ?? [];
+		state.devctl = { people: dc_res.people, skipped: dc_res.skipped };
+	}
+	const want_hash = sprintf('%J', { g: cf_parsed.global, p: cf_parsed.profiles, ips: dc_res?.person_ips ?? {} });
+	if (cf_hash != want_hash) {
+		const r = cf.sync_global_and_lists(agh, cf_parsed.global, cf_parsed.profiles, dc_res?.person_ips ?? {}, API_S);
+		if (r.ok) {
+			cf_hash = want_hash;
+			state.contentfilter = {
+				enabled: cf_parsed.global.enabled,
+				active_lists: r.active_lists,
+				managed_rules: r.managed_rules,
+				synced_at: time()
+			};
+		}
 	}
 	if (vpn_clients(w)) {
 		state.vpn = w;
@@ -454,6 +528,7 @@ signal('SIGTERM', () => {
 signal('SIGHUP', () => {
 	zones_at = 0;
 	vpn_at = 0;
+	cf_hash = null;
 	follow_lan_address();
 });
 
