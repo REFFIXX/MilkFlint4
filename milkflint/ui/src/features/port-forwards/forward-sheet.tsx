@@ -29,6 +29,8 @@ import {
   zoneTitle,
 } from '../firewall/model';
 import { DeviceSelect, DialogField, SwitchRow } from '../firewall/parts';
+import { buildForwardPreview } from '../firewall/preview';
+import { ForwardChangePreview } from '../firewall/preview-card';
 import { UciPreview } from '../firewall/sheet-parts';
 import { EditorSheet } from '@/components/editor-sheet';
 
@@ -257,6 +259,20 @@ export function ForwardSheet({
     !f.dmz && f.extPort === '' ? 'the internet port' : undefined,
   ].filter((x) => x !== undefined);
   const changes = forwardChanges(f, forward, data);
+  const preview = buildForwardPreview(
+    {
+      name: f.name,
+      src: f.src,
+      proto: f.proto,
+      extPort: f.extPort,
+      intPort: f.intPort,
+      ip: f.ip,
+      srcIp: f.srcIp,
+      dmz: f.dmz,
+      reflection: f.reflection,
+    },
+    data.cfg,
+  );
   // a field nobody has typed in yet isn't wrong yet: Save just stays off until it's filled
   const shown = (key: keyof ForwardForm): string | undefined => (f[key] === '' ? undefined : errors[key]);
   const invalid = (key: keyof ForwardForm): { 'aria-invalid': boolean } => ({ 'aria-invalid': shown(key) !== undefined });
@@ -580,7 +596,8 @@ export function ForwardSheet({
           </p>
         )}
       </div>
-      <div className="border-t px-6 py-5">
+      <div className="flex flex-col gap-4 border-t px-6 py-5">
+        <ForwardChangePreview preview={preview} />
         <UciPreview type="redirect" original={section} changes={changes} />
       </div>
     </EditorSheet>

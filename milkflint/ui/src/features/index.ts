@@ -23,6 +23,7 @@ import { feature as logs } from './logs/feature';
 import { feature as mesh } from './mesh/feature';
 import { feature as mode } from './mode/feature';
 import { feature as networkQuality } from './network-quality/feature';
+import { feature as networkDiagnostics } from './network-diagnostics/feature';
 import { feature as notifications } from './notifications/feature';
 import { feature as radarScan } from './radar-scan/feature';
 import { feature as portForwards } from './port-forwards/feature';
@@ -42,6 +43,7 @@ import { feature as upnp } from './upnp/feature';
 import { feature as vpnClient } from './vpn-client/feature';
 import { feature as wifiDriver } from './wifi-driver/feature';
 import { feature as wifiGuest } from './wifi-guest/feature';
+import { feature as wifiHealth } from './wifi-health/feature';
 import { feature as wifiRoaming } from './wifi-roaming/feature';
 import { feature as wifiScan } from './wifi-scan/feature';
 import { feature as wifi } from './wifi/feature';
@@ -54,6 +56,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   wifi,
   'wifi-guest': wifiGuest,
   'wifi-roaming': wifiRoaming,
+  'wifi-health': wifiHealth,
   mesh,
   'wifi-scan': wifiScan,
   'radar-scan': radarScan,
@@ -65,6 +68,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'vpn-client': vpnClient,
   'burrow-vpn': burrowVpn,
   'network-quality': networkQuality,
+  'network-diagnostics': networkDiagnostics,
   notifications,
   'test-bench': testBench,
   'data-statistics': dataStatistics,

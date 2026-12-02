@@ -8,7 +8,7 @@ export const feature = {
   description: "MilkFlint as your main router, or as an access point on another router's network.",
   icon: RouterIcon,
   group: 'network',
-  order: 40,
+  order: 45,
   page: lazyPage(
     () => import('./page'),
     (m) => m.ModePage,

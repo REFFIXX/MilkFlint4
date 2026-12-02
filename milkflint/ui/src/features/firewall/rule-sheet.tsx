@@ -35,6 +35,8 @@ import {
   zonePhrase,
 } from './model';
 import { Choice, ScheduleFields, Segmented, SwitchRow } from './parts';
+import { buildRulePreview } from './preview';
+import { RuleChangePreview } from './preview-card';
 import { FieldLabel, Opt, UciPreview } from './sheet-parts';
 
 const ROUTER = '@router';
@@ -439,6 +441,31 @@ export function RuleSheet({
   const wrong = new Set(Object.keys(errors).map((k) => tabOf[k as keyof Errors]));
   const values = valuesOf(f, section);
   const changes = editSection('rule', section, values);
+  const preview = buildRulePreview(
+    {
+      name: f.name,
+      src: f.src,
+      dest: f.dest,
+      proto: f.proto,
+      family: f.family,
+      target: f.target,
+      enabled: f.enabled,
+      limit: f.limit,
+      scheduled: f.scheduled,
+      destPort: f.conds.dest_port?.include ?? [],
+      destPortExclude: f.conds.dest_port?.exclude ?? [],
+      srcPort: f.conds.src_port?.include ?? [],
+      srcPortExclude: f.conds.src_port?.exclude ?? [],
+      srcIp: f.conds.src_ip?.include ?? [],
+      srcIpExclude: f.conds.src_ip?.exclude ?? [],
+      destIp: f.conds.dest_ip?.include ?? [],
+      destIpExclude: f.conds.dest_ip?.exclude ?? [],
+      srcMac: f.conds.src_mac?.include ?? [],
+      icmpType: f.conds.icmp_type?.include ?? [],
+    },
+    data.cfg,
+    rule,
+  );
   const standard = f.target === 'ACCEPT' || f.target === 'REJECT' || f.target === 'DROP';
   const wan = wanZone(data.cfg)?.name;
   const zones = data.cfg.zones.map((z) => ({ value: z.name, label: z.name }));
@@ -854,7 +881,8 @@ export function RuleSheet({
               </p>
             )}
           </div>
-          <div className="border-t px-6 py-5">
+          <div className="flex flex-col gap-4 border-t px-6 py-5">
+            <RuleChangePreview preview={preview} />
             <UciPreview type="rule" original={section} changes={changes} />
           </div>
         </div>

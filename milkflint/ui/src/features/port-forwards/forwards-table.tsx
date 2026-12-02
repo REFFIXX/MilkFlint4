@@ -337,8 +337,11 @@ export function ForwardsTable({
               <tbody>
                 <UpnpHeader data={data} count={upnp.length} colSpan={columns.length} />
                 {upnpEmpty(data, mappings) !== undefined && <EmptyRow>{upnpEmpty(data, mappings)}</EmptyRow>}
-                {upnp.map((m) => (
-                  <tr key={`${m.proto}-${String(m.ext_port)}`} className="border-b last:border-b-0">
+                {upnp.map((m, i) => (
+                  <tr
+                    key={`${m.family}-${m.proto}-${String(m.ext_port)}-${m.int_addr}-${String(m.int_port)}-${String(m.uid ?? i)}`}
+                    className="border-b last:border-b-0"
+                  >
                     <td className="max-w-72 px-3 py-2">
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate font-medium" title={m.description}>
@@ -348,6 +351,7 @@ export function ForwardsTable({
                       </span>
                     </td>
                     <td className="px-3 py-2 text-xs">
+                      {m.family === 'ipv6' && <span className="mr-1.5 text-muted-foreground">IPv6</span>}
                       {m.proto.toLowerCase()} {m.ext_port}
                     </td>
                     <td className="px-3 py-2">
@@ -425,10 +429,14 @@ export function ForwardsTable({
                 <p className="px-4 py-3 text-sm text-muted-foreground">{upnpEmpty(data, mappings)}</p>
               )}
               <ul className="divide-y">
-                {upnp.map((m) => (
-                  <li key={`${m.proto}-${String(m.ext_port)}`} className="flex flex-col gap-1 px-4 py-3">
+                {upnp.map((m, i) => (
+                  <li
+                    key={`${m.family}-${m.proto}-${String(m.ext_port)}-${m.int_addr}-${String(m.int_port)}-${String(m.uid ?? i)}`}
+                    className="flex flex-col gap-1 px-4 py-3"
+                  >
                     <span className="text-sm font-medium">{m.description === '' ? 'No description' : m.description}</span>
                     <span className="text-xs break-all tabular">
+                      {m.family === 'ipv6' && <span className="mr-1 text-muted-foreground">IPv6</span>}
                       {m.proto.toLowerCase()} {m.ext_port} →{' '}
                       {data.names.byIp.has(m.int_addr) ? (
                         `${data.names.byIp.get(m.int_addr) ?? ''}:${String(m.int_port)}`

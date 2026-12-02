@@ -8,7 +8,7 @@ export const feature = {
   description: 'Send selected router events to your ntfy server.',
   icon: BellRingIcon,
   group: 'system',
-  order: 35,
+  order: 45,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

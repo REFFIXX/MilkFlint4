@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getLeases } from '@/lib/api/network';
+import { getHostHints, getLeases } from '@/lib/api/network';
 import { bool, type Change, getConfig, type Section } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -30,22 +30,32 @@ import { call, exec } from '@/lib/ubus';
 import { MoreSettings } from '@/components/more-settings';
 
 const mappingSchema = z.object({
+  family: z.enum(['ipv4', 'ipv6']).default('ipv4'),
   proto: z.string(),
   ext_port: z.number(),
   int_addr: z.string(),
   int_port: z.number(),
   remaining: z.number().nullable(),
   description: z.string(),
+  remote_addr: z.string().optional(),
+  uid: z.number().optional(),
 });
 
 type Mapping = z.output<typeof mappingSchema> & { device: string | undefined };
 
 async function getMappings(): Promise<Mapping[]> {
-  const [{ mappings }, leases] = await Promise.all([
+  const [{ mappings }, leases, hints] = await Promise.all([
     call('milkflint.upnp', 'mappings', {}, z.object({ mappings: z.array(mappingSchema) })),
     getLeases().catch(() => []),
+    getHostHints().catch(() => ({})),
   ]);
   const names = new Map(leases.map((l) => [l.ipaddr, l.hostname]));
+  for (const hint of Object.values(hints)) {
+    if (hint.name === undefined || hint.name === '') continue;
+    for (const ip of [...(hint.ipaddrs ?? []), ...(hint.ip6addrs ?? [])]) {
+      if (!names.has(ip)) names.set(ip, hint.name);
+    }
+  }
   return mappings.map((m) => ({ ...m, device: names.get(m.int_addr) }));
 }
 
@@ -151,6 +161,10 @@ function Answer({ saved, mappings }: { saved: UpnpForm; mappings: readonly Mappi
 
 const expires = (m: Mapping): string => (m.remaining === null ? 'when UPnP restarts' : `in ${formatDuration(m.remaining)}`);
 const app = (m: Mapping): string => (m.description === '' ? 'No description' : m.description);
+const mappingKey = (m: Mapping, i: number): string =>
+  `${m.family}-${m.proto}-${String(m.ext_port)}-${m.int_addr}-${String(m.int_port)}-${String(m.uid ?? i)}`;
+const endpointText = (m: Mapping): string =>
+  m.family === 'ipv6' ? `[${m.int_addr}]:${String(m.int_port)}` : `${m.int_addr}:${String(m.int_port)}`;
 
 /** The ports devices opened, live: a table on a wide screen, a list on a phone. */
 function OpenPorts({
@@ -167,7 +181,7 @@ function OpenPorts({
     <Card className="pb-0">
       <CardHeading
         title="Ports devices opened"
-        description="Live. To open one yourself, use Port forwards."
+        description="Live IPv4 mappings and IPv6 pinholes. To open a permanent port, use Port forwards."
         action={
           <Button variant="outline" size="sm" disabled={rows.length === 0} onClick={onClear}>
             <EraserIcon /> Clear all
@@ -191,31 +205,33 @@ function OpenPorts({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-5">App</TableHead>
-                  <TableHead>Internet port</TableHead>
+                  <TableHead>Internet path</TableHead>
                   <TableHead>Device</TableHead>
                   <TableHead className="pr-5">Closes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((m) => (
-                  <TableRow key={`${m.proto}-${String(m.ext_port)}`}>
+                {rows.map((m, i) => (
+                  <TableRow key={mappingKey(m, i)}>
                     <TableCell className="max-w-56 truncate pl-5" title={m.description}>
                       {app(m)}
                     </TableCell>
                     <TableCell>
+                      <Badge variant="outline" className="mr-2">
+                        {m.family === 'ipv6' ? 'IPv6' : 'IPv4'}
+                      </Badge>
                       {m.proto.toLowerCase()} {m.ext_port}
+                      {m.remote_addr !== undefined && m.remote_addr !== '' && m.remote_addr !== '::' && (
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">from {m.remote_addr}</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {m.device === undefined ? (
-                        <span className="font-mono text-xs">
-                          {m.int_addr}:{m.int_port}
-                        </span>
+                        <span className="font-mono text-xs">{endpointText(m)}</span>
                       ) : (
                         <>
                           {m.device}
-                          <span className="ml-2 font-mono text-xs text-muted-foreground">
-                            {m.int_addr}:{m.int_port}
-                          </span>
+                          <span className="ml-2 font-mono text-xs text-muted-foreground">{endpointText(m)}</span>
                         </>
                       )}
                     </TableCell>
@@ -226,22 +242,17 @@ function OpenPorts({
             </Table>
           </div>
           <ul className="divide-y border-t lg:hidden">
-            {rows.map((m) => (
-              <li key={`${m.proto}-${String(m.ext_port)}`} className="flex flex-col gap-1 px-5 py-3">
+            {rows.map((m, i) => (
+              <li key={mappingKey(m, i)} className="flex flex-col gap-1 px-5 py-3">
                 <span className="truncate text-sm font-medium">{app(m)}</span>
                 <span className="text-xs break-all tabular">
+                  <span className="mr-1 text-muted-foreground">{m.family === 'ipv6' ? 'IPv6' : 'IPv4'}</span>
                   {m.proto.toLowerCase()} {m.ext_port} to{' '}
                   {m.device === undefined ? (
-                    <span className="font-mono">
-                      {m.int_addr}:{m.int_port}
-                    </span>
+                    <span className="font-mono">{endpointText(m)}</span>
                   ) : (
                     <>
-                      {m.device} (
-                      <span className="font-mono">
-                        {m.int_addr}:{m.int_port}
-                      </span>
-                      )
+                      {m.device} (<span className="font-mono">{endpointText(m)}</span>)
                     </>
                   )}
                 </span>

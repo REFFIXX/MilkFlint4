@@ -8,7 +8,7 @@ export const feature = {
   description: 'Keep a hostname pointed at your changing home internet address.',
   icon: RefreshCwIcon,
   group: 'network',
-  order: 45,
+  order: 40,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

@@ -229,12 +229,15 @@ export async function getWarnings(): Promise<string[]> {
 }
 
 const mappingSchema = z.object({
+  family: z.enum(['ipv4', 'ipv6']).default('ipv4'),
   proto: z.string(),
   ext_port: z.number(),
   int_addr: z.string(),
   int_port: z.number(),
   remaining: z.number().nullable(),
   description: z.string(),
+  remote_addr: z.string().optional(),
+  uid: z.number().optional(),
 });
 export type UpnpMapping = z.output<typeof mappingSchema>;
 

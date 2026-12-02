@@ -122,6 +122,10 @@ test('the real menu: radar opens the radar scan and the radar log, wifi finds th
     assert.deepEqual(hits('radar').slice(0, 2), ['#/logs/radar', '#/wifi-scan/radar'], mode);
     assert.ok(hits('wifi').includes('#/wifi'), mode);
     assert.ok(hits('wifi').includes('#/wifi-driver'), mode);
+    assert.ok(hits('wifi health').includes('#/wifi-health'), mode);
+    assert.ok(hits('roaming').includes('#/wifi-roaming'), mode);
+    assert.ok(hits('mesh').includes('#/mesh'), mode);
+    assert.ok(hits('traceroute').includes('#/network-diagnostics'), mode);
     // Guest Wi-Fi, the firewall and banIP are the main router's
     assert.equal(hits('wifi').includes('#/wifi-guest'), mode === 'router', mode);
     assert.equal(hits('zones').includes('#/firewall/zones'), mode === 'router', mode);
