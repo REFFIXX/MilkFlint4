@@ -6,18 +6,14 @@ import { Sparkline } from '@/components/charts/sparkline';
 import { usePoll } from '@/hooks/use-poll';
 import { formatNumber } from '@/lib/format';
 import { href } from '@/lib/router';
-import { getAdGuardStatus } from '../adguardhome/api';
+import { getAdGuardStatusShared } from '../adguardhome/api';
 import { blockedShare, describeState as adguardState } from '../adguardhome/model';
 import { getStatusShared } from '../banip/api';
 import { describeState as banipState } from '../banip/model';
 import type { Tone } from './model';
-import { sharedCall } from '@/lib/shared-call';
 import { OffNote, StateBadge, Widget, WidgetLink } from './widget';
 
 const STATUS_MS = 30_000;
-
-// one call for every AdGuard Home widget on Home (banIP's is shared with Home's warning: banip/api.ts)
-const readAdGuard = sharedCall(getAdGuardStatus);
 
 /** The features' quiet tone is a state that's off here. */
 const tone = (t: Tone | 'muted'): Tone | 'off' => (t === 'muted' ? 'off' : t);
@@ -96,7 +92,7 @@ export function BanipCard(): ReactElement {
 }
 
 export function AdGuardCard(): ReactElement {
-  const { data, error } = usePoll(readAdGuard, STATUS_MS);
+  const { data, error } = usePoll(getAdGuardStatusShared, STATUS_MS);
   const link = <WidgetLink href={href('adguardhome')}>AdGuard Home</WidgetLink>;
   if (data === undefined) {
     return (

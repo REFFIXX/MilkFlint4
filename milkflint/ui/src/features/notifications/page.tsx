@@ -67,8 +67,8 @@ export function NotificationsPage(): ReactElement {
         interface_down: form.interface_down,
       });
       const saved = await getNotificationSettings();
-      setSynced(saved);
       setForm(fromSettings(saved));
+      loadedSettings.reload();
       setResult({ ok: true, text: 'Notification settings saved.' });
     } catch (error) {
       setResult({ ok: false, text: errorMessage(error) });

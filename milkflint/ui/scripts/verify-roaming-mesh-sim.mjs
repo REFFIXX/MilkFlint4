@@ -39,7 +39,7 @@ await call(sid, 'uci', 'set', {
   section: 'wifinet1',
   values: { ieee80211r: '1', ieee80211k: '1', bss_transition: '1', mobility_domain: '4f57', ft_over_ds: '1' },
 });
-await call(sid, 'uci', 'set', { config: 'usteer', section: 'usteer', values: { disabled: '0' } });
+await call(sid, 'uci', 'set', { config: 'usteer', section: '@usteer[0]', values: { enabled: '1' } });
 await call(sid, 'uci', 'apply', { rollback: false });
 
 const wireless = await call(sid, 'uci', 'get', { config: 'wireless' });

@@ -18,7 +18,9 @@ import { useLoad } from '@/hooks/use-load';
 import type { Change } from '@/lib/api/uci';
 import { call } from '@/lib/ubus';
 
-const servicesReply = z.object({ services: z.array(z.record(z.string(), z.union([z.string(), z.boolean()]))) });
+const servicesReply = z.object({
+  services: z.array(z.record(z.string(), z.union([z.string(), z.boolean(), z.number(), z.array(z.string())]))),
+});
 type Service = z.output<typeof servicesReply>['services'][number];
 
 async function loadServices(): Promise<Service[]> {
@@ -99,7 +101,7 @@ function changes(f: ServiceForm, existing: boolean): Change[] {
             ? 'cloudflare.com-v4'
             : f.provider,
     domain: f.domain.trim(),
-    lookup_host: f.domain.trim(),
+    lookup_host: f.domain.trim().replace(/^@/, '').replace('@', '.'),
     interface: f.ipv6 ? 'wan6' : f.interface,
     use_ipv6: f.ipv6 ? '1' : '0',
     ip_source: f.detect,
@@ -135,7 +137,8 @@ function valid(f: ServiceForm, existing: boolean, duplicate: boolean): string | 
     return 'Add a provider token or password before enabling automatic updates.';
   if (f.enabled && f.provider !== 'duckdns.org' && f.username.trim() === '')
     return 'Enter the username or authorization value required by this provider.';
-  if (!/^[5-9][0-9]*$/.test(f.checkMinutes) || Number(f.checkMinutes) > 1440) return 'Check interval must be 5 to 1440 minutes.';
+  if (!/^[0-9]+$/.test(f.checkMinutes) || Number(f.checkMinutes) < 5 || Number(f.checkMinutes) > 1440)
+    return 'Check interval must be 5 to 1440 minutes.';
   if (!/^[0-9]+$/.test(f.forceHours) || Number(f.forceHours) < 1 || Number(f.forceHours) > 8760)
     return 'Refresh interval must be 1 to 8760 hours.';
   return undefined;
@@ -274,6 +277,7 @@ export function DynamicDnsPage(): ReactElement {
               <CardContent className="flex flex-col">
                 <Field id="ddns-name" label="Service name" hint="A short unique name used to identify this updater.">
                   <Input
+                    id="ddns-name"
                     value={form.name}
                     disabled={existing}
                     onChange={(e) => {
@@ -311,6 +315,7 @@ export function DynamicDnsPage(): ReactElement {
                     hint="The service ID from the ddns-scripts provider list on this router."
                   >
                     <Input
+                      id="ddns-custom-provider"
                       value={form.providerId}
                       onChange={(e) => {
                         set('providerId', e.target.value);
@@ -328,6 +333,7 @@ export function DynamicDnsPage(): ReactElement {
                   }
                 >
                   <Input
+                    id="ddns-domain"
                     autoComplete="off"
                     value={form.domain}
                     onChange={(e) => {
@@ -347,6 +353,7 @@ export function DynamicDnsPage(): ReactElement {
                   }
                 >
                   <Input
+                    id="ddns-username"
                     autoComplete="username"
                     value={form.username}
                     onChange={(e) => {
@@ -366,6 +373,7 @@ export function DynamicDnsPage(): ReactElement {
                 >
                   <div className="flex flex-col gap-2">
                     <Input
+                      id="ddns-password"
                       type="password"
                       autoComplete="new-password"
                       value={form.password}
@@ -456,6 +464,7 @@ export function DynamicDnsPage(): ReactElement {
                   hint="How often to check whether the public address changed. At least five minutes."
                 >
                   <Input
+                    id="ddns-check"
                     inputMode="numeric"
                     value={form.checkMinutes}
                     onChange={(e) => {
@@ -469,6 +478,7 @@ export function DynamicDnsPage(): ReactElement {
                   hint="Send a refresh even when the address has not changed, so the provider does not expire the record."
                 >
                   <Input
+                    id="ddns-force"
                     inputMode="numeric"
                     value={form.forceHours}
                     onChange={(e) => {
@@ -482,6 +492,7 @@ export function DynamicDnsPage(): ReactElement {
                   hint="Start updates when the router detects an internet address change and keep checking in the background."
                 >
                   <Switch
+                    id="ddns-enabled"
                     checked={form.enabled}
                     onCheckedChange={(v) => {
                       set('enabled', v);

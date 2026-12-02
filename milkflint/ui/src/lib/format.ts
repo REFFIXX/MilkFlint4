@@ -71,6 +71,13 @@ export function formatPercent(fraction: number): string {
   return `${noDecimals.format(Math.max(0, Math.min(1, fraction)) * 100)}%`;
 }
 
+const numberFormatters = new Map<number, Intl.NumberFormat>();
+
 export function formatNumber(value: number, decimals = 0): string {
-  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: decimals }).format(value);
+  let formatter = numberFormatters.get(decimals);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat('en-GB', { maximumFractionDigits: decimals });
+    numberFormatters.set(decimals, formatter);
+  }
+  return formatter.format(value);
 }

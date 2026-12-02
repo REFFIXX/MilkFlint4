@@ -2,7 +2,7 @@
 // time (not a slot), bands behind (a run's phases), ticks along the foot for
 // events (probes that went unanswered), and a hover the parent holds, so
 // every chart of a report shows the same moment.
-import type { PointerEvent, ReactElement } from 'react';
+import { type PointerEvent, type ReactElement, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { niceCeil } from './path';
 import { nearest, PLOT_LEFT, pointerTime, type TimePoint } from './time-axis';
@@ -106,12 +106,24 @@ export function TimelineChart({
   label: string;
 }): ReactElement {
   // a chart that dashes some lines to say something (peak against average) keeps its own dashes
-  const ownDashes = series.some((s) => s.dashed === true);
-  const peak = Math.max(0, ...series.flatMap((s) => s.points.flatMap((p) => (p[1] === null ? [] : [p[1]]))));
+  const ownDashes = useMemo(() => series.some((s) => s.dashed === true), [series]);
+  const peak = useMemo(
+    () => Math.max(0, ...series.flatMap((s) => s.points.flatMap((p) => (p[1] === null ? [] : [p[1]])))),
+    [series],
+  );
   const max = fixedMax ?? niceCeil(Math.max(peak * 1.1, minMax));
   const span = Math.max(1, to - from);
   const x = (t: number): number => ((t - from) / span) * 100;
   const y = (v: number): number => 100 - (max > 0 ? Math.min(Math.max(v, 0) / max, 1) : 0) * 100;
+  const computedPaths = useMemo(() => {
+    const px = (t: number): number => ((t - from) / span) * 100;
+    const py = (v: number): number => 100 - (max > 0 ? Math.min(Math.max(v, 0) / max, 1) : 0) * 100;
+    return series.map((s) => ({
+      d: linePath(s.points, px, py),
+      marksD:
+        s.marks !== undefined && s.marks.length > 0 ? s.marks.map((t) => `M${fmt(px(t))} 100 L${fmt(px(t))} 93`).join(' ') : '',
+    }));
+  }, [series, from, span, max]);
   const rows =
     hover === undefined
       ? []
@@ -157,10 +169,10 @@ export function TimelineChart({
             aria-label={label}
             className="absolute inset-0 size-full overflow-visible"
           >
-            {series.map((s) => (
+            {series.map((s, i) => (
               <g key={s.label}>
                 <path
-                  d={linePath(s.points, x, y)}
+                  d={computedPaths[i]?.d ?? ''}
                   fill="none"
                   stroke={s.color}
                   strokeWidth="1.6"
@@ -170,13 +182,8 @@ export function TimelineChart({
                   style={{ strokeDasharray: seriesDash(s.color, series.length, ownDashes) }}
                   vectorEffect="non-scaling-stroke"
                 />
-                {s.marks !== undefined && s.marks.length > 0 && (
-                  <path
-                    d={s.marks.map((t) => `M${fmt(x(t))} 100 L${fmt(x(t))} 93`).join(' ')}
-                    stroke={s.color}
-                    strokeWidth="1.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
+                {computedPaths[i]?.marksD !== '' && (
+                  <path d={computedPaths[i]?.marksD} stroke={s.color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
                 )}
               </g>
             ))}

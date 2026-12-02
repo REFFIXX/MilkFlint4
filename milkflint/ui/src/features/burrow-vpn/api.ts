@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { call, exec } from '@/lib/ubus';
+import { call } from '@/lib/ubus';
 
 const instanceSchema = z
   .object({
@@ -123,16 +123,38 @@ export async function getBurrowSession(account: string): Promise<Record<string, 
   return await call('burrow', 'session_state', { account }, z.record(z.string(), z.unknown()));
 }
 
+const replySchema = z
+  .object({
+    ok: z.boolean().optional(),
+    error: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  })
+  .loose();
+
+export function burrowError(res: { ok?: boolean | undefined; error?: unknown }): string | undefined {
+  if (res.error === undefined && res.ok !== false) return undefined;
+  if (typeof res.error === 'string' && res.error !== '') return res.error;
+  if (typeof res.error === 'object' && res.error !== null && 'message' in res.error && typeof res.error.message === 'string') {
+    return res.error.message;
+  }
+  return 'Burrow rejected the request.';
+}
+
+async function execBurrow(method: string, params: Record<string, unknown> = {}): Promise<void> {
+  const res = await call('burrow', method, params, replySchema);
+  const err = burrowError(res);
+  if (err !== undefined) throw new Error(err);
+}
+
 export function createBurrowAccount(provider: string, label: string): Promise<void> {
-  return exec('burrow', 'create_account', { provider, label });
+  return execBurrow('create_account', { provider, label });
 }
 
 export function deleteBurrowAccount(account: string): Promise<void> {
-  return exec('burrow', 'delete_account', { account });
+  return execBurrow('delete_account', { account });
 }
 
 export function renameBurrowAccount(account: string, label: string): Promise<void> {
-  return exec('burrow', 'rename_account', { account, label });
+  return execBurrow('rename_account', { account, label });
 }
 
 export function loginBurrowAccount(account: string, payload: Record<string, string>): Promise<BurrowLoginResponse> {
@@ -140,15 +162,15 @@ export function loginBurrowAccount(account: string, payload: Record<string, stri
 }
 
 export function logoutBurrowAccount(account: string): Promise<void> {
-  return exec('burrow', 'logout', { account });
+  return execBurrow('logout', { account });
 }
 
 export function createBurrowInstance(instance: string, account: string): Promise<void> {
-  return exec('burrow', 'create_instance', { instance, account });
+  return execBurrow('create_instance', { instance, account });
 }
 
 export function deleteBurrowInstance(instance: string): Promise<void> {
-  return exec('burrow', 'delete_instance', { instance });
+  return execBurrow('delete_instance', { instance });
 }
 
 export async function getBurrowInstances(): Promise<BurrowInstance[]> {
@@ -195,21 +217,21 @@ export function setBurrowInstanceSettings(
   for (const key of ['routing_table', 'country_code', 'city_code'] as const) {
     if (normalized[key] === null) normalized[key] = '';
   }
-  return exec('burrow', 'set_instance_settings', { instance, values: normalized });
+  return execBurrow('set_instance_settings', { instance, values: normalized });
 }
 
 export function connectBurrowInstance(instance: string): Promise<void> {
-  return exec('burrow', 'apply_start', { instance });
+  return execBurrow('apply_start', { instance });
 }
 
 export function disconnectBurrowInstance(instance: string): Promise<void> {
-  return exec('burrow', 'disconnect', { instance });
+  return execBurrow('disconnect', { instance });
 }
 
 export function rotateBurrowInstance(instance: string): Promise<void> {
-  return exec('burrow', 'rotate_now', { instance });
+  return execBurrow('rotate_now', { instance });
 }
 
 export function renewBurrowKey(instance: string): Promise<void> {
-  return exec('burrow', 'key_renew', { instance });
+  return execBurrow('key_renew', { instance });
 }

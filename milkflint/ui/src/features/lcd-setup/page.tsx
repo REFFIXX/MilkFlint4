@@ -197,7 +197,7 @@ export function LcdSetupPage(): ReactElement {
                     )}
                   >
                     <ul className="flex w-full max-w-md flex-col gap-1.5" aria-label="Slideshow slides">
-                      {ALL_SLIDES.map((id) => {
+                      {[...form.slides, ...ALL_SLIDES.filter((s) => !form.slides.includes(s))].map((id) => {
                         const on = slideOn(form, id);
                         const i = form.slides.indexOf(id);
                         return (

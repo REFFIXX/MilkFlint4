@@ -28,4 +28,5 @@ for radio in $radios; do
 	fi
 done
 uci commit wireless
+/etc/init.d/milkflint-wifi enable >/dev/null 2>&1 || true
 exit 0

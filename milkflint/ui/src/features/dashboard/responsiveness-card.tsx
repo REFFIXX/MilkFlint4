@@ -3,7 +3,7 @@
 // with the line's traffic while Home is open, load-store.ts), the hour's
 // typical, worst, lost, jitter, DNS lookup and gateway, and the hour as a
 // chart with the busy stretches Home saw shaded.
-import type { ReactElement, ReactNode } from 'react';
+import { memo, type ReactElement, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Poll } from '@/hooks/use-poll';
 import { formatNumber, formatPercent } from '@/lib/format';
@@ -18,8 +18,10 @@ import { Figure, OffNote, StateBadge, Widget, WidgetLink } from './widget';
 
 const HOUR = 3600;
 
+const fmtHhmm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
 function hhmm(t: number): string {
-  return new Date(t * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return fmtHhmm.format(t * 1000);
 }
 
 /** A small figure with a note below it (e.g. the difference from at rest). */
@@ -37,7 +39,7 @@ function Reading({ label, children, note }: { label: string; children: ReactNode
 
 const quietly = (text: string): ReactElement => <span className="text-sm font-normal text-muted-foreground">{text}</span>;
 
-export function ResponsivenessCard({ live }: { live: Poll<Live> }): ReactElement {
+export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { live: Poll<Live> }): ReactElement {
   const pairs = useLoadPairs();
   const link = <WidgetLink href={href('network-quality')}>Network quality</WidgetLink>;
 
@@ -188,4 +190,4 @@ export function ResponsivenessCard({ live }: { live: Poll<Live> }): ReactElement
       </div>
     </Widget>
   );
-}
+});

@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { usePoll } from '@/hooks/use-poll';
 import { errorMessage } from '@/lib/utils';
-import { getAdGuardStatus, repairAdGuard } from './api';
+import { getAdGuardStatusShared, repairAdGuard } from './api';
 import { needsAttention } from './model';
 
 /**
@@ -16,7 +16,7 @@ import { needsAttention } from './model';
  */
 export function AdGuardHomeNote(): ReactElement | null {
   // a firmware without it answers "not found": then nothing, quietly
-  const { data, refresh } = usePoll(() => getAdGuardStatus().catch(() => undefined), 15000);
+  const { data, refresh } = usePoll(() => getAdGuardStatusShared().catch(() => undefined), 15000);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const { fallback, blocking, broken } = needsAttention(data);

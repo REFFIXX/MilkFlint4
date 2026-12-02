@@ -61,7 +61,7 @@ function is_running(name) {
 		return true;
 	try {
 		const svc = json(run(`ubus call service list '{"name":"${name}"}'`).out || '{}');
-		for (let n, inst in svc?[name]?.instances ?? {})
+		for (let n, inst in svc?.[name]?.instances ?? {})
 			if (inst.running == true)
 				return true;
 	}

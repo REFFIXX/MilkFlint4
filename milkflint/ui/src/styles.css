@@ -137,7 +137,9 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     caret-color: var(--primary);
-    /* Light/dark flips feel smooth; tokens go to 0ms under reduced motion. */
+  }
+  /* Only animate scheme/theme flips so cold boot avoids a full-viewport 180ms repaint. */
+  html[data-theme-transition] body {
     transition:
       background-color var(--mf-duration-base) var(--mf-ease-standard),
       color var(--mf-duration-base) var(--mf-ease-standard);

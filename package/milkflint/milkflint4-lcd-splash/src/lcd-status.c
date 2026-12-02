@@ -237,17 +237,33 @@ static void short_copy(char *dst, size_t dstlen, const char *prefix, const char 
 	snprintf(dst, dstlen, "%s%s", prefix, tmp);
 }
 
+static int safe_iface(const char *s)
+{
+	if (!s || !s[0])
+		return 0;
+	for (const char *p = s; *p; p++) {
+		char c = *p;
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
+			return 0;
+	}
+	return 1;
+}
+
 static void wan_lines(char *l1, size_t n1, char *l2, size_t n2, char *l3, size_t n3)
 {
+	char ifbuf[64] = "";
 	char buf[128];
+	char cmd[192];
 	snprintf(l1, n1, "WAN");
-	if (read_cmd("uci -q get network.wan.ifname 2>/dev/null || uci -q get network.wan.device 2>/dev/null", buf, sizeof(buf)) == 0 &&
-	    buf[0]) {
-		short_copy(l2, n2, "Iface ", buf);
+	if (read_cmd("uci -q get network.wan.ifname 2>/dev/null || uci -q get network.wan.device 2>/dev/null", ifbuf, sizeof(ifbuf)) == 0 &&
+	    safe_iface(ifbuf)) {
+		short_copy(l2, n2, "Iface ", ifbuf);
+		snprintf(cmd, sizeof(cmd), "ip -4 -o addr show dev %s scope global 2>/dev/null | awk '{print $4; exit}'", ifbuf);
 	} else {
 		snprintf(l2, n2, "Iface wan");
+		snprintf(cmd, sizeof(cmd), "ip -4 -o addr show scope global 2>/dev/null | awk '{print $4; exit}'");
 	}
-	if (read_cmd("ip -4 -o addr show scope global 2>/dev/null | awk '{print $4; exit}'", buf, sizeof(buf)) == 0 && buf[0]) {
+	if (read_cmd(cmd, buf, sizeof(buf)) == 0 && buf[0]) {
 		char *slash = strchr(buf, '/');
 		if (slash)
 			*slash = '\0';

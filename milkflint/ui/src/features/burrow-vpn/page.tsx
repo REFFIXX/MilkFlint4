@@ -16,10 +16,12 @@ import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { usePoll } from '@/hooks/use-poll';
 import { errorMessage } from '@/lib/utils';
 import {
+  burrowError,
   connectBurrowInstance,
   createBurrowAccount,
   createBurrowInstance,
@@ -125,6 +127,15 @@ export function BurrowVpnPage(): ReactElement {
   const [protonCodes, setProtonCodes] = useState<Record<string, string>>({});
   const [removeTarget, setRemoveTarget] = useState<{ kind: 'account' | 'instance'; id: string }>();
   const [settingsDrafts, setSettingsDrafts] = useState<Record<string, BurrowSettings | undefined>>({});
+  const [listDrafts, setListDrafts] = useState<
+    Record<string, Partial<Record<'source_networks' | 'locations' | 'entry_locations', string>> | undefined>
+  >({});
+
+  const parseList = (raw: string): string[] =>
+    raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
 
   const run = async (instance: string, action: () => Promise<void>, success: string): Promise<void> => {
     setBusy(instance);
@@ -293,7 +304,9 @@ export function BurrowVpnPage(): ReactElement {
                           void run(
                             account.id,
                             async () => {
-                              await loginBurrowAccount(account.id, { [input.key]: loginValues[account.id] ?? '' });
+                              const res = await loginBurrowAccount(account.id, { [input.key]: loginValues[account.id] ?? '' });
+                              const err = burrowError(res);
+                              if (err !== undefined) throw new Error(err);
                               setLoginValues((values) => ({ ...values, [account.id]: '' }));
                             },
                             'Provider sign-in completed.',
@@ -506,9 +519,7 @@ export function BurrowVpnPage(): ReactElement {
                     <span className="rounded-full border px-2.5 py-1 text-xs font-medium">{stateLabel(tunnel.state)}</span>
                   </div>
                   {tunnel.action_required !== undefined && tunnel.action_required !== null && tunnel.action_required !== '' && (
-                    <p className="mt-3 text-sm text-warning-foreground">
-                      Action needed: {tunnel.action_required.replaceAll('_', ' ')}
-                    </p>
+                    <p className="mt-3 text-sm text-warning">Action needed: {tunnel.action_required.replaceAll('_', ' ')}</p>
                   )}
                   {route !== undefined && (
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -541,17 +552,16 @@ export function BurrowVpnPage(): ReactElement {
                         >
                           <Input
                             id={`burrow-networks-${tunnel.instance}`}
-                            value={settings.source_networks.join(', ')}
+                            value={listDrafts[tunnel.instance]?.source_networks ?? settings.source_networks.join(', ')}
                             onChange={(event) => {
+                              const raw = event.target.value;
+                              setListDrafts((drafts) => ({
+                                ...drafts,
+                                [tunnel.instance]: { ...drafts[tunnel.instance], source_networks: raw },
+                              }));
                               setSettingsDrafts((drafts) => ({
                                 ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  source_networks: event.target.value
-                                    .split(',')
-                                    .map((item) => item.trim())
-                                    .filter((item) => item.length > 0),
-                                },
+                                [tunnel.instance]: { ...settings, source_networks: parseList(raw) },
                               }));
                             }}
                           />
@@ -563,17 +573,16 @@ export function BurrowVpnPage(): ReactElement {
                         >
                           <Input
                             id={`burrow-locations-${tunnel.instance}`}
-                            value={settings.locations.join(', ')}
+                            value={listDrafts[tunnel.instance]?.locations ?? settings.locations.join(', ')}
                             onChange={(event) => {
+                              const raw = event.target.value;
+                              setListDrafts((drafts) => ({
+                                ...drafts,
+                                [tunnel.instance]: { ...drafts[tunnel.instance], locations: raw },
+                              }));
                               setSettingsDrafts((drafts) => ({
                                 ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  locations: event.target.value
-                                    .split(',')
-                                    .map((item) => item.trim())
-                                    .filter((item) => item.length > 0),
-                                },
+                                [tunnel.instance]: { ...settings, locations: parseList(raw) },
                               }));
                             }}
                           />
@@ -585,17 +594,16 @@ export function BurrowVpnPage(): ReactElement {
                         >
                           <Input
                             id={`burrow-entry-locations-${tunnel.instance}`}
-                            value={settings.entry_locations.join(', ')}
+                            value={listDrafts[tunnel.instance]?.entry_locations ?? settings.entry_locations.join(', ')}
                             onChange={(event) => {
+                              const raw = event.target.value;
+                              setListDrafts((drafts) => ({
+                                ...drafts,
+                                [tunnel.instance]: { ...drafts[tunnel.instance], entry_locations: raw },
+                              }));
                               setSettingsDrafts((drafts) => ({
                                 ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  entry_locations: event.target.value
-                                    .split(',')
-                                    .map((item) => item.trim())
-                                    .filter((item) => item.length > 0),
-                                },
+                                [tunnel.instance]: { ...settings, entry_locations: parseList(raw) },
                               }));
                             }}
                           />
@@ -959,9 +967,24 @@ export function BurrowVpnPage(): ReactElement {
                             void run(
                               tunnel.instance,
                               async () => {
-                                await setBurrowInstanceSettings(tunnel.instance, settings);
+                                const raw = listDrafts[tunnel.instance];
+                                const payload: BurrowSettings =
+                                  raw === undefined
+                                    ? settings
+                                    : {
+                                        ...settings,
+                                        ...(raw.source_networks !== undefined
+                                          ? { source_networks: parseList(raw.source_networks) }
+                                          : {}),
+                                        ...(raw.locations !== undefined ? { locations: parseList(raw.locations) } : {}),
+                                        ...(raw.entry_locations !== undefined
+                                          ? { entry_locations: parseList(raw.entry_locations) }
+                                          : {}),
+                                      };
+                                await setBurrowInstanceSettings(tunnel.instance, payload);
                                 if (connected) await connectBurrowInstance(tunnel.instance);
                                 setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
+                                setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                               },
                               'Burrow tunnel settings saved.',
                             )
@@ -971,9 +994,10 @@ export function BurrowVpnPage(): ReactElement {
                         </Button>
                         <Button
                           variant="outline"
-                          disabled={settingsDrafts[tunnel.instance] === undefined}
+                          disabled={settingsDrafts[tunnel.instance] === undefined && listDrafts[tunnel.instance] === undefined}
                           onClick={() => {
                             setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
+                            setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                           }}
                         >
                           Discard changes
@@ -1045,17 +1069,31 @@ export function BurrowVpnPage(): ReactElement {
       <p className="text-xs text-muted-foreground">
         Tunnel controls use Burrow’s supported ubus methods; credentials remain in Burrow’s protected account store.
       </p>
-      {removeTarget !== undefined && (
-        <Card>
-          <CardHeading
-            title={`Remove ${removeTarget.kind}?`}
-            description="This operation is handled by Burrow and cannot be undone."
-          />
-          <CardContent className="flex flex-wrap gap-2 pt-4">
+      <Dialog
+        open={removeTarget !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{removeTarget !== undefined ? `Remove ${removeTarget.kind}?` : 'Remove item?'}</DialogTitle>
+            <DialogDescription>This operation is handled by Burrow and cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRemoveTarget(undefined);
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               variant="destructive"
-              disabled={busy !== undefined}
+              disabled={busy !== undefined || removeTarget === undefined}
               onClick={() => {
+                if (removeTarget === undefined) return;
                 const target = removeTarget;
                 setRemoveTarget(undefined);
                 void run(
@@ -1067,17 +1105,9 @@ export function BurrowVpnPage(): ReactElement {
             >
               Remove
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setRemoveTarget(undefined);
-              }}
-            >
-              Cancel
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

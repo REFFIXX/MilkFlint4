@@ -128,3 +128,28 @@ test('guest filter uses network=guest, not a name substring', () => {
   const names = listApIfaces(withGuest).map((a) => a.name);
   assert.deepEqual(names, ['wifinet0', 'wifinet1', 'wifinet_party']);
 });
+
+test('readForm and toChanges use upstream usteer enabled option and migrate legacy disabled', () => {
+  const off = [section('usteer', '@usteer[0]', { enabled: '0' })];
+  assert.equal(readForm(wireless, off).usteer, false);
+
+  const on = [section('usteer', '@usteer[0]', { enabled: '1' })];
+  assert.equal(readForm(wireless, on).usteer, true);
+
+  // Legacy MilkFlint wrote disabled='1' on named usteer.usteer alongside @usteer[0].
+  const legacy = [section('usteer', 'usteer', { disabled: '1' })];
+  assert.equal(readForm(wireless, legacy).usteer, false);
+  const migrated = toChanges({ ...form, usteer: true }, wireless, legacy);
+  const setUsteer = migrated.find((c) => c.op === 'set' && c.config === 'usteer' && c.section === 'usteer');
+  if (setUsteer?.op !== 'set') assert.fail('expected set usteer');
+  assert.equal(setUsteer.values['enabled'], '1');
+  const unsetDisabled = migrated.find((c) => c.op === 'unset' && c.config === 'usteer' && c.section === 'usteer');
+  if (unsetDisabled?.op !== 'unset') assert.fail('expected unset disabled');
+  assert.ok(unsetDisabled.options.includes('disabled'));
+
+  // Turning on usteer with no existing section adds a section with enabled='1'.
+  const fresh = toChanges({ ...form, usteer: true }, wireless, []);
+  const added = fresh.find((c) => c.op === 'add' && c.config === 'usteer');
+  if (added?.op !== 'add') assert.fail('expected add usteer');
+  assert.equal(added.values['enabled'], '1');
+});

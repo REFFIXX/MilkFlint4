@@ -74,6 +74,7 @@ show_cycle_once() {
 	local slide count=0
 	if [ "$SLIDESHOW" = 0 ] || [ "$SLIDESHOW" = false ] || [ "$SLIDESHOW" = no ]; then
 		paint_slide splash
+		sleep "$DWELL"
 		return
 	fi
 	for slide in $(slide_list); do
@@ -81,7 +82,10 @@ show_cycle_once() {
 		count=$((count + 1))
 		sleep "$DWELL"
 	done
-	[ "$count" -gt 0 ] || paint_slide splash
+	[ "$count" -gt 0 ] || {
+		paint_slide splash
+		sleep "$DWELL"
+	}
 }
 
 wait_fb || {
@@ -126,8 +130,6 @@ while true; do
 			IDLE_UNTIL=0
 			unblank_panel
 			show_cycle_once
-			# If slideshow is off, dwell on splash then re-check config.
-			[ "$SLIDESHOW" = 1 ] || [ "$SLIDESHOW" = true ] || [ "$SLIDESHOW" = yes ] || sleep "$DWELL"
 			;;
 	esac
 done

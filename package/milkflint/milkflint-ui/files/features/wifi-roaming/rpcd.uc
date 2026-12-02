@@ -31,7 +31,7 @@ function ft_ifaces() {
 
 function neighbors() {
 	const out = [];
-	const p = popen("ubus call usteer remote_hosts '{}' 2>/dev/null || true", 'r');
+	const p = popen("ubus call usteer remote_info '{}' 2>/dev/null || true", 'r');
 	if (!p)
 		return out;
 	const text = trim(p.read('all') ?? '');
@@ -45,13 +45,14 @@ function neighbors() {
 	catch (e) {
 		return out;
 	}
-	// remote_hosts is typically a map of bssid → { ssid, signal, freq, … }
-	for (let bssid, info in data ?? {}) {
+	// remote_info maps "<ip>#<iface>" → { bssid, freq, load, rrm_nr: [bssid, ssid, ...], ... }
+	for (let key, info in data ?? {}) {
 		if (type(info) != 'object')
 			continue;
+		const rrm = type(info.rrm_nr) == 'array' ? info.rrm_nr : [];
 		push(out, {
-			bssid,
-			ssid: info.ssid ?? info.network ?? null,
+			bssid: info.bssid ?? rrm[0] ?? key,
+			ssid: info.ssid ?? info.network ?? rrm[1] ?? null,
 			freq: info.freq ?? info.frequency ?? null,
 			signal: info.signal ?? info.rssi ?? null
 		});
@@ -78,7 +79,7 @@ return {
 				// wifi reload restarts hostapd with new FT/k/v; usteer picks up
 				// neighbor reports after that. Best-effort: never fail the save.
 				system('wifi reload >/dev/null 2>&1 || wifi >/dev/null 2>&1 || true');
-				system('/etc/init.d/usteer reload >/dev/null 2>&1 || /etc/init.d/usteer restart >/dev/null 2>&1 || true');
+				system('/etc/init.d/usteer restart >/dev/null 2>&1 || true');
 				return { reloaded: true };
 			}
 		}

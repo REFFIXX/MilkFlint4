@@ -242,6 +242,15 @@ Use other OpenWrt **25.12+** boxes as APs — same mobility domain for roaming, 
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 1.10.1
+
+Focused bug-fix and UI performance release built on **1.10** (keep settings from **1.10** or **1.8**). See [`docs/RELEASE-1.10.1.md`](docs/RELEASE-1.10.1.md).
+
+- **Content Filtering & AdGuard Home** — Eliminated 10-second AdGuard config flash writes, ensured turning filtering off clears global protections cleanly, preserved custom blocklists/rules when ad blocking is off, kept Quick Allow/Block rules intact, added Ecosia SafeSearch, fixed Sunday–Saturday break schedules, and isolated reloads from VPN DNS
+- **Built-in VPN, DDNS & Network Tools** — Fixed Burrow VPN column layout, comma-separated inputs, login/apply error handling, and removal confirmations; fixed WireGuard dead-tunnel rule cleanup, Dynamic DNS loading/10-minute default/Cloudflare lookups, Notifications save persistence, and Diagnostics DNS MX records
+- **Wi-Fi, Mesh & Hardware** — Fixed `usteer` roaming toggles and migration, neighboring AP/roam stats, initial mesh seeding, boot radar log monitoring, WED hardware offload detection, LCD idle-mode CPU usage and WAN IP scoping, and sysupgrade preservation of alerts & Device Control
+- **Monokai Dark & UI Speed** — Trimmed ~25 KB of redundant theme CSS, consolidated tiny JS chunks for faster router HTTP/1.1 loads, added zero-flash Monokai dark boot + parallel state preload, and smoothed polling, dashboard cards, charts, and LCD slide ordering
+
 ### 1.10
 
 Major feature release built on **1.8** (keeping existing settings and Device Control people). See [`docs/RELEASE-1.10.md`](docs/RELEASE-1.10.md).
@@ -286,7 +295,7 @@ Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6
 - Image ships `wpad-mbedtls`, `usteer`, `mesh11sd`  
 - Everything from **1.0.1**: LCD splash · **1.0**: Flint 4 / 6.18, Monokai milk, MilkFlint userspace defaults  
 
-Notes: [`docs/RELEASE-1.10.md`](docs/RELEASE-1.10.md) · [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md) · [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
+Notes: [`docs/RELEASE-1.10.1.md`](docs/RELEASE-1.10.1.md) · [`docs/RELEASE-1.10.md`](docs/RELEASE-1.10.md) · [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md) · [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-fc9867?style=flat-square" alt=""> Install</h2>
 

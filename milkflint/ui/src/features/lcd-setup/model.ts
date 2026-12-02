@@ -71,12 +71,11 @@ export function slideOn(f: LcdForm, id: SlideId): boolean {
   return f.slides.includes(id);
 }
 
-/** Toggle a slide in/out of the list, keeping relative order of known slides. */
+/** Toggle a slide in/out of the list, preserving custom slide ordering. */
 export function withSlide(f: LcdForm, id: SlideId, on: boolean): LcdForm {
   if (on === slideOn(f, id)) return f;
   if (!on) return { ...f, slides: f.slides.filter((s) => s !== id) };
-  const next = ALL_SLIDES.filter((s) => s === id || f.slides.includes(s));
-  return { ...f, slides: next };
+  return { ...f, slides: [...f.slides, id] };
 }
 
 /** Move an enabled slide earlier (−1) or later (+1) in the list. */

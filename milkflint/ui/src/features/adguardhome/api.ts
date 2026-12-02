@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sharedCall } from '@/lib/shared-call';
 import { call } from '@/lib/ubus';
 
 /** A setting the DNS chain needs that's not as MilkFlint wrote it (changed in AdGuard Home's own web interface, or by hand). */
@@ -75,6 +76,8 @@ export type AdGuardStatus = z.output<typeof statusSchema>;
 export function getAdGuardStatus(): Promise<AdGuardStatus> {
   return call('milkflint.adguardhome', 'status', {}, statusSchema);
 }
+
+export const getAdGuardStatusShared = sharedCall(getAdGuardStatus);
 
 const rankedSchema = z.array(z.object({ name: z.string(), count: z.number() }));
 

@@ -308,6 +308,26 @@ function devctl_people(profiles) {
 	return out;
 }
 
+function same_obj(a, b) {
+	const ka = sort(keys(a ?? {}));
+	const kb = sort(keys(b ?? {}));
+	if (length(ka) != length(kb))
+		return false;
+	for (let i = 0; i < length(ka); i++) {
+		const k = ka[i];
+		if (k != kb[i])
+			return false;
+		const va = a[k], vb = b[k];
+		if (type(va) == 'object' && type(vb) == 'object') {
+			if (!same_obj(va, vb))
+				return false;
+		} else if (sprintf('%J', va) != sprintf('%J', vb)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 function client_differs(cur, want) {
 	if (!cur)
 		return true;
@@ -316,11 +336,11 @@ function client_differs(cur, want) {
 	for (let k in [ 'use_global_settings', 'filtering_enabled', 'parental_enabled', 'safebrowsing_enabled', 'use_global_blocked_services' ])
 		if (cur[k] != want[k])
 			return true;
-	if (sprintf('%J', cur.safe_search ?? {}) != sprintf('%J', want.safe_search ?? {}))
+	if (!same_obj(cur.safe_search ?? {}, want.safe_search ?? {}))
 		return true;
 	if (sprintf('%J', sort([ ...(cur.blocked_services ?? []) ])) != sprintf('%J', sort([ ...(want.blocked_services ?? []) ])))
 		return true;
-	if (sprintf('%J', cur.blocked_services_schedule ?? { time_zone: 'Local' }) != sprintf('%J', want.blocked_services_schedule ?? { time_zone: 'Local' }))
+	if (!same_obj(cur.blocked_services_schedule ?? { time_zone: 'Local' }, want.blocked_services_schedule ?? { time_zone: 'Local' }))
 		return true;
 	return false;
 }
@@ -384,7 +404,7 @@ function devctl_clients(w, list, theirs, cf_parsed) {
 		const want_fields = prof ? {
 			ids,
 			use_global_settings: false,
-			filtering_enabled: prof.ads,
+			filtering_enabled: prof.ads || length(prof.block_domains) > 0 || length(prof.allow_domains) > 0,
 			parental_enabled: prof.adult,
 			safebrowsing_enabled: prof.malware,
 			safe_search: ss,

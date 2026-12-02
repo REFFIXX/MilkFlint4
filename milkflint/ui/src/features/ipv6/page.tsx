@@ -81,6 +81,7 @@ function toChanges(f: Ipv6Form, data: Ipv6Data): Change[] {
       : { op: 'add', config: 'network', type: 'interface', name: 'wan6', values: { ...wan6, device: '@wan', proto: 'dhcpv6' } },
   );
   if (f.ula !== '') changes.push({ op: 'set', config: 'network', section: 'globals', values: { ula_prefix: f.ula } });
+  else if (data.form.ula !== '') changes.push({ op: 'unset', config: 'network', section: 'globals', options: ['ula_prefix'] });
 
   if (f.mode === 'relay') {
     const relay = { ra: 'relay', dhcpv6: 'relay', ndp: 'relay' };

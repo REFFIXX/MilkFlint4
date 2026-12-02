@@ -9,21 +9,15 @@ import { cursor } from 'uci';
 import * as agh from '/usr/libexec/milkflint/adguardhome.uc';
 import * as cf from '/usr/libexec/milkflint/content-filter.uc';
 
-const MONITOR_PID = '/var/run/milkflint-adguardhome.pid';
 const API_S = 3;
 const PERSON_ID = /^devctl_[a-z0-9]{4}$/;
 const FILTERED_REASONS = /^Filtered/;
 
 function signal_monitor() {
-	// Procd tracks the monitor service; try both service signal and SIGHUP.
 	const svc = agh.ubus_call('service', 'list', { name: 'milkflint-adguardhome' });
-	const inst = svc?.['milkflint-adguardhome']?.instances;
-	for (let k, v in inst ?? {})
-		if (v.running && v.pid > 1)
-			system(`kill -HUP ${int(v.pid)} 2>/dev/null`);
-	const pid = +(readfile(MONITOR_PID) ?? '0');
-	if (pid > 1)
-		system(`kill -HUP ${int(pid)} 2>/dev/null`);
+	const mon = svc?.['milkflint-adguardhome']?.instances?.monitor;
+	if (mon?.running && mon?.pid > 1)
+		system(`kill -HUP ${int(mon.pid)} 2>/dev/null`);
 }
 
 function adguard_readiness() {
@@ -128,6 +122,28 @@ function uci_list_remove(section, option, val) {
 			c.delete('milkflint', section, option);
 	}
 	return c;
+}
+
+function ensure_quick_section(section, pid) {
+	const c = cursor();
+	if (!c.get_all('milkflint', section)) {
+		c.set('milkflint', section, pid ? 'cf_profile' : 'contentfilter');
+		c.set('milkflint', section, 'enabled', '1');
+		if (pid) {
+			// Seed global protections when creating a profile on the fly so quick allow/block never strips active filters.
+			const g = c.get_all('milkflint', 'contentfilter');
+			if (g?.enabled == '1') {
+				for (let opt in [
+					'preset', 'adult', 'malware', 'ads', 'safesearch', 'safesearch_engine',
+					'category', 'service', 'schedule_enabled', 'schedule_day', 'schedule_start', 'schedule_stop'
+				]) {
+					if (g[opt] != null)
+						c.set('milkflint', section, opt, g[opt]);
+				}
+			}
+		}
+		c.commit('milkflint');
+	}
 }
 
 const methods = {
@@ -269,13 +285,7 @@ const methods = {
 				return { ok: false, error: 'Invalid profile id.' };
 
 			const section = pid ? `cf_${pid}` : 'contentfilter';
-			const c = cursor();
-			if (!c.get_all('milkflint', section)) {
-				c.set('milkflint', section, pid ? 'cf_profile' : 'contentfilter');
-				if (pid)
-					c.set('milkflint', section, 'enabled', '1');
-			}
-			c.commit('milkflint');
+			ensure_quick_section(section, pid);
 			const c2 = uci_list_remove(section, 'block_domain', domain);
 			c2.commit('milkflint');
 			const c3 = uci_list_add(section, 'allow_domain', domain);
@@ -296,13 +306,7 @@ const methods = {
 				return { ok: false, error: 'Invalid profile id.' };
 
 			const section = pid ? `cf_${pid}` : 'contentfilter';
-			const c = cursor();
-			if (!c.get_all('milkflint', section)) {
-				c.set('milkflint', section, pid ? 'cf_profile' : 'contentfilter');
-				if (pid)
-					c.set('milkflint', section, 'enabled', '1');
-			}
-			c.commit('milkflint');
+			ensure_quick_section(section, pid);
 			const c2 = uci_list_remove(section, 'allow_domain', domain);
 			c2.commit('milkflint');
 			const c3 = uci_list_add(section, 'block_domain', domain);

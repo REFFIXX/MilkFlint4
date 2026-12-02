@@ -3,7 +3,7 @@
 // tap) that shows the time and each line's value there, and optional ticks
 // along the foot for events (pings that went unanswered). Each point sits at
 // its own time; a gap in the recording breaks the line.
-import { type PointerEvent, type ReactElement, useId, useState } from 'react';
+import { type PointerEvent, type ReactElement, useId, useMemo, useState } from 'react';
 import { nearest, pointerTime, type TimePoint } from '@/components/charts/time-axis';
 import { cn } from '@/lib/utils';
 import { seriesDash } from '@/components/charts/series';
@@ -25,14 +25,16 @@ export interface ChartMarks {
 }
 
 const fmt = (n: number): string => n.toFixed(2);
+const fmtHm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHms = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
 
 function clock(t: number, seconds: boolean): string {
-  return new Date(t * 1000).toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(seconds ? { second: '2-digit' } : {}),
-    hourCycle: 'h23',
-  });
+  return (seconds ? fmtHms : fmtHm).format(t * 1000);
 }
 
 export function TimeChart({
@@ -90,30 +92,34 @@ export function TimeChart({
   const ticks = [max, max / 2, 0];
   const widest = ticks.map(format).reduce((a, b) => (b.length > a.length ? b : a), '');
 
-  const paths = lines.map((l) => {
-    let line = '';
-    let area = '';
-    let run: [number, number][] = [];
-    let lastT: number | undefined;
-    const close = (): void => {
-      const first = run[0];
-      const last = run[run.length - 1];
-      if (first !== undefined && last !== undefined) {
-        const seg = run.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${fmt(px)} ${fmt(py)}`).join(' ');
-        line += `${seg} `;
-        area += `${seg} L${fmt(last[0])} 100 L${fmt(first[0])} 100 Z `;
+  const paths = useMemo(() => {
+    const px = (t: number): number => ((t - from) / span) * 100;
+    const py = (v: number): number => 100 - (max > 0 ? Math.min(Math.max(v, 0) / max, 1) : 0) * 100;
+    return lines.map((l) => {
+      let line = '';
+      let area = '';
+      let run: [number, number][] = [];
+      let lastT: number | undefined;
+      const close = (): void => {
+        const first = run[0];
+        const last = run[run.length - 1];
+        if (first !== undefined && last !== undefined) {
+          const seg = run.map(([rx, ry], i) => `${i === 0 ? 'M' : 'L'}${fmt(rx)} ${fmt(ry)}`).join(' ');
+          line += `${seg} `;
+          area += `${seg} L${fmt(last[0])} 100 L${fmt(first[0])} 100 Z `;
+        }
+        run = [];
+      };
+      for (const [t, v] of l.points) {
+        if (t < from || t > to) continue;
+        if (v === null || (lastT !== undefined && t - lastT > step * 2.5)) close();
+        if (v !== null) run.push([px(t), py(v)]);
+        lastT = t;
       }
-      run = [];
-    };
-    for (const [t, v] of l.points) {
-      if (t < from || t > to) continue;
-      if (v === null || (lastT !== undefined && t - lastT > step * 2.5)) close();
-      if (v !== null) run.push([x(t), y(v)]);
-      lastT = t;
-    }
-    close();
-    return { line: line.trim(), area: area.trim() };
-  });
+      close();
+      return { line: line.trim(), area: area.trim() };
+    });
+  }, [lines, from, to, span, max, step]);
 
   const rows = hover === undefined ? [] : lines.map((l) => ({ l, p: nearest(l.points, hover, step * 1.5) }));
   const at = rows.find((r) => r.p !== undefined)?.p?.[0];

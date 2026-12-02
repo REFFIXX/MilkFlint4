@@ -101,6 +101,7 @@ export function SshKeysPanel(): ReactElement {
         });
         reload();
       } catch (err) {
+        setKeys(undefined);
         setState({ phase: 'failed', message: errorMessage(err) });
       } finally {
         setBusy(false);

@@ -7,7 +7,7 @@ const dnsRecordsSchema = z.object({
   A: z.array(z.string()).optional(),
   AAAA: z.array(z.string()).optional(),
   CNAME: z.array(z.string()).optional(),
-  MX: z.array(z.string()).optional(),
+  MX: z.array(z.union([z.string(), z.tuple([z.number(), z.string()]).transform(([p, h]) => `${String(p)} ${h}`)])).optional(),
   TXT: z.array(z.string()).optional(),
   NS: z.array(z.string()).optional(),
 });

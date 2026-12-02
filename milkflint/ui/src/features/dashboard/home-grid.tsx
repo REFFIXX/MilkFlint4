@@ -329,6 +329,7 @@ export function HomeGrid({
   });
 
   useLayoutEffect(() => {
+    if (editing === undefined) return;
     const changed = drawn.current !== layout;
     drawn.current = layout;
     const now = new Map<string, { x: number; y: number }>();

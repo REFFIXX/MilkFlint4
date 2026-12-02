@@ -32,7 +32,7 @@ export function PageSearch({
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useId();
-  const results = searchPages(query, pages, groupOf);
+  const results = useMemo(() => searchPages(query, pages, groupOf), [query, pages]);
   const open = query.trim() !== '';
 
   useEffect(() => {

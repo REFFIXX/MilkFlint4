@@ -1,7 +1,7 @@
 // Live CSS preview of the front panel (320×240), Monokai milk dark tokens.
 import { type ReactElement, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { ALL_SLIDES, type LcdForm, type LcdMode, SLIDE_LABELS, type SlideId } from './model';
+import { type LcdForm, type LcdMode, SLIDE_LABELS, type SlideId } from './model';
 
 const PREVIEW_LINES: Readonly<Record<SlideId, readonly [string, string]>> = {
   splash: ['MilkFlint4', 'Front panel'],
@@ -89,7 +89,7 @@ export function LcdPreview({ form, className }: { form: LcdForm; className?: str
       </p>
       {!blank && form.slideshow && (
         <div className="flex flex-wrap gap-1" aria-hidden>
-          {ALL_SLIDES.filter((s) => form.slides.includes(s)).map((s, i) => (
+          {cycle.map((s, i) => (
             <span
               key={s}
               className={cn('size-1.5 rounded-full', i === index % cycle.length ? 'bg-primary' : 'bg-muted-foreground/40')}

@@ -63,8 +63,10 @@ test('slide toggle and reorder keep relative order', () => {
   assert.deepEqual(f.slides, ['splash', 'wifi', 'clients']);
   f = moveSlide(f, 'clients', -1);
   assert.deepEqual(f.slides, ['splash', 'clients', 'wifi']);
+  f = withSlide(f, 'wan', true);
+  assert.deepEqual(f.slides, ['splash', 'clients', 'wifi', 'wan']);
   f = moveSlide(f, 'splash', -1);
-  assert.deepEqual(f.slides, ['splash', 'clients', 'wifi']);
+  assert.deepEqual(f.slides, ['splash', 'clients', 'wifi', 'wan']);
 });
 
 test('toChanges writes milkflint.lcd options and slides list', () => {

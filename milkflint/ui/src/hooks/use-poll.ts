@@ -24,9 +24,12 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
 
   useEffect(() => {
     let cancelled = false;
+    let inFlight = false;
     let timer: number | undefined;
 
     const run = async (): Promise<void> => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const data = await fetcherRef.current();
         if (!cancelled) {
@@ -36,22 +39,27 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
       } catch (err) {
         if (!cancelled) setError(err);
       } finally {
+        inFlight = false;
         if (!cancelled) {
           setLoading(false);
-          if (!document.hidden) timer = window.setTimeout(() => void run(), intervalMs);
+          if (!document.hidden && timer === undefined)
+            timer = window.setTimeout(() => {
+              timer = undefined;
+              void run();
+            }, intervalMs);
         }
       }
     };
 
     const onVisibility = (): void => {
-      if (!document.hidden && timer === undefined) void run();
+      if (!document.hidden && timer === undefined && !inFlight) void run();
       if (document.hidden && timer !== undefined) {
         window.clearTimeout(timer);
         timer = undefined;
       }
     };
 
-    void run();
+    if (!document.hidden) void run();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;

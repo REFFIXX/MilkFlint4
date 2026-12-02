@@ -52,21 +52,27 @@ function usteer_neighbors(bus) {
 	const out = [];
 	let data = null;
 	try {
-		data = bus?.call('usteer', 'remote_hosts', {});
+		data = bus?.call('usteer', 'remote_info', {});
 	}
 	catch (e) {
 		data = null;
 	}
-	for (let bssid, info in data ?? {}) {
+	for (let key, info in data ?? {}) {
 		if (type(info) != 'object')
 			continue;
+		const rrm = type(info.rrm_nr) == 'array' ? info.rrm_nr : [];
+		let roams = null;
+		if (type(info.roam_events) == 'object')
+			roams = (info.roam_events.source ?? 0) + (info.roam_events.target ?? 0);
+		else if (type(info.roam_events) == 'int')
+			roams = info.roam_events;
 		push(out, {
-			bssid,
-			ssid: info.ssid ?? info.network ?? null,
+			bssid: info.bssid ?? rrm[0] ?? key,
+			ssid: info.ssid ?? info.network ?? rrm[1] ?? null,
 			freq: info.freq ?? info.frequency ?? null,
 			signal: info.signal ?? info.rssi ?? null,
 			load: info.load ?? null,
-			roam_events: info.roam_events ?? null
+			roam_events: roams
 		});
 		if (length(out) >= 24)
 			break;
@@ -164,7 +170,7 @@ return {
 				const events = read_events();
 				return {
 					wpad_full: access('/usr/sbin/wpad', 'x') == true,
-					usteer_installed: access('/usr/sbin/usteer', 'x') == true,
+					usteer_installed: access('/sbin/usteerd', 'x') == true || access('/etc/init.d/usteer', 'x') == true,
 					usteer_running,
 					ifaces: wireless_ifaces(),
 					neighbors,

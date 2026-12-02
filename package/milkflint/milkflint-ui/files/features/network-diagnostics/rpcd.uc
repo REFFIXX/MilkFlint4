@@ -129,7 +129,7 @@ function resolve_records(host) {
 		const out = {};
 		for (let rtype in [ 'A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS' ]) {
 			if (type(entry[rtype]) == 'array' && length(entry[rtype]) > 0)
-				out[rtype] = slice(entry[rtype], 0, 16);
+				out[rtype] = map(slice(entry[rtype], 0, 16), (r) => type(r) == 'array' ? join(' ', r) : `${r}`);
 		}
 		return out;
 	}

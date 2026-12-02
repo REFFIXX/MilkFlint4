@@ -66,7 +66,7 @@ function DirectionQueues({ d }: { d: LiveDirection }): ReactElement {
                 </span>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
-                    className={cn('h-full rounded-full transition-all duration-slow', fill)}
+                    className={cn('h-full rounded-full transition-[width] duration-slow', fill)}
                     style={{ width: `${String(share(rate))}%` }}
                   />
                 </div>

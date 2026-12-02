@@ -46,7 +46,7 @@ export const CURATED_LISTS = {
 	}
 };
 
-export const SAFESEARCH_KEYS = [ 'bing', 'duckduckgo', 'google', 'pixabay', 'yandex', 'youtube' ];
+export const SAFESEARCH_KEYS = [ 'bing', 'duckduckgo', 'ecosia', 'google', 'pixabay', 'yandex', 'youtube' ];
 
 export const CATEGORY_SERVICES = {
 	social: [
@@ -198,6 +198,8 @@ function parse_hhmm_ms(raw) {
 	return ((+m[1]) * 60 + (+m[2])) * 60000;
 }
 
+const CANONICAL_DAYS = [ 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat' ];
+
 export function build_schedule(enabled, days, start_hhmm, stop_hhmm) {
 	if (!enabled)
 		return { time_zone: 'Local' };
@@ -207,8 +209,9 @@ export function build_schedule(enabled, days, start_hhmm, stop_hhmm) {
 	if (start == null || end == null || end <= start || !length(clean))
 		return { time_zone: 'Local' };
 	const sched = { time_zone: 'Local' };
-	for (let d in clean)
-		sched[d] = { start, end };
+	for (let d in CANONICAL_DAYS)
+		if (d in clean)
+			sched[d] = { start, end };
 	return sched;
 };
 
@@ -238,6 +241,7 @@ export function read_config(c) {
 		c = cursor();
 	const s = c.get_all('milkflint', 'contentfilter') ?? {};
 	const global = {
+		configured: s['.type'] != null,
 		enabled: s.enabled == '1',
 		preset: s.preset ?? 'custom',
 		adult: s.adult == '1',
@@ -398,19 +402,29 @@ export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 	if (!lists_res.ok)
 		return { ok: false, active_lists: 0 };
 
+	const managed = build_managed_rules(cfg, profiles, person_ips);
+	const merged = merge_user_rules(lists_res.existing_rules, managed);
+
 	if (cfg.enabled) {
 		agh.api('POST', cfg.adult ? '/control/parental/enable' : '/control/parental/disable', null, api_s);
 		agh.api('POST', cfg.malware ? '/control/safebrowsing/enable' : '/control/safebrowsing/disable', null, api_s);
 		agh.api('PUT', '/control/safesearch/settings', safesearch_object(cfg.safesearch, cfg.safesearch_engines), api_s);
-		agh.api('POST', '/control/filtering/config', { enabled: cfg.ads, interval: 24 }, api_s);
+		agh.api('POST', '/control/filtering/config', {
+			enabled: cfg.ads || lists_res.active_lists > 0 || length(merged) > 0,
+			interval: 24
+		}, api_s);
 		agh.api('PUT', '/control/blocked_services/update', {
 			ids: expand_services(cfg.categories, cfg.services),
 			schedule: build_schedule(cfg.schedule_enabled, cfg.schedule_days, cfg.schedule_start, cfg.schedule_stop)
 		}, api_s);
+	} else if (cfg.configured) {
+		agh.api('POST', '/control/parental/disable', null, api_s);
+		agh.api('POST', '/control/safebrowsing/disable', null, api_s);
+		agh.api('PUT', '/control/safesearch/settings', safesearch_object(false, []), api_s);
+		agh.api('POST', '/control/filtering/config', { enabled: length(merged) > 0, interval: 24 }, api_s);
+		agh.api('PUT', '/control/blocked_services/update', { ids: [], schedule: { time_zone: 'Local' } }, api_s);
 	}
 
-	const managed = build_managed_rules(cfg, profiles, person_ips);
-	const merged = merge_user_rules(lists_res.existing_rules, managed);
 	if (sprintf('%J', lists_res.existing_rules) != sprintf('%J', merged))
 		agh.api('POST', '/control/filtering/set_rules', { rules: merged }, api_s);
 

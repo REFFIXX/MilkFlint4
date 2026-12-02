@@ -96,11 +96,11 @@ const configs = {
     },
   },
   usteer: {
-    usteer: {
+    '@usteer[0]': {
       '.type': 'usteer',
-      '.name': 'usteer',
+      '.name': '@usteer[0]',
       '.index': 0,
-      disabled: '1',
+      enabled: '0',
     },
   },
   mesh11sd: {
@@ -313,8 +313,8 @@ function applyStaged(config) {
   }
   delete staged[config];
   if (config === 'usteer') {
-    const disabled = cfg.usteer?.disabled;
-    usteerRunning = disabled === '0' || disabled === false;
+    const last = Object.values(cfg).at(-1);
+    usteerRunning = last?.enabled === '1' || last?.enabled === true;
   }
   if (config === 'mesh11sd') {
     meshRunning = cfg.setup?.enabled !== '0' && cfg.setup?.auto_config !== '0';

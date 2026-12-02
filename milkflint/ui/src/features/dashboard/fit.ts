@@ -17,13 +17,11 @@ const BOX = 'data-fit-box';
 export const EMPTY_GOES = '[&:not(:has(>:not([hidden])))]:hidden';
 
 /** Whether what's in the box reaches past the foot of its content (inside any padding; half a pixel for rounding). */
-function overflows(box: HTMLElement): boolean {
-  const style = getComputedStyle(box);
-  const foot =
-    box.getBoundingClientRect().bottom - Number.parseFloat(style.paddingBottom) - Number.parseFloat(style.borderBottomWidth);
+function overflows(box: HTMLElement, boxInsetBottom: number, bleeds: ReadonlyMap<Element, number>): boolean {
+  const foot = box.getBoundingClientRect().bottom - boxInsetBottom;
   for (const child of box.children) {
     // a part that reaches into the card's padding on purpose (a graph to its rounded foot) ends where its margin does
-    const bleed = Math.min(0, Number.parseFloat(getComputedStyle(child).marginBottom));
+    const bleed = bleeds.get(child) ?? 0;
     if (child.getBoundingClientRect().bottom + bleed > foot + 0.5) return true;
   }
   return false;
@@ -37,14 +35,22 @@ function rank(p: HTMLElement): number {
 
 function fit(box: HTMLElement): void {
   const parts = [...box.querySelectorAll<HTMLElement>('[data-fit]')].filter((p) => p.parentElement?.closest(`[${BOX}]`) === box);
+  if (parts.length === 0) return;
+  const style = getComputedStyle(box);
+  const boxInsetBottom = Number.parseFloat(style.paddingBottom) + Number.parseFloat(style.borderBottomWidth);
+  const bleeds = new Map<Element, number>();
+  for (const child of box.children) {
+    const mb = Number.parseFloat(getComputedStyle(child).marginBottom);
+    if (mb < 0) bleeds.set(child, mb);
+  }
   // most widgets have room for everything: one look, and nothing to undo
-  if (!parts.some((p) => p.hidden === true) && !overflows(box)) return;
+  if (!parts.some((p) => p.hidden === true) && !overflows(box, boxInsetBottom, bleeds)) return;
   for (const p of parts) p.hidden = false;
   // the highest rank first and the last first within it, until the rest fits (whatever is reaching past the
   // foot: the parts, or what's under them)
   const order = parts.map((p, i) => ({ p, i, r: rank(p) })).sort((a, b) => (b.r === a.r ? b.i - a.i : b.r - a.r));
   for (const { p } of order) {
-    if (!overflows(box)) break;
+    if (!overflows(box, boxInsetBottom, bleeds)) break;
     p.hidden = true;
   }
 }

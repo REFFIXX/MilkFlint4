@@ -46,9 +46,18 @@ function sampleIface(wireless: Section[], aps: ApIface[], applyAll: boolean, sel
   return undefined;
 }
 
+function readUsteerEnabled(usteer: readonly Section[]): boolean {
+  const sections = usteer.filter((s) => s['.type'] === 'usteer' || s['.name'] === 'usteer');
+  const sec = sections.at(-1) ?? usteer.at(-1);
+  if (sec === undefined) return false;
+  if (str(sec, 'enabled') !== undefined) return bool(sec, 'enabled', true);
+  if (str(sec, 'disabled') !== undefined) return !bool(sec, 'disabled', true);
+  // Upstream /etc/init.d/usteer defaults ENABLED=1 when neither enabled nor disabled is set.
+  return true;
+}
+
 export function readForm(wireless: Section[], usteer: Section[], milkflint: Section[] = []): RoamingForm {
   const aps = listApIfaces(wireless);
-  const usteerSec = usteer.find((s) => s['.type'] === 'usteer') ?? usteer[0];
   const meta = roamingMeta(milkflint);
   const applyAll = meta === undefined ? true : bool(meta, 'apply_all', true);
   // When apply_all is off, keep an intentionally empty iface list empty —
@@ -65,7 +74,7 @@ export function readForm(wireless: Section[], usteer: Section[], milkflint: Sect
     ftOverDs: bool(sample, 'ft_over_ds', true),
     ieee80211k: bool(sample, 'ieee80211k'),
     bssTransition: bool(sample, 'bss_transition'),
-    usteer: usteerSec === undefined ? false : !bool(usteerSec, 'disabled', true),
+    usteer: readUsteerEnabled(usteer),
   };
 }
 
@@ -132,17 +141,21 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
     }
   }
 
-  const usteerSec = usteer.find((s) => s['.name'] === 'usteer' || s['.type'] === 'usteer');
-  const disabled = form.usteer ? '0' : '1';
-  if (usteerSec !== undefined) {
-    changes.push({ op: 'set', config: 'usteer', section: usteerSec['.name'], values: { disabled } });
+  const usteerSections = usteer.filter((s) => s['.type'] === 'usteer' || s['.name'] === 'usteer');
+  const usteerEnabled = form.usteer ? '1' : '0';
+  if (usteerSections.length > 0) {
+    for (const sec of usteerSections) {
+      changes.push({ op: 'set', config: 'usteer', section: sec['.name'], values: { enabled: usteerEnabled } });
+      if (str(sec, 'disabled') !== undefined) {
+        changes.push({ op: 'unset', config: 'usteer', section: sec['.name'], options: ['disabled'] });
+      }
+    }
   } else if (form.usteer) {
     changes.push({
       op: 'add',
       config: 'usteer',
       type: 'usteer',
-      name: 'usteer',
-      values: { disabled: '0' },
+      values: { enabled: '1' },
     });
   }
 

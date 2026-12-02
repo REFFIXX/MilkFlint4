@@ -151,9 +151,9 @@ function ChipView({ chip }: { chip: Chip }): ReactElement {
 function LoadBar({ busy, network }: { busy: number | undefined; network: number | undefined }): ReactElement {
   return (
     <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-      <div className="h-full bg-chart-2 transition-all duration-500" style={{ width: `${String((network ?? 0) * 100)}%` }} />
+      <div className="h-full bg-chart-2 transition-[width] duration-500" style={{ width: `${String((network ?? 0) * 100)}%` }} />
       <div
-        className="h-full bg-chart-1/70 transition-all duration-500"
+        className="h-full bg-chart-1/70 transition-[width] duration-500"
         style={{ width: `${String(((busy ?? 0) - (network ?? 0)) * 100)}%` }}
       />
     </div>

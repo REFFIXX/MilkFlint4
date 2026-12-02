@@ -9,6 +9,7 @@ import { BurrowVpnPage } from '@/features/burrow-vpn/page';
 const router = vi.hoisted(() => ({
   settings: [] as unknown[],
   connects: 0,
+  failNextSave: false,
 }));
 
 vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
@@ -74,6 +75,10 @@ vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
         vpn_dns: 'off',
       }),
     setBurrowInstanceSettings: (_instance: string, value: unknown) => {
+      if (router.failNextSave) {
+        router.failNextSave = false;
+        return Promise.reject(new Error('invalid value for Burrow setting: mtu'));
+      }
       router.settings.push(value);
       return Promise.resolve();
     },
@@ -87,6 +92,7 @@ vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
 beforeEach(() => {
   router.settings = [];
   router.connects = 0;
+  router.failNextSave = false;
 });
 
 afterEach(async () => {
@@ -117,4 +123,15 @@ test('native Burrow settings save and re-apply the running tunnel', async () => 
   expect(router.settings[0]).toMatchObject({ source_networks: ['lan', 'guest'], killswitch: true, fixed_server: 'SE#2' });
   expect(router.connects).toBe(1);
   await expect.element(screen.getByText('Burrow tunnel settings saved.')).toBeVisible();
+});
+
+test('comma-separated fields preserve trailing commas while typing and surface save errors', async () => {
+  const screen = await drawPage();
+  const networks = screen.getByLabelText('Routed networks');
+  await networks.fill('lan, ');
+  await expect.element(networks).toHaveValue('lan, ');
+
+  router.failNextSave = true;
+  await screen.getByRole('button', { name: 'Save tunnel settings' }).click();
+  await expect.element(screen.getByText('invalid value for Burrow setting: mtu')).toBeVisible();
 });

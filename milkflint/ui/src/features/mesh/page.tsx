@@ -434,7 +434,7 @@ export function MeshPage(): ReactElement {
               <Badge variant={current.role === 'peer' ? 'secondary' : 'success'}>
                 {current.role === 'peer' ? 'Peer' : 'Main'}
               </Badge>
-              {status?.local?.portalType !== undefined && status.local.portalType !== '' && (
+              {status?.local?.portalType !== undefined && status.local.portalType !== null && status.local.portalType !== '' && (
                 <Badge variant="outline" className="font-mono">
                   {status.local.portalType}
                 </Badge>
@@ -455,8 +455,8 @@ export function MeshPage(): ReactElement {
                     <span className="font-medium">{p.hostname ?? p.mac ?? p.id ?? 'Peer'}</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-                    {p.role !== undefined && p.role !== '' && <span>{p.role}</span>}
-                    {p.mac !== undefined && p.mac !== '' && <span>{p.mac}</span>}
+                    {p.role !== undefined && p.role !== null && p.role !== '' && <span>{p.role}</span>}
+                    {p.mac !== undefined && p.mac !== null && p.mac !== '' && <span>{p.mac}</span>}
                     {p.signal !== null && p.signal !== undefined && <span>{p.signal} dBm</span>}
                     {p.metric !== null && p.metric !== undefined && <span>metric {p.metric}</span>}
                   </div>

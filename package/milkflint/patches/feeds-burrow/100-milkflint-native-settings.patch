@@ -75,13 +75,13 @@ index cab859e..fa3caf4 100644
 +		let bad = null;
 +		let put_bool = function(key) {
 +			let v = values[key];
-+			if (type(v) != 'boolean') bad = key;
++			if (type(v) != 'bool') bad = key;
 +			else updates[key] = v ? '1' : '0';
 +		};
 +		let put_int = function(key, min, max, unset_zero) {
 +			let v = values[key];
 +			if (type(v) != 'int' && type(v) != 'double') { bad = key; return; }
-+			if (v != int(v) || (unset_zero && v == 0)) { updates[key] = null; return; }
++			if (v != int(v)) { bad = key; return; } if (unset_zero && v == 0) { updates[key] = null; return; }
 +			if (v < min || v > max) bad = key;
 +			else updates[key] = '' + int(v);
 +		};

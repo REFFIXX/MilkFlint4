@@ -52,15 +52,18 @@ LOCK=$R/var/run/milkflint-wed-flowtable.lock
 
 # Prefer the module that is (or will be) on this board.
 wed_module() {
-	if [ -d "$R/sys/module/mt7996e" ] || grep -q '^mt7996e\b' /proc/modules 2>/dev/null; then
+	local f
+	if [ -d "$R/sys/module/mt7996e" ] || grep -q '^mt7996e ' /proc/modules 2>/dev/null; then
 		echo mt7996e
-	elif [ -d "$R/sys/module/mt7915e" ] || grep -q '^mt7915e\b' /proc/modules 2>/dev/null; then
+		return
+	elif [ -d "$R/sys/module/mt7915e" ] || grep -q '^mt7915e ' /proc/modules 2>/dev/null; then
 		echo mt7915e
-	elif [ -e /lib/modules/*/mt7996e.ko* ] || [ -e "$R/lib/modules"/*/mt7996e.ko* ]; then
-		echo mt7996e
-	else
-		echo mt7915e
+		return
 	fi
+	for f in "$R"/lib/modules/*/mt7996e.ko*; do
+		[ -e "$f" ] && { echo mt7996e; return; }
+	done
+	echo mt7915e
 }
 
 WED_MOD=$(wed_module)

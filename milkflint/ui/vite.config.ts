@@ -22,27 +22,49 @@ function stableEntry(): Plugin {
       if (html?.type !== 'asset' || typeof html.source !== 'string') return;
       const js = /<script type="module" crossorigin src="([^"]+)"><\/script>/.exec(html.source);
       const css = [...html.source.matchAll(/<link rel="stylesheet" crossorigin href="([^"]+)">/g)].map((m) => m[1]);
+      const preloads = [...html.source.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
       if (js?.[1] === undefined) throw new Error('stableEntry: no entry script in index.html');
-      this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ js: js[1], css }) });
+      this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ js: js[1], css, preloads }) });
+      const prefetch = `<script>var __mfm = fetch('/milkflint/manifest.json', { cache: 'no-store' });</script>`;
       const loader = `<script>
-      fetch('/milkflint/manifest.json', { cache: 'no-store' })
+      (__mfm || fetch('/milkflint/manifest.json', { cache: 'no-store' }))
         .then(function (r) { return r.json(); })
         .then(function (m) {
+          (m.preloads || []).forEach(function (href) {
+            var p = document.createElement('link');
+            p.rel = 'modulepreload';
+            p.crossOrigin = '';
+            p.href = href;
+            document.head.appendChild(p);
+          });
+          var left = m.css.length;
+          var doneCss = function () {
+            if (--left <= 0) {
+              var b = document.getElementById('mf-boot-paint');
+              if (b) b.remove();
+            }
+          };
           m.css.forEach(function (href) {
             var l = document.createElement('link');
             l.rel = 'stylesheet';
+            l.crossOrigin = '';
             l.href = href;
+            l.onload = doneCss;
+            l.onerror = doneCss;
             document.head.appendChild(l);
           });
           var s = document.createElement('script');
           s.type = 'module';
+          s.crossOrigin = '';
           s.src = m.js;
           document.head.appendChild(s);
         });
     </script>`;
       html.source = html.source
+        .replace('<head>', `<head>\n    ${prefetch}`)
         .replace(js[0], '')
         .replace(/<link rel="stylesheet" crossorigin href="[^"]+">/g, '')
+        .replace(/<link rel="modulepreload"[^>]*>/g, '')
         .replace('</head>', `${loader}\n  </head>`);
     },
   };
@@ -148,7 +170,21 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets',
     target: 'es2022',
+    cssTarget: ['chrome113', 'edge113', 'firefox113', 'safari16.4'],
     sourcemap: false,
     chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          minSize: 12_000,
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'vendor-zod', test: /node_modules[\\/]zod[\\/]/, priority: 25 },
+            { name: 'vendor-radix', test: /node_modules[\\/]@radix-ui[\\/]/, priority: 20 },
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 15 },
+          ],
+        },
+      },
+    },
   },
 });

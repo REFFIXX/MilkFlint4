@@ -27,7 +27,6 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { usePoll } from '@/hooks/use-poll';
 import { formatBytes } from '@/lib/format';
 import { href, tabFrom, tabHref, useSubPath } from '@/lib/router';
-import { cn } from '@/lib/utils';
 import { getLogStatus, type LogKind, type LogStatus, readLog } from './api';
 import { LogSettingsCard } from './settings';
 
@@ -168,10 +167,24 @@ export function LogsPage(): ReactElement {
 
   const { data, error, refresh } = usePoll(() => readLog(kind, Number(lines)), follow ? 5000 : 3_600_000, `${kind}:${lines}`);
   const { data: status, refresh: refreshStatus } = usePoll(getLogStatus, 15_000);
+  const parsedLines = useMemo(
+    () =>
+      (data?.lines ?? []).map((text) => {
+        const s = severity(text);
+        const cls =
+          s === 'error'
+            ? 'whitespace-pre-wrap text-destructive [content-visibility:auto] [contain-intrinsic-size:auto_1.25rem]'
+            : s === 'warning'
+              ? 'whitespace-pre-wrap text-warning [content-visibility:auto] [contain-intrinsic-size:auto_1.25rem]'
+              : 'whitespace-pre-wrap [content-visibility:auto] [contain-intrinsic-size:auto_1.25rem]';
+        return { text, cls };
+      }),
+    [data],
+  );
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.lines ?? []).filter((l) => q === '' || l.toLowerCase().includes(q));
-  }, [data, query]);
+    return q === '' ? parsedLines : parsedLines.filter((item) => item.text.toLowerCase().includes(q));
+  }, [parsedLines, query]);
 
   useEffect(() => {
     if (follow && box.current !== null) box.current.scrollTop = box.current.scrollHeight;
@@ -283,21 +296,11 @@ export function LogsPage(): ReactElement {
                   aria-label={`${title}, ${String(shown.length)} lines`}
                   className="h-[60vh] overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed"
                 >
-                  {shown.map((l, i) => {
-                    const s = severity(l);
-                    return (
-                      <div
-                        key={i}
-                        className={cn(
-                          'whitespace-pre-wrap',
-                          s === 'error' && 'text-destructive',
-                          s === 'warning' && 'text-warning',
-                        )}
-                      >
-                        {l}
-                      </div>
-                    );
-                  })}
+                  {shown.map((item, i) => (
+                    <div key={i} className={item.cls}>
+                      {item.text}
+                    </div>
+                  ))}
                   {data !== undefined && shown.length === 0 && (
                     <div className="text-muted-foreground">
                       {data.lines.length === 0 ? 'Nothing logged yet.' : 'No lines match the filter.'}

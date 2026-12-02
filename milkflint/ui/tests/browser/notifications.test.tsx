@@ -24,8 +24,24 @@ vi.mock('@/features/notifications/api', async (importOriginal) => {
   return {
     ...real,
     getNotificationSettings: () => Promise.resolve({ ...router.settings }),
-    saveNotificationSettings: (value: unknown) => {
+    saveNotificationSettings: (value: {
+      enabled: boolean;
+      server: string;
+      topic: string;
+      token: string;
+      token_set: boolean;
+      new_device: boolean;
+      interface_down: boolean;
+    }) => {
       router.saves.push(value);
+      router.settings = {
+        enabled: value.enabled,
+        server: value.server,
+        topic: value.topic,
+        token_set: value.token_set ? value.token !== '' : router.settings.token_set,
+        new_device: value.new_device,
+        interface_down: value.interface_down,
+      };
       return Promise.resolve();
     },
     sendTestNotification: () => {
@@ -75,6 +91,8 @@ test('saved token stays hidden and ordinary saves preserve it', async () => {
     expect(router.saves).toHaveLength(1);
   });
   expect(router.saves[0]).toMatchObject({ topic: 'private-router-topic', token: '', token_set: false });
+  await expect.element(screen.getByText('Notification settings saved.')).toBeVisible();
+  await expect.element(screen.getByLabelText('Topic')).toHaveValue('private-router-topic');
   await expect.element(screen.getByRole('heading', { name: 'ntfy connection' })).toBeVisible();
 });
 

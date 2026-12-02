@@ -53,7 +53,7 @@ export function client_enabled(c) {
 function rule_present(family) {
 	const cmd = family == 'inet6' ? 'ip -6 rule' : 'ip rule';
 	const text = output(`${cmd} show 2>/dev/null`);
-	return index(text, `priority ${PRIORITY}`) >= 0 && index(text, 'lookup main') >= 0;
+	return match(text, regexp(`(^|\\n)${PRIORITY}:[^\\n]*lookup main`)) != null;
 }
 
 function add_rules() {
@@ -65,11 +65,10 @@ function add_rules() {
 }
 
 function del_rules() {
-	run(`ip rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
-	run(`ip -6 rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
-	// try twice: duplicate adds can leave two
-	run(`ip rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
-	run(`ip -6 rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
+	for (let i = 0; i < 64 && rule_present('inet'); i++)
+		run(`ip rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
+	for (let i = 0; i < 64 && rule_present('inet6'); i++)
+		run(`ip -6 rule del fwmark ${MARK} lookup main priority ${PRIORITY} 2>/dev/null`);
 	unlink(FLAG);
 }
 

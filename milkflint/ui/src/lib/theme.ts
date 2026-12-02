@@ -12,7 +12,7 @@ import { getThemeSettings, setThemeSettings } from '@/lib/api/themes';
 import { resolveSchemeChoice, SCHEME_KEY, SCHEME_MIGRATION_KEY, type SchemeChoice } from '@/lib/theme-scheme';
 import type { Theme } from '@/theme/contract';
 import { themeCss } from '@/theme/css';
-import { type CustomTheme, parseSettings, resolveCustom, type ThemeSettings } from '@/theme/custom';
+import { type CustomTheme, parseSettings, resolveCustom, type ThemeSettings } from '@/theme/custom-runtime';
 import { DEFAULT_THEME_ID, themes as builtIn } from '@/theme/themes';
 
 /** Light or dark; "system" follows the device. */
@@ -97,9 +97,26 @@ function styleElement(id: string): HTMLStyleElement {
   return el;
 }
 
+let transitionTimer: number | undefined;
+
+function markTransition(): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-theme-transition', '1');
+  if (transitionTimer !== undefined) window.clearTimeout(transitionTimer);
+  transitionTimer = window.setTimeout(() => {
+    root.removeAttribute('data-theme-transition');
+    transitionTimer = undefined;
+  }, 260);
+}
+
 function writeCustomCss(): void {
   const css = custom.length === 0 ? '' : themeCss(custom, { root: false });
-  styleElement(STYLE_ID).textContent = css;
+  if (css === '') {
+    document.getElementById(STYLE_ID)?.remove();
+  } else {
+    styleElement(STYLE_ID).textContent = css;
+  }
   keep(CSS_KEY, css === '' ? null : css);
   keep(CUSTOM_KEY, settings.custom.length === 0 ? null : JSON.stringify(settings.custom));
 }
@@ -111,16 +128,23 @@ function apply(): void {
   const wantsDark = scheme === 'dark' || (scheme === 'system' && media?.matches === true);
   const dark = hasDark && (wantsDark || !hasLight);
   const root = document.documentElement;
-  root.setAttribute('data-theme', theme.id);
-  root.setAttribute('data-darkmode', dark ? 'true' : 'false');
-  // Drop the index.html pre-paint style once real theme CSS owns the canvas.
-  document.getElementById('mf-boot-paint')?.remove();
-  snapshot = `${scheme}:${theme.id}:${dark ? 'dark' : 'light'}:${String(version)}`;
+  const darkStr = dark ? 'true' : 'false';
+  if (root.getAttribute('data-theme') !== theme.id) root.setAttribute('data-theme', theme.id);
+  if (root.getAttribute('data-darkmode') !== darkStr) root.setAttribute('data-darkmode', darkStr);
+  // Drop the index.html pre-paint style only once real theme CSS owns --background.
+  const boot = document.getElementById('mf-boot-paint');
+  if (boot !== null && getComputedStyle(root).getPropertyValue('--background').trim() !== '') {
+    boot.remove();
+  }
+  const nextSnapshot = `${scheme}:${theme.id}:${dark ? 'dark' : 'light'}:${String(version)}`;
+  if (nextSnapshot === snapshot) return;
+  snapshot = nextSnapshot;
   for (const listener of listeners) listener();
 }
 
 /** Takes the router's settings as this page's (and this browser's copy). */
 function adopt(next: ThemeSettings): void {
+  if (next.theme === settings.theme && JSON.stringify(next.custom) === JSON.stringify(settings.custom)) return;
   settings = next;
   custom = next.custom.map((c) => resolveCustom(c, builtIn));
   version++;
@@ -140,6 +164,7 @@ export function setTheme(next: SchemeChoice): void {
   scheme = next;
   // Persist "system" explicitly so a missing key can mean "default dark" for new browsers.
   keep(SCHEME_KEY, next);
+  markTransition();
   apply();
 }
 
@@ -165,6 +190,7 @@ async function change(edit: (s: ThemeSettings) => ThemeSettings): Promise<void> 
 /** The theme every device shows. Shown here at once; saved on the router (throws if it couldn't be). */
 export async function setThemeId(id: string): Promise<void> {
   const before = settings;
+  markTransition();
   adopt({ ...settings, theme: themeById(id).id });
   try {
     await change((s) => ({ ...s, theme: themeById(id).id }));

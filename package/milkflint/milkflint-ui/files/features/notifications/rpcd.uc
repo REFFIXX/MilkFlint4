@@ -13,12 +13,12 @@ return {
 			}
 		},
 		set: {
-			args: { enabled: 'enabled', server: 'server', topic: 'topic', token: 'token', token_set: 'token_set',
-				new_device: 'new_device', interface_down: 'interface_down' },
+			args: { enabled: false, server: '', topic: '', token: '', token_set: false,
+				new_device: false, interface_down: false },
 			call: function(req) {
 				const a = req.args, c = notify.load();
-				if (type(a.enabled) != 'boolean' || type(a.server) != 'string' || type(a.topic) != 'string' ||
-				    type(a.new_device) != 'boolean' || type(a.interface_down) != 'boolean')
+				if (type(a.enabled) != 'bool' || type(a.server) != 'string' || type(a.topic) != 'string' ||
+				    type(a.new_device) != 'bool' || type(a.interface_down) != 'bool')
 					return { error: 'invalid settings' };
 				if (a.token_set) {
 					if (type(a.token) != 'string' || match(a.token, /[\r\n]/))

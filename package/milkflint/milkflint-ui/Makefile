@@ -30,8 +30,10 @@ define Package/milkflint-ui/conffiles
 /etc/config/milkflint
 /etc/milkflint/adguardhome.key
 /etc/milkflint/banip-feeds.json
+/etc/milkflint/device-control.json
 /etc/milkflint/devices.json
 /etc/milkflint/home.json
+/etc/milkflint/notifications.json
 /etc/milkflint/themes.json
 /etc/milkflint/vpn-profiles.json
 endef

@@ -15,12 +15,22 @@ export interface HoverSeries {
   upper?: readonly (number | undefined)[];
 }
 
+const fmtHm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const fmtHms = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fmtWeekHm = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtWeekHms = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
 /** "14:30:05" within minutes, "14:30" within a day, "Tue 14:30" beyond. */
 function formatTime(t: number, slotSeconds: number, spanSeconds: number): string {
-  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
-  if (slotSeconds < 60) opts.second = '2-digit';
-  if (spanSeconds > 36 * 3600) opts.weekday = 'short';
-  return new Date(t * 1000).toLocaleString(undefined, opts);
+  const withSec = slotSeconds < 60;
+  const withWeek = spanSeconds > 36 * 3600;
+  const formatter = withWeek ? (withSec ? fmtWeekHms : fmtWeekHm) : withSec ? fmtHms : fmtHm;
+  return formatter.format(t * 1000);
 }
 
 export function ChartHover({

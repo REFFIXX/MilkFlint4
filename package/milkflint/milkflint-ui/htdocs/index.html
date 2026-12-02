@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>var __mfm = fetch('/milkflint/manifest.json', { cache: 'no-store' });</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
@@ -69,7 +70,7 @@
         var boot = document.createElement('style');
         boot.id = 'mf-boot-paint';
         boot.textContent =
-          'html{background-color:' +
+          'html,body{background-color:' +
           (dark ? 'oklch(15% 0.016 320)' : 'oklch(97.4% 0.008 320)') +
           ';color-scheme:' +
           (dark ? 'dark' : 'light') +
@@ -80,25 +81,44 @@
       })();
     </script>
     
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/react-B6PPDU_E.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/button-B_lnITC0.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/ubus-DwAbGDvY.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/on-request-CMY7SVeH.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/dist-DPo_mLqH.js">
-    <link rel="modulepreload" crossorigin href="/milkflint/assets/es2015-DcEJr6tR.js">
+    
+    
+    
+    
+    
+    
+    
     
   <script>
-      fetch('/milkflint/manifest.json', { cache: 'no-store' })
+      (__mfm || fetch('/milkflint/manifest.json', { cache: 'no-store' }))
         .then(function (r) { return r.json(); })
         .then(function (m) {
+          (m.preloads || []).forEach(function (href) {
+            var p = document.createElement('link');
+            p.rel = 'modulepreload';
+            p.crossOrigin = '';
+            p.href = href;
+            document.head.appendChild(p);
+          });
+          var left = m.css.length;
+          var doneCss = function () {
+            if (--left <= 0) {
+              var b = document.getElementById('mf-boot-paint');
+              if (b) b.remove();
+            }
+          };
           m.css.forEach(function (href) {
             var l = document.createElement('link');
             l.rel = 'stylesheet';
+            l.crossOrigin = '';
             l.href = href;
+            l.onload = doneCss;
+            l.onerror = doneCss;
             document.head.appendChild(l);
           });
           var s = document.createElement('script');
           s.type = 'module';
+          s.crossOrigin = '';
           s.src = m.js;
           document.head.appendChild(s);
         });

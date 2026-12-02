@@ -11,9 +11,14 @@ return {
 				cursor().foreach('ddns', 'service', function(section) {
 					const safe = {};
 					for (let key in section) {
-						if (key == 'password')
+						if (key == 'password' || key == '.index')
 							continue;
-						safe[key] = section[key];
+						const val = section[key];
+						const t = type(val);
+						if (t == 'string' || t == 'bool')
+							safe[key] = val;
+						else if (t == 'array')
+							safe[key] = join(' ', val);
 					}
 					safe.password_set = !!section.password;
 					push(services, safe);

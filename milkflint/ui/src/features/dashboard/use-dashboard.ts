@@ -39,6 +39,29 @@ async function neighborsNow(): Promise<Awaited<ReturnType<typeof getNeighbors>> 
   return value;
 }
 
+const BOARD_MS = 60_000;
+let boardCache: { at: number; value: Promise<Board> } | undefined;
+function boardNow(): Promise<Board> {
+  const now = Date.now();
+  if (boardCache !== undefined && now - boardCache.at < BOARD_MS) return boardCache.value;
+  const value = getBoard().catch((err: unknown) => {
+    boardCache = undefined;
+    throw err;
+  });
+  boardCache = { at: now, value };
+  return value;
+}
+
+const DHCP_MS = 30_000;
+let dhcpCache: { at: number; value: Awaited<ReturnType<typeof getConfig>> } | undefined;
+async function dhcpNow(): Promise<Awaited<ReturnType<typeof getConfig>>> {
+  const now = Date.now();
+  if (dhcpCache !== undefined && now - dhcpCache.at < DHCP_MS) return dhcpCache.value;
+  const value = await getConfig('dhcp').catch(() => []);
+  dhcpCache = { at: now, value };
+  return value;
+}
+
 /** The board's Ethernet ports: they don't change, so they're asked for once (undefined: the router can't say). */
 let builtinPorts: Promise<BuiltinPort[] | undefined> | undefined;
 function builtinPortsOnce(): Promise<BuiltinPort[] | undefined> {
@@ -180,7 +203,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
 
   return usePoll(async (): Promise<Dashboard> => {
     const [board, info, stats, devices, interfaces, wireless, leases, hints, dhcp, sqm, neighbors, builtin] = await Promise.all([
-      getBoard(),
+      boardNow(),
       getInfo(),
       getStats(),
       getDevices(),
@@ -188,7 +211,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       getWirelessStatus(),
       getLeases().catch(() => []),
       getHostHints().catch(() => ({})),
-      getConfig('dhcp').catch(() => []),
+      dhcpNow(),
       getSqmStatus().catch(() => undefined),
       // the wired devices online, as All devices counts them: a count that needn't
       // follow every 2 s sample, so it's asked for at most every NEIGHBORS_MS
