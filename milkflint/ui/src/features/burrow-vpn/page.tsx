@@ -168,7 +168,7 @@ export function BurrowVpnPage(): ReactElement {
           description="Add provider accounts and manage their sign-in state. Credentials are stored by Burrow, not returned to MilkFlint."
         />
         <CardContent className="flex flex-col gap-4 pt-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <Field
               id="burrow-new-provider"
               label="Provider"
@@ -176,7 +176,7 @@ export function BurrowVpnPage(): ReactElement {
             >
               <select
                 id="burrow-new-provider"
-                className="h-10 min-w-48 rounded-md border bg-background px-3 text-sm text-foreground"
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                 value={newProvider}
                 onChange={(event) => {
                   setNewProvider(event.target.value);
@@ -207,6 +207,7 @@ export function BurrowVpnPage(): ReactElement {
               />
             </Field>
             <Button
+              className="md:mb-3.5"
               disabled={busy !== undefined || newProvider === ''}
               onClick={() => {
                 void run('account', () => createBurrowAccount(newProvider, newAccountLabel), 'Provider account added.');
@@ -241,7 +242,7 @@ export function BurrowVpnPage(): ReactElement {
                           : 'Sign-in required'}
                     </span>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <div className="mt-3 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
                     <Field
                       id={`burrow-label-${account.id}`}
                       label="Account label"
@@ -257,6 +258,7 @@ export function BurrowVpnPage(): ReactElement {
                     </Field>
                     <Button
                       variant="outline"
+                      className="md:mb-3.5"
                       disabled={
                         busy !== undefined || (accountLabels[account.id] ?? account.label ?? '') === (account.label ?? '')
                       }
@@ -272,7 +274,7 @@ export function BurrowVpnPage(): ReactElement {
                     </Button>
                   </div>
                   {input !== undefined && !sessionLoggedIn(session) && account.available && (
-                    <div className="mt-3 flex flex-wrap items-end gap-3">
+                    <div className="mt-3 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
                       <Field id={`burrow-login-${account.id}`} label={input.label} hint={input.help}>
                         <Input
                           id={`burrow-login-${account.id}`}
@@ -285,6 +287,7 @@ export function BurrowVpnPage(): ReactElement {
                         />
                       </Field>
                       <Button
+                        className="md:mb-3.5"
                         disabled={busy !== undefined || (loginValues[account.id] ?? '').trim() === ''}
                         onClick={() => {
                           void run(
@@ -304,7 +307,7 @@ export function BurrowVpnPage(): ReactElement {
                   {login === 'browser_srp' &&
                     !sessionLoggedIn(session) &&
                     (session?.['action'] === 'second_factor' ? (
-                      <div className="mt-3 flex flex-wrap items-end gap-3">
+                      <div className="mt-3 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
                         <Field
                           id={`burrow-proton-code-${account.id}`}
                           label="Two-factor code"
@@ -322,6 +325,7 @@ export function BurrowVpnPage(): ReactElement {
                           />
                         </Field>
                         <Button
+                          className="md:mb-3.5"
                           disabled={busy !== undefined || (protonCodes[account.id] ?? '').trim() === ''}
                           onClick={() => {
                             void run(
@@ -338,7 +342,7 @@ export function BurrowVpnPage(): ReactElement {
                         </Button>
                       </div>
                     ) : (
-                      <div className="mt-3 flex flex-wrap items-end gap-3">
+                      <div className="mt-3 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                         <Field
                           id={`burrow-proton-user-${account.id}`}
                           label="Proton username"
@@ -365,6 +369,7 @@ export function BurrowVpnPage(): ReactElement {
                           />
                         </Field>
                         <Button
+                          className="md:mb-3.5"
                           disabled={
                             busy !== undefined ||
                             (protonUsers[account.id] ?? '').trim() === '' ||
@@ -423,7 +428,7 @@ export function BurrowVpnPage(): ReactElement {
           description="Create a tunnel for an account, then connect it. Each instance has its own routing and security policy."
         />
         <CardContent className="flex flex-col gap-4 pt-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <Field id="burrow-instance-name" label="Instance name" hint="Use a short name to identify this tunnel.">
               <Input
                 id="burrow-instance-name"
@@ -441,7 +446,7 @@ export function BurrowVpnPage(): ReactElement {
             >
               <select
                 id="burrow-instance-account"
-                className="h-10 min-w-48 rounded-md border bg-background px-3 text-sm text-foreground"
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                 value={newInstanceAccount}
                 onChange={(event) => {
                   setNewInstanceAccount(event.target.value);
@@ -458,6 +463,7 @@ export function BurrowVpnPage(): ReactElement {
               </select>
             </Field>
             <Button
+              className="md:mb-3.5"
               disabled={busy !== undefined || newInstanceName.trim() === '' || newInstanceAccount === ''}
               onClick={() => {
                 void run(

@@ -23,7 +23,7 @@
 
 If you’ve been waiting for OpenWrt on the **GL-BE14000** that doesn’t treat the box like a generic MT7988 brick — this is it.
 
-**MilkFlint4** is everyday MilkFlint on Flint 4: live dashboard, Wi‑Fi 7, guests, DNS, AdGuard Home, banIP, SQM, WireGuard, schedules, device control, themes, upgrade, Performance Tuning — on **OpenWrt main / kernel 6.18**, with MT7988 / MT7996 / YT9224 / RTL8261C wired in properly. The front-panel LCD lights up with the MilkFlint4 logo and **stays on**.
+**MilkFlint4** is everyday MilkFlint on Flint 4: live dashboard, content filtering & parental controls, Burrow VPN, Wi‑Fi 7, Wi‑Fi health, network diagnostics, Dynamic DNS, AdGuard Home, banIP, SQM, WireGuard, schedules, device control, themes, upgrade, Performance Tuning — on **OpenWrt main / kernel 6.18**, with MT7988 / MT7996 / YT9224 / RTL8261C wired in properly. The front-panel LCD lights up with the MilkFlint4 logo and **stays on**.
 
 The look is ours: **Monokai milk** (soft charcoal / milk panels, pink `#ff6188`, cyan, green). Honey milk and friends live under **System → Themes**. Footstrap LuCI matches.
 
@@ -74,11 +74,23 @@ Keep a stock GL.iNet recovery image before you flash. Then grab a release, flash
     <td align="center" width="50%"><img src="milkflint/docs/readme/themes-monokai-dark.png" width="480" alt="Themes"><br><sub><b>Themes</b> — Monokai milk</sub></td>
   </tr>
   <tr>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/content-filtering-monokai-dark.png" width="480" alt="Content filtering"><br><sub><b>Content filtering</b> — presets, apps &amp; per-person profiles</sub></td>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/burrow-vpn-monokai-dark.png" width="480" alt="Burrow VPN"><br><sub><b>Burrow VPN</b> — native provider tunnels</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/network-diagnostics-monokai-dark.png" width="480" alt="Network diagnostics"><br><sub><b>Network diagnostics</b> — ping, trace, DNS &amp; live health</sub></td>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/wifi-health-monokai-dark.png" width="480" alt="Wi-Fi health"><br><sub><b>Wi‑Fi health</b> — link quality, roaming &amp; events</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/firewall-preview-monokai-dark.png" width="480" alt="Firewall change preview"><br><sub><b>Firewall change preview</b> — exposure &amp; risk check</sub></td>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/upnp-monokai-dark.png" width="480" alt="UPnP"><br><sub><b>UPnP</b> — IPv4 mappings &amp; IPv6 PCP pinholes</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="50%"><img src="milkflint/docs/readme/roaming-monokai-dark.png" width="480" alt="Wi-Fi roaming"><br><sub><b>Wi‑Fi roaming</b></sub></td>
     <td align="center" width="50%"><img src="milkflint/docs/readme/mesh-monokai-dark.png" width="480" alt="Mesh"><br><sub><b>Mesh</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="milkflint/docs/readme/wifi-monokai-dark.png" width="480" alt="Networks & radios"><br><sub><b>Networks & radios</b></sub></td>
+    <td align="center" width="50%"><img src="milkflint/docs/readme/wifi-monokai-dark.png" width="480" alt="Networks & radios"><br><sub><b>Networks &amp; radios</b></sub></td>
     <td align="center" width="50%"><img src="milkflint/docs/readme/sqm-monokai-dark.png" width="480" alt="Smart Queue"><br><sub><b>Smart Queue</b></sub></td>
   </tr>
   <tr>
@@ -158,7 +170,7 @@ After a hard 10G PHY wedge: **power-cycle** (warm reboot is not enough). Upstrea
 <table>
   <tr>
     <td width="170" align="center" valign="middle"><img src="milkflint/docs/readme/badges/img-ui.svg" alt="UI" height="22"></td>
-    <td>Live <b>Home</b>, Wi‑Fi, guests, DNS, AdGuard Home, banIP, SQM, VPN, schedules, device control, themes, upgrade, Performance Tuning — LuCI under <b>Advanced</b></td>
+    <td>100% native Monokai UI: live <b>Home</b>, Content filtering, Burrow VPN, Network diagnostics, Wi‑Fi health, Dynamic DNS, UPnP IPv6, Firewall preview, AdGuard Home, banIP, SQM, WireGuard, schedules, device control, themes, upgrade, Performance Tuning</td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><img src="milkflint/docs/readme/badges/img-roaming.svg" alt="Roaming" height="22"></td>
@@ -228,9 +240,17 @@ Use other OpenWrt **25.12+** boxes as APs — same mobility domain for roaming, 
 5. On every AP SSID used for clients: match the **mobility domain** and enable 802.11r/k/v; run `usteer` (or rely on the MilkFlint router + matching FT). Do **not** run dawn and usteer together.
 6. Stuck? Check channel tracking, power-cycle a confidence-test peer, and don’t hand-edit wireless/network while mesh11sd auto-config owns the mesh.
 
-LuCI stays the escape hatch under **Advanced**.
-
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 1.10
+
+Major feature release built on **1.8** (keeping existing settings and Device Control people). See [`docs/RELEASE-1.10.md`](docs/RELEASE-1.10.md).
+
+- **Content filtering & parental controls** — One-click presets (**Off / Safe / Family / Strict**), SafeSearch & YouTube Restricted Mode, 7 categories + 100+ searchable apps, per-person profiles with timed app breaks, custom allow/block rules, live domain tester, activity feed, anti-bypass protection (port-53 intercept, DoT/DoQ/DoH, Private Relay), and curated HaGeZi blocklists — all while keeping 10G & Wi‑Fi hardware offload active
+- **Native Burrow VPN** — Complete tunnel/routing configuration in MilkFlint plus browser-side Proton SRP sign-in with 2FA
+- **Network diagnostics & Wi‑Fi health** — Ping, traceroute, DNS & route lookup, live WAN/DNS health, neighbour & routing tables, weakest-first client link ratings, and plain-language roaming/steering/mesh events
+- **Firewall change preview & UPnP IPv6** — Live exposure/risk warnings before saving firewall rules or port forwards, plus IPv6 PCP pinholes and 1-click clear in UPnP
+- **Native Dynamic DNS, 4K UI & security** — 100% native **Monokai dark** interface with zero legacy UI exits, QHD/4K scaling, and OpenWrt **25.12.6** web server & DNS security fixes
 
 ### 1.8
 
@@ -266,7 +286,7 @@ Sole **1.7**-line image (interim `v1.7` was withdrawn). Keep settings from **1.6
 - Image ships `wpad-mbedtls`, `usteer`, `mesh11sd`  
 - Everything from **1.0.1**: LCD splash · **1.0**: Flint 4 / 6.18, Monokai milk, MilkFlint userspace defaults  
 
-Notes: [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md) · [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
+Notes: [`docs/RELEASE-1.10.md`](docs/RELEASE-1.10.md) · [`docs/RELEASE-1.8.md`](docs/RELEASE-1.8.md) · [`docs/RELEASE-1.7.1.md`](docs/RELEASE-1.7.1.md) · [`docs/RELEASE-1.6.1.md`](docs/RELEASE-1.6.1.md) · [`docs/RELEASE-1.6.md`](docs/RELEASE-1.6.md) · [`docs/RELEASE-1.5.md`](docs/RELEASE-1.5.md) · [`docs/RELEASE-1.1.2.md`](docs/RELEASE-1.1.2.md) · [`docs/RELEASE-1.1.1.md`](docs/RELEASE-1.1.1.md) · [`docs/RELEASE-1.1.md`](docs/RELEASE-1.1.md) · [`docs/RELEASE-1.0.1.md`](docs/RELEASE-1.0.1.md) · [`docs/RELEASE-1.0.md`](docs/RELEASE-1.0.md)
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-fc9867?style=flat-square" alt=""> Install</h2>
 

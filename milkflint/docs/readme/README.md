@@ -6,6 +6,12 @@ Dark **Monokai milk** PNGs used by the root [`README.md`](../../../README.md).
 |---|---|
 | `home-monokai-dark.png` | Home |
 | `themes-monokai-dark.png` | Themes |
+| `content-filtering-monokai-dark.png` | Content filtering |
+| `burrow-vpn-monokai-dark.png` | Burrow VPN |
+| `network-diagnostics-monokai-dark.png` | Network diagnostics |
+| `wifi-health-monokai-dark.png` | Wi‑Fi health |
+| `firewall-preview-monokai-dark.png` | Firewall change preview |
+| `upnp-monokai-dark.png` | UPnP (IPv4 & IPv6) |
 | `roaming-monokai-dark.png` | Wi‑Fi roaming |
 | `mesh-monokai-dark.png` | Mesh |
 | `wifi-monokai-dark.png` | Networks & radios |
