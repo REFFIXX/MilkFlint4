@@ -1,7 +1,7 @@
 // The Internet page's settings and the UCI changes that make them: the WAN
 // interface, the provider's VLAN as an 802.1q device, wan6 under PPPoE, and
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
-import { ipToInt } from '@/lib/api/network';
+import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { type Change, type Section, str } from '@/lib/api/uci';
 import { isPppoeDevice, pppoeDevice, queueMove } from '../sqm/model';
 import { type ClientIdMode, fromStored, toStored } from './client-id';
@@ -27,6 +27,16 @@ export interface InternetForm {
   vlanSection: string | undefined;
   clientIdMode: ClientIdMode;
   clientId: string;
+  /** Optional cloned/custom MAC address on the WAN device (`network.@device[].macaddr`). */
+  macaddr?: string | undefined;
+  /** Optional WAN MTU (`576`-`9000`, `''` for link default). */
+  mtu?: string | undefined;
+  /** Optional DHCP hostname sent to ISP (`network.wan.hostname`). */
+  dhcpHostname?: string | undefined;
+  /** Existing `config device` section matching `port` (when not using an 802.1q section). */
+  devSection?: string | undefined;
+  /** Whether a legacy `network.wan.macaddr` option was present and needs cleanup when changed. */
+  legacyWanMac?: boolean | undefined;
   /** Smart Queue's queue for the internet, as sqm has it (../sqm/model.ts); undefined: none, or no sqm */
   sqmQueue: Section | undefined;
 }
@@ -53,6 +63,8 @@ export function clientIdForm(raw: string): Pick<InternetForm, 'clientIdMode' | '
 
 const isIp = (v: string): boolean => ipToInt(v) !== undefined;
 
+const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
+
 export function validate(f: InternetForm): Partial<Record<keyof InternetForm, string>> {
   const e: Partial<Record<keyof InternetForm, string>> = {};
   if (f.proto === 'pppoe' && f.username === '') e.username = 'Your provider gives you this.';
@@ -70,6 +82,18 @@ export function validate(f: InternetForm): Partial<Record<keyof InternetForm, st
   }
   if (f.proto === 'dhcp' && toStored(f.clientIdMode, f.clientId) === undefined) {
     e.clientId = f.clientIdMode === 'hex' ? 'Pairs of hex digits, e.g. 61:62:63 or 616263.' : 'Too long: 255 bytes at most.';
+  }
+  const mac = (f.macaddr ?? '').trim();
+  if (mac !== '' && !isValidUnicastMac(mac)) {
+    e.macaddr = 'Enter a unicast MAC address like aa:bb:cc:dd:ee:ff, or leave blank for hardware default.';
+  }
+  const mtu = (f.mtu ?? '').trim();
+  if (mtu !== '' && !(/^\d{3,4}$/.test(mtu) && Number(mtu) >= 576 && Number(mtu) <= 9000)) {
+    e.mtu = 'Enter a whole number from 576 to 9000, or leave blank for default.';
+  }
+  const host = (f.dhcpHostname ?? '').trim();
+  if (f.proto === 'dhcp' && host !== '' && !HOSTNAME.test(host)) {
+    e.dhcpHostname = 'Use letters, digits, hyphens, and dots only.';
   }
   return e;
 }
@@ -104,18 +128,51 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
     }
   }
 
+  const host = (f.dhcpHostname ?? '').trim();
+  const beforeHost = (before.dhcpHostname ?? '').trim();
+  if (f.proto === 'dhcp' && host !== beforeHost) {
+    if (host === '') unset.push('hostname');
+    else values['hostname'] = host;
+  }
+
+  const macRaw = (f.macaddr ?? '').trim();
+  const mac = macRaw === '' ? '' : (normalizeMac(macRaw) ?? macRaw);
+  const beforeMacRaw = (before.macaddr ?? '').trim();
+  const beforeMac = beforeMacRaw === '' ? '' : (normalizeMac(beforeMacRaw) ?? beforeMacRaw);
+  const mtu = (f.mtu ?? '').trim();
+  const beforeMtu = (before.mtu ?? '').trim();
+  const macChanged = mac !== beforeMac;
+  const mtuChanged = mtu !== beforeMtu;
+  if (f.legacyWanMac === true && (macChanged || mac !== '')) {
+    unset.push('macaddr');
+  }
+
   const changes: Change[] = [];
   // The provider's VLAN: an 802.1q device on the WAN port, which wan (and a
   // wan6 on the port) then uses; none puts them back on the port itself.
   const device = f.vlan === '' ? f.port : `${f.port}.${f.vlan}`;
   if (f.vlan !== before.vlan) {
     if (f.vlan !== '') {
-      const vlanDev = { type: '8021q', ifname: f.port, vid: f.vlan, name: device };
+      const vlanDev: Record<string, string> = {
+        type: '8021q',
+        ifname: f.port,
+        vid: f.vlan,
+        name: device,
+        ...(mac !== '' ? { macaddr: mac } : {}),
+        ...(mtu !== '' ? { mtu } : {}),
+      };
       changes.push(
         before.vlanSection !== undefined
           ? { op: 'set', config: 'network', section: before.vlanSection, values: vlanDev }
           : { op: 'add', config: 'network', type: 'device', name: 'wan_vlan', values: vlanDev },
       );
+      if (before.vlanSection !== undefined) {
+        const unsetDev = [
+          ...(mac === '' && beforeMac !== '' ? ['macaddr'] : []),
+          ...(mtu === '' && beforeMtu !== '' ? ['mtu'] : []),
+        ];
+        if (unsetDev.length > 0) changes.push({ op: 'unset', config: 'network', section: before.vlanSection, options: unsetDev });
+      }
     } else if (before.vlanSection !== undefined) {
       changes.push({ op: 'delete', config: 'network', section: before.vlanSection });
     }
@@ -146,6 +203,41 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
     if (Object.keys(wan6).length > 0) changes.push({ op: 'set', config: 'network', section: 'wan6', values: wan6 });
   } else if (f.ipv6) {
     changes.push({ op: 'add', config: 'network', type: 'interface', name: 'wan6', values: { device: '@wan', proto: 'dhcpv6' } });
+  }
+
+  // Apply WAN MAC/MTU override to its `config device` section when VLAN didn't just write it (or VLAN was cleared).
+  const needsBaseDeviceUpdate =
+    (f.vlan === before.vlan || f.vlan === '') &&
+    (macChanged ||
+      mtuChanged ||
+      (f.legacyWanMac === true && mac !== '') ||
+      (f.vlan !== before.vlan && f.vlan === '' && (mac !== '' || mtu !== '')));
+  if (needsBaseDeviceUpdate) {
+    const targetSec = f.vlan !== '' ? f.vlanSection : before.devSection;
+    if (targetSec !== undefined) {
+      const setDev: Record<string, string> = {};
+      const unsetDev: string[] = [];
+      if (mac !== '') {
+        if (macChanged || f.legacyWanMac === true) setDev['macaddr'] = mac;
+      } else if (beforeMac !== '') {
+        unsetDev.push('macaddr');
+      }
+      if (mtu !== '') {
+        if (mtuChanged) setDev['mtu'] = mtu;
+      } else if (beforeMtu !== '') {
+        unsetDev.push('mtu');
+      }
+      if (Object.keys(setDev).length > 0) changes.push({ op: 'set', config: 'network', section: targetSec, values: setDev });
+      if (unsetDev.length > 0) changes.push({ op: 'unset', config: 'network', section: targetSec, options: unsetDev });
+    } else if (mac !== '' || mtu !== '') {
+      const devValues: Record<string, string> = {
+        ...(f.vlan !== '' ? { type: '8021q', ifname: f.port, vid: f.vlan, name: device } : { name: device }),
+        ...(mac !== '' ? { macaddr: mac } : {}),
+        ...(mtu !== '' ? { mtu } : {}),
+      };
+      const secName = f.vlan !== '' ? 'wan_vlan' : `${f.port.replace(/[^a-zA-Z0-9_]/g, '_')}_dev`;
+      changes.push({ op: 'add', config: 'network', type: 'device', name: secName, values: devValues });
+    }
   }
 
   const queue = before.sqmQueue;

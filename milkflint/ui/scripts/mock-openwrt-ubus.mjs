@@ -162,6 +162,38 @@ const configs = {
       device: 'eth1',
       proto: 'dhcpv6',
     },
+    cfg_dev_lan: {
+      '.type': 'device',
+      '.name': 'cfg_dev_lan',
+      '.index': 4,
+      name: 'br-lan',
+      type: 'bridge',
+      ports: ['lan1', 'lan2', 'lan3', 'lan4', 'lan5'],
+    },
+    cfg_dev_wan: {
+      '.type': 'device',
+      '.name': 'cfg_dev_wan',
+      '.index': 5,
+      name: 'eth1',
+      mtu: '1500',
+    },
+    route_corp: {
+      '.type': 'route',
+      '.name': 'route_corp',
+      '.index': 6,
+      interface: 'lan',
+      target: '10.42.0.0/16',
+      gateway: '192.168.1.254',
+      metric: '10',
+    },
+    route6_vpn: {
+      '.type': 'route6',
+      '.name': 'route6_vpn',
+      '.index': 7,
+      interface: 'wan6',
+      target: 'fd10::/48',
+      gateway: 'fe80::1',
+    },
   },
   dhcp: {
     lan: {
@@ -1090,6 +1122,20 @@ function milkflintStub(object, method, params = {}) {
       return { error: 'No such run' };
     case 'milkflint.bench run_delete':
       return { deleted: true };
+    case 'milkflint.lcd status':
+      return { fb_present: true, service_running: true };
+    case 'milkflint.netiface action':
+      return { ok: true };
+    case 'milkflint packages':
+      return {
+        packages: [
+          { name: 'base-files', version: '1664-r33311', description: 'Base filesystem for OpenWrt', size: 124928 },
+          { name: 'milkflint-ui', version: '1.10.2-3', description: 'MilkFlint web interface', size: 524288 },
+          { name: 'milkflint4-lcd-splash', version: '1.1.0-1', description: 'Front panel LCD service', size: 49152 },
+        ],
+      };
+    case 'milkflint signal_process':
+      return { ok: true };
     default:
       if (object.startsWith('milkflint')) {
         // Prefer empty success over hard fail for unknown methods.

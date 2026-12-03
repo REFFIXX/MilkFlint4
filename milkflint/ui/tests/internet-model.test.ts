@@ -333,3 +333,34 @@ test('where the page says Smart Queue goes, as its changes move it', () => {
   assert.equal(sqmQueueTo(form({ proto: 'static', sqmQueue: q }), form({ sqmQueue: q })), undefined);
   assert.equal(sqmQueueTo(form({ proto: 'pppoe' }), form()), undefined, 'no queue');
 });
+
+test('WAN MAC, MTU, and DHCP hostname: validate and write to config device / wan', () => {
+  assert.ok(validate(form({ macaddr: 'ff:ff:ff:ff:ff:ff' })).macaddr !== undefined);
+  assert.ok(validate(form({ macaddr: '01:00:5e:00:00:01' })).macaddr !== undefined);
+  assert.ok(validate(form({ macaddr: '02-11-22-33-44-55' })).macaddr === undefined);
+  assert.ok(validate(form({ mtu: '120' })).mtu !== undefined);
+  assert.ok(validate(form({ mtu: '1492' })).mtu === undefined);
+  assert.ok(validate(form({ proto: 'dhcp', dhcpHostname: 'bad host!' })).dhcpHostname !== undefined);
+
+  const before = form({ port: 'wan', devSection: 'wan_dev' });
+  const changes = toChanges(
+    form({
+      port: 'wan',
+      devSection: 'wan_dev',
+      macaddr: '02-AA-BB-CC-DD-EE',
+      mtu: '1492',
+      dhcpHostname: 'flint4.home',
+    }),
+    before,
+  );
+  assert.equal(wanValues(changes)['hostname'], 'flint4.home');
+  assert.deepEqual(
+    changes.find((c) => c.op === 'set' && c.section === 'wan_dev'),
+    {
+      op: 'set',
+      config: 'network',
+      section: 'wan_dev',
+      values: { macaddr: '02:aa:bb:cc:dd:ee', mtu: '1492' },
+    },
+  );
+});

@@ -1,10 +1,11 @@
 // rpcd plugin for the "startup" feature: init.d services (enable at boot,
 // start order, running, Start/Restart/Reload/Stop) and /etc/rc.local, as
-// LuCI's System → Startup does. Actions run only named scripts under
+// LuCI's System -> Startup does. Actions run only named scripts under
 // /etc/init.d; rc.local is read and written as a whole file.
 'use strict';
 
 import { lsdir, popen, readfile, rename, stat, writefile } from 'fs';
+import { connect } from 'ubus';
 
 const INITD = '/etc/init.d';
 const RCD = '/etc/rc.d';
@@ -50,29 +51,50 @@ function enabled_starts() {
 	return out;
 }
 
-// Whether the service is running: prefer the init script's `running` (procd),
-// then ubus service list, then pidof on the script name.
-function is_running(name) {
-	const path = `${INITD}/${name}`;
-	if (stat(path)?.type != 'file')
-		return false;
-	const r = run(`${path} running`);
-	if (r.code == 0)
-		return true;
-	try {
-		const svc = json(run(`ubus call service list '{"name":"${name}"}'`).out || '{}');
-		for (let n, inst in svc?.[name]?.instances ?? {})
-			if (inst.running == true)
-				return true;
+// Single batched procd query so listing services never spawns per-script subshells.
+function procd_running_map(name) {
+	const out = {};
+	const bus = connect();
+	if (!bus)
+		return out;
+	const svc = bus.call('service', 'list', name ? { name } : {}) ?? {};
+	bus.disconnect();
+	for (let k, entry in svc) {
+		for (let n, inst in entry?.instances ?? {}) {
+			if (inst?.running == true) {
+				out[k] = true;
+				break;
+			}
+		}
 	}
-	catch (e) {
-		// no service object or bad JSON
+	return out;
+}
+
+// Single /proc pass reading comm + cmdline[0] basename with zero subprocesses.
+function proc_names_map() {
+	const out = {};
+	for (let entry in lsdir('/proc') ?? []) {
+		if (!match(entry, /^[0-9]+$/))
+			continue;
+		const comm = trim(readfile(`/proc/${entry}/comm`) ?? '');
+		if (comm != '')
+			out[comm] = true;
+		const cmdraw = readfile(`/proc/${entry}/cmdline`) ?? '';
+		if (cmdraw != '') {
+			const arg0 = split(cmdraw, '\0')[0] ?? '';
+			const slash = rindex(arg0, '/');
+			const base = slash >= 0 ? substr(arg0, slash + 1) : arg0;
+			if (base != '')
+				out[base] = true;
+		}
 	}
-	return run(`pidof ${name}`).code == 0;
+	return out;
 }
 
 function list_services() {
 	const enabled = enabled_starts();
+	const procd_map = procd_running_map();
+	const proc_map = proc_names_map();
 	const out = [];
 	for (let name in lsdir(INITD) ?? []) {
 		if (!name_ok(name))
@@ -82,7 +104,7 @@ function list_services() {
 		if (st?.type != 'file')
 			continue;
 		const ss = start_stop(path);
-		// LuCI Startup hides scripts with START ≥ 100 (or none): same cut.
+		// LuCI Startup hides scripts with START >= 100 (or none): same cut.
 		const start = enabled[name] ?? ss.start;
 		if (start == null || start >= 100)
 			continue;
@@ -91,7 +113,7 @@ function list_services() {
 			start,
 			stop: ss.stop,
 			enabled: enabled[name] != null,
-			running: is_running(name)
+			running: !!(procd_map[name] || proc_map[name])
 		});
 	}
 	sort(out, (a, b) => a.start != b.start ? a.start - b.start : (a.name > b.name ? 1 : a.name < b.name ? -1 : 0));
@@ -110,10 +132,12 @@ function do_action(req) {
 	if (stat(path)?.type != 'file')
 		return fail('missing');
 	const r = run(`${path} ${action}`);
+	const procd_map = procd_running_map(name);
+	const running = !!procd_map[name] || !!proc_names_map()[name];
 	return {
 		ok: r.code == 0,
 		code: r.code,
-		running: (action == 'enable' || action == 'disable') ? is_running(name) : is_running(name),
+		running,
 		enabled: enabled_starts()[name] != null
 	};
 }

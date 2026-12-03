@@ -38,6 +38,11 @@ const deviceSchema = z.object({
   'link-supported': z.array(z.string()).optional(),
   macaddr: z.string().optional(),
   'bridge-members': z.array(z.string()).optional(),
+  mtu: z.number().optional(),
+  mtu6: z.number().optional(),
+  ipv6: z.boolean().optional(),
+  promisc: z.boolean().optional(),
+  txqueuelen: z.number().optional(),
   statistics: z
     .object({
       rx_bytes: z.number(),
@@ -225,4 +230,27 @@ export function inSubnet(ip: string, routerIp: string, prefix: number): boolean 
   const size = 2 ** (32 - prefix);
   const base = Math.floor(r / size) * size;
   return a > base && a < base + size - 1;
+}
+
+/** Normalize AA:BB:CC:DD:EE:FF or AA-BB-CC-DD-EE-FF into lowercase colon-separated MAC; undefined if malformed. */
+export function normalizeMac(raw: string): string | undefined {
+  const cleaned = raw.trim().replaceAll('-', ':');
+  if (!/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(cleaned)) return undefined;
+  return cleaned.toLowerCase();
+}
+
+/** Valid unicast, non-zero, non-broadcast MAC address. */
+export function isValidUnicastMac(raw: string): boolean {
+  const mac = normalizeMac(raw);
+  if (mac === undefined || mac === '00:00:00:00:00:00' || mac === 'ff:ff:ff:ff:ff:ff') return false;
+  const firstOctet = parseInt(mac.slice(0, 2), 16);
+  return (firstOctet & 0x01) === 0;
+}
+
+/** Generate a random locally administered unicast MAC address (02:xx:xx:xx:xx:xx). */
+export function randomLocalMac(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  bytes[0] = ((bytes[0] ?? 0) & 0xfe) | 0x02;
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(':');
 }

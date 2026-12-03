@@ -4,21 +4,32 @@
 // core, memory in parts, storage, its addresses and every temperature
 // sensor. Read every 3 s while the page is open; the Processor card opens
 // the process list.
-import { type ReactElement, type ReactNode, useRef } from 'react';
+import { SearchIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
-import { ProcessesButton } from '@/components/processes/processes-sheet';
+import { ProcessesButton, ProcessesSheet } from '@/components/processes/processes-sheet';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
+import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { getInterfaces, ipv4, type NetworkInterface, wanInterfaces, wanIpv6 } from '@/lib/api/network';
 import { getStats, type Stats } from '@/lib/api/stats';
-import { type Board, firmwareName, getBoard, getInfo, memoryInUse, type SystemInfo } from '@/lib/api/system';
+import {
+  type Board,
+  firmwareName,
+  getBoard,
+  getInfo,
+  getInstalledPackages,
+  memoryInUse,
+  type SystemInfo,
+} from '@/lib/api/system';
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
-import { href } from '@/lib/router';
-import { cn } from '@/lib/utils';
+import { href, useSubPath } from '@/lib/router';
+import { cn, errorMessage } from '@/lib/utils';
 
 interface Overview {
   board: Board;
@@ -100,7 +111,116 @@ function tempBadge(c: number): ReactElement | null {
   return null;
 }
 
+function InstalledPackagesCard(): ReactElement {
+  const { data: packages, error, loading, reload } = useLoad(getInstalledPackages);
+  const [query, setQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    if (packages === undefined) return [];
+    const q = query.trim().toLowerCase();
+    if (q === '') return packages;
+    return packages.filter((p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
+  }, [packages, query]);
+
+  return (
+    <Card id="packages">
+      <CardHeading
+        title="Installed packages"
+        status={
+          packages === undefined
+            ? undefined
+            : `${formatNumber(packages.length)} package${packages.length === 1 ? '' : 's'} installed`
+        }
+      />
+      <CardContent className="flex flex-col gap-3">
+        {error !== undefined && packages === undefined ? (
+          <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span>Couldn’t read installed packages: {errorMessage(error)}</span>
+            <button type="button" onClick={reload} className="cursor-pointer font-medium link">
+              Retry
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="relative max-w-sm">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={query}
+                disabled={loading}
+                placeholder="Filter installed packages"
+                aria-label="Filter installed packages by name or description"
+                className="pl-9"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                }}
+              />
+            </div>
+            <div className="max-h-96 overflow-auto rounded-md border">
+              <table className="w-full border-separate border-spacing-0 text-sm">
+                <caption className="sr-only">Installed firmware packages</caption>
+                <thead>
+                  <tr>
+                    <th className="sticky top-0 z-10 border-b bg-popover px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                      Package
+                    </th>
+                    <th className="sticky top-0 z-10 border-b bg-popover px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                      Version
+                    </th>
+                    <th className="sticky top-0 z-10 hidden border-b bg-popover px-3 py-2 text-right text-xs font-medium text-muted-foreground sm:table-cell">
+                      Size
+                    </th>
+                    <th className="sticky top-0 z-10 hidden border-b bg-popover px-3 py-2 text-left text-xs font-medium text-muted-foreground md:table-cell">
+                      Description
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && packages === undefined ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
+                        Loading packages…
+                      </td>
+                    </tr>
+                  ) : filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
+                        {packages?.length === 0 ? 'No package database found.' : 'No matching packages.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((pkg) => (
+                      <tr key={pkg.name} className="hover:bg-muted/40">
+                        <td className="border-b px-3 py-2 font-mono text-xs font-medium">{pkg.name}</td>
+                        <td className="border-b px-3 py-2 font-mono text-xs text-muted-foreground">
+                          {pkg.version !== '' ? pkg.version : '—'}
+                        </td>
+                        <td className="hidden border-b px-3 py-2 text-right text-xs text-muted-foreground tabular sm:table-cell">
+                          {pkg.size > 0 ? formatBytes(pkg.size) : '—'}
+                        </td>
+                        <td className="hidden border-b px-3 py-2 text-xs text-muted-foreground md:table-cell">
+                          {pkg.description !== '' ? pkg.description : '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SystemOverviewPage(): ReactElement {
+  const sub = useSubPath();
+  const [manualProcessesOpen, setManualProcessesOpen] = useState(false);
+  const processesOpen = manualProcessesOpen || sub === 'processes';
   const prevCpu = useRef<Stats['cpu']>(undefined);
   const { data, error, refresh } = usePoll(async (): Promise<Overview> => {
     const [board, info, stats, interfaces] = await Promise.all([getBoard(), getInfo(), getStats(), getInterfaces()]);
@@ -118,6 +238,13 @@ export function SystemOverviewPage(): ReactElement {
     prevCpu.current = stats.cpu;
     return { board, info, stats, interfaces, cores };
   }, 3000);
+
+  const ready = data !== undefined;
+  useEffect(() => {
+    if (sub === 'packages' && ready) {
+      document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [sub, ready]);
 
   if (data === undefined) {
     return (
@@ -327,7 +454,17 @@ export function SystemOverviewPage(): ReactElement {
             </Card>
           </div>
         </div>
+        <InstalledPackagesCard />
       </div>
+      <ProcessesSheet
+        open={processesOpen}
+        onOpenChange={(next) => {
+          setManualProcessesOpen(next);
+          if (!next && sub === 'processes') {
+            window.location.hash = href('system-overview');
+          }
+        }}
+      />
     </>
   );
 }

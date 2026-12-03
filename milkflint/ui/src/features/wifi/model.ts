@@ -3,6 +3,7 @@
 // what a save writes. Networks & radios (page.tsx) edits a band's network and
 // radio; the Wi-Fi driver page (features/wifi-driver) its driver settings.
 // Each page writes only its own part, so one never rewrites the other's.
+import { isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import type { Change, Section } from '@/lib/api/uci';
 import type { Country, Frequency, MuruStatus, RegRule, SpatialReuse } from '@/lib/api/wireless';
 import {
@@ -194,6 +195,8 @@ export interface RadioForm {
   hidden: boolean;
   /** A new random BSSID each time the network starts (macaddr 'random'). */
   randomBssid: boolean;
+  /** Optional custom BSSID / MAC address when not randomized (`''` for hardware default). */
+  customBssid?: string | undefined;
   /** Beamforming aimed at one device at a time (su_beamformer, he_su_beamformer); OpenWrt's default is on. */
   beamforming: boolean;
   /**
@@ -235,6 +238,7 @@ export const NETWORK_FIELDS = [
   'key',
   'hidden',
   'randomBssid',
+  'customBssid',
   'beamforming',
   'muMimo',
 ] as const satisfies readonly (keyof RadioForm)[];
@@ -429,7 +433,7 @@ export function bandOrder(band: string): number {
   return i === -1 ? 9 : i;
 }
 
-type NetworkErrors = Partial<Record<'ssid' | 'key', string>>;
+type NetworkErrors = Partial<Record<'ssid' | 'key' | 'customBssid', string>>;
 type DriverErrors = Partial<Record<AirtimeBandKey, string>>;
 
 export function validateNetwork(f: RadioForm): NetworkErrors {
@@ -438,6 +442,10 @@ export function validateNetwork(f: RadioForm): NetworkErrors {
   if (f.iface !== undefined && (bytes < 1 || bytes > 32)) errors.ssid = 'Use 1 to 32 characters.';
   const keyBad = f.iface === undefined ? undefined : keyError(f.encryption, f.key);
   if (keyBad !== undefined) errors.key = keyBad;
+  const bssid = (f.customBssid ?? '').trim();
+  if (f.iface !== undefined && !f.randomBssid && bssid !== '' && !isValidUnicastMac(bssid)) {
+    errors.customBssid = 'Enter a valid unicast MAC address like 02:11:22:33:44:55, or leave blank.';
+  }
   return errors;
 }
 
@@ -542,13 +550,18 @@ export function networkChanges(f: RadioForm, before: RadioForm): Change[] {
     if (f.encryption === 'none' && before.key !== '') {
       changes.push({ op: 'unset', config: 'wireless', section: f.iface, options: ['key'] });
     }
-    // only when switched: a fixed address set elsewhere stays as it is
-    if (f.randomBssid !== before.randomBssid) {
-      changes.push(
-        f.randomBssid
-          ? { op: 'set', config: 'wireless', section: f.iface, values: { macaddr: 'random' } }
-          : { op: 'unset', config: 'wireless', section: f.iface, options: ['macaddr'] },
-      );
+    const mac = (f.customBssid ?? '').trim();
+    const beforeMac = (before.customBssid ?? '').trim();
+    const macNorm = mac === '' ? '' : (normalizeMac(mac) ?? mac);
+    const beforeMacNorm = beforeMac === '' ? '' : (normalizeMac(beforeMac) ?? beforeMac);
+    if (f.randomBssid !== before.randomBssid || (!f.randomBssid && macNorm !== beforeMacNorm)) {
+      if (f.randomBssid) {
+        changes.push({ op: 'set', config: 'wireless', section: f.iface, values: { macaddr: 'random' } });
+      } else if (macNorm !== '') {
+        changes.push({ op: 'set', config: 'wireless', section: f.iface, values: { macaddr: macNorm } });
+      } else if (before.randomBssid || beforeMacNorm !== '') {
+        changes.push({ op: 'unset', config: 'wireless', section: f.iface, options: ['macaddr'] });
+      }
     }
   }
   return changes;

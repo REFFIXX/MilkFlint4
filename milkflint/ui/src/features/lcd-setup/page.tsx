@@ -85,7 +85,18 @@ export function LcdSetupPage(): ReactElement {
             <div className="flex min-w-0 flex-1 flex-col gap-6">
               <Card>
                 <CardContent className="flex flex-col gap-1 pt-5">
-                  <CardHeading title="Panel" />
+                  <CardHeading
+                    title="Panel"
+                    status={
+                      data.liveStatus === undefined
+                        ? undefined
+                        : !data.liveStatus.fb_present
+                          ? 'Panel display device not detected'
+                          : data.liveStatus.service_running
+                            ? 'Panel connected · service running'
+                            : 'Panel connected · service stopped'
+                    }
+                  />
                   <Field
                     id="lcd-enabled"
                     label="Use the front panel"

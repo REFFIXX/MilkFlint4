@@ -396,6 +396,94 @@ function processes() {
 	};
 }
 
+// Read installed package metadata from apk's installed DB (OpenWrt 25.x) with opkg status fallback.
+function installed_packages() {
+	const apk = readfile('/lib/apk/db/installed');
+	const out = [];
+	if (apk != null) {
+		let cur = null;
+		const push_cur = () => {
+			if (cur && cur.name)
+				push(out, cur);
+			cur = null;
+		};
+		for (let line in split(apk, '\n')) {
+			if (line == '') {
+				push_cur();
+				continue;
+			}
+			const code = substr(line, 0, 2);
+			const val = substr(line, 2);
+			if (code == 'P:') {
+				cur = { name: val, version: '', description: '', size: 0 };
+			}
+			else if (cur) {
+				if (code == 'V:')
+					cur.version = val;
+				else if (code == 'T:')
+					cur.description = val;
+				else if (code == 'I:')
+					cur.size = +(val) || 0;
+			}
+		}
+		push_cur();
+	}
+	else {
+		const opkg = readfile('/usr/lib/opkg/status');
+		if (opkg != null) {
+			let cur = null;
+			const push_cur = () => {
+				if (cur && cur.name)
+					push(out, cur);
+				cur = null;
+			};
+			for (let line in split(opkg, '\n')) {
+				if (line == '') {
+					push_cur();
+					continue;
+				}
+				const m = match(line, /^([^:]+):[ \t]*(.*)$/);
+				if (!m)
+					continue;
+				if (m[1] == 'Package')
+					cur = { name: m[2], version: '', description: '', size: 0 };
+				else if (cur) {
+					if (m[1] == 'Version')
+						cur.version = m[2];
+					else if (m[1] == 'Description')
+						cur.description = m[2];
+					else if (m[1] == 'Installed-Size')
+						cur.size = +(m[2]) || 0;
+				}
+			}
+			push_cur();
+		}
+	}
+	sort(out, (a, b) => a.name > b.name ? 1 : a.name < b.name ? -1 : 0);
+	return { packages: out };
+}
+
+const SIGNALS = [ 'HUP', 'TERM', 'KILL' ];
+
+function signal_process(req) {
+	const a = req.args ?? {};
+	const pid = a.pid;
+	const sig = a.sig;
+	if (type(pid) != 'int' || pid <= 1)
+		return { ok: false, error: 'Refusing to signal system PID.' };
+	if (type(sig) != 'string' || index(SIGNALS, sig) < 0)
+		return { ok: false, error: 'Unsupported signal.' };
+	const st = readfile(`/proc/${pid}/stat`) ?? '';
+	const close = rindex(st, ')');
+	if (close < 0)
+		return { ok: false, error: 'Process is no longer running.' };
+	const f = split(substr(st, close + 2), ' ');
+	if ((+f[6] & PF_KTHREAD) != 0)
+		return { ok: false, error: 'Refusing to signal kernel thread.' };
+	const rc = system([ 'kill', `-${sig}`, `${pid}` ]);
+	return rc == 0 ? { ok: true } : { ok: false, error: `Failed to send SIG${sig} to PID ${pid}.` };
+}
+
 const methods = {
 	// IPv4 neighbours with the kernel's reachability state (NUD_*): a device
 	// is "online" when it answered recently, not just when it's remembered.
@@ -458,6 +546,17 @@ const methods = {
 		call: function() {
 			return processes();
 		}
+	},
+
+	packages: {
+		call: function() {
+			return installed_packages();
+		}
+	},
+
+	signal_process: {
+		args: { pid: 0, sig: '' },
+		call: signal_process
 	}
 };
 

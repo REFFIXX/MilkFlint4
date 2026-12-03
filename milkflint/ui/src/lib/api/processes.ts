@@ -36,6 +36,14 @@ const processListSchema = z.object({
 });
 export type ProcessList = z.output<typeof processListSchema>;
 
+export type ProcessSignal = 'HUP' | 'TERM' | 'KILL';
+
+const signalResultSchema = z.object({ ok: z.boolean(), error: z.string().optional() });
+
 export function getProcesses(): Promise<ProcessList> {
   return call('milkflint', 'processes', {}, processListSchema);
+}
+
+export function signalProcess(pid: number, sig: ProcessSignal): Promise<{ ok: boolean; error?: string | undefined }> {
+  return call('milkflint', 'signal_process', { pid, sig }, signalResultSchema);
 }

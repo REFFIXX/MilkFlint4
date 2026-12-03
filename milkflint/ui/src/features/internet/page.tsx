@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getInterfaces, ipv4, wanInterfaces, wanIpv6 } from '@/lib/api/network';
+import { getInterfaces, ipv4, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
 import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -35,6 +35,14 @@ async function loadInternet(): Promise<InternetForm> {
   const wan6 = sections.find((s) => s['.name'] === 'wan6');
   const dns = list(wan, 'dns');
   const device = str(wan, 'device') ?? 'wan';
+  const portInfo = wanPort(sections, device);
+  const baseDev = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === portInfo.port);
+  const activeDev =
+    portInfo.vlanSection !== undefined
+      ? sections.find((s) => s['.name'] === portInfo.vlanSection)
+      : sections.find((s) => s['.type'] === 'device' && str(s, 'name') === device);
+  const wanMac = str(wan, 'macaddr');
+  const devMac = str(activeDev, 'macaddr');
   return {
     proto: str(wan, 'proto') ?? 'dhcp',
     username: str(wan, 'username') ?? '',
@@ -46,8 +54,13 @@ async function loadInternet(): Promise<InternetForm> {
     ipv6: wan6 !== undefined && !bool(wan6, 'disabled'),
     wan6Exists: wan6 !== undefined,
     wan6Device: str(wan6, 'device') ?? device,
-    ...wanPort(sections, device),
+    ...portInfo,
     ...clientIdForm(str(wan, 'clientid') ?? ''),
+    macaddr: devMac ?? wanMac ?? '',
+    mtu: str(activeDev, 'mtu') ?? str(wan, 'mtu') ?? '',
+    dhcpHostname: str(wan, 'hostname') ?? '',
+    devSection: baseDev?.['.name'],
+    legacyWanMac: devMac === undefined && wanMac !== undefined,
     sqmQueue: internetQueue(sqm),
   };
 }
@@ -419,6 +432,97 @@ export function InternetPage(): ReactElement {
                     }}
                   />
                 </Field>
+                <Field
+                  id="wan-macaddr"
+                  label="Custom MAC address"
+                  {...explain(
+                    'Override the hardware MAC address the router presents to your ISP modem/ONT. Leave blank to keep the factory MAC.',
+                    [`network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.macaddr`],
+                  )}
+                  error={errors.macaddr}
+                >
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id="wan-macaddr"
+                      className="max-w-52 font-mono"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Factory default"
+                      value={form.macaddr ?? ''}
+                      aria-invalid={errors.macaddr !== undefined}
+                      onChange={(e) => {
+                        set('macaddr', e.target.value);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        set('macaddr', randomLocalMac());
+                      }}
+                    >
+                      Random
+                    </Button>
+                    {(form.macaddr ?? '') !== '' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          set('macaddr', '');
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </Field>
+                <Field
+                  id="wan-mtu"
+                  label="MTU"
+                  {...explain(
+                    'Maximum packet size on the WAN link (typically 1500 for Ethernet/DHCP, 1492 for PPPoE, or up to 9000 for jumbo frames). Leave blank for link default.',
+                    [`network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.mtu`],
+                  )}
+                  error={errors.mtu}
+                >
+                  <Input
+                    id="wan-mtu"
+                    className="max-w-32 tabular"
+                    inputMode="numeric"
+                    placeholder="Default"
+                    value={form.mtu ?? ''}
+                    aria-invalid={errors.mtu !== undefined}
+                    onChange={(e) => {
+                      set('mtu', e.target.value.trim());
+                    }}
+                  />
+                </Field>
+                {form.proto === 'dhcp' && (
+                  <Field
+                    id="wan-dhcp-hostname"
+                    label="Hostname sent with DHCP"
+                    {...explain(
+                      'Optional hostname included in DHCP requests to your internet provider (option 12). Leave blank for none.',
+                      ['network.wan.hostname'],
+                    )}
+                    error={errors.dhcpHostname}
+                  >
+                    <Input
+                      id="wan-dhcp-hostname"
+                      className="max-w-64"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Router default"
+                      value={form.dhcpHostname ?? ''}
+                      aria-invalid={errors.dhcpHostname !== undefined}
+                      onChange={(e) => {
+                        set('dhcpHostname', e.target.value);
+                      }}
+                    />
+                  </Field>
+                )}
               </div>
             </CardContent>
           </Card>

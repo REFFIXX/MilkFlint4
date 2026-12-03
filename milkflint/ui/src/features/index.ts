@@ -25,6 +25,8 @@ import { feature as mesh } from './mesh/feature';
 import { feature as mode } from './mode/feature';
 import { feature as networkQuality } from './network-quality/feature';
 import { feature as networkDiagnostics } from './network-diagnostics/feature';
+import { feature as networkDevices } from './network-devices/feature';
+import { feature as staticRoutes } from './static-routes/feature';
 import { feature as notifications } from './notifications/feature';
 import { feature as radarScan } from './radar-scan/feature';
 import { feature as portForwards } from './port-forwards/feature';
@@ -70,6 +72,8 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'burrow-vpn': burrowVpn,
   'network-quality': networkQuality,
   'network-diagnostics': networkDiagnostics,
+  'network-devices': networkDevices,
+  'static-routes': staticRoutes,
   notifications,
   'test-bench': testBench,
   'data-statistics': dataStatistics,

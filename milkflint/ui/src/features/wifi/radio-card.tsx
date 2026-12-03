@@ -5,8 +5,11 @@
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Field } from '@/components/field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { randomLocalMac } from '@/lib/api/network';
 import type { RegRule } from '@/lib/api/wireless';
 import { href } from '@/lib/router';
 import { blockOf, describeBlock, isPsc6g } from './channels';
@@ -21,6 +24,7 @@ import {
   type RadioOptions,
   standardsFor,
   usable,
+  validateNetwork,
   widthAllowed,
 } from './model';
 import { Note } from '@/components/note';
@@ -42,6 +46,7 @@ export function RadioFields({
   const id = (field: string): string => `${form.radio}-${field}`;
   const radio = `wireless.${form.radio}`;
   const iface = form.iface === undefined ? undefined : `wireless.${form.iface}`;
+  const bssidError = validateNetwork(form).customBssid;
   const dfs = new Set(options?.dfs ?? []);
   const channels = (options?.channels ?? []).filter((c) => usable(c, rules) && (form.allowDfs || !dfs.has(c.mhz)));
   const hasCurrent = form.channel === 'auto' || channels.some((c) => String(c.channel) === form.channel);
@@ -309,6 +314,54 @@ export function RadioFields({
                 }}
               />
             </Field>
+            {!form.randomBssid && (
+              <Field
+                id={id('custom-bssid')}
+                label="Custom BSSID (MAC)"
+                {...explain(
+                  'Optional fixed hardware address (BSSID) for this wireless network. Leave blank for the radio’s factory address.',
+                  [`${iface}.macaddr`],
+                )}
+                error={bssidError}
+              >
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    id={id('custom-bssid')}
+                    className="max-w-52 font-mono"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Hardware default"
+                    value={form.customBssid ?? ''}
+                    aria-invalid={bssidError !== undefined}
+                    onChange={(e) => {
+                      set('customBssid', e.target.value);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      set('customBssid', randomLocalMac());
+                    }}
+                  >
+                    Random
+                  </Button>
+                  {(form.customBssid ?? '') !== '' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        set('customBssid', '');
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  )}
+                </div>
+              </Field>
+            )}
           </>
         )}
         {iface !== undefined && ciphers.length > 0 && (

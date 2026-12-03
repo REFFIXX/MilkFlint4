@@ -16,6 +16,8 @@ export const featureIds = [
   'device-control',
   'lan',
   'ipv6',
+  'network-devices',
+  'static-routes',
   'remote-access',
   'vpn-client',
   'burrow-vpn',

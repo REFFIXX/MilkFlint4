@@ -93,3 +93,19 @@ export function getUnixtime(): Promise<number> {
 export function setLocaltime(epochSeconds: number): Promise<void> {
   return exec('luci', 'setLocaltime', { localtime: epochSeconds });
 }
+
+const installedPackageSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  description: z.string(),
+  size: z.number(),
+});
+export type InstalledPackage = z.output<typeof installedPackageSchema>;
+
+const installedPackagesSchema = z.object({
+  packages: z.array(installedPackageSchema),
+});
+
+export function getInstalledPackages(): Promise<InstalledPackage[]> {
+  return call('milkflint', 'packages', {}, installedPackagesSchema).then((r) => r.packages);
+}

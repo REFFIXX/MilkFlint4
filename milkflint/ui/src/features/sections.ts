@@ -47,4 +47,25 @@ export const sections: readonly Section[] = [
   // Startup's tabs (startup/page.tsx)
   { page: 'startup', id: 'services', title: 'Services', keywords: 'init.d enable disable start stop restart reload boot' },
   { page: 'startup', id: 'local', title: 'Local startup', keywords: 'rc.local boot script commands shell' },
+  // Interfaces & Devices tabs (network-devices/page.tsx)
+  { page: 'network-devices', id: 'devices', title: 'Network devices', keywords: 'mac address clone override mtu vlan bridge' },
+  {
+    page: 'network-devices',
+    id: 'interfaces',
+    title: 'Logical interfaces',
+    keywords: 'interface up down restart dhcp static proto',
+  },
+  // System Overview installed packages & processes
+  {
+    page: 'system-overview',
+    id: 'packages',
+    title: 'Installed packages',
+    keywords: 'software packages apk opkg installed versions',
+  },
+  {
+    page: 'system-overview',
+    id: 'processes',
+    title: 'Processes',
+    keywords: 'processes top pid cpu memory kill terminate signal',
+  },
 ];

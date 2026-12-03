@@ -64,6 +64,7 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
     const htmode = str(r, 'htmode') ?? 'HE20';
     const m = /^(NOHT|[A-Z]+?)(\d*)$/.exec(htmode);
     const [security = 'none', ...cipher] = (str(iface, 'encryption') ?? 'none').split('+');
+    const rawMac = str(iface, 'macaddr');
     return {
       radio: name,
       band,
@@ -82,7 +83,8 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
       cipher: cipher.join('+'),
       key: str(iface, 'key') ?? '',
       hidden: bool(iface, 'hidden'),
-      randomBssid: str(iface, 'macaddr') === 'random',
+      randomBssid: rawMac === 'random',
+      customBssid: rawMac !== undefined && rawMac !== 'random' ? rawMac : '',
       beamforming: str(r, 'su_beamformer') !== '0' && str(r, 'he_su_beamformer') !== '0',
       muMimo: str(r, 'mu_beamformer') !== '0' && str(r, 'he_mu_beamformer') !== '0',
       spr: sprOf(str(r, 'he_spr_sr_control'), str(r, 'he_spr_non_srg_obss_pd_max_offset'), str(wifiSection, sprOption(band))),

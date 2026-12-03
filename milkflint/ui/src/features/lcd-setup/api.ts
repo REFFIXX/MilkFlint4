@@ -5,17 +5,23 @@ import { call } from '@/lib/ubus';
 import { parseLcd, type LcdForm } from './model';
 
 const execResult = z.object({ code: z.number(), stdout: z.string().optional(), stderr: z.string().optional() }).loose();
+const lcdStatusSchema = z.object({ fb_present: z.boolean(), service_running: z.boolean() });
+export type LcdStatus = z.output<typeof lcdStatusSchema>;
 
 export interface LcdData {
   form: LcdForm;
   sections: Section[];
+  liveStatus?: LcdStatus | undefined;
 }
 
-/** Load milkflint.lcd (or defaults when the section is missing). */
+/** Load milkflint.lcd (or defaults when the section is missing) plus live panel status. */
 export async function loadLcd(): Promise<LcdData> {
-  const sections = await getConfig('milkflint').catch((): Section[] => []);
+  const [sections, liveStatus] = await Promise.all([
+    getConfig('milkflint').catch((): Section[] => []),
+    call('milkflint.lcd', 'status', {}, lcdStatusSchema).catch(() => undefined),
+  ]);
   const section = sections.find((s) => s['.type'] === 'lcd' || s['.name'] === 'lcd');
-  return { form: parseLcd(section), sections };
+  return { form: parseLcd(section), sections, liveStatus };
 }
 
 /** Ask the init script to reload the LCD loop (falls back to restart). */

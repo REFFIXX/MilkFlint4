@@ -2,7 +2,8 @@
 	"milkflint-lcd-setup": {
 		"description": "MilkFlint web interface: LCD Setup (front-panel control and reload)",
 		"read": {
-			"uci": [ "milkflint" ]
+			"uci": [ "milkflint" ],
+			"ubus": { "milkflint.lcd": [ "status" ] }
 		},
 		"write": {
 			"uci": [ "milkflint" ],

@@ -242,6 +242,15 @@ Use other OpenWrt **25.12+** boxes as APs — same mobility domain for roaming, 
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 1.10.2
+
+Fixes front-panel LCD boot initialization, Startup page CPU spikes, and false permission errors, plus brings full advanced OpenWrt network and system controls natively into the Monokai dark interface (keep settings from **1.10.1**, **1.10**, or **1.8**). See [`docs/RELEASE-1.10.2.md`](docs/RELEASE-1.10.2.md).
+
+- **LCD, Startup & Error Fixes** — Fixed front-panel LCD driver initialization at boot with live panel status on **LCD Setup**, eliminated the 100% CPU freeze when opening **Startup**, and replaced misleading “permission denied” alerts when a backend service is unavailable
+- **WAN & Wi-Fi MAC Customization** — Added MAC cloning/randomizer, custom MTU, and DHCP hostname on **Internet**, plus per-radio custom BSSID overrides on **Wi-Fi**
+- **Interfaces, Devices & Static Routes** — New **Network → Interfaces & devices** page (MAC overrides, MTU, bridges, 802.1q/802.1ad VLANs, MACVLAN, live up/down/renew/restart) and **Network → Static routes** (IPv4 & IPv6)
+- **Processes & Installed Packages** — Added **Reload / Terminate / Kill** controls with confirmation in **Processes**, and a searchable **Installed packages** inventory on **About this router**
+
 ### 1.10.1
 
 Focused bug-fix and UI performance release built on **1.10** (keep settings from **1.10** or **1.8**). See [`docs/RELEASE-1.10.1.md`](docs/RELEASE-1.10.1.md).

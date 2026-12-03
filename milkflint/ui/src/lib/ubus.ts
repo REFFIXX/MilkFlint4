@@ -93,6 +93,14 @@ interface Pending {
 let nextId = 1;
 let queue: Pending[] = [];
 
+function rpcErrorToStatus(code: number): number {
+  if (code === -32000) return UbusStatus.notFound;
+  if (code === -32002) return UbusStatus.permissionDenied;
+  if (code === -32003) return UbusStatus.timeout;
+  if (code === -32602) return UbusStatus.invalidArgument;
+  return UbusStatus.unknownError;
+}
+
 async function flush(): Promise<void> {
   const batch = queue;
   queue = [];
@@ -133,7 +141,7 @@ async function flush(): Promise<void> {
       // session, or a call its permissions (ACL) don't allow: checked below.
       // Another session's (a test bench member's) is its caller's to handle.
       if (reply.error.code === -32002 && p.session !== NULL_SESSION && p.session === sessionId) denied.push(p);
-      else p.reject(new UbusError(p.object, p.method, UbusStatus.permissionDenied, reply.error.code));
+      else p.reject(new UbusError(p.object, p.method, rpcErrorToStatus(reply.error.code), reply.error.code));
     } else if (reply.result === undefined) {
       p.reject(new UbusError(p.object, p.method, UbusStatus.unknownError));
     } else {

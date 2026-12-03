@@ -59,9 +59,14 @@ export function publish(c, title, body) {
 	const config = `${dir}/request.curl`;
 	const data = `${dir}/request.body`;
 	const server = replace(c.server, /\/+$/, '');
-	const lines = [ `url = ${quote(`${server}/${c.topic}`)}`, 'request = "POST"', `header = ${quote(`Title: ${title}`)}` ];
+	const targetUrl = server + '/' + c.topic;
+	const lines = [
+		'url = ' + quote(targetUrl),
+		'request = "POST"',
+		'header = ' + quote('Title: ' + title)
+	];
 	if (c.token)
-		push(lines, `header = ${quote(`Authorization: Bearer ${c.token}`)}`);
+		push(lines, 'header = ' + quote('Authorization: Bearer ' + c.token));
 	const cf = open(config, 'w', 0o600);
 	const bf = open(data, 'w', 0o600);
 	if (!cf || !bf) {

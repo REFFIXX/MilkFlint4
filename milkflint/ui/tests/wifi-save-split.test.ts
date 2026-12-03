@@ -241,3 +241,14 @@ test('a driver save restarts only bands whose wireless config it changes', () =>
   const restart = saved.map((f) => (f.band === '2g' ? { ...f, holdBack: 'openwrt' as const } : f));
   assert.deepEqual(driverImpacts(restart, saved, options), [{ band: '2g', kind: 'restart', changed: [], radarS: 0 }]);
 });
+
+test('custom BSSID validates unicast MACs and writes wireless.<iface>.macaddr', () => {
+  const [before] = two();
+  assert.ok(before !== undefined);
+  assert.ok(validateNetwork({ ...before, customBssid: '01:22:33:44:55:66' }).customBssid !== undefined);
+  assert.ok(validateNetwork({ ...before, customBssid: '02:22:33:44:55:66' }).customBssid === undefined);
+  const set = networkChanges({ ...before, customBssid: '02-22-33-44-55-66' }, before);
+  assert.ok(set.some((c) => c.op === 'set' && c.section === before.iface && c.values['macaddr'] === '02:22:33:44:55:66'));
+  const cleared = networkChanges({ ...before, customBssid: '' }, { ...before, customBssid: '02:22:33:44:55:66' });
+  assert.ok(cleared.some((c) => c.op === 'unset' && c.section === before.iface && c.options.includes('macaddr')));
+});

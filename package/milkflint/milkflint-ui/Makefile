@@ -2,8 +2,9 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=milkflint-ui
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=MIT
+PKG_BUILD_DEPENDS:=ucode/host
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -39,6 +40,29 @@ define Package/milkflint-ui/conffiles
 endef
 
 define Build/Compile
+	rm -rf $(PKG_BUILD_DIR)/uc-check
+	mkdir -p $(PKG_BUILD_DIR)/uc-check/libexec $(PKG_BUILD_DIR)/uc-check/rpcd
+	cp ./files/rpcd.uc $(PKG_BUILD_DIR)/uc-check/rpcd/milkflint.uc
+	for f in ./files/features/*/rpcd.uc; do \
+		[ -f "$$f" ] || continue; \
+		id=$$(basename $$(dirname "$$f")); \
+		cp "$$f" "$(PKG_BUILD_DIR)/uc-check/rpcd/milkflint-$$id.uc"; \
+	done
+	for f in ./files/features/*/bin/*; do \
+		[ -f "$$f" ] || continue; \
+		case "$$f" in *.uc) cp "$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ ;; *) head -n 1 "$$f" | grep -q "ucode" && cp "$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ || true ;; esac; \
+	done
+	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
+		[ -f "$$f" ] || continue; \
+		sed -i 's|/usr/libexec/milkflint/|$(PKG_BUILD_DIR)/uc-check/libexec/|g' "$$f"; \
+	done
+	UC="$(STAGING_DIR_HOSTPKG)/bin/ucode"; \
+	[ -x "$$UC" ] || { echo "Missing host ucode compiler at $$UC" >&2; exit 1; }; \
+	DYN="dynlink=fs,dynlink=uci,dynlink=ubus,dynlink=resolv,dynlink=rtnl,dynlink=nl80211,dynlink=socket,dynlink=math,dynlink=struct,dynlink=uloop,dynlink=log,dynlink=debug,dynlink=digest,dynlink=io,dynlink=zlib"; \
+	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
+		[ -f "$$f" ] || continue; \
+		"$$UC" -c "$$DYN" -o /dev/null "$$f" || { echo "ucode compile check failed: $$f" >&2; exit 1; }; \
+	done
 endef
 
 # Core files, then each feature's router side by convention

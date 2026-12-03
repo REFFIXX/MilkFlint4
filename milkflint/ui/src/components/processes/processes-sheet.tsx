@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getProcesses, type ProcessList } from '@/lib/api/processes';
+import { getProcesses, type ProcessList, type ProcessSignal, signalProcess } from '@/lib/api/processes';
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
 import { href } from '@/lib/router';
 import { UbusError, UbusStatus } from '@/lib/ubus';
@@ -46,7 +46,7 @@ const FIRST_MS = 1000;
 
 /** A firmware whose rpcd plugin has no `processes` yet (the UI pushed onto an older image). */
 const unsupported = (err: unknown): boolean =>
-  err instanceof UbusError && (err.code === UbusStatus.methodNotFound || err.code === UbusStatus.permissionDenied);
+  err instanceof UbusError && (err.code === UbusStatus.methodNotFound || err.code === UbusStatus.notFound);
 
 /**
  * Reads the list while mounted and not paused. Each (re)start takes a fresh
@@ -178,11 +178,43 @@ function Detail({ label, children, wide = false }: { label: string; children: Re
   );
 }
 
-/** A row opened: what top's other columns and `ps -f` would say. */
-function Details({ r, snap, id }: { r: ProcessRow; snap: Snapshot; id: string }): ReactElement {
+/** A row opened: what top's other columns and `ps -f` would say, plus signal actions for user-space processes. */
+function Details({
+  r,
+  snap,
+  id,
+  onSignaled,
+}: {
+  r: ProcessRow;
+  snap: Snapshot;
+  id: string;
+  onSignaled: () => void;
+}): ReactElement {
   const { p } = r;
   const parent = p.ppid === 0 ? undefined : snap.names.get(p.ppid);
   const age = Math.max(0, snap.uptime - p.start / CLOCK_TICKS);
+  const [confirmSig, setConfirmSig] = useState<'TERM' | 'KILL'>();
+  const [sending, setSending] = useState<ProcessSignal>();
+  const [sigErr, setSigErr] = useState<string>();
+
+  const send = async (sig: ProcessSignal): Promise<void> => {
+    setSending(sig);
+    setSigErr(undefined);
+    try {
+      const res = await signalProcess(p.pid, sig);
+      if (!res.ok) {
+        setSigErr(res.error ?? `Failed to send SIG${sig}.`);
+        return;
+      }
+      setConfirmSig(undefined);
+      onSignaled();
+    } catch (err) {
+      setSigErr(errorMessage(err));
+    } finally {
+      setSending(undefined);
+    }
+  };
+
   return (
     <tr id={id}>
       <td colSpan={5} className="border-b bg-muted/50 px-5 py-3">
@@ -218,12 +250,98 @@ function Details({ r, snap, id }: { r: ProcessRow; snap: Snapshot; id: string })
             <span className="tabular">{formatDuration(p.ticks / CLOCK_TICKS)}</span>
           </Detail>
         </dl>
+        {!p.kernel && p.pid > 1 && (
+          <div className="mt-3 flex flex-col gap-2 border-t pt-3">
+            {confirmSig !== undefined ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-foreground">
+                  Send <code>SIG{confirmSig}</code> to <span className="font-medium">{r.name}</span> (PID{' '}
+                  <span className="tabular">{p.pid}</span>)?
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sending !== undefined}
+                    onClick={() => {
+                      setConfirmSig(undefined);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={confirmSig === 'KILL' ? 'destructive' : 'default'}
+                    size="sm"
+                    disabled={sending !== undefined}
+                    onClick={() => {
+                      void send(confirmSig);
+                    }}
+                  >
+                    {sending === confirmSig ? 'Sending…' : `Confirm ${confirmSig}`}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-xs text-muted-foreground">Signals</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sending !== undefined}
+                  onClick={() => {
+                    void send('HUP');
+                  }}
+                >
+                  {sending === 'HUP' ? 'Sending…' : 'Reload (HUP)'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sending !== undefined}
+                  onClick={() => {
+                    setConfirmSig('TERM');
+                  }}
+                >
+                  Terminate (TERM)
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sending !== undefined}
+                  onClick={() => {
+                    setConfirmSig('KILL');
+                  }}
+                >
+                  Kill (KILL)
+                </Button>
+              </div>
+            )}
+            {sigErr !== undefined && <p className="text-xs text-destructive">{sigErr}</p>}
+          </div>
+        )}
       </td>
     </tr>
   );
 }
 
-function Row({ r, snap, open, onToggle }: { r: ProcessRow; snap: Snapshot; open: boolean; onToggle: () => void }): ReactElement {
+function Row({
+  r,
+  snap,
+  open,
+  onToggle,
+  onSignaled,
+}: {
+  r: ProcessRow;
+  snap: Snapshot;
+  open: boolean;
+  onToggle: () => void;
+  onSignaled: () => void;
+}): ReactElement {
   const id = useId();
   const { p } = r;
   const idle = r.cpu === 0;
@@ -268,7 +386,7 @@ function Row({ r, snap, open, onToggle }: { r: ProcessRow; snap: Snapshot; open:
           {p.kernel ? <span className="text-muted-foreground">—</span> : formatBytes(p.rss)}
         </td>
       </tr>
-      {open && <Details r={r} snap={snap} id={id} />}
+      {open && <Details r={r} snap={snap} id={id} onSignaled={onSignaled} />}
     </>
   );
 }
@@ -409,6 +527,7 @@ function Body(): ReactElement {
                   onToggle={() => {
                     toggle(r.key);
                   }}
+                  onSignaled={retry}
                 />
               ))}
               {rows.length === 0 && (
