@@ -41,27 +41,34 @@ endef
 
 define Build/Compile
 	rm -rf $(PKG_BUILD_DIR)/uc-check
-	mkdir -p $(PKG_BUILD_DIR)/uc-check/libexec $(PKG_BUILD_DIR)/uc-check/rpcd
+	mkdir -p $(PKG_BUILD_DIR)/uc-check/libexec $(PKG_BUILD_DIR)/uc-check/rpcd $(PKG_BUILD_DIR)/uc-check/stubs
+	for m in fs uci ubus resolv rtnl nl80211 socket math struct uloop log debug digest io zlib; do \
+		touch "$(PKG_BUILD_DIR)/uc-check/stubs/$$$$m.so"; \
+	done
 	cp ./files/rpcd.uc $(PKG_BUILD_DIR)/uc-check/rpcd/milkflint.uc
 	for f in ./files/features/*/rpcd.uc; do \
-		[ -f "$$f" ] || continue; \
-		id=$$(basename $$(dirname "$$f")); \
-		cp "$$f" "$(PKG_BUILD_DIR)/uc-check/rpcd/milkflint-$$id.uc"; \
+		[ -f "$$$$f" ] || continue; \
+		id=$$$$(basename $$$$(dirname "$$$$f")); \
+		cp "$$$$f" "$(PKG_BUILD_DIR)/uc-check/rpcd/milkflint-$$$$id.uc"; \
 	done
 	for f in ./files/features/*/bin/*; do \
-		[ -f "$$f" ] || continue; \
-		case "$$f" in *.uc) cp "$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ ;; *) head -n 1 "$$f" | grep -q "ucode" && cp "$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ || true ;; esac; \
+		[ -f "$$$$f" ] || continue; \
+		case "$$$$f" in *.uc) cp "$$$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ ;; *) head -n 1 "$$$$f" | grep -q "ucode" && cp "$$$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ || true ;; esac; \
 	done
 	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
-		[ -f "$$f" ] || continue; \
-		sed -i 's|/usr/libexec/milkflint/|$(PKG_BUILD_DIR)/uc-check/libexec/|g' "$$f"; \
+		[ -f "$$$$f" ] || continue; \
+		sed -i 's|/usr/libexec/milkflint/|$(PKG_BUILD_DIR)/uc-check/libexec/|g' "$$$$f"; \
 	done
 	UC="$(STAGING_DIR_HOSTPKG)/bin/ucode"; \
-	[ -x "$$UC" ] || { echo "Missing host ucode compiler at $$UC" >&2; exit 1; }; \
-	DYN="dynlink=fs,dynlink=uci,dynlink=ubus,dynlink=resolv,dynlink=rtnl,dynlink=nl80211,dynlink=socket,dynlink=math,dynlink=struct,dynlink=uloop,dynlink=log,dynlink=debug,dynlink=digest,dynlink=io,dynlink=zlib"; \
+	[ -x "$$$$UC" ] || { echo "Missing host ucode compiler at $$$$UC" >&2; exit 1; }; \
 	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
-		[ -f "$$f" ] || continue; \
-		"$$UC" -c "$$DYN" -o /dev/null "$$f" || { echo "ucode compile check failed: $$f" >&2; exit 1; }; \
+		[ -f "$$$$f" ] || continue; \
+		if grep -qE '^[[:space:]]*export[[:space:]]' "$$$$f"; then \
+			printf 'import * as _m from "%s";\n' "$$$$f" > "$(PKG_BUILD_DIR)/uc-check/_mod.uc"; \
+			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$(PKG_BUILD_DIR)/uc-check/_mod.uc" || { echo "ucode module compile check failed: $$$$f" >&2; exit 1; }; \
+		else \
+			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$$$$f" || { echo "ucode compile check failed: $$$$f" >&2; exit 1; }; \
+		fi; \
 	done
 endef
 
