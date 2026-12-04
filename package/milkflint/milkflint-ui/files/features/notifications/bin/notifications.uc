@@ -7,21 +7,21 @@ export const CONFIG = '/etc/milkflint/notifications.json';
 
 export function defaults() {
 	return { enabled: false, server: 'https://ntfy.sh', topic: '', token: '', new_device: true, interface_down: true };
-}
+};
 
 export function load() {
 	let saved;
 	try { saved = json(readfile(CONFIG) ?? 'null'); }
 	catch (e) { saved = null; }
 	return { ...defaults(), ...(type(saved) == 'object' ? saved : {}) };
-}
+};
 
 export function valid(c) {
 	return type(c.server) == 'string' &&
 		match(c.server, /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)?$/) &&
 		type(c.topic) == 'string' && (!c.enabled || match(c.topic, /^[A-Za-z0-9_-]{1,128}$/)) &&
 		type(c.token) == 'string' && !match(c.token, /[\r\n]/);
-}
+};
 
 export function save(c) {
 	if (!valid(c))
@@ -42,7 +42,7 @@ export function save(c) {
 	unlink(tmp);
 	rmdir(dir);
 	return saved;
-}
+};
 
 function quote(s) {
 	return `"${replace(replace(replace(s, /\\/g, '\\\\'), /"/g, '\\"'), /[\r\n]/g, '')}"`;
@@ -78,8 +78,8 @@ export function publish(c, title, body) {
 	const rc = system([ 'curl', '--silent', '--show-error', '--fail', '--connect-timeout', '4', '--max-time', '8', '--config', config, '--data-binary', `@${data}` ]);
 	unlink(config); unlink(data); rmdir(dir);
 	return rc == 0;
-}
+};
 
 export function event_enabled(c, event) {
 	return c.enabled && (event == 'new-device' ? c.new_device : event == 'interface-down' ? c.interface_down : false);
-}
+};

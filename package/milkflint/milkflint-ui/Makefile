@@ -41,7 +41,7 @@ endef
 
 define Build/Compile
 	rm -rf $(PKG_BUILD_DIR)/uc-check
-	mkdir -p $(PKG_BUILD_DIR)/uc-check/libexec $(PKG_BUILD_DIR)/uc-check/rpcd $(PKG_BUILD_DIR)/uc-check/stubs
+	mkdir -p $(PKG_BUILD_DIR)/uc-check/libexec $(PKG_BUILD_DIR)/uc-check/rpcd $(PKG_BUILD_DIR)/uc-check/cgi $(PKG_BUILD_DIR)/uc-check/stubs
 	for m in fs uci ubus resolv rtnl nl80211 socket math struct uloop log debug digest io zlib; do \
 		touch "$(PKG_BUILD_DIR)/uc-check/stubs/$$$$m.so"; \
 	done
@@ -55,14 +55,20 @@ define Build/Compile
 		[ -f "$$$$f" ] || continue; \
 		case "$$$$f" in *.uc) cp "$$$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ ;; *) head -n 1 "$$$$f" | grep -q "ucode" && cp "$$$$f" $(PKG_BUILD_DIR)/uc-check/libexec/ || true ;; esac; \
 	done
-	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
+	for f in ./files/features/*/cgi; do \
+		[ -f "$$$$f" ] || continue; \
+		head -n 1 "$$$$f" | grep -q "ucode" || continue; \
+		id=$$$$(basename $$$$(dirname "$$$$f")); \
+		cp "$$$$f" "$(PKG_BUILD_DIR)/uc-check/cgi/milkflint-$$$$id"; \
+	done
+	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/* $(PKG_BUILD_DIR)/uc-check/cgi/*; do \
 		[ -f "$$$$f" ] || continue; \
 		sed -i 's|/usr/libexec/milkflint/|$(PKG_BUILD_DIR)/uc-check/libexec/|g' "$$$$f"; \
 	done
 	UC="$(STAGING_DIR_HOSTPKG)/bin/ucode"; \
 	[ -x "$$$$UC" ] || { echo "Missing host ucode compiler at $$$$UC" >&2; exit 1; }; \
 	fail=0; \
-	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
+	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/* $(PKG_BUILD_DIR)/uc-check/cgi/*; do \
 		[ -f "$$$$f" ] || continue; \
 		if grep -qE '^[[:space:]]*export[[:space:]]' "$$$$f"; then \
 			printf 'import * as _m from "%s";\n' "$$$$f" > "$(PKG_BUILD_DIR)/uc-check/_mod.uc"; \

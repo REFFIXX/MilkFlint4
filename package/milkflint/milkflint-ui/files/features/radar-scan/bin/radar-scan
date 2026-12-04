@@ -265,5 +265,6 @@ state.restored = restored;
 state.channel_moved = channel_moved;
 save();
 unlink(STOP);
-log(`radar scan ended${state.error ? ` (${state.error})` : ''}: ${req.radio} ${restored ? 'back on' : 'still down'}` +
-	(channel_moved ? ` (channel ${channel_moved.from ?? '?'} → 36)` : ''));
+const err_note = state.error ? ` (${state.error})` : '';
+const move_note = channel_moved ? ` (channel ${channel_moved.from ?? '?'} → 36)` : '';
+log(`radar scan ended${err_note}: ${req.radio} ${restored ? 'back on' : 'still down'}${move_note}`);

@@ -36,19 +36,19 @@ export function handshake_age() {
 			return +f[5];
 	}
 	return 0;
-}
+};
 
 export function kill_switch_on(c) {
 	c ??= cursor();
 	const r = c.get_all('network', 'wg_out_kill');
 	return r != null && r.disabled != '1';
-}
+};
 
 export function client_enabled(c) {
 	c ??= cursor();
 	const iface = c.get_all('network', 'wg_out');
 	return iface != null && iface.disabled != '1' && iface.proto == 'wireguard';
-}
+};
 
 function rule_present(family) {
 	const cmd = family == 'inet6' ? 'ip -6 rule' : 'ip rule';
