@@ -1,0 +1,96 @@
+name: Publish MilkFlint4 1.10.2 after successful fix build
+
+on:
+  workflow_run:
+    workflows:
+      - "Build GL-BE14000 firmware"
+    types:
+      - completed
+    branches:
+      - "v1.10.2-buildfix"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish v1.10.2 firmware
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'v1.10.2-buildfix' &&
+      github.event.workflow_run.head_sha == '1d80c87c7e02b1f9fa9947e2b1331046506b1f1f' &&
+      github.event.workflow_run.workflow_id == 430985278
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout successful build source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Download firmware from successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: gl-be14000-firmware
+          path: out
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Validate firmware and prepare release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bins=(out/*glinet_gl-be14000*.bin)
+          if [[ ${#bins[@]} -eq 0 ]]; then
+            echo "::error::Successful build did not provide any GL-BE14000 firmware images."
+            find out -maxdepth 2 -type f -print || true
+            exit 1
+          fi
+          sha256sum "${bins[@]}" > out/SHA256SUMS
+          cat docs/RELEASE-1.10.2.md docs/BUILD-FIX-1.10.2.md > out/RELEASE_NOTES.md
+          ls -lh out/
+
+      - name: Move unpublished v1.10.2 tag to the successful build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const expectedOld = "3517916d9386b15a33e48402b7f2a5e221037ed3";
+            const target = context.payload.workflow_run.head_sha;
+            const current = await github.rest.git.getRef({
+              owner, repo, ref: "tags/v1.10.2"
+            });
+
+            if (current.data.object.sha === target) {
+              core.info("v1.10.2 already points to the successful build.");
+            } else {
+              if (current.data.object.sha !== expectedOld) {
+                throw new Error(
+                  `Refusing to overwrite v1.10.2: expected ${expectedOld}, found ${current.data.object.sha}`
+                );
+              }
+              await github.rest.git.updateRef({
+                owner, repo, ref: "tags/v1.10.2", sha: target, force: true
+              });
+              core.info(`Moved v1.10.2 to successful build ${target}`);
+            }
+
+      - name: Publish firmware release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v1.10.2
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          name: MilkFlint4 1.10.2
+          body_path: out/RELEASE_NOTES.md
+          files: |
+            out/*.bin
+            out/SHA256SUMS
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          draft: false
+          prerelease: false
+          make_latest: true
