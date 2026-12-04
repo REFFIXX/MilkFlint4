@@ -49,8 +49,10 @@ jobs:
           # Overlay upstream 3.31, which removes that obsolete module and carries
           # the required Linux 6.18 Kbuild fixes for Lua PacketScript.
           git -C feeds/packages fetch --no-tags https://github.com/openwrt/packages.git 36e35ddf4daa9679d3e94ba21b5397ba37d4559c
+          rm -rf feeds/packages/net/xtables-addons
           git -C feeds/packages checkout FETCH_HEAD -- net/xtables-addons
           grep -Fq 'PKG_VERSION:=3.31' feeds/packages/net/xtables-addons/Makefile
+          test ! -e feeds/packages/net/xtables-addons/patches/300-fix-path-Makefile.extra.patch
           # Extend the pinned Burrow ubus API with validated methods used by
           # MilkFlint's native settings editor (no browser-side UCI writes).
           git -C feeds/burrow apply --check "$GITHUB_WORKSPACE/package/milkflint/patches/feeds-burrow/100-milkflint-native-settings.patch"

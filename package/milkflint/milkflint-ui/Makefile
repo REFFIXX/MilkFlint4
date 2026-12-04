@@ -61,15 +61,17 @@ define Build/Compile
 	done
 	UC="$(STAGING_DIR_HOSTPKG)/bin/ucode"; \
 	[ -x "$$$$UC" ] || { echo "Missing host ucode compiler at $$$$UC" >&2; exit 1; }; \
+	fail=0; \
 	for f in $(PKG_BUILD_DIR)/uc-check/rpcd/* $(PKG_BUILD_DIR)/uc-check/libexec/*; do \
 		[ -f "$$$$f" ] || continue; \
 		if grep -qE '^[[:space:]]*export[[:space:]]' "$$$$f"; then \
 			printf 'import * as _m from "%s";\n' "$$$$f" > "$(PKG_BUILD_DIR)/uc-check/_mod.uc"; \
-			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$(PKG_BUILD_DIR)/uc-check/_mod.uc" || { echo "ucode module compile check failed: $$$$f" >&2; exit 1; }; \
+			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$(PKG_BUILD_DIR)/uc-check/_mod.uc" || { echo "ucode module compile check failed: $$$$f" >&2; fail=1; }; \
 		else \
-			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$$$$f" || { echo "ucode compile check failed: $$$$f" >&2; exit 1; }; \
+			"$$$$UC" -L "$(PKG_BUILD_DIR)/uc-check/stubs" -c -o /dev/null "$$$$f" || { echo "ucode compile check failed: $$$$f" >&2; fail=1; }; \
 		fi; \
-	done
+	done; \
+	[ "$$$$fail" = 0 ]
 endef
 
 # Core files, then each feature's router side by convention

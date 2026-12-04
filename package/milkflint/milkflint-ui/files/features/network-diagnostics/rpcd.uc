@@ -282,14 +282,14 @@ function read_dns_servers(ifaces) {
 }
 
 const NUD_NAMES = {
-	1: 'Incomplete',
-	2: 'Reachable',
-	4: 'Stale',
-	8: 'Delay',
-	16: 'Probe',
-	32: 'Failed',
-	64: 'No ARP',
-	128: 'Permanent'
+	'1': 'Incomplete',
+	'2': 'Reachable',
+	'4': 'Stale',
+	'8': 'Delay',
+	'16': 'Probe',
+	'32': 'Failed',
+	'64': 'No ARP',
+	'128': 'Permanent'
 };
 
 function nud_label(state) {
@@ -297,7 +297,7 @@ function nud_label(state) {
 		return state;
 	for (let bit in [ 2, 8, 16, 4, 128, 32, 1, 64 ]) {
 		if ((state & bit) != 0)
-			return NUD_NAMES[bit];
+			return NUD_NAMES[`${bit}`];
 	}
 	return 'Unknown';
 }
