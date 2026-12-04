@@ -247,7 +247,7 @@ if (!restored && readfile(`/sys/class/ieee80211/${req.phy}/index`) != null) {
 		if (blocked || length(off)) {
 			log(`${req.radio}: home channel ${ch == '' ? '?' : ch} still down after radar scan` +
 				(length(off) ? ` (off limits: ${join(',', off)})` : '') +
-				'; moving to channel 36 so 5 GHz returns`);
+				'; moving to channel 36 so 5 GHz returns');
 			system([ 'uci', 'set', `wireless.${req.radio}.channel=36` ]);
 			system([ 'uci', 'commit', 'wireless' ]);
 			system([ 'wifi', 'up', req.radio ]);
