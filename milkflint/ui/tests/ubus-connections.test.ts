@@ -24,7 +24,7 @@ function walk(dir: string): string[] {
 }
 
 const scripts = walk(root)
-  .map((path) => ({ file: relative(root, path), text: readFileSync(path, 'utf8') }))
+  .map((path) => ({ file: relative(root, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }))
   .filter(({ text }) => /from 'ubus'|require\('ubus'\)/.test(text));
 
 test('the feed has ucode scripts that use ubus', () => {

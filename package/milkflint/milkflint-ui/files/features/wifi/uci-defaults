@@ -27,6 +27,21 @@ for radio in $radios; do
 		uci set "wireless.$radio.country=${agreed:-GB}"
 	fi
 done
+
+# Keep automatic 5 GHz channel selection off DFS channels by default. DFS
+# channels require a regulatory channel availability check before AP startup;
+# manual DFS selection remains available in Networks & radios and still gets
+# the mandatory check. Preserve explicit channel and ACS choices.
+for radio in $radios; do
+	band=$(uci -q get "wireless.$radio.band")
+	hwmode=$(uci -q get "wireless.$radio.hwmode")
+	[ "$band" = 5g ] || [ "$hwmode" = 11a ] || continue
+	channel=$(uci -q get "wireless.$radio.channel")
+	[ -z "$channel" ] || [ "$channel" = auto ] || continue
+	[ -z "$(uci -q get "wireless.$radio.acs_exclude_dfs")" ] || continue
+	uci set "wireless.$radio.acs_exclude_dfs=1"
+done
+
 uci commit wireless
 /etc/init.d/milkflint-wifi enable >/dev/null 2>&1 || true
 exit 0

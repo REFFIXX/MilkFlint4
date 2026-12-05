@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=milkflint-ui
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 PKG_LICENSE:=MIT
 PKG_BUILD_DEPENDS:=ucode/host
 
@@ -110,6 +110,7 @@ define Package/milkflint-ui/install
 	$(INSTALL_DATA) ./files/acl.json $(1)/usr/share/rpcd/acl.d/milkflint-ui.json
 	$(INSTALL_DATA) ./files/rpcd.uc $(1)/usr/share/rpcd/ucode/milkflint
 	$(INSTALL_BIN) ./files/uci-defaults.sh $(1)/etc/uci-defaults/90-milkflint-ui
+	$(INSTALL_BIN) ./files/features/mesh/uci-defaults-migrate $(1)/etc/uci-defaults/92-milkflint-mesh-migrate
 	# Footstrap Monokai milk overlays: ship privately, then copy in postinst so we
 	# do not fight luci-theme-footstrap's apk ownership of the same paths.
 	$(INSTALL_DIR) $(1)/usr/share/milkflint/luci-footstrap

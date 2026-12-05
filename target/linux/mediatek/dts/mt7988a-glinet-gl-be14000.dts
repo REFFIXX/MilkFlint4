@@ -694,7 +694,7 @@
 		spi-cpha;
 
 		dc-gpios = <&pio 62 GPIO_ACTIVE_HIGH>;
-		reset-gpios = <&pio 68 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&pio 68 GPIO_ACTIVE_HIGH>;
 		te-gpios = <&pio 35 GPIO_ACTIVE_HIGH>;
 		write-only;
 

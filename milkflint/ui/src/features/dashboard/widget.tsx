@@ -55,7 +55,7 @@ export function Widget({
   const ask = useAsk();
   const body = useFit<HTMLDivElement>();
   return (
-    <Card aria-labelledby={id} className={cn('@container h-full gap-4', className)}>
+    <Card aria-labelledby={id} className={cn('@container h-full gap-3', className)}>
       {/* one narrow column: the title's group lets its parts into this row, so the badge and arrow sit beside the
           title and the few words go on the line under it, rather than the arrow on a line of its own */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5">

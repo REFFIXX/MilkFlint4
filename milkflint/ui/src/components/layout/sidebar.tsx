@@ -1,4 +1,4 @@
-import { ChevronDownIcon, LogOutIcon, PowerIcon } from 'lucide-react';
+import { ChevronDownIcon, LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, useEffect, useId, useState } from 'react';
 import { menuBands, menuFor, type MenuGroup } from '@/features';
 import type { Feature, GroupId } from '@/features/types';
@@ -267,7 +267,7 @@ export function Sidebar({
             title="Reboot router"
             className={cn(itemClass, 'px-2.5')}
           >
-            <PowerIcon className="size-4 text-sidebar-muted-foreground" />
+            <RefreshCwIcon className="size-4 text-sidebar-muted-foreground" />
           </button>
           <button
             type="button"

@@ -70,7 +70,8 @@ const failHints = [
 ];
 
 async function login(page) {
-  await page.goto(BASE, { waitUntil: 'networkidle' });
+  // The app polls ubus continuously; waiting for networkidle can never finish.
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   const password = page.locator('input[type="password"]');
   if (await password.count()) {
     await password.fill('sim');
@@ -84,7 +85,7 @@ async function login(page) {
 
 async function checkPage(page, id, require4k = false) {
   const hash = id === 'dashboard' ? '#/' : `#/${id}`;
-  await page.goto(`${BASE}${hash}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}${hash}`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(700);
   const metrics = await page.evaluate(() => {
     const body = (document.querySelector('main, [role="main"], body')?.innerText ?? '').slice(0, 4000);

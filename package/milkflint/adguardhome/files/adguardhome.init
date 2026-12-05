@@ -32,6 +32,17 @@ start_service() {
 	config_get maxprocs config maxprocs 0
 	config_get memlimit config memlimit 0
 
+	# Older images kept AdGuard Home's state and file-backed query history in
+	# /tmp/adguardhome. Move only that known default to persistent storage;
+	# leave explicitly configured work directories untouched.
+	if [ "$work_dir" = /tmp/adguardhome ]; then
+		mkdir -m 0700 -p /srv/adguardhome
+		[ ! -d "$work_dir" ] || cp -a "$work_dir"/. /srv/adguardhome/
+		uci set adguardhome.config.work_dir=/srv/adguardhome
+		uci commit adguardhome
+		work_dir=/srv/adguardhome
+	fi
+
 	# MilkFlint's page writes it before turning the service on: without it,
 	# AdGuard Home would start its setup wizard on every address
 	[ -s "$config_file" ] || { echo "adguardhome: no $config_file" >&2; return 1; }
@@ -42,8 +53,11 @@ start_service() {
 	# Migrate the default file-backed query log from tmpfs on upgrades. Only
 	# change the exact path MilkFlint generated; a user's custom directory stays
 	# theirs. This migration must happen before AdGuard Home opens its config.
-	if [ -s "$config_file" ]; then
-		sed -i 's#^  dir_path: /tmp/adguardhome$#  dir_path: /srv/adguardhome/querylog#' "$config_file"
+	if [ -s "$config_file" ] && grep -q '^  dir_path: /tmp/adguardhome$' "$config_file"; then
+		sed -i \
+			-e 's#^  dir_path: /tmp/adguardhome$#  dir_path: /srv/adguardhome/querylog#' \
+			-e 's/^  file_enabled: false$/  file_enabled: true/' \
+			"$config_file"
 	fi
 	mkdir -m 0700 -p "$config_dir" "$work_dir" "$querylog_dir"
 	chown -R "$user:$group" "$config_dir" "$work_dir" "$querylog_dir"

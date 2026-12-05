@@ -18,12 +18,13 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getInfo, getTimezones, getUnixtime, setLocaltime } from '@/lib/api/system';
+import { getTimezones, getUnixtime, setLocaltime } from '@/lib/api/system';
 import { bool, type Change, getConfig, list, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { withUtc, zoneChosen } from './zone';
+import { monotonicTime, supportedTimeZone } from './clock';
 
 interface TimeForm {
   section: string;
@@ -67,8 +68,6 @@ function serversOf(text: string): string[] {
 interface ClockOffsets {
   /** Router clock minus this device's clock (ms): real drift. */
   drift: number;
-  /** The router's time zone offset from UTC right now (ms). */
-  zone: number;
   /** Router's epoch, anchored to the browser's monotonic clock. */
   epoch: number;
   sampledAt: number;
@@ -76,12 +75,11 @@ interface ClockOffsets {
 
 async function clockOffsets(): Promise<ClockOffsets> {
   const before = performance.now();
-  const [info, unix] = await Promise.all([getInfo(), getUnixtime()]);
+  const unix = await getUnixtime();
   const after = performance.now();
   const sampledAt = (before + after) / 2;
   return {
     drift: unix * 1000 - Date.now(),
-    zone: (info.localtime - unix) * 1000,
     epoch: unix * 1000,
     sampledAt,
   };
@@ -102,7 +100,6 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
   const polled = usePoll(clockOffsets, 30_000);
   const [synced, setSynced] = useState(false);
   const drift = synced ? 0 : polled.data?.drift;
-  const zone = polled.data?.zone;
   const [now, setNow] = useState(() => performance.now());
   const [shownMs, setShownMs] = useState<number>();
   const [syncing, setSyncing] = useState<string>();
@@ -110,7 +107,7 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
   useEffect(() => {
     const t = window.setInterval(() => {
       setNow(performance.now());
-    }, 1000);
+    }, 250);
     return () => {
       window.clearInterval(t);
     };
@@ -127,15 +124,16 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
     }
   };
 
-  // Keep the display anchored to the router's sampled epoch and the browser's
-  // monotonic clock. Date.now() can be stepped by NTP or the OS; re-anchoring
-  // from that wall clock made the displayed seconds jump and sometimes regress.
-  const candidate =
-    polled.data === undefined || zone === undefined ? undefined : polled.data.epoch + (now - polled.data.sampledAt) + zone;
-  // React's conditional render adjustment keeps this clock monotonic when a
-  // newly polled, second-rounded router sample is briefly behind the display.
-  if (candidate !== undefined && (shownMs === undefined || candidate > shownMs)) setShownMs(candidate);
-  const shown = shownMs === undefined ? undefined : new Date(Math.max(candidate ?? shownMs, shownMs));
+  // Use one router epoch sample and format it in the router's configured IANA
+  // zone. system.info and getUnixtime each round to seconds; subtracting those
+  // independent replies made the calculated timezone wobble by a second.
+  const candidate = polled.data === undefined ? undefined : polled.data.epoch + (now - polled.data.sampledAt);
+  // Keep the display monotonic across second-rounded router samples. The
+  // timezone now comes from its IANA zone directly, avoiding the old wobble.
+  const monotonicMs = candidate === undefined ? shownMs : monotonicTime(shownMs, candidate);
+  if (candidate !== undefined && monotonicMs !== shownMs) setShownMs(monotonicMs);
+  const shown = monotonicMs === undefined ? undefined : new Date(monotonicMs);
+  const timeZone = supportedTimeZone(saved?.zonename);
   const off = drift !== undefined && Math.abs(drift) > 60_000;
   return (
     <Card className="gap-0 py-0">
@@ -145,13 +143,13 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
           <p className="text-3xl font-semibold tracking-tight tabular">
             {shown === undefined
               ? '—'
-              : shown.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              : shown.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </p>
           <p className="text-sm text-muted-foreground">
             {shown === undefined
               ? 'Reading the router’s clock…'
               : shown.toLocaleDateString('en-GB', {
-                  timeZone: 'UTC',
+                  timeZone,
                   weekday: 'long',
                   day: 'numeric',
                   month: 'long',

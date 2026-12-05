@@ -41,14 +41,16 @@ interface Data {
   form: MeshForm;
   mesh: Awaited<ReturnType<typeof getConfig>>;
   milkflint: Awaited<ReturnType<typeof getConfig>>;
+  wireless: Awaited<ReturnType<typeof getConfig>>;
   compatible: boolean;
   versionLabel: string;
 }
 
 async function load(): Promise<Data> {
-  const [mesh, milkflint, board] = await Promise.all([
+  const [mesh, milkflint, wireless, board] = await Promise.all([
     getConfig('mesh11sd').catch(() => []),
     getConfig('milkflint').catch(() => []),
+    getConfig('wireless').catch(() => []),
     getBoard().catch(() => undefined),
   ]);
   const dist = board?.release?.distribution ?? 'OpenWrt';
@@ -57,6 +59,7 @@ async function load(): Promise<Data> {
     form: readForm(mesh, milkflint),
     mesh,
     milkflint,
+    wireless,
     compatible: supports25RoamingMesh(board),
     versionLabel: `${dist} ${ver}`,
   };
@@ -124,7 +127,9 @@ export function MeshPage(): ReactElement {
     [data?.form],
   );
 
-  const formError = current === undefined ? undefined : validateForm(current);
+  const hasMeshInterface =
+    data?.wireless.some((section) => section['.type'] === 'wifi-iface' && section['mode'] === 'mesh') ?? false;
+  const formError = current === undefined ? undefined : validateForm(current, hasMeshInterface);
   const script = current === undefined ? '' : firstBootScript(current);
 
   if (error !== undefined && data === undefined) {
@@ -495,10 +500,14 @@ export function MeshPage(): ReactElement {
                 → modem. Match Mesh ID and band with this page.
               </li>
               <li>
-                The script starts in <strong className="text-foreground">confidence-test</strong> (
+                The script leaves <code className="font-mono text-foreground">mesh11sd</code> stopped while auto-config is off, so
+                it will not log errors before a mesh interface exists. After flashing, keep WAN unplugged and either create a
+                mesh-mode wireless interface or enable auto-config; then start the daemon. The command is in the script comments.
+              </li>
+              <li>
+                The script starts with <strong className="text-foreground">auto-config off</strong> (
                 <code className="font-mono text-foreground">auto_config=0</code>
-                ). When <code className="font-mono text-foreground">mesh11sd status</code> looks healthy, set{' '}
-                <code className="font-mono text-foreground">auto_config=1</code> (or turn Auto-config On here and save).
+                ). Keep WAN unplugged while enabling mesh auto-configuration on the remote AP.
               </li>
               <li>
                 Then open <GoLink href={href('wifi-roaming')}>Wi-Fi roaming</GoLink> and enable the same Fast Transition options

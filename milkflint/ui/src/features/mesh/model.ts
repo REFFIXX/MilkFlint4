@@ -69,7 +69,7 @@ export function readForm(mesh: Section[], milkflint: Section[] = []): MeshForm {
   const band = (str(s, 'auto_mesh_band') ?? '2g') as MeshBand;
   const portal = str(s, 'portal_detect');
   return {
-    enabled: (str(s, 'enabled') ?? '1') !== '0',
+    enabled: (str(s, 'enabled') ?? '0') !== '0',
     autoConfig: (str(s, 'auto_config') ?? '0') !== '0',
     // Prefer the UI intent we saved; fall back to portal_detect.
     role: parseRole(str(meta, 'role')) ?? roleFromPortalDetect(portal),
@@ -83,7 +83,10 @@ export function readForm(mesh: Section[], milkflint: Section[] = []): MeshForm {
   };
 }
 
-export function validateForm(form: MeshForm): string | undefined {
+export function validateForm(form: MeshForm, hasMeshInterface = false): string | undefined {
+  if (form.enabled && !form.autoConfig && !hasMeshInterface) {
+    return 'Add a wireless interface in mesh mode or turn on Auto-config before enabling mesh11sd.';
+  }
   if (form.autoMeshId.trim() === '') return 'Mesh ID is required on every node.';
   const maxSsid = form.ssidSuffix ? 22 : 30;
   if (form.gateSsid.replace(/\s+/g, '').length > maxSsid) {
@@ -120,16 +123,18 @@ export function toChanges(form: MeshForm, mesh: Section[], milkflint: Section[] 
 
 /**
  * First-boot uci-defaults for another OpenWrt 25.x AP.
- * Starts in confidence-test mode (auto_config=0); portal_detect=1 so WAN
- * decides portal vs ordinary peer. Enable auto_config after the node proves healthy.
+ * Starts stopped with auto_config=0; a daemon with neither a mesh interface
+ * nor auto-config only emits an error. Enable auto-config or add an interface
+ * before starting it.
  */
 export function firstBootScript(form: MeshForm): string {
   const lines = [
     '# MilkFlint4 mesh — paste into Firmware Selector "Script to run on first boot"',
     '# OpenWrt 25.12+. Same auto_mesh_id / gate SSID / key on every node.',
-    '# auto_config=0 = confidence test (power-cycle recovers). After mesh11sd status looks good:',
-    "#   uci set mesh11sd.setup.auto_config='1' && uci commit mesh11sd",
-    '#   (or: mesh11sd auto_config enable)',
+    '# The daemon stays stopped until this node has a mesh interface or auto-config is enabled.',
+    "# To let mesh11sd create the interface after WAN is unplugged: set auto_config='1' and enabled='1', then restart it.",
+    "#   uci set mesh11sd.setup.auto_config='1' && uci set mesh11sd.setup.enabled='1' && uci commit mesh11sd && /etc/init.d/mesh11sd restart",
+    "uci set mesh11sd.setup.enabled='0'",
     "uci set mesh11sd.setup.auto_config='0'",
     "uci set mesh11sd.setup.portal_detect='1'",
     `uci set mesh11sd.setup.auto_mesh_id='${escapeUci(form.autoMeshId.trim())}'`,
