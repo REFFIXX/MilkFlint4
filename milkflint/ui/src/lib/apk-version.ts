@@ -7,9 +7,8 @@
 export const FIRMWARE_RELEASES = 'https://github.com/REFFIXX/MilkFlint4/releases';
 
 /**
- * MilkFlint4 does not yet publish its own versioned apk feed. The Flint 2
- * OddBlueDog feed must not be used for upgrades here. Flip when packaging
- * ships `packages/<arch>/milkflint/` for this tree and pins are ready.
+ * MilkFlint4 does not yet publish its own versioned apk feed. Flip when
+ * packaging ships `packages/<arch>/milkflint/` for this tree and pins are ready.
  */
 export const PACKAGE_FEED_READY = false;
 

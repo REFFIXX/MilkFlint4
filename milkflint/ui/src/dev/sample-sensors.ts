@@ -17,7 +17,7 @@ interface Shape {
   where: { wiphy?: string; port?: string };
 }
 
-/** The Flint 2's kinds: the CPU, each radio, the WAN port's PHY and a LAN port's. */
+/** The Flint 4's kinds: the CPU, each radio, the WAN port's PHY and a LAN port's. */
 function shapes(phys: readonly string[], wanPort: string | undefined): Shape[] {
   return [
     // a quiet router's usual readings

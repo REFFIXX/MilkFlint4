@@ -91,38 +91,15 @@ interface Sample {
 
 const single = (cpus: readonly number[]): number | undefined => (cpus.length === 1 ? cpus[0] : undefined);
 
-// mt76 makes a NAPI thread per receive ring in its ring order, so with the
-// MT7986's six rings (no WED) the threads, by id, are: band 0's data (2.4
-// GHz), the two firmware event rings, band 1's data (5 GHz), band 1's
-// send-done ring (unused on the MT7986) and the send-done ring both bands
-// use. Other chips have other rings: their threads keep their names.
-const MT7986_RINGS = [
-  '2.4 GHz receive',
-  'firmware messages',
-  'firmware messages (WA)',
-  '5 GHz receive',
-  'idle ring',
-  'send-done, both bands',
-];
-
 /** Words for each network thread, by its kernel name. */
 function threadRoles(p: Pipeline): Map<string, string> {
   const roles = new Map<string, string>();
   for (const r of p.rings) if (r.thread !== null) roles.set(r.thread.name, `Ethernet ring ${String(r.ring)}`);
   if (p.tx.thread !== null) roles.set(p.tx.thread.name, 'Ethernet send-done');
   for (const t of p.eth_threads) roles.set(t.name, 'Ethernet');
-  const napi = new Map<string, { id: number; name: string }[]>();
   for (const t of p.wifi.threads) {
-    const m = /^(napi\/phy\d+)-(\d+)$/.exec(t.name);
-    if (m?.[1] !== undefined && m[2] !== undefined)
-      napi.set(m[1], [...(napi.get(m[1]) ?? []), { id: Number(m[2]), name: t.name }]);
+    if (/^napi\/phy\d+-\d+$/.test(t.name)) roles.set(t.name, 'Wi-Fi receive ring');
     else if (t.name.startsWith('mt76-tx')) roles.set(t.name, 'Wi-Fi transmit');
-  }
-  for (const list of napi.values()) {
-    const sorted = list.sort((a, b) => a.id - b.id);
-    sorted.forEach((t, i) => {
-      roles.set(t.name, `Wi-Fi ${sorted.length === MT7986_RINGS.length ? (MT7986_RINGS[i] ?? 'ring') : 'receive ring'}`);
-    });
   }
   return roles;
 }
