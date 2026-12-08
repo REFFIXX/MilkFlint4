@@ -29,13 +29,7 @@ export const sections: readonly Section[] = [
   { page: 'banip', id: 'activity', title: 'Activity', keywords: 'blocked hits recent attacks' },
   // Firewall's tabs (firewall/page.tsx)
   { page: 'firewall', id: 'zones', title: 'Zones', keywords: 'zone lan wan guest forwarding masquerade' },
-  // cards a page scrolls to (tuning/page.tsx, admin-password/page.tsx)
-  {
-    page: 'tuning',
-    id: 'diagnostics',
-    title: 'Diagnostics',
-    keywords: 'debug counters snapshot kfence memory error checker crash dropout',
-  },
+  // cards a page scrolls to (admin-password/page.tsx)
   { page: 'admin-password', id: 'https', title: 'HTTPS', keywords: 'https certificate tls ssl redirect secure' },
   { page: 'admin-password', id: 'ssh', title: 'SSH', keywords: 'ssh dropbear port password auth gateway keys' },
   {

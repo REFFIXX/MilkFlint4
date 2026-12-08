@@ -9,6 +9,7 @@ export const feature = {
   icon: ZapIcon,
   group: 'advanced',
   order: 10,
+  inMenu: false,
   page: lazyPage(
     () => import('./page'),
     (m) => m.TuningPage,
