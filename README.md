@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.0.0** is a clean rebase onto stock upstream **OpenWrt `main`** (kernel **6.18**) for the **GL.iNet Flint 4 (`GL-BE14000`)** — no custom kernel/hotplug/sysctl tweaks and no default SQM. It ships upstream OpenWrt's hardware/driver baseline with **Monokai milk** as the first-boot UI and 6 focused addon stacks on top.
+**MilkFlint4 2.1.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.0.0 was the clean rebase. 2.1.0 adds the `ap-mld` ethtool crash guard, US 6 GHz AP operation, opt-in ACCESS Luci, Smart Queue (installed, off), USB sharing (off), and a small performance page (flow offload, packet steering, CPU governor — no WED).
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.1.0
+
+Stability and features on the same OpenWrt `main` / kernel **6.18** base. Fixes the `ap-mld` ethtool crash, allows US 6 GHz APs at 12 dBm LPI (`NO-OUTDOOR` stays), and adds opt-in **ACCESS Luci**, **Smart Queue** (installed, off), **USB sharing** (off), and a small **Performance tuning** page (flow offload, packet steering, CPU governor — no WED). AdGuard Home stays **0.107.80**. **Keep settings from 2.0.0 is OK.** From 1.x or stock, do not keep settings. See [`docs/RELEASE-2.1.0.md`](docs/RELEASE-2.1.0.md).
+
 ### 2.0.0
 
 Clean rebase onto stock upstream **OpenWrt `main`** (kernel **6.18**) for **GL-BE14000 (Flint 4)**. Ships the Monokai milk web UI at first boot and the 6 addon stacks (**Firewall Previews &amp; Diagnostics**, **Wi‑Fi Radar / Health / Mesh**, **Persistent AdGuard Home**, **Burrow VPN `v0.3.0` + IVPN**, **banIP**, and **Monokai Touchscreen UI &amp; LCD Setup**) with no default SQM or custom kernel tweaks. **Clean install required (do not keep settings).** See [`docs/RELEASE-2.0.0.md`](docs/RELEASE-2.0.0.md).
@@ -126,7 +130,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF (required)** — do **not** keep settings when flashing **2.0.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`.
+**Keep settings: OFF** when flashing **2.1.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

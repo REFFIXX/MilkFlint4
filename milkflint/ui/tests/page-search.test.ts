@@ -18,7 +18,6 @@ const titles: Partial<Record<(typeof featureIds)[number], [string, GroupId]>> = 
   firewall: ['Firewall', 'security'],
   banip: ['banIP', 'security'],
   logs: ['Logs', 'system'],
-  tuning: ['Performance tuning', 'advanced'],
   'admin-password': ['Router access', 'system'],
 };
 // as the menu gives them: without the pages folded into another (inMenu: false)
@@ -58,7 +57,7 @@ test('a tab or card is found by its name or another word for it, and opens it', 
   assert.equal(first('https'), '#/admin-password/https');
   assert.equal(first('ssh keys'), '#/admin-password/ssh-keys');
   assert.equal(first('dropbear'), '#/admin-password/ssh');
-  assert.equal(first('diagnostics'), '#/tuning/diagnostics');
+  assert.equal(first('diagnostics'), '#/network-diagnostics');
   const hit = searchPages('radar log', pages, groupOf)[0];
   assert.equal(hit?.section?.title, 'Radar log');
   assert.equal(hit.feature.title, 'Logs', 'a section says whose it is');

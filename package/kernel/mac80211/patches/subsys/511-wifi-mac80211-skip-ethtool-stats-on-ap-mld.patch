@@ -1,0 +1,55 @@
+From: MilkFlint4 <https://github.com/REFFIXX/MilkFlint4>
+Subject: [PATCH] wifi: mac80211: don't oops ethtool stats on an AP-MLD netdev
+
+ethtool -S ap-mld0 walks ieee80211_get_stats() into sta_set_sinfo()
+with no station for that netdev. On mt7996e that NULL-derefs and
+panic-loops the Flint 4 when the Wi-Fi log asks for MU counters.
+
+Skip AP-MLD netdevs (survey only) and return from sta_set_sinfo()
+when the station pointer is missing.
+
+---
+--- a/net/mac80211/ethtool.c	2026-12-12 06:07:56.810774121 +0000
++++ b/net/mac80211/ethtool.c	2026-12-12 06:07:56.810774121 +0000
+@@ -85,6 +85,10 @@
+ 
+ 	memset(data, 0, sizeof(u64) * STA_STATS_LEN);
+ 
++	/* ap-mld* has no station of its own. Survey stats still apply. */
++	if (!strncmp(dev->name, "ap-mld", 6))
++		goto do_survey;
++
+ #define ADD_STA_STATS(sta)					\
+ 	do {							\
+ 		data[i++] += sinfo.rx_packets;			\
+@@ -139,7 +143,7 @@
+ 	} else {
+ 		list_for_each_entry(sta, &local->sta_list, list) {
+ 			/* Make sure this station belongs to the proper dev */
+-			if (sta->sdata->dev != dev)
++			if (!sta || !sta->sdata || sta->sdata->dev != dev)
+ 				continue;
+ 
+ 			memset(&sinfo, 0, sizeof(sinfo));
+--- a/net/mac80211/sta_info.c	2026-12-12 06:07:56.810774121 +0000
++++ b/net/mac80211/sta_info.c	2026-12-12 06:07:56.810774121 +0000
+@@ -3038,12 +3038,17 @@
+ void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo,
+ 		   bool tidstats)
+ {
+-	struct ieee80211_sub_if_data *sdata = sta->sdata;
+-	struct ieee80211_local *local = sdata->local;
++	struct ieee80211_sub_if_data *sdata;
++	struct ieee80211_local *local;
+ 	u32 thr = 0;
+ 	int i, ac, cpu;
+ 	struct ieee80211_sta_rx_stats *last_rxstats;
+ 
++	if (!sta || !sinfo || !sta->sdata)
++		return;
++	sdata = sta->sdata;
++	local = sdata->local;
++
+ 	last_rxstats = sta_get_last_rx_stats(sta, -1);
+ 
+ 	sinfo->generation = sdata->local->sta_generation;

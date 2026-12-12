@@ -1,0 +1,3 @@
+# AdGuard Home working directory on the internal eMMC. Query log and filters
+# survive sysupgrade. The YAML under /etc/adguardhome is a conffile already.
+/srv/adguardhome

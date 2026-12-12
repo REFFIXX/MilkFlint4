@@ -1,0 +1,10 @@
+{
+	"milkflint-sqm": {
+		"description": "Start or stop Smart Queue after its settings are saved",
+		"write": {
+			"ubus": {
+				"milkflint.sqm": [ "sync" ]
+			}
+		}
+	}
+}

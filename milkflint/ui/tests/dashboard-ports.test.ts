@@ -14,7 +14,7 @@ const iface = (name: string, device: string, over: Partial<NetworkInterface> = {
   ...over,
 });
 
-// the Flint 2 as netifd sees it: lan1-lan5 in br-lan, the WAN port eth1
+// a six-port DSA sample as netifd sees it: lan1-lan5 in br-lan, the WAN port eth1
 const devices: Record<string, NetworkDevice> = {
   eth0: { type: 'Network device', up: true, carrier: true, speed: '10000F' },
   eth1: { type: 'Network device', up: true, carrier: true, speed: '1000F', 'link-supported': ['1000baseT-F', '2500baseT-F'] },

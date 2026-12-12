@@ -49,7 +49,6 @@ export const sections: readonly Section[] = [
     title: 'Logical interfaces',
     keywords: 'interface up down restart dhcp static proto',
   },
-  // System Overview installed packages & processes
   {
     page: 'system-overview',
     id: 'packages',

@@ -1,15 +1,15 @@
-import { ZapIcon } from 'lucide-react';
+import { SlidersHorizontalIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'tuning',
   title: 'Performance tuning',
-  description: 'Packet steering, flow offloading, the Wi-Fi queue and diagnostics.',
-  icon: ZapIcon,
+  description: 'Flow offloading, packet steering and the CPU speed policy. No Wireless Ethernet Dispatch.',
+  icon: SlidersHorizontalIcon,
   group: 'advanced',
   order: 10,
-  inMenu: false,
+  routerOnly: true,
   page: lazyPage(
     () => import('./page'),
     (m) => m.TuningPage,

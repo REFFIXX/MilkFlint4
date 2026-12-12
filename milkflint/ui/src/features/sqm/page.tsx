@@ -6,6 +6,7 @@
 // advanced sheet. How the queues sit on the CPUs is at the bottom.
 import { SlidersHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -15,12 +16,11 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
+import { call } from '@/lib/ubus';
 import { getDevices, getInterfaces } from '@/lib/api/network';
 import { getConfig } from '@/lib/api/uci';
 import { cpuText } from '@/lib/network-text';
 import { cn } from '@/lib/utils';
-import { useWed } from '../tuning/use-wed';
-import { WedNotice } from '../tuning/wed-notice';
 import { advancedData } from './advanced';
 import { AdvancedSheet, type TabId } from './advanced-sheet';
 import { ShapingNow } from './answer';
@@ -99,14 +99,12 @@ function AdvancedButton({ why, onClick }: { why: string | undefined; onClick: ()
 export function SqmPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadSqm);
   const [edit, setEdit] = useState<SqmForm>();
-  // hardware offloading with WED turns Smart Queue off; turning it on here turns WED off
-  const wed = useWed();
-  const reloadWed = wed.reload;
   const onApplied = useCallback(() => {
+    // sqm-scripts and hardware flow offload are applied after UCI commits.
+    void call('milkflint.sqm', 'sync', {}, z.object({ enabled: z.boolean() })).catch(() => undefined);
     setEdit(undefined);
     reload();
-    reloadWed();
-  }, [reload, reloadWed]);
+  }, [reload]);
   const { state, apply } = useApply(onApplied);
   // the advanced sheet, open at a tab
   const [advanced, setAdvanced] = useState<TabId>();
@@ -219,14 +217,7 @@ export function SqmPage(): ReactElement {
                 </AlertDescription>
               </Alert>
             )}
-            {wed.on && (
-              <WedNotice title="Smart Queue is off: hardware offloading (WED) is on" turningOff={form.enabled}>
-                {form.enabled
-                  ? 'Smart Queue and WED can’t both run: the connections WED forwards in hardware never reach a queue.'
-                  : 'The router’s chip forwards established connections by itself, and they never reach a queue, so Smart Queue was turned off for it. Its settings are kept, and it comes back when WED is turned off; turning it on here turns WED off instead.'}
-              </WedNotice>
-            )}
-            {!wed.on && offloadOn && form.enabled && !form.offloadOff && (
+            {offloadOn && form.enabled && !form.offloadOff && (
               <Alert variant="warning">
                 <TriangleAlertIcon />
                 <AlertTitle>Hardware flow offloading bypasses Smart Queue</AlertTitle>
@@ -294,8 +285,7 @@ export function SqmPage(): ReactElement {
         invalid={Object.keys(errors).length > 0}
         onSave={() => {
           if (form === undefined || data === undefined) return;
-          // Smart Queue on is WED off: its changes first, so this page's own stand
-          void apply([...(wed.on && form.enabled ? wed.offChanges() : []), ...toChanges(form, data)]);
+          void apply(toChanges(form, data));
         }}
         onRevert={() => {
           setEdit(undefined);

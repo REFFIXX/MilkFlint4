@@ -12,7 +12,7 @@ const pulse = z.object({
   power: z.number(),
 });
 
-/** One radar report from the chip (MilkFlint's mt7915 driver keeps the last 8, debugfs rdd_reports). */
+/** One radar report from the chip (mt76 debugfs rdd_reports). */
 const report = z
   .object({
     seq: z.number(),

@@ -272,7 +272,7 @@ END { exit !found }' "$SQM_ROOT/etc/config/$cfg"
 
 type Section = Record<string, string>;
 
-/** The internet queue as the GL-MT6000 has it: cake_mq on the download only */
+/** A cake_mq download queue: one cake per CPU, none on the upload. */
 const WAN: Section = {
   enabled: '1',
   interface: 'eth1',

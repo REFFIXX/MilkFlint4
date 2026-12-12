@@ -92,3 +92,12 @@ stop_service() {
 service_triggers() {
 	procd_add_reload_trigger "milkflint"
 }
+
+# procd's default reload leaves logs-keeper on its old command line, so a
+# UCI change of mu=0/mu=1 never reaches it. Stop and start while it is up.
+reload_service() {
+	if /etc/init.d/milkflint-logs running; then
+		stop
+		start
+	fi
+}

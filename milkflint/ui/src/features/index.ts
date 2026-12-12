@@ -21,6 +21,7 @@ import { feature as ipv6 } from './ipv6/feature';
 import { feature as lan } from './lan/feature';
 import { feature as lcdSetup } from './lcd-setup/feature';
 import { feature as logs } from './logs/feature';
+import { feature as luciAccess } from './luci-access/feature';
 import { feature as mesh } from './mesh/feature';
 import { feature as mode } from './mode/feature';
 import { feature as mwan3 } from './mwan3/feature';
@@ -44,6 +45,7 @@ import type { RouterMode } from '@/lib/router-mode';
 import type { Band, Feature, Group } from './types';
 import { feature as upgrade } from './upgrade/feature';
 import { feature as upnp } from './upnp/feature';
+import { feature as usbShare } from './usb-share/feature';
 import { feature as vpnClient } from './vpn-client/feature';
 import { feature as wifiDriver } from './wifi-driver/feature';
 import { feature as wifiGuest } from './wifi-guest/feature';
@@ -80,9 +82,10 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'test-bench': testBench,
   'data-statistics': dataStatistics,
   sqm,
-  tuning,
   'wifi-driver': wifiDriver,
+  tuning,
   firewall,
+  'luci-access': luciAccess,
   'port-forwards': portForwards,
   'dynamic-dns': dynamicDns,
   'content-filtering': contentFiltering,
@@ -98,6 +101,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'lcd-setup': lcdSetup,
   schedules,
   logs,
+  'usb-share': usbShare,
   'backup-reset': backupReset,
   themes,
 };

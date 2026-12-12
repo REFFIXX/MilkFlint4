@@ -230,16 +230,43 @@ test('turning a band off, or every band', () => {
 
 test('a driver save restarts only bands whose wireless config it changes', () => {
   const saved = two();
-  // the driver's own spatial reuse mode, live MURU flags and airtime policy apply at once, without a restart
+  // spatial reuse, airtime, OFDMA and uplink MU apply live, without a restart
   const atOnce = saved.map((f) => ({
     ...f,
     spr: { mode: 'off' as const, threshold: -72 },
     airtime: false,
-    muru: { mimoDl: false, ofdmaDl: false, mimoUl: false, ofdmaUl: false },
+    muru: { ...f.muru, ofdmaDl: false, mimoUl: true, ofdmaUl: true },
   }));
   assert.deepEqual(driverImpacts(atOnce, saved, options), []);
+  // downlink MU-MIMO on 5/6 GHz is a hostapd capability, so that band restarts
+  const mu = saved.map((f) => (f.band === '5g' ? { ...f, muru: { ...f.muru, mimoDl: false } } : f));
+  assert.deepEqual(driverImpacts(mu, saved, options), [{ band: '5g', kind: 'restart', changed: [], radarS: 0 }]);
   const restart = saved.map((f) => (f.band === '2g' ? { ...f, holdBack: 'openwrt' as const } : f));
   assert.deepEqual(driverImpacts(restart, saved, options), [{ band: '2g', kind: 'restart', changed: [], radarS: 0 }]);
+});
+
+test('downlink MU-MIMO on 5 and 6 GHz writes hostapd beamformers; OFDMA does not', () => {
+  const five = band('radio1', '5g');
+  const off = driverChanges({ ...five, muru: { ...five.muru, mimoDl: false } }, five);
+  const set = off.find((c) => c.op === 'set');
+  assert.deepEqual(set?.op === 'set' ? set.values : undefined, {
+    he_su_beamformer: '1',
+    he_mu_beamformer: '0',
+    eht_su_beamformer: '1',
+    eht_mu_beamformer: '0',
+  });
+  const six = band('radio2', '6g', { beamforming: false, muru: { ...MURU_DEFAULTS, mimoDl: false } });
+  const on = driverChanges({ ...six, muru: { ...six.muru, mimoDl: true } }, six);
+  const turnedOn = on.find((c) => c.op === 'set');
+  assert.deepEqual(turnedOn?.op === 'set' ? turnedOn.values : undefined, {
+    he_su_beamformer: '0',
+    he_mu_beamformer: '0',
+    eht_su_beamformer: '0',
+    eht_mu_beamformer: '0',
+  });
+  assert.deepEqual(driverChanges({ ...five, muru: { ...five.muru, ofdmaDl: false, ofdmaUl: true } }, five), []);
+  const g2 = band('radio0', '2g');
+  assert.deepEqual(driverChanges({ ...g2, muru: { ...g2.muru, mimoDl: false } }, g2), []);
 });
 
 test('custom BSSID validates unicast MACs and writes wireless.<iface>.macaddr', () => {

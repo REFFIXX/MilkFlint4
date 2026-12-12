@@ -731,7 +731,12 @@ function access_points(conn) {
 	for (let obj in conn.list() ?? []) {
 		// (by its start, not a pattern: this looks at every ubus object)
 		const dev = (substr(obj, 0, 8) == 'hostapd.') ? substr(obj, 8) : '';
-		const phy = (dev != '') ? trim(readfile(`/sys/class/net/${dev}/phy80211/name`) ?? '') : '';
+		// ap-mld* is the MLD netdev. ethtool -S on it NULL-derefs in
+		// mac80211 sta_set_sinfo on mt7996e (2.0.0 panic loop). Stats stay
+		// on the per-band AP interfaces.
+		if (dev == '' || match(dev, /^ap-mld/))
+			continue;
+		const phy = trim(readfile(`/sys/class/net/${dev}/phy80211/name`) ?? '');
 		if (phy != '')
 			push(out, { dev, phy, bssid: lc(trim(readfile(`/sys/class/net/${dev}/address`) ?? '')) });
 	}
@@ -1546,6 +1551,10 @@ function twt_count(phy) {
 // The DL/UL ones count while the driver's muru_debug is on (the image's
 // hotplug turns it on). ethtool needs rtnl, hence bounded().
 function mu_counters(dev) {
+	// ethtool -S on an MLD interface calls sta_set_sinfo with a NULL station
+	// on mt7996e and panics. Stats stay on the per-band AP interfaces.
+	if (match(dev, /^ap-mld/))
+		return null;
 	const out = bounded(`ethtool -S ${dev}`, 3000);
 	if (out == null)
 		return null;

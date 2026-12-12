@@ -1,4 +1,4 @@
-# MilkFlint4 2.0.0 build configuration for the GL.iNet GL-BE14000 (Flint 4):
+# MilkFlint4 2.1.0 build configuration for the GL.iNet GL-BE14000 (Flint 4):
 #   cp milkflint/diffconfig .config && make defconfig
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
@@ -7,7 +7,7 @@ CONFIG_TARGET_mediatek_filogic_DEVICE_glinet_gl-be14000=y
 CONFIG_IMAGEOPT=y
 CONFIG_VERSIONOPT=y
 CONFIG_VERSION_DIST="MilkFlint4"
-CONFIG_VERSION_NUMBER="2.0.0"
+CONFIG_VERSION_NUMBER="2.1.0"
 CONFIG_VERSION_CODE_FILENAMES=y
 CONFIG_VERSION_MANUFACTURER="MilkFlint4"
 CONFIG_VERSION_MANUFACTURER_URL="https://github.com/REFFIXX/MilkFlint4"
@@ -15,6 +15,10 @@ CONFIG_VERSION_HOME_URL="https://github.com/REFFIXX/MilkFlint4"
 CONFIG_VERSION_BUG_URL="https://github.com/REFFIXX/MilkFlint4/issues"
 CONFIG_VERSION_SUPPORT_URL="https://github.com/REFFIXX/MilkFlint4/issues"
 CONFIG_VERSION_FIRMWARE_URL="https://github.com/REFFIXX/MilkFlint4/releases"
+
+# Drop each package's build tree after it is packaged. Keeps the GitHub
+# runner from filling the disk on adguardhome and samba4.
+CONFIG_AUTOREMOVE=y
 
 # Flint 4 Wi-Fi 7 (mt7996)
 CONFIG_PACKAGE_kmod-mt7996e=y
@@ -38,6 +42,7 @@ CONFIG_PACKAGE_kmod-i2c-gpio=y
 
 # MilkFlint4 UI & LuCI backend
 CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_uhttpd-mod-ucode=y
 CONFIG_PACKAGE_luci-ssl=y
 CONFIG_PACKAGE_luci-theme-footstrap=y
 # CONFIG_PACKAGE_luci-theme-bootstrap is not set
@@ -56,7 +61,7 @@ CONFIG_PACKAGE_dnsproxy=y
 CONFIG_PACKAGE_dnsmasq-full=y
 CONFIG_PACKAGE_dnsmasq_full_nftset=y
 
-# Burrow VPN v0.2.2 & IVPN
+# Burrow VPN v0.3.0 (pinned feed) & IVPN
 CONFIG_PACKAGE_burrow=y
 CONFIG_PACKAGE_burrow-proton=y
 CONFIG_PACKAGE_burrow-nord=y
@@ -92,3 +97,27 @@ CONFIG_PACKAGE_mesh11sd=y
 CONFIG_PACKAGE_ip-full=y
 CONFIG_PACKAGE_vxlan=y
 CONFIG_PACKAGE_kmod-nft-bridge=y
+
+# Smart Queue: installed, off until the page turns a queue on.
+# kmod-sched is the extra schedulers package; cake needs sched-core too.
+# Baked in so third-party LuCI QoS packages do not pull a mismatched kmod.
+CONFIG_PACKAGE_sqm-scripts=y
+CONFIG_PACKAGE_kmod-sched-core=y
+CONFIG_PACKAGE_kmod-sched=y
+CONFIG_PACKAGE_kmod-sched-cake=y
+CONFIG_PACKAGE_kmod-sched-ctinfo=y
+CONFIG_PACKAGE_kmod-ifb=y
+
+# USB storage and sharing (both USB ports). Services stay off until USB Sharing is turned on.
+CONFIG_PACKAGE_kmod-usb-storage=y
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+CONFIG_PACKAGE_block-mount=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+CONFIG_PACKAGE_kmod-fs-vfat=y
+CONFIG_PACKAGE_samba4-server=y
+CONFIG_PACKAGE_wsdd2=y
+CONFIG_PACKAGE_nfs-kernel-server=y
+CONFIG_PACKAGE_ca-bundle=y
+

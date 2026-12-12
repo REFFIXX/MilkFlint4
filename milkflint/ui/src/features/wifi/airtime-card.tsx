@@ -1,8 +1,6 @@
 // Airtime fairness on each band now: who is using the air, what the policy
 // makes of each device's link and the share it gives it, and the last minute.
 // Its switches are above it, on the Wi-Fi driver page's Airtime fairness card.
-import { useWed } from '../tuning/use-wed';
-import { WedNotice } from '../tuning/wed-notice';
 import {
   HourglassIcon,
   MoonIcon,
@@ -680,20 +678,11 @@ function RadioPanel({ radio, now }: { radio: AirtimeRadio; now: number }): React
  */
 export function AirtimeLive(): ReactElement {
   const { data } = usePoll(getAirtime, POLL_MS);
-  // hardware offloading with WED: what it forwards passes the policy by
-  const wed = useWed();
   const order = (band: string): number => ['2g', '5g', '6g'].indexOf(band);
   const radios = [...(data?.radios ?? [])].sort((a, b) => order(a.band) - order(b.band));
 
   return (
     <div className="@container flex flex-col gap-4">
-      {wed.on && (
-        <WedNotice title="Hardware offloading (WED) passes most of this by">
-          The Wi-Fi chip sends the connections WED forwards its own way: a device’s share, queue limit, tries and pacing reach
-          only what still goes through the router’s software. With WED on the policy also can’t tell delivered frames from failed
-          ones, so it judges a link by its rate alone.
-        </WedNotice>
-      )}
       {data === undefined ? (
         <p className="text-sm text-muted-foreground">Reading the air…</p>
       ) : !data.running ? (

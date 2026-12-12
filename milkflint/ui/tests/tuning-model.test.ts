@@ -1,37 +1,18 @@
-// Performance tuning's summary: which settings differ from MilkFlint's
-// defaults, in the page's tiers, so the folded expert options can say what
-// they hold.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changedSettings, defaults } from '../src/features/tuning/model.ts';
+import { hardwareAllowed, steeringValue, tuningChanges } from '@/features/tuning/model';
 
-const firewall = { firewall: { section: 'cfg01', hardware: false } };
-
-test('the defaults change nothing', () => {
-  assert.deepEqual(changedSettings(defaults, firewall), []);
+test('packet steering only keeps OpenWrt’s 0, 1 and 2', () => {
+  assert.equal(steeringValue(undefined), '0');
+  assert.equal(steeringValue('2'), '2');
+  assert.equal(steeringValue('9'), '0');
 });
 
-test('each change is named in its tier', () => {
-  const f = { ...defaults, steering: 'rps' as const, gro: 'plain' as const, retries: '7', wifiAll: false };
-  assert.deepEqual(changedSettings(f, firewall), [
-    { tier: 'essentials', label: 'Packet steering' },
-    { tier: 'expert', label: 'Wi-Fi threads on every CPU' },
-    { tier: 'expert', label: 'GRO' },
-    { tier: 'expert', label: 'Sends per frame' },
-  ]);
-});
-
-test('software offloading counts only where the firewall has a defaults section', () => {
-  const f = { ...defaults, offload: false };
-  assert.deepEqual(changedSettings(f, firewall), [{ tier: 'essentials', label: 'Software flow offloading' }]);
-  assert.deepEqual(changedSettings(f, { firewall: undefined }), []);
-});
-
-test('a written AQL limit or total counts, even at the default figures', () => {
-  assert.deepEqual(
-    changedSettings({ ...defaults, aql: 'custom', aqlLow: '2500', aqlHigh: '5000', aqlTotal: 'own' }, firewall).map(
-      (c) => c.label,
-    ),
-    ['Wi-Fi queue limit', 'Wi-Fi radio’s total'],
-  );
+test('hardware flow offload is refused while Smart Queue is on', () => {
+  assert.equal(hardwareAllowed(true, true), false);
+  assert.equal(hardwareAllowed(true, false), true);
+  assert.deepEqual(tuningChanges({ flow: true, flowHw: true, steering: '1', governor: 'schedutil' }, true), {
+    flowHw: false,
+    blocked: true,
+  });
 });

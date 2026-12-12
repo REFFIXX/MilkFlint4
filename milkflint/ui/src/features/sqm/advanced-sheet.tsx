@@ -941,11 +941,8 @@ function QueueTab({
       </Group>
       <Group title="Elsewhere">
         <p className="text-sm text-muted-foreground">
-          CAKE’s ECN fallback and L4S marking are kernel settings, on{' '}
-          <a href="#/tuning" className="font-medium text-foreground underline underline-offset-2">
-            Performance Tuning
-          </a>
-          . The limits, targets and ECN options available for fq_codel do not apply to CAKE.
+          This image does not ship CAKE ECN or L4S kernel overrides. The limits, targets and ECN options available for fq_codel do
+          not apply to CAKE.
         </p>
       </Group>
     </>

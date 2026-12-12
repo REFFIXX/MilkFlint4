@@ -26,8 +26,8 @@ export const noFaster = 'It’s no faster: the router’s Wi-Fi chip encrypts wi
 
 // LuCI's "Cipher": the part of OpenWrt's `encryption` after its first '+'
 // (sae-mixed+gcmp). Auto leaves it off, which is CCMP for every mode above.
-// The MT7986 takes all four AES ciphers into hardware (mt7915_set_key), so
-// none costs the router CPU or mac80211's 802.3 offload. A forced cipher is
+// mt7996 takes the AES ciphers into hardware, so none of them costs the
+// router CPU or mac80211's 802.3 offload. A forced cipher is
 // the group cipher too (broadcasts and multicasts, to every device). WPA
 // (v1) has no GCMP or 256-bit ciphers; TKIP is only offered where WPA is.
 export const cipherOptions = [
@@ -372,7 +372,7 @@ function ruleWidth(rules: readonly RegRule[], rule: RegRule): number {
 /**
  * Whether the radio may start a network on a channel. By the country's
  * rules once they're loaded: iwinfo's own "restricted" marks some channels
- * the kernel allows (3, 6, 44 and 56 on the Flint 2 in GB).
+ * the kernel allows (iwinfo's "restricted" is not the kernel's no-IR flag).
  */
 export function usable(c: Frequency, rules: readonly RegRule[] | undefined): boolean {
   if (rules === undefined) return c.restricted !== true;
@@ -611,6 +611,25 @@ export function driverChanges(f: RadioForm, before: RadioForm): Change[] {
           : { op: 'set', config: 'wireless', section: f.iface, values: { qos_map_set: f.qosMap } },
       );
     }
+  }
+  // 5/6 GHz downlink MU-MIMO is also a hostapd capability. OFDMA and uplink
+  // MU stay on mt76 debugfs (wifi-muru); hostapd has no he_dl_ofdma key here.
+  // SU follows the radio's beamforming switch. A change reloads Wi-Fi so
+  // hostapd-phy*.conf is regenerated; OFDMA-only edits do not.
+  if ((f.band === '5g' || f.band === '6g') && f.muru.mimoDl !== before.muru.mimoDl) {
+    const su = f.beamforming ? '1' : '0';
+    const mu = f.muru.mimoDl && f.beamforming ? '1' : '0';
+    changes.push({
+      op: 'set',
+      config: 'wireless',
+      section: f.radio,
+      values: {
+        he_su_beamformer: su,
+        he_mu_beamformer: mu,
+        eht_su_beamformer: su,
+        eht_mu_beamformer: mu,
+      },
+    });
   }
   return changes;
 }

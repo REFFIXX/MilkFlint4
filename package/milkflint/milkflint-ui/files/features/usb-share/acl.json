@@ -1,0 +1,15 @@
+{
+	"milkflint-usb": {
+		"description": "USB disks and Samba/NFS sharing",
+		"read": {
+			"ubus": {
+				"milkflint.usb": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"milkflint.usb": [ "set_enabled", "mount", "save_share" ]
+			}
+		}
+	}
+}

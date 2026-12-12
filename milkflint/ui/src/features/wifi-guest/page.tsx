@@ -18,8 +18,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { useWed } from '../tuning/use-wed';
-import { WedNotice } from '../tuning/wed-notice';
 import { loadAllGuests, loadGuest } from './api';
 import { GUEST_IDS, type GuestId } from './guest';
 import { KindChoice } from './kind';
@@ -48,15 +46,11 @@ export function GuestWifiPage(): ReactElement {
   const [kinds, setKinds] = useState<Partial<Record<GuestId, Kind>>>({});
   const [adding, setAdding] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<NetData>();
-  // hardware offloading with WED turns the speed limits off; setting one here turns WED off
-  const wed = useWed();
-  const reloadWed = wed.reload;
   const onApplied = useCallback(() => {
     setEdit(undefined);
     setKinds({});
     reload();
-    reloadWed();
-  }, [reload, reloadWed]);
+  }, [reload]);
   const { state, apply } = useApply(onApplied);
   // the devices on every guest network, in one look at the access points
   const anySaved = (data?.nets.length ?? 0) > 0;
@@ -80,8 +74,6 @@ export function GuestWifiPage(): ReactElement {
   const changed = (f: NetForm): boolean => JSON.stringify(f) !== JSON.stringify(saved.find((s) => s.id === f.id));
   const dirty = edit !== undefined && (edit.length !== saved.length || edit.some(changed));
   const invalid = forms.some((f) => Object.keys(errorsOf(f)).length > 0);
-  // a save would set a speed limit
-  const limitAsked = edit !== undefined && forms.some((f) => changed(f) && (f.downMbit !== '' || f.upMbit !== ''));
   const current = forms.find((f) => f.id === selected) ?? forms[0];
   const currentNet = current === undefined ? undefined : netOf(current);
   const errors = current === undefined ? {} : errorsOf(current);
@@ -144,13 +136,6 @@ export function GuestWifiPage(): ReactElement {
         }
       />
       <div className="flex flex-col gap-4">
-        {wed.on && (
-          <WedNotice title="Speed limits are off: hardware offloading (WED) is on" turningOff={limitAsked}>
-            {limitAsked
-              ? 'A speed limit and WED can’t both run: the connections WED forwards in hardware never reach the limit’s queue.'
-              : 'The router’s chip forwards established connections by itself, past a guest network’s speed limit, so the limits were turned off for it. They come back as they were when WED is turned off; setting one here turns WED off instead. Guests are still kept apart from your devices.'}
-          </WedNotice>
-        )}
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
@@ -215,8 +200,7 @@ export function GuestWifiPage(): ReactElement {
             const net = netOf(f);
             return net === undefined ? [] : toChanges(f, net, data);
           });
-          // a speed limit is WED off: its changes first, so this page's own stand
-          void apply([...(wed.on && limitAsked ? wed.offChanges() : []), ...changes]);
+          void apply(changes);
         }}
         onRevert={() => {
           setEdit(undefined);

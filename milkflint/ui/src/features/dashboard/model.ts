@@ -475,11 +475,10 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
 }
 
 /**
- * Where the Flint 2's chips protect themselves: the Wi-Fi firmware slows its
- * sending from 120 °C (mt7915's temp1_max), the 2.5G port chips raise their
- * alarm at 120 °C, and the CPU's thermal zone warns at 120 °C and powers the
- * router off at 125 °C. Its lower trip points drive a fan the Flint 2 doesn't
- * have, so nothing happens there.
+ * Chip protection threshold used by the dashboard temperature colours.
+ * The Wi-Fi firmware and Ethernet PHYs start protecting themselves around
+ * 120 °C; the CPU thermal zone warns there and powers the router off a few
+ * degrees higher. Flint 4's fan trips are lower and are the fan's job.
  */
 export const CHIP_LIMIT_C = 120;
 /** Hot: within 10 °C of that limit. Warm: within 25 °C. Below, a normal working temperature. */

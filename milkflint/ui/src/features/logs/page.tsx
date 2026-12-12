@@ -1,8 +1,7 @@
 // The Logs page: one log at a time under its tab, newest at the bottom and
 // followed live every 5 s, with a filter, the number of lines and a
-// download; then what gets logged. The switches that change how the router
-// runs (debug counters and snapshot, the memory error checker) are on
-// Performance tuning, under Diagnostics.
+// download; then what gets logged. Debug counters, the snapshot and the
+// memory error checker are switches on that card.
 import {
   BugOffIcon,
   DownloadIcon,
@@ -15,7 +14,7 @@ import {
   ShieldOffIcon,
   WifiOffIcon,
 } from 'lucide-react';
-import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Note } from '@/components/note';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadError } from '@/components/page-states';
@@ -26,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { usePoll } from '@/hooks/use-poll';
 import { formatBytes } from '@/lib/format';
-import { href, tabFrom, tabHref, useSubPath } from '@/lib/router';
+import { tabFrom, tabHref, useSubPath } from '@/lib/router';
 import { getLogStatus, type LogKind, type LogStatus, readLog } from './api';
 import { LogSettingsCard } from './settings';
 
@@ -51,8 +50,6 @@ const placeholders: Record<LogKind, string> = {
   banip: 'Filter, e.g. failed, a list or err',
   crash: 'Filter, e.g. Oops, KFENCE or mt7996',
 };
-
-const DIAGNOSTICS = `${href('tuning')}/diagnostics`;
 
 function severity(line: string): 'error' | 'warning' | undefined {
   if (/\.(err|crit|alert|emerg)\b|\berror\b|\bfailed\b|BUG:|Oops|Kernel panic/i.test(line)) return 'error';
@@ -93,14 +90,6 @@ function source(kind: LogKind, status: LogStatus | undefined): string {
   return 'since the last restart';
 }
 
-function Link({ to, children }: { to: string; children: ReactNode }): ReactElement {
-  return (
-    <a href={to} className="font-medium link">
-      {children}
-    </a>
-  );
-}
-
 /** Why the log shown is quiet, and where to turn it on. */
 function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | undefined; empty: boolean }): ReactElement | null {
   if (kind === 'wifi' && status?.wifi === false) {
@@ -120,8 +109,8 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
   if (kind === 'debug' && status !== undefined && !debugOn(status)) {
     return (
       <Note tone="info" icon={<BugOffIcon />} title="The debug log is off">
-        Turn on its counters or its snapshot on <Link to={DIAGNOSTICS}>Performance tuning, under Diagnostics</Link>, while chasing
-        a dropout. Older lines from when it was on are still shown.
+        Turn on its counters or its snapshot under What gets logged, below, while chasing a dropout. Older lines from when it was
+        on are still shown.
       </Note>
     );
   }
@@ -144,8 +133,8 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
         )}
         {status?.kfence_active === false && (
           <Note tone="info" icon={<ShieldOffIcon />} title="The memory error checker is off">
-            Turn it on on <Link to={DIAGNOSTICS}>Performance tuning, under Diagnostics</Link>, while chasing a crash: the kernel
-            then reports memory it misuses here, with the code that did it. Crashes are kept either way.
+            Turn it on under What gets logged, below, while chasing a crash: the kernel then reports memory it misuses here, with
+            the code that did it. Crashes are kept either way.
           </Note>
         )}
       </div>

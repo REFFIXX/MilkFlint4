@@ -1,0 +1,15 @@
+{
+	"milkflint-tuning": {
+		"description": "Performance tuning: flow offload, packet steering, CPU governor",
+		"read": {
+			"ubus": {
+				"milkflint.tuning": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"milkflint.tuning": [ "apply" ]
+			}
+		}
+	}
+}

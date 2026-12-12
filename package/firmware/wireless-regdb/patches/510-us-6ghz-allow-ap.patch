@@ -1,0 +1,16 @@
+Allow US 6 GHz AP operation at the existing 12 dBm LPI limit.
+
+The stock rule keeps NO-IR, so mt7996e and hostapd refuse to start a
+6 GHz AP (including 320 MHz) on country US. NO-OUTDOOR stays.
+
+--- a/db.txt
++++ b/db.txt
+@@ -2094,7 +2094,7 @@ country US: DFS-FCC
+ 	(5850 - 5895 @ 40), (27), NO-OUTDOOR, AUTO-BW, NO-IR
+ 	# 6g band
+ 	# https://www.federalregister.gov/documents/2020/05/26/2020-11236/unlicensed-use-of-the-6ghz-band
+-	(5925 - 7125 @ 320), (12), NO-OUTDOOR, NO-IR
++	(5925 - 7125 @ 320), (12), NO-OUTDOOR
+ 	# 60g band
+ 	# reference: section IV-D https://docs.fcc.gov/public/attachments/FCC-16-89A1.pdf
+ 	# channels 1-6 EIRP=40dBm(43dBm peak)

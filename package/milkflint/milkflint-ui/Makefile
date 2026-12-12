@@ -12,7 +12,7 @@ define Package/milkflint-ui
   SECTION:=luci
   CATEGORY:=LuCI
   TITLE:=MilkFlint web interface (dashboard and main settings)
-  DEPENDS:=+luci-base +luci-theme-footstrap +rpcd +rpcd-mod-ucode +rpcd-mod-iwinfo +uhttpd +uhttpd-mod-ubus \
+  DEPENDS:=+luci-base +luci-theme-footstrap +rpcd +rpcd-mod-ucode +rpcd-mod-iwinfo +uhttpd +uhttpd-mod-ubus +uhttpd-mod-ucode \
 	+ucode +ucode-mod-fs +ucode-mod-uci +ucode-mod-resolv +ucode-mod-nl80211 +ucode-mod-socket +ethtool \
 	+wpad-mbedtls +usteer +mesh11sd
   PKGARCH:=all
@@ -92,7 +92,8 @@ endef
 define Package/milkflint-ui/install
 	$(INSTALL_DIR) $(1)/www/milkflint $(1)/www/cgi-bin $(1)/usr/share/rpcd/acl.d $(1)/usr/share/rpcd/ucode \
 		$(1)/etc/uci-defaults $(1)/etc/init.d $(1)/usr/libexec/milkflint \
-		$(1)/etc/hotplug.d/ieee80211 $(1)/etc/hotplug.d/iface $(1)/etc/hotplug.d/net $(1)/lib/preinit
+		$(1)/etc/hotplug.d/ieee80211 $(1)/etc/hotplug.d/iface $(1)/etc/hotplug.d/net $(1)/lib/preinit \
+		$(1)/lib/upgrade/keep.d
 	$(CP) ./htdocs/* $(1)/www/milkflint/
 	$(INSTALL_DATA) ./files/milkflint.html $(1)/www/milkflint.html
 	# Install the redirect under a unique path, then replace luci-base's owned
@@ -102,6 +103,7 @@ define Package/milkflint-ui/install
 	$(INSTALL_DATA) ./files/acl.json $(1)/usr/share/rpcd/acl.d/milkflint-ui.json
 	$(INSTALL_DATA) ./files/rpcd.uc $(1)/usr/share/rpcd/ucode/milkflint
 	$(INSTALL_BIN) ./files/uci-defaults.sh $(1)/etc/uci-defaults/90-milkflint-ui
+	$(INSTALL_DATA) ./files/keep.d/milkflint $(1)/lib/upgrade/keep.d/milkflint
 	$(INSTALL_BIN) ./files/features/mesh/uci-defaults-migrate $(1)/etc/uci-defaults/92-milkflint-mesh-migrate
 	# Footstrap Monokai milk overlays: ship privately, then copy in postinst so we
 	# do not fight luci-theme-footstrap's apk ownership of the same paths.

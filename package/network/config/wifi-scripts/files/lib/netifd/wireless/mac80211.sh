@@ -51,6 +51,9 @@ drv_mac80211_init_device_config() {
 		he_su_beamformer \
 		he_su_beamformee \
 		he_mu_beamformer \
+		eht_su_beamformer \
+		eht_su_beamformee \
+		eht_mu_beamformer \
 		vht_txop_ps \
 		htc_vht \
 		rx_antenna_pattern \
@@ -537,6 +540,17 @@ mac80211_hostapd_setup_base() {
 
 	if [ "$enable_be" != "0" ]; then
 		append base_cfg "ieee80211be=1" "$N"
+		json_get_vars eht_su_beamformer eht_su_beamformee eht_mu_beamformer
+		# hostapd keeps EHT beamformers apart from the HE ones. Follow the HE
+		# choice (itself default on) unless this radio set the EHT option.
+		# Without these lines an EHT AP advertises HE beamforming only
+		# (openwrt/openwrt#24693).
+		[ -n "$eht_su_beamformer" ] || eht_su_beamformer="${he_su_beamformer:-1}"
+		[ -n "$eht_su_beamformee" ] || eht_su_beamformee="${he_su_beamformee:-1}"
+		[ -n "$eht_mu_beamformer" ] || eht_mu_beamformer="${he_mu_beamformer:-1}"
+		append base_cfg "eht_su_beamformer=$eht_su_beamformer" "$N"
+		append base_cfg "eht_su_beamformee=$eht_su_beamformee" "$N"
+		append base_cfg "eht_mu_beamformer=$eht_mu_beamformer" "$N"
 		[ "$hwmode" = "a" ] && {
 			append base_cfg "eht_oper_chwidth=$eht_oper_chwidth" "$N"
 			append base_cfg "eht_oper_centr_freq_seg0_idx=$eht_center_seg0" "$N"

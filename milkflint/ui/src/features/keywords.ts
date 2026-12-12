@@ -30,8 +30,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'test-bench': 'test speed devices together benchmark',
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
-  tuning: 'performance rss rps gro offload steering irq cores',
   firewall: 'rules ports zones nat block forward allow drop reject preview exposure',
+  'luci-access': 'luci cgi third-party adblock lean darkmoon',
   'content-filtering':
     'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',
   adguardhome: 'ads adblock filtering dns blocklist trackers',
@@ -41,6 +41,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',
   'wifi-driver':
     'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
+  tuning: 'flow offload packet steering rps cpu governor performance schedutil',
+  'usb-share': 'usb disk samba nfs smb share mount storage',
   'system-overview': 'hardware model firmware memory storage about',
   startup: 'init services init.d rc.local boot enable disable start stop restart reload daemon',
   'admin-password': 'root login password ssh luci https certificate tls ssl router access',

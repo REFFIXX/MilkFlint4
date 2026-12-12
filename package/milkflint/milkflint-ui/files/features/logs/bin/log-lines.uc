@@ -54,10 +54,10 @@ export function failed_answer(more) {
 };
 
 // a tag of the Wi-Fi daemons, whose every line is a Wi-Fi line
-//   /^(hostapd|wpa_supplicant|milkflint-wifi|milkflint-tuning)/
+//   /^(hostapd|wpa_supplicant|milkflint-wifi)/
 export function wifi_daemon(tag) {
 	return substr(tag, 0, 7) == 'hostapd' || substr(tag, 0, 14) == 'wpa_supplicant' ||
-		substr(tag, 0, 14) == 'milkflint-wifi' || substr(tag, 0, 16) == 'milkflint-tuning';
+		substr(tag, 0, 14) == 'milkflint-wifi';
 };
 
 // The driver's and mac80211's lines when the Wi-Fi firmware stops answering

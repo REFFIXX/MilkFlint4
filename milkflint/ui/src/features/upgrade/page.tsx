@@ -35,7 +35,7 @@ type Stage =
 
 /** How long an upgrade usually takes, from Install until the router answers again. */
 const UPGRADE_SECONDS = 120;
-/** Anything bigger isn't a firmware image (the Flint 2's are 16–45 MB), and the upload goes to RAM. */
+/** Anything bigger isn't a firmware image, and the upload goes to RAM. */
 const MAX_IMAGE_BYTES = 128 * 1024 * 1024;
 /** When Install was pressed (ms since 1970), kept over the reload so the page can tell how it went. */
 const STARTED_KEY = 'milkflint.upgrade-started';

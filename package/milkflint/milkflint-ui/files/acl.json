@@ -4,6 +4,9 @@
 		"read": {
 			"ubus": {
 				"milkflint": [ "stats", "sqm_status", "neighbors", "pipeline", "processes", "packages" ],
+				"milkflint.luci": [ "status" ],
+				"milkflint.tuning": [ "status" ],
+				"milkflint.usb": [ "status" ],
 				"milkflint.dynamic_dns": [ "get" ],
 				"burrow": [ "instances" ],
 				"system": [ "board", "info" ],
@@ -15,18 +18,22 @@
 				"luci": [ "getTimezones", "getUnixtime", "getBuiltinEthernetPorts" ],
 				"session": [ "destroy" ]
 			},
-			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd" ],
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "samba4", "fstab" ],
 			"cgi-io": [ "backup" ]
 		},
 		"write": {
 			"ubus": {
 				"milkflint": [ "signal_process" ],
+				"milkflint.luci": [ "enable", "disable" ],
+				"milkflint.sqm": [ "sync" ],
+				"milkflint.tuning": [ "apply" ],
+				"milkflint.usb": [ "set_enabled", "mount", "save_share" ],
 				"uci": [ "set", "add", "delete", "rename", "order", "revert", "apply", "confirm", "rollback" ],
 				"system": [ "reboot" ],
 				"burrow": [ "apply_start", "disconnect", "rotate_now", "key_renew" ],
 				"luci": [ "setPassword", "setLocaltime" ]
 			},
-			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "ddns" ]
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "ddns", "samba4", "fstab" ]
 		}
 	}
 }

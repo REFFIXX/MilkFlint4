@@ -5,8 +5,24 @@
 if [ -z "$(uci -q get milkflint.defaults.upnp)" ] && uci -q get upnpd.config > /dev/null; then
 	[ -n "$(uci -q get upnpd.config.enabled)" ] || uci set upnpd.config.enabled='0'
 	[ -n "$(uci -q get upnpd.config.secure_mode)" ] || uci set upnpd.config.secure_mode='1'
+	[ -n "$(uci -q get upnpd.config.igdv1)" ] || uci set upnpd.config.igdv1='0'
+	[ -n "$(uci -q get upnpd.config.enable_natpmp)" ] || uci set upnpd.config.enable_natpmp='1'
+	[ -n "$(uci -q get upnpd.config.enable_upnp)" ] || uci set upnpd.config.enable_upnp='1'
+	[ -n "$(uci -q get upnpd.config.internal_iface)" ] || uci set upnpd.config.internal_iface='lan'
+	[ -n "$(uci -q get upnpd.config.external_iface)" ] || uci set upnpd.config.external_iface='wan'
 	[ -n "$(uci -q get upnpd.config.upnp_lease_file6)" ] || uci set upnpd.config.upnp_lease_file6='/var/run/miniupnpd.leases6'
+	if ! uci -q show upnpd 2>/dev/null | grep -q '=perm_rule$'; then
+		uci add upnpd perm_rule >/dev/null
+		uci set upnpd.@perm_rule[-1].action='allow'
+		uci set upnpd.@perm_rule[-1].ext_ports='1024-65535'
+		uci set upnpd.@perm_rule[-1].int_ports='1024-65535'
+		uci set upnpd.@perm_rule[-1].int_addr='0.0.0.0/0'
+		uci set upnpd.@perm_rule[-1].comment='LAN clients, unprivileged ports'
+	fi
 	uci -q commit upnpd
+	if [ "$(uci -q get upnpd.config.enabled)" != 1 ]; then
+		/etc/init.d/miniupnpd disable >/dev/null 2>&1 || true
+	fi
 	uci -q batch <<-UCI
 		set milkflint.defaults=defaults
 		set milkflint.defaults.upnp='1'

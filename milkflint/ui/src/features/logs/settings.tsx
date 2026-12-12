@@ -1,8 +1,7 @@
 // What the Logs page's settings decide: where the logs are kept and what
-// each records. The switches that change how the router runs (the debug
-// log's counters and snapshot, the memory error checker) are on
-// Performance tuning, under Diagnostics; they write the same milkflint.logs
-// section, so a save here writes them back as they were loaded.
+// each records, including the debug log's counters and snapshot and the
+// kernel memory checker. Those change how the router runs; they write
+// milkflint.logs and the log service applies them.
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
@@ -14,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
-import { href } from '@/lib/router';
 import { explain } from '@/components/explain';
 import { MoreSettings } from '@/components/more-settings';
 import { getLogSettings, type LogSettings, logSettingsChanges } from './api';
@@ -133,6 +131,54 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                     }}
                   />
                 </Field>
+                <Field
+                  id="logs-counters"
+                  label="Debug counters"
+                  {...explain(
+                    'Load and packets at each hop, written to the debug log every sample. Leave off unless you are chasing a dropout.',
+                    [uci('debug_counters')],
+                  )}
+                >
+                  <Switch
+                    id="logs-counters"
+                    checked={form.counters}
+                    onCheckedChange={(v) => {
+                      set('counters', v);
+                    }}
+                  />
+                </Field>
+                <Field
+                  id="logs-snapshot"
+                  label="Snapshot when something stops"
+                  {...explain(
+                    'One snapshot of the router’s state in the debug log when the internet or a device stops answering. Leave off unless you are chasing a dropout.',
+                    [uci('debug_snapshot')],
+                  )}
+                >
+                  <Switch
+                    id="logs-snapshot"
+                    checked={form.snapshot}
+                    onCheckedChange={(v) => {
+                      set('snapshot', v);
+                    }}
+                  />
+                </Field>
+                <Field
+                  id="logs-kfence"
+                  label="Memory error checker"
+                  {...explain(
+                    'KFENCE. The kernel reports memory it misuses on the Crashes tab, with the code that did it. Leave off unless you are chasing a crash. The log service applies it.',
+                    [uci('kfence')],
+                  )}
+                >
+                  <Switch
+                    id="logs-kfence"
+                    checked={form.kfence}
+                    onCheckedChange={(v) => {
+                      set('kfence', v);
+                    }}
+                  />
+                </Field>
               </div>
             </section>
             <section aria-labelledby="logs-where" className="flex min-w-0 flex-col max-xl:mt-4">
@@ -235,13 +281,6 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
               ))}
             </div>
           </MoreSettings>
-          <p className="border-t pt-4 text-sm text-muted-foreground">
-            The debug log’s counters and snapshot, and the memory error checker, change how the router runs, so they’re on{' '}
-            <a href={`${href('tuning')}/diagnostics`} className="font-medium link">
-              Performance tuning, under Diagnostics
-            </a>
-            .
-          </p>
         </CardContent>
       </Card>
       <SaveBar

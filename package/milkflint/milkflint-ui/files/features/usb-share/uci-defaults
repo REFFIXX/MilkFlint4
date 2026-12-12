@@ -1,0 +1,16 @@
+#!/bin/sh
+# USB sharing stays off on a fresh flash. Samba and NFS are installed
+# but their inits are not started until the USB sharing page turns them on.
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.usb.sharing)" ]; then
+	uci set milkflint.usb=usb
+	uci set milkflint.usb.sharing='0'
+	uci commit milkflint
+fi
+if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
+	/etc/init.d/samba4 stop >/dev/null 2>&1 || true
+	/etc/init.d/samba4 disable >/dev/null 2>&1 || true
+	/etc/init.d/nfsd stop >/dev/null 2>&1 || true
+	/etc/init.d/nfsd disable >/dev/null 2>&1 || true
+fi
+exit 0

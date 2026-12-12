@@ -4,9 +4,11 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER`. Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push).
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.1.0**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push).
 - Release notes: `docs/RELEASE-*.md`. GitHub release publishes from the tag workflow after a successful world build.
 - UI gate: `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
+- 2.0 is a clean rebase onto stock OpenWrt `main` (kernel 6.18) for GL-BE14000 only. Do not paste Flint 2 / MT6000 packet-steering, WED, CAKE ECN, GRO, or IRQ maps. Smart Queue (`sqm-scripts`, `kmod-sched`, `kmod-sched-core`, `kmod-sched-cake`, `kmod-sched-ctinfo`, `kmod-ifb`) is installed and **off** on first boot (`enabled=0`, cake / `piece_of_cake.qos`). Performance Tuning only writes stock UCI and sysctl (packet steering, flow offload, conntrack, CPU governor). No WED toggle.
+- Do not rebase `mt76`. Do not add PPE/QDMA shaping or other board sysctls as fixes. Upstream Flint 4 board support (DTS, image, RTL8261 PHY) already lives under `target/linux`. Stock OpenWrt device support for other boards, including GL-MT6000, stays; it is not a MilkFlint tweak.
 - Cloud agents: prefer `PATH=/usr/local/bin:$PATH` so Node **24.11** wins over `/exec-daemon` Node 22.
 - Research: Context.dev for OpenWrt/mt76; Context7 for Vitest/React/Vite; Supermemory for durable project memory.
 
@@ -14,7 +16,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 - This repository is the OpenWrt build tree. Flint 4 configuration lives in `milkflint/diffconfig`; board support and device defaults live under `target/linux/mediatek`; MilkFlint packages live in `package/milkflint`; the React UI source lives in `milkflint/ui`.
 - The build uses pinned OpenWrt feeds from `feeds.conf.default`. Keep kernel modules aligned with this firmware's kernel/configuration; do not install snapshot `kmod-*` packages from openwrt.org.
-- The React UI is the primary everyday management interface. LuCI remains available for functions outside MilkFlint pages; preserve the Monokai milk relationship across the UI, Footstrap LuCI, and LCD branding.
+- The React UI is the primary everyday management interface. Full LuCI is an **Advanced** opt-in only, from **ACCESS Luci** placed directly below **Firewall** in the sidebar (`milkflint.luci.access`, default `0`). While that is off, `/cgi-bin/luci/` redirects back to MilkFlint4. Turning it on adds uhttpd `ucode_prefix` `/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc` (`uhttpd-mod-ucode`) so third-party LuCI apps (Adblock Lean Plus, QoS-Ex, Darkmoon) can run. Core router and Wi-Fi settings stay in MilkFlint4. Preserve the Monokai milk relationship across the UI, Footstrap LuCI, and LCD branding.
 - UI theme values belong in the shared theme system under `milkflint/ui/src/theme`; feature pages should follow the existing feature, API, rpcd ACL, UCI, and shared-component patterns.
 
 ## Hardware and compatibility
@@ -65,7 +67,7 @@ Skills: `firmware-release`, `ui-check`, `openwrt-research`. Command: `/milkflint
 
 ## Current UI direction (2026-12-01)
 
-- The current product requirement supersedes the older note above that LuCI remains available for functions outside MilkFlint pages: router users should not be sent to or exposed to the LuCI interface. Build the user-facing management flows in MilkFlint's Monokai milk React UI, with clear help for settings that can disrupt connectivity or security.
+- Router users stay in MilkFlint's Monokai milk UI for core settings. **ACCESS Luci** is the Advanced opt-in and the sidebar item directly below **Firewall**. It is the only user-facing LuCI exit, and it is off until toggled on. Use it for third-party LuCI packages (Adblock Lean Plus, QoS-Ex, Darkmoon). Do not add other `/cgi-bin/luci` links.
 - Keep LuCI libraries, rpcd methods, protocol support, or package backends only where MilkFlint still needs them internally. Do not remove backend packages until their runtime/API role is understood; remove or redirect user-facing LuCI routes only after native MilkFlint replacements preserve required behavior.
 - Planned 1.8.1 work: replace the Burrow LuCI link with a native MilkFlint page using the pinned Burrow `ubus` API for accounts, provider login, instances, status, apply/disconnect, and routing; add a native Dynamic DNS manager; complete the remaining firewall and Wi-Fi advanced workflows; add native backup restore; remove the global LuCI links and eliminate all other user-facing LuCI exits.
 - Burrow settings must be changed through Burrow's API, not direct writes to `/etc/config/burrow`, network, firewall, or DHCP. Burrow owns credential flows and safe updates to its stamped routing objects.

@@ -1,0 +1,17 @@
+#!/bin/sh
+# ACCESS Luci is off until the Advanced page turns it on. While it is off,
+# drop LuCI's ucode handler so /cgi-bin/luci stays the MilkFlint redirect.
+# A choice already saved (access=1) is left alone across upgrades.
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.luci.access)" ]; then
+	uci -q batch <<-UCI
+		set milkflint.luci=luci
+		set milkflint.luci.access='0'
+		commit milkflint
+	UCI
+fi
+if [ "$(uci -q get milkflint.luci.access)" != 1 ]; then
+	uci -q del_list uhttpd.main.ucode_prefix='/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc'
+	uci -q commit uhttpd
+fi
+exit 0

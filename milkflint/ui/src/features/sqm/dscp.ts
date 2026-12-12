@@ -1,6 +1,6 @@
 // Whether downloads get back the DSCP their connection sends with: conntrack
-// keeps it and the download's CAKE writes it where it would wash
-// (milkflint.cake.dscp_restore, features/tuning/bin/cake-dscp). sqm-scripts'
+// keeps it and the download's CAKE writes it where it would wash.
+// sqm-scripts' download CAKE needs two things for it: its wash (squash_dscp,
 // download CAKE needs two things for it: its wash (squash_dscp, on unless LuCI
 // turned it off), and with layer_cake tins on the download (squash_ingress off:
 // by default it ignores DSCP there and has one tin).
