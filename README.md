@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.1.1** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.1.1 fixes the Performance and USB pages, which crashed on open in 2.1.0. Everything else is the 2.1.0 image: the `ap-mld` ethtool crash guard, US 6 GHz AP operation, opt-in ACCESS Luci, Smart Queue (installed, off), USB sharing (off), **AdGuard Home v1.0.2**, and **Burrow VPN v0.3.1**.
+**MilkFlint4 2.1.2** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.1.2 fixes turning **AdGuard Home** on (the first save needed `/srv`, which OpenWrt does not ship). 2.1.1 fixed the Performance and USB pages. The rest is the 2.1.0 image: the `ap-mld` ethtool crash guard, US 6 GHz AP operation, opt-in ACCESS Luci, Smart Queue (installed, off), USB sharing (off), **AdGuard Home v1.0.2**, and **Burrow VPN v0.3.1**.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.1.2
+
+Fixes turning **AdGuard Home** on. The first save writes `/srv/adguardhome/AdGuardHome.yaml`, OpenWrt has no `/srv`, and the old `mkdir()` did not create it, so the page said it could not write the settings. **Keep settings from 2.0.0, 2.1.0, or 2.1.1.** See [`docs/RELEASE-2.1.2.md`](docs/RELEASE-2.1.2.md).
+
 ### 2.1.1
 
 Fixes two pages that died on open in 2.1.0: **Performance tuning** (`milkflint.tuning.status`) and **USB sharing** (`milkflint.usb.status`). Both scripts called `readfile` / `lsdir` without importing them, so rpcd returned `unknownError`. Same image otherwise. **Keep settings from 2.0.0 or 2.1.0.** See [`docs/RELEASE-2.1.1.md`](docs/RELEASE-2.1.1.md).
@@ -134,7 +138,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.1.1** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** or **2.1.0**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.1.2** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0**, **2.1.0**, or **2.1.1**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|
