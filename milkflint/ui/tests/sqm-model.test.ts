@@ -306,10 +306,11 @@ test('with Smart Queue off, a speed is checked when it’s written', () => {
   // the automatic choices that go with it; it was let through before
   const off = load([queue({ enabled: '0' })]);
   assert.deepEqual(validate(off.form, off), {});
-  for (const typed of ['', 'abc', '0', '-5', '1e999']) {
+  for (const typed of ['', 'abc', '-5', '1e999']) {
     assert.notEqual(validate({ ...off.form, downloadMbit: typed }, off).downloadMbit, undefined, typed);
     assert.notEqual(validate({ ...off.form, uploadMbit: typed }, off).uploadMbit, undefined, typed);
   }
+  assert.deepEqual(validate({ ...off.form, downloadMbit: '0', uploadMbit: '50' }, off), {}, '0 leaves that direction unshaped');
   assert.deepEqual(validate({ ...off.form, downloadMbit: '640', uploadMbit: '50' }, off), {});
   // a new queue writes both speeds, on or off
   const none = load([]);
@@ -321,6 +322,7 @@ test('a speed under 1 kbit/s is refused: written as 0, it would mean don’t sha
   const data = load([queue()]);
   assert.match(validate({ ...data.form, downloadMbit: '0.0004' }, data).downloadMbit ?? '', /at least 0\.001/);
   assert.match(validate({ ...data.form, enabled: false, uploadMbit: '0.0004' }, data).uploadMbit ?? '', /at least 0\.001/);
+  assert.deepEqual(validate({ ...data.form, downloadMbit: '0', uploadMbit: '40' }, data), {}, 'download 0 is egress only');
   assert.deepEqual(validate({ ...data.form, downloadMbit: '0.001', uploadMbit: '0.001' }, data), {});
   assert.notEqual(validate({ ...data.form, downloadMbit: '10001' }, data).downloadMbit, undefined);
 });

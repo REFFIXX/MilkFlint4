@@ -312,15 +312,33 @@ export function validate(f: SqmForm, data: SqmData): SqmErrors {
     // queue's, or one that changed. sqm takes 0 or a word for "don't shape",
     // and the automatic choices go with the speed.
     if (!f.enabled && f.section !== undefined && kbit(f[key]) === kbit(data.form[key])) continue;
-    const v = Number(f[key]);
-    if (!Number.isFinite(v) || v <= 0) e[key] = 'Enter your line speed in Mbit/s, e.g. 450.';
-    else if (kbit(f[key]) < 1) e[key] = 'Too slow to shape: at least 0.001 Mbit/s.';
+    const raw = f[key].trim();
+    const v = Number(raw);
+    // 0 is sqm-scripts' "don't shape this direction" (a download of 0 is egress only).
+    // A blank or a speed that rounds down to 0 kbit/s is not that choice.
+    if (raw === '' || !Number.isFinite(v) || v < 0)
+      e[key] = 'Enter your line speed in Mbit/s, or 0 to leave that direction unshaped.';
+    else if (v === 0) continue;
+    else if (kbit(raw) < 1) e[key] = 'Too slow to shape: at least 0.001 Mbit/s, or 0 to leave it unshaped.';
     else if (v > 10_000) e[key] = 'That’s more than 10 Gbit/s.';
+  }
+  // Both at 0 shapes nothing. An existing off queue already saved that way is left alone.
+  const bothZero = Number(f.downloadMbit) === 0 && Number(f.uploadMbit) === 0;
+  const alreadyBothZero =
+    !f.enabled &&
+    f.section !== undefined &&
+    kbit(f.downloadMbit) === kbit(data.form.downloadMbit) &&
+    kbit(f.uploadMbit) === kbit(data.form.uploadMbit);
+  if (bothZero && !alreadyBothZero) {
+    const msg = 'Set a speed on at least one side. 0 leaves only that direction unshaped.';
+    e.downloadMbit ??= msg;
+    e.uploadMbit ??= msg;
   }
   // the kernel refuses a multi-queue CAKE that estimates the line's speed,
   // and the download then goes unshaped
   if (
     f.enabled &&
+    kbit(f.downloadMbit) > 0 &&
     usesMultiQueue(kbit(f.downloadMbit), f.multiQueue, data.pppoe !== undefined) &&
     words(data.iqdiscOpts).includes('autorate-ingress')
   ) {
@@ -365,7 +383,7 @@ export function toChanges(f: SqmForm, data: SqmData): Change[] {
   }
   // Automatic's threshold goes with the line: PPPoE or not (./multi-queue.ts)
   const pppoeLine = data.pppoe !== undefined;
-  const multiQueue = usesMultiQueue(download, f.multiQueue, pppoeLine);
+  const multiQueue = download > 0 && usesMultiQueue(download, f.multiQueue, pppoeLine);
   if (changed('multiQueue') || multiQueue !== usesMultiQueue(wasDownload, f.multiQueue, pppoeLine))
     values['use_mq'] = multiQueue ? '1' : '0';
   // the upload stays one CAKE, as the hint says (./multi-queue.ts): first

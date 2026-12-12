@@ -271,6 +271,8 @@ export function UpnpPage(): ReactElement {
   const mappings = usePoll(getMappings, 5000);
   const [edit, setEdit] = useState<UpnpForm>();
   const onApplied = useCallback(() => {
+    // UCI enabled=1 does not start a service whose init script is disabled.
+    void call('milkflint.upnp', 'sync', {}, z.object({ enabled: z.boolean() })).catch(() => undefined);
     setEdit(undefined);
     reload();
   }, [reload]);

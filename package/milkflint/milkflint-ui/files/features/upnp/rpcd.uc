@@ -48,8 +48,25 @@ return {
 				return { mappings: out };
 			}
 		},
-		// Stopping miniupnpd flushes its firewall chains, but it restores every
-		// mapping in the lease file when it starts, so remove that in between.
+		// The page writes upnpd.config.enabled. That is not the init script:
+		// first boot disables /etc/init.d/miniupnpd, and procd only reloads a
+		// service it has already started. Turning the page on has to enable
+		// and start it; turning it off has to stop it, or the WAN hotplug
+		// brings it back.
+		sync: {
+			call: function() {
+				const on = cursor().get('upnpd', 'config', 'enabled') == '1';
+				if (on) {
+					system('/etc/init.d/miniupnpd enable >/dev/null 2>&1');
+					system('/etc/init.d/miniupnpd restart >/dev/null 2>&1');
+				}
+				else {
+					system('/etc/init.d/miniupnpd stop >/dev/null 2>&1');
+					system('/etc/init.d/miniupnpd disable >/dev/null 2>&1');
+				}
+				return { enabled: on };
+			}
+		},
 		clear: {
 			call: function() {
 				system('/etc/init.d/miniupnpd stop > /dev/null 2>&1');

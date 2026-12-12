@@ -66,7 +66,7 @@ function Speed({
       label={label}
       error={error}
       {...explain(
-        `About 85–95% of what a speed test shows with Smart Queue off. Too high and the modem’s buffer fills first (latency spikes); too low and you leave speed on the table. Recommended: measure once with SQM off, then enter ~90% here. Sets sqm’s ${way} rate (kbit/s).`,
+        `About 85–95% of what a speed test shows with Smart Queue off. Too high and the modem’s buffer fills first (latency spikes); too low and you leave speed on the table. 0 leaves this direction unshaped: a download of 0 shapes only the upload, for a line whose provider already shapes the download. Recommended: measure once with SQM off, then enter ~90% here. Sets sqm’s ${way} rate (kbit/s).`,
         [`sqm.@queue.${way}`],
       )}
     >
