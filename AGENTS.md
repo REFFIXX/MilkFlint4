@@ -4,7 +4,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.1.0**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push).
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.1.1**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push).
 - Release notes: `docs/RELEASE-*.md`. GitHub release publishes from the tag workflow after a successful world build.
 - UI gate: `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
 - 2.0 is a clean rebase onto stock OpenWrt `main` (kernel 6.18) for GL-BE14000 only. Do not paste Flint 2 / MT6000 packet-steering, WED, CAKE ECN, GRO, or IRQ maps. Smart Queue (`sqm-scripts`, `kmod-sched`, `kmod-sched-core`, `kmod-sched-cake`, `kmod-sched-ctinfo`, `kmod-ifb`) is installed and **off** on first boot (`enabled=0`, cake / `piece_of_cake.qos`). Performance Tuning only writes stock UCI and sysctl (packet steering, flow offload, conntrack, CPU governor). No WED toggle.

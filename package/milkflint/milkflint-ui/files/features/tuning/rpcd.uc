@@ -3,7 +3,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { popen } from 'fs';
+import { lsdir, popen, readfile } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
