@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.1.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.0.0 was the clean rebase. 2.1.0 adds the `ap-mld` ethtool crash guard, US 6 GHz AP operation, opt-in ACCESS Luci, Smart Queue (installed, off), USB sharing (off), and a small performance page (flow offload, packet steering, CPU governor — no WED).
+**MilkFlint4 2.1.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.0.0 was the clean rebase. 2.1.0 adds the `ap-mld` ethtool crash guard, US 6 GHz AP operation, opt-in ACCESS Luci, Smart Queue (installed, off), USB sharing (off), a small performance page, **AdGuard Home v1.0.2**, and **Burrow VPN v0.3.1**.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -98,7 +98,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Burrow VPN</b></td>
-    <td><code>burrow</code> (latest upstream <code>v0.3.0</code> + <code>9b8b1bc</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
+    <td><code>burrow</code> (upstream <code>v0.3.1</code>, pin <code>47ad4a0</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
@@ -110,7 +110,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 2.1.0
 
-Stability and features on the same OpenWrt `main` / kernel **6.18** base. Fixes the `ap-mld` ethtool crash, allows US 6 GHz APs at 12 dBm LPI (`NO-OUTDOOR` stays), and adds opt-in **ACCESS Luci**, **Smart Queue** (installed, off), **USB sharing** (off), and a small **Performance tuning** page (flow offload, packet steering, CPU governor — no WED). AdGuard Home stays **0.107.80**. **Keep settings from 2.0.0 is OK.** From 1.x or stock, do not keep settings. See [`docs/RELEASE-2.1.0.md`](docs/RELEASE-2.1.0.md).
+Stability and features on the same OpenWrt `main` / kernel **6.18** base. Fixes the `ap-mld` ethtool crash, allows US 6 GHz APs at 12 dBm LPI (`NO-OUTDOOR` stays), and adds opt-in **ACCESS Luci**, **Smart Queue** (installed, off), **USB sharing** (off), and a small **Performance tuning** page (flow offload, packet steering, CPU governor — no WED). **AdGuard Home v1.0.2** and **Burrow VPN v0.3.1**. **Keep settings from 2.0.0 is OK.** From 1.x or stock, do not keep settings. See [`docs/RELEASE-2.1.0.md`](docs/RELEASE-2.1.0.md).
 
 ### 2.0.0
 

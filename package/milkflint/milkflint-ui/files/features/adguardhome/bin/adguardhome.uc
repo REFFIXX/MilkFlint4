@@ -23,7 +23,7 @@ import * as socket from 'socket';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 
-export const CONFIG = '/etc/adguardhome/AdGuardHome.yaml';
+export const CONFIG = '/srv/adguardhome/AdGuardHome.yaml';
 export const KEY = '/etc/milkflint/adguardhome.key';
 export const STATE = '/var/run/milkflint/adguardhome.json';
 export const COOKIE = '/var/run/milkflint/adguardhome.cookie';
@@ -226,7 +226,7 @@ export function yaml_config(o) {
 		'log:',
 		'  enabled: true',
 		'  verbose: false',
-		'schema_version: 34',
+		'schema_version: 35',
 		''
 	]);
 };

@@ -176,10 +176,10 @@ function pause(on) {
 }
 
 function save_config(text) {
-	mkdir('/etc/adguardhome', 0o700);
+	mkdir('/srv/adguardhome', 0o700);
 	if (!agh.write_atomic(agh.CONFIG, text, 0o600))
 		return false;
-	system(`chown -R adguardhome:adguardhome /etc/adguardhome`);
+	system('chown adguardhome:adguardhome /srv/adguardhome /srv/adguardhome/AdGuardHome.yaml');
 	return true;
 }
 

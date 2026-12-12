@@ -1,26 +1,33 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# MilkFlint: the packages feed's net/adguardhome (openwrt-25.12 branch,
-# 0.107.80), changed so that:
-# - the web interface is built here from AdGuard Home's own source (client/,
-#   the interface its release builds ship), with npm from its lockfile,
-#   instead of downloading the prebuilt AdGuardHome_frontend.tar.gz;
+# MilkFlint: the packages feed's net/adguardhome, changed so that:
+# - AdGuard Home is v1.0.2 (source hash verified against the codeload tarball;
+#   the prebuilt frontend archive hashes to
+#   aac615d53d86b821038937614b1746193fb1e7a92eb1a11943580476d9a16c92 but is
+#   not downloaded: the web interface is built here from client/);
+# - the web interface is built from client/ (build-prod, the interface the
+#   v1.0.2 release builds ship; client_v2/ is the next one), with npm from
+#   its lockfile, instead of AdGuardHome_frontend.tar.gz;
 # - its license and the licenses of everything built into it (Go modules and
 #   the npm packages in the web interface) are installed with it;
 # - the init script, its uci settings and the paths are MilkFlint's (files/),
 #   and it starts only once turned on (adguardhome.config.enabled).
+#   1.0 removed --host/-h, --port/-p, --no-mem-optimization and --no-etc-hosts.
+#   The web UI (port 3000) and DNS (3053, devices still arrive on 53 via nft)
+#   are set in the YAML. The init starts it with -w and -c only, plus syslog
+#   and --no-check-update.
 #
 # Copyright (C) the openwrt/packages authors (net/adguardhome)
 
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=adguardhome
-PKG_VERSION:=0.107.80
+PKG_VERSION:=1.0.2
 PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/AdguardTeam/AdGuardHome/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=c67cf289f1d4b05c78994f4d1d169962540814a212244eb191cd599795d90278
+PKG_HASH:=9d50be5eec8527b6fe4cdb62f7e9a7329964698625056688cb2ab5daab6cc29b
 PKG_BUILD_DIR:=$(BUILD_DIR)/AdGuardHome-$(PKG_VERSION)
 
 PKG_LICENSE:=GPL-3.0-only
@@ -57,7 +64,7 @@ define Package/adguardhome
 endef
 
 define Package/adguardhome/conffiles
-/etc/adguardhome/AdGuardHome.yaml
+/srv/adguardhome/AdGuardHome.yaml
 /etc/config/adguardhome
 endef
 

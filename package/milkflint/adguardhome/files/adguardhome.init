@@ -22,7 +22,7 @@ start_service() {
 	[ "$enabled" = 1 ] || return 0
 	# MilkFlint as an access point: the main router answers DNS
 	[ "$(uci -q get milkflint.mode.mode)" != ap ] || return 0
-	config_get config_file config config_file /etc/adguardhome/AdGuardHome.yaml
+	config_get config_file config config_file /srv/adguardhome/AdGuardHome.yaml
 	config_get work_dir config work_dir /srv/adguardhome
 	querylog_dir=/srv/adguardhome/querylog
 	config_get user config user adguardhome
@@ -41,6 +41,19 @@ start_service() {
 		uci set adguardhome.config.work_dir=/srv/adguardhome
 		uci commit adguardhome
 		work_dir=/srv/adguardhome
+	fi
+
+	# 2.1 keeps the YAML beside the work directory. Copy a file that is still
+	# at the 2.0 path once; do not overwrite one already at the new path.
+	old_cfg=/etc/adguardhome/AdGuardHome.yaml
+	if [ "$config_file" = "$old_cfg" ]; then
+		config_file=/srv/adguardhome/AdGuardHome.yaml
+		uci -q set adguardhome.config.config_file="$config_file"
+		uci -q commit adguardhome
+	fi
+	if [ ! -s "$config_file" ] && [ -s "$old_cfg" ]; then
+		mkdir -m 0700 -p "$(dirname "$config_file")"
+		cp -a "$old_cfg" "$config_file"
 	fi
 
 	# MilkFlint's page writes it before turning the service on: without it,
@@ -64,7 +77,10 @@ start_service() {
 	chmod 0600 "$config_file"
 
 	procd_open_instance adguardhome
-	procd_set_param command "$PROG" --config "$config_file" --work-dir "$work_dir" \
+	# 1.0 dropped --host/-h, --port/-p, --no-mem-optimization and --no-etc-hosts.
+	# The web UI and DNS ports live in the YAML. -w and -c are the work dir
+	# and the config. --logfile and --no-check-update are still valid.
+	procd_set_param command "$PROG" -w "$work_dir" -c "$config_file" \
 		--logfile syslog --no-check-update
 	[ "$verbose" = 1 ] && procd_append_param command --verbose
 	[ "$gc" -le 0 ] || procd_append_param env GOGC="$gc"
