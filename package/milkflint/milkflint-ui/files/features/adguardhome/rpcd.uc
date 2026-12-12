@@ -176,10 +176,12 @@ function pause(on) {
 }
 
 function save_config(text) {
-	mkdir('/srv/adguardhome', 0o700);
+	// OpenWrt has no /srv. mkdir() does not create the parent, so the first
+	// enable failed here with "couldn't write AdGuard Home's settings."
+	system('mkdir -p /srv && mkdir -p -m 0700 /srv/adguardhome /srv/adguardhome/querylog');
 	if (!agh.write_atomic(agh.CONFIG, text, 0o600))
 		return false;
-	system('chown adguardhome:adguardhome /srv/adguardhome /srv/adguardhome/AdGuardHome.yaml');
+	system('chown adguardhome:adguardhome /srv/adguardhome /srv/adguardhome/AdGuardHome.yaml /srv/adguardhome/querylog');
 	return true;
 }
 
