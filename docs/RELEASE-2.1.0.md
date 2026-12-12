@@ -31,4 +31,3 @@ MilkFlint4 2.1.0 is a stability and features update for the **GL.iNet GL-BE14000
 
 These stay **off** until you enable them: AdGuard Home, UPnP, content filtering, Smart Queue, banIP, USB sharing, ACCESS Luci. The web UI is served by uhttpd on the LAN. `dnsmasq-full` owns port 53 and DHCP.
 
-This release was not verified on a physical Flint 4 in the environment that tagged it. The UI test gate is `cd milkflint/ui && pnpm check`. The firmware image is built by GitHub Actions when this tag is pushed.
