@@ -8,7 +8,7 @@ MilkFlint4 2.1.0 is a stability and features update for the **GL.iNet GL-BE14000
 
 ## Critical stability and Wi-Fi
 
-- **`ap-mld*` kernel panic.** The Wi-Fi log no longer runs `ethtool -S` on an MLD interface. `wifi_mu` is off on a fresh install, and a log-settings reload restarts `milkflint-logs` so `mu=0` / `mu=1` actually takes effect. mac80211 also skips ethtool station stats on `ap-mld*` and returns from `sta_set_sinfo()` when the station pointer is missing, so a manual `ethtool -S ap-mld0` over SSH should not oops.
+- **`ap-mld*` kernel panic.** The Wi-Fi log no longer runs `ethtool -S` on an MLD interface. `wifi_mu` is off on a fresh install, and a log-settings reload restarts `milkflint-logs` so `mu=0` / `mu=1` actually takes effect. mac80211 skips ethtool station stats on `ap-mld*` (survey only), so a manual `ethtool -S ap-mld0` over SSH should not oops.
 - **US 6 GHz access points.** The US rule for 5925–7125 MHz no longer sets `NO-IR`, so a 6 GHz AP (including 320 MHz) can start at the existing 12 dBm LPI limit. `NO-OUTDOOR` stays. The Wi-Fi pages still read channels from the running radio; they do not hardcode a US block list.
 - **5/6 GHz beamforming.** Saving downlink MU-MIMO writes `he_su_beamformer`, `he_mu_beamformer`, `eht_su_beamformer`, and `eht_mu_beamformer` into the radio config. hostapd then emits the EHT lines (upstream still omits them). OFDMA stays on the mt76 debugfs knobs. There is no `he_dl_ofdma` key: hostapd would refuse to start the AP.
 

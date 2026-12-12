@@ -5,8 +5,9 @@ ethtool -S ap-mld0 walks ieee80211_get_stats() into sta_set_sinfo()
 with no station for that netdev. On mt7996e that NULL-derefs and
 panic-loops the Flint 4 when the Wi-Fi log asks for MU counters.
 
-Skip AP-MLD netdevs (survey only) and return from sta_set_sinfo()
-when the station pointer is missing.
+Skip AP-MLD netdevs (survey only). sta_set_sinfo() is not patched:
+later OpenWrt hunks already move that function, and the ethtool walk
+never calls it for these devices.
 
 ---
 --- a/net/mac80211/ethtool.c	2026-12-12 06:07:56.810774121 +0000
@@ -31,25 +32,3 @@ when the station pointer is missing.
  				continue;
  
  			memset(&sinfo, 0, sizeof(sinfo));
---- a/net/mac80211/sta_info.c	2026-12-12 06:07:56.810774121 +0000
-+++ b/net/mac80211/sta_info.c	2026-12-12 06:07:56.810774121 +0000
-@@ -3038,12 +3038,17 @@
- void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo,
- 		   bool tidstats)
- {
--	struct ieee80211_sub_if_data *sdata = sta->sdata;
--	struct ieee80211_local *local = sdata->local;
-+	struct ieee80211_sub_if_data *sdata;
-+	struct ieee80211_local *local;
- 	u32 thr = 0;
- 	int i, ac, cpu;
- 	struct ieee80211_sta_rx_stats *last_rxstats;
- 
-+	if (!sta || !sinfo || !sta->sdata)
-+		return;
-+	sdata = sta->sdata;
-+	local = sdata->local;
-+
- 	last_rxstats = sta_get_last_rx_stats(sta, -1);
- 
- 	sinfo->generation = sdata->local->sta_generation;
