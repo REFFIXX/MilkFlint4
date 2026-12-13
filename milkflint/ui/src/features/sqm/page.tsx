@@ -6,7 +6,6 @@
 // advanced sheet. How the queues sit on the CPUs is at the bottom.
 import { SlidersHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -16,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
-import { call } from '@/lib/ubus';
 import { getDevices, getInterfaces } from '@/lib/api/network';
 import { getConfig } from '@/lib/api/uci';
 import { cpuText } from '@/lib/network-text';
@@ -31,6 +29,7 @@ import { PowerSwitch } from '@/components/power-switch';
 import { QueuesCard } from './queues';
 import { shapingProblems } from './running';
 import { SettingsCard } from './settings';
+import { syncSmartQueue } from './sync';
 
 async function loadSqm(): Promise<SqmData> {
   const [sqm, firewall, interfaces, devices, milkflint] = await Promise.all([
@@ -100,8 +99,6 @@ export function SqmPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadSqm);
   const [edit, setEdit] = useState<SqmForm>();
   const onApplied = useCallback(() => {
-    // sqm-scripts and hardware flow offload are applied after UCI commits.
-    void call('milkflint.sqm', 'sync', {}, z.object({ enabled: z.boolean() })).catch(() => undefined);
     setEdit(undefined);
     reload();
   }, [reload]);
@@ -194,7 +191,7 @@ export function SqmPage(): ReactElement {
           }}
           onSave={(changes) => {
             setAdvanced(undefined);
-            void apply(changes);
+            void apply(changes, { after: syncSmartQueue });
           }}
         />
       )}
@@ -285,7 +282,7 @@ export function SqmPage(): ReactElement {
         invalid={Object.keys(errors).length > 0}
         onSave={() => {
           if (form === undefined || data === undefined) return;
-          void apply(toChanges(form, data));
+          void apply(toChanges(form, data), { after: syncSmartQueue });
         }}
         onRevert={() => {
           setEdit(undefined);

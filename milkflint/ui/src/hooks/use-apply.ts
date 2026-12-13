@@ -31,6 +31,12 @@ async function firewallFault(): Promise<string | undefined> {
 /** For a change with something worth saying once it's applied (a radar check that keeps a network off for a while). */
 export interface ApplyOptions {
   note?: string;
+  /**
+   * After UCI is committed. A disabled init script does not start because a
+   * config says enabled=1; pages that write such a config start or stop the
+   * service here, and a failure is shown instead of a save that did nothing.
+   */
+  after?: () => Promise<void>;
 }
 
 export function useApply(onApplied?: () => void): {
@@ -61,6 +67,18 @@ export function useApply(onApplied?: () => void): {
             return;
           }
           await confirm();
+        }
+        if (options?.after !== undefined) {
+          try {
+            await options.after();
+          } catch (err) {
+            setState({
+              phase: 'failed',
+              message: `Saved, but the service did not update: ${errorMessage(err)}`,
+            });
+            onApplied?.();
+            return;
+          }
         }
         setState({ phase: 'done', nothingChanged: false, note: options?.note });
         onApplied?.();
