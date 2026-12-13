@@ -5,15 +5,21 @@ description: Run and interpret MilkFlint4 milkflint UI quality gates (typecheck,
 
 # UI check
 
-Working directory: `milkflint/ui`.
+From the repo root, then the UI:
 
 ```bash
+python3 scripts/check-milkflint.py
+cd milkflint/ui
 pnpm install
 pnpm exec playwright install chromium
 pnpm check
 ```
 
+`scripts/check-milkflint.py` checks UI ubus calls against rpcd methods and ACLs, fs imports, mkdir parents, sqm sync after a queue write, and that `CONFIG_VERSION_NUMBER` has `docs/RELEASE-<version>.md`.
+
 `pnpm check` = typecheck + lint + format:check + node tests + vitest browser + vite build.
+
+GitHub runs both on pull requests and on pushes to `main` (`.github/workflows/check.yml`). A world build is the tag workflow only. Do not add a WSL firmware build.
 
 - Prefer Vitest browser / Playwright for dashboard regressions over BrowserStack (router UI is LAN-bound).
 - For API/docs questions about Vitest browser mode or React 19, use Context7 (`/vitest-dev/vitest`, `/vitest-community/vitest-browser-react`).
