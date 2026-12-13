@@ -188,7 +188,6 @@ Reset + power-on → recovery at `http://192.168.1.1` (PC at `192.168.1.2/24`) �
 * [milkflint.dk](https://milkflint.dk/) · [Live Interactive Demo](https://milkflint.dk/demo/)  
 * [Releases](https://github.com/REFFIXX/MilkFlint4/releases)  
 * [OpenWrt Forum](https://forum.openwrt.org)  
-* Build / WSL notes: [`docs/DEV-WSL.md`](docs/DEV-WSL.md)  
 * Upstream: [OpenWrt](https://openwrt.org)
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ab9df2?style=flat-square" alt=""> License</h2>
