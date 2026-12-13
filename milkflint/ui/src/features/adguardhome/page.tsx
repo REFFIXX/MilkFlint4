@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
+import { explain } from '@/components/explain';
 import { CardHeading } from '@/components/card-heading';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
@@ -465,8 +466,23 @@ function Answer({
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <Badge variant={BADGE[state.tone]}>{state.label}</Badge>
-          {configured && !ap && (
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-lg font-semibold tracking-tight">{headline(s)}</h2>
+          <p className="max-w-prose text-sm text-muted-foreground">{state.text}</p>
+        </div>
+        {configured && !ap && (
+          <Field
+            id="adguard-enabled"
+            label="AdGuard Home"
+            className="py-0"
+            {...explain(
+              'This starts AdGuard Home, the program that answers DNS lookups. Content filter is a separate switch: it chooses adult sites, ads, SafeSearch and app blocks, and it only applies while this program is running. Turning this off leaves those choices saved, and the router answers lookups itself until AdGuard Home is back. Turning Content filter off leaves AdGuard Home running, including lists you added on its own page.',
+              ['adguardhome.config.enabled'],
+            )}
+          >
             <Switch
+              id="adguard-enabled"
               aria-label="AdGuard Home on"
               checked={on}
               disabled={busy !== undefined}
@@ -474,12 +490,8 @@ function Answer({
                 run('enable', () => enableAdGuard(v));
               }}
             />
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-lg font-semibold tracking-tight">{headline(s)}</h2>
-          <p className="max-w-prose text-sm text-muted-foreground">{state.text}</p>
-        </div>
+          </Field>
+        )}
         {configured && !ap && !on && (
           <p className="max-w-prose text-sm">
             Turning it on starts it with the lists you chose in it. It runs as a program of its own, using some of the router’s

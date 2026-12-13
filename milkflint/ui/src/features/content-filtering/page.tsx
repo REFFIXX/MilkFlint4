@@ -818,7 +818,10 @@ export function ContentFilteringPage(): ReactElement {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', blockPrivateRelay }));
                         }}
                         title="Disable browser auto-DoH & Apple Private Relay"
-                        hint="Signals Firefox and iCloud Private Relay to use normal router DNS filtering."
+                        {...explain(
+                          'Signals Firefox and iCloud Private Relay to use normal router DNS filtering. It blocks use-application-dns.net, mask.icloud.com and mask-h2.icloud.com, which is the check those features make before they encrypt DNS around the router.',
+                          ['milkflint.contentfilter.block_private_relay'],
+                        )}
                       />
 
                       <SwitchRow
