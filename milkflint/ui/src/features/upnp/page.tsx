@@ -271,8 +271,6 @@ export function UpnpPage(): ReactElement {
   const mappings = usePoll(getMappings, 5000);
   const [edit, setEdit] = useState<UpnpForm>();
   const onApplied = useCallback(() => {
-    // UCI enabled=1 does not start a service whose init script is disabled.
-    void call('milkflint.upnp', 'sync', {}, z.object({ enabled: z.boolean() })).catch(() => undefined);
     setEdit(undefined);
     reload();
   }, [reload]);
@@ -417,7 +415,11 @@ export function UpnpPage(): ReactElement {
         busy={state.phase === 'applying'}
         invalid={false}
         onSave={() => {
-          if (form !== undefined) void apply(toChanges(form));
+          if (form !== undefined)
+            void apply(toChanges(form), {
+              // enabled=1 does not start miniupnpd while its init script is disabled.
+              after: () => call('milkflint.upnp', 'sync', {}, z.object({ enabled: z.boolean() })).then(() => undefined),
+            });
         }}
         onRevert={() => {
           setEdit(undefined);

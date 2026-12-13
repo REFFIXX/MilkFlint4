@@ -24,6 +24,7 @@ import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { internetQueue } from '../sqm/model';
+import { withSqmSync } from '../sqm/sync';
 import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
@@ -533,7 +534,10 @@ export function InternetPage(): ReactElement {
         busy={state.phase === 'applying'}
         invalid={Object.keys(errors).length > 0}
         onSave={() => {
-          if (form !== undefined && data !== undefined) void apply(toChanges(form, data));
+          if (form !== undefined && data !== undefined) {
+            const changes = toChanges(form, data);
+            void apply(changes, withSqmSync(changes));
+          }
         }}
         onRevert={() => {
           setEdit(undefined);

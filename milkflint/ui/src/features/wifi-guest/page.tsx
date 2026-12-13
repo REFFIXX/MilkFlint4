@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
+import { withSqmSync } from '../sqm/sync';
 import { loadAllGuests, loadGuest } from './api';
 import { GUEST_IDS, type GuestId } from './guest';
 import { KindChoice } from './kind';
@@ -200,7 +201,7 @@ export function GuestWifiPage(): ReactElement {
             const net = netOf(f);
             return net === undefined ? [] : toChanges(f, net, data);
           });
-          void apply(changes);
+          void apply(changes, withSqmSync(changes));
         }}
         onRevert={() => {
           setEdit(undefined);
@@ -254,7 +255,10 @@ export function GuestWifiPage(): ReactElement {
               onClick={() => {
                 const net = confirmRemove;
                 setConfirmRemove(undefined);
-                if (net !== undefined) void apply(removal(net));
+                if (net !== undefined) {
+                  const changes = removal(net);
+                  void apply(changes, withSqmSync(changes));
+                }
               }}
             >
               Remove

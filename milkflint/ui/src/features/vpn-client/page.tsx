@@ -44,6 +44,7 @@ import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { runAction as runBanipAction } from '../banip/api';
+import { withSqmSync } from '../sqm/sync';
 import { isMac } from '../firewall/model';
 import { Choice } from '../firewall/parts';
 import { Cell, CheckItem, NoWireGuard, Traffic } from '../remote-access/parts';
@@ -787,7 +788,7 @@ export function VpnClientPage(): ReactElement {
                     className="mt-2"
                     disabled={state.phase === 'applying'}
                     onClick={() => {
-                      void apply(fix, { note: 'Put its parts back as this page sets them.' });
+                      void apply(fix, withSqmSync(fix, { note: 'Put its parts back as this page sets them.' }));
                     }}
                   >
                     <Undo2Icon />
@@ -1162,7 +1163,7 @@ export function VpnClientPage(): ReactElement {
             } catch {
               // apply still runs; profiles stay dirty for another try
             }
-            void apply(changes, { note: applied.join(' ') });
+            void apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
           })();
         }}
         onRevert={() => {
@@ -1247,9 +1248,12 @@ export function VpnClientPage(): ReactElement {
                 const banipGlobal = data.present.banip?.find((section) => section['.name'] === 'global');
                 restartBanip.current =
                   changes.some((change) => change.config === 'banip') && str(banipGlobal, 'ban_enabled') === '1';
-                void apply(changes, {
-                  note: 'Deleted the VPN’s interface and keys, its routing rules, its firewall zone and rules: every device goes out directly.',
-                });
+                void apply(
+                  changes,
+                  withSqmSync(changes, {
+                    note: 'Deleted the VPN’s interface and keys, its routing rules, its firewall zone and rules: every device goes out directly.',
+                  }),
+                );
               }}
             >
               Remove
