@@ -4,9 +4,11 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.1.3**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push).
-- Release notes: `docs/RELEASE-*.md`. GitHub release publishes from the tag workflow after a successful world build.
-- UI gate: `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.1.4**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
+- Release notes: `docs/RELEASE-*.md`. GitHub release publishes from that workflow after a successful world build.
+- Pull-request gate (`.github/workflows/check.yml`, also on push to `main`): `python3 scripts/check-milkflint.py` and `cd milkflint/ui && pnpm check`. The script checks UI ubus calls against rpcd methods and ACLs, fs imports, mkdir parents, and that a page which writes an `sqm` queue calls `syncSmartQueue` / `afterSqm`.
+- UI gate locally: from the repo root, `python3 scripts/check-milkflint.py`, then `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
+- Do not add a WSL or local world-build path. Image builds stay on the tag workflow. This tree is edited on WSL; that is not a firmware build machine.
 - 2.0 is a clean rebase onto stock OpenWrt `main` (kernel 6.18) for GL-BE14000 only. Do not paste Flint 2 / MT6000 packet-steering, WED, CAKE ECN, GRO, or IRQ maps. Smart Queue (`sqm-scripts`, `kmod-sched`, `kmod-sched-core`, `kmod-sched-cake`, `kmod-sched-ctinfo`, `kmod-ifb`) is installed and **off** on first boot (`enabled=0`, cake / `piece_of_cake.qos`). Performance Tuning only writes stock UCI and sysctl (packet steering, flow offload, conntrack, CPU governor). No WED toggle.
 - Do not rebase `mt76`. Do not add PPE/QDMA shaping or other board sysctls as fixes. Upstream Flint 4 board support (DTS, image, RTL8261 PHY) already lives under `target/linux`. Stock OpenWrt device support for other boards, including GL-MT6000, stays; it is not a MilkFlint tweak.
 - Cloud agents: prefer `PATH=/usr/local/bin:$PATH` so Node **24.11** wins over `/exec-daemon` Node 22.
@@ -31,7 +33,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 - Check the current GitHub `main`, tags, release notes, and working tree before work. Local checkouts can lag the public repository; retain and inspect untracked work before syncing.
 - Prefer selective upstream fixes. Do not rebase mt76 or change kernel architecture without a WED/MU regression plan and explicit hardware validation.
 - Keep explanatory help focused on settings where a wrong choice can cause trouble. Reuse shared UI patterns instead of adding duplicate components or parallel systems.
-- UI check: `cd milkflint/ui && pnpm check` (Node ^24.11, pnpm, Playwright Chromium). A full firmware build is expensive; CI is intended for version tags or manual dispatch.
+- UI check: `python3 scripts/check-milkflint.py` from the repo root, then `cd milkflint/ui && pnpm check` (Node ^24.11, pnpm, Playwright Chromium). A full firmware build is expensive; the world build is the tag workflow, and the pull-request workflow is the wiring plus UI check.
 - Keep `milkflint/diffconfig`, `docs/RELEASE-<version>.md`, version tags, and published artifacts consistent. Do not create a release or trigger a full firmware build as part of routine UI work.
 
 ## milkflint4 Cursor plugin
