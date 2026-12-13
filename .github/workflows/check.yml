@@ -1,0 +1,57 @@
+name: Check MilkFlint
+
+# Fast gate. The world build stays on tags (build-firmware.yml).
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wiring:
+    name: Wiring
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: UI calls, rpcd, ACLs, imports, queues
+        run: python3 scripts/check-milkflint.py
+
+  ui:
+    name: UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: milkflint/ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.12.1
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: milkflint/ui/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Check
+        run: pnpm check

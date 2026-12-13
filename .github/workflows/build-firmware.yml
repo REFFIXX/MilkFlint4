@@ -3,8 +3,17 @@ name: Build GL-BE14000 firmware
 # Full OpenWrt world builds are expensive. Do not run on every main push
 # (docs/README merges were cancelling each other and racing release tags).
 # Build on version tags (publish release) or manual workflow_dispatch only.
+# A dispatch with publish=true creates the version tag and GitHub release
+# after the build succeeds. A tag push from this token does not start
+# another workflow run, so the release is published by the same run.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: After a successful build, create the version tag and GitHub release
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "v*"
@@ -157,20 +166,26 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-      - name: Release metadata (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Release metadata
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
         id: rel
         run: |
-          ver="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF_NAME#v}"
+          else
+            ver=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
+          fi
           notes="docs/RELEASE-${ver}.md"
+          test -n "$ver"
           test -f "$notes"
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "notes=$notes" >> "$GITHUB_OUTPUT"
 
-      - name: Publish release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: v${{ steps.rel.outputs.version }}
           draft: false
           prerelease: false
           name: MilkFlint4 ${{ steps.rel.outputs.version }}
