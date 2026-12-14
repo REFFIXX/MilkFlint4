@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.1.4** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.1.4 starts **Smart Queue** when Guest Wi-Fi or the VPN client saves a queue, and fixes **1000BASE-X / 2500BASE-X** on the SFP cage. 2.1.3 starts **UPnP** when the page turns it on, and lets **Smart Queue** use a download of 0 (egress only). The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.1.5** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.1.5 lists clients on every LAN the router holds (including idle wired devices and mesh clients) and adds **Tailscale** with `kmod-tun` (off until turned on). 2.1.4 starts **Smart Queue** when Guest Wi-Fi or the VPN client saves a queue, and fixes **1000BASE-X / 2500BASE-X** on the SFP cage. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.1.5
+
+Lists clients on every LAN the router holds, including idle wired devices (`STALE`/`DELAY`/`PROBE`) and Wi-Fi clients on another `usteer` mesh node. Adds **Tailscale** with `kmod-tun`, left disabled until turned on from **VPN → Tailscale**. **Keep settings.** See [`docs/RELEASE-2.1.5.md`](docs/RELEASE-2.1.5.md).
+
 ### 2.1.4
 
 Guest Wi-Fi’s speed limit and the VPN client’s shaper start **Smart Queue** (`sqm` was written and `/etc/init.d/sqm` stayed disabled). A failed UPnP or Smart Queue start is shown on the page. **Keep settings.** See [`docs/RELEASE-2.1.4.md`](docs/RELEASE-2.1.4.md).
@@ -146,7 +150,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.1.4** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.1.3**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.1.5** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.1.4**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|
