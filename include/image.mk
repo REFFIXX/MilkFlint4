@@ -408,7 +408,9 @@ else
 	rm -rf $(mkfs_cur_target_dir).opkg $(mkfs_cur_target_dir).conf
 endif
 	$(call package_manifest,$(mkfs_cur_target_dir),1) > $(mkfs_cur_target_dir).manifest
-	$(call prepare_rootfs,$(mkfs_cur_target_dir),$(TOPDIR)/files)
+	# tailscale ships in the image. OpenWrt enables every init script here;
+	# leave this one off until the Tailscale page turns it on.
+	$(call prepare_rootfs,$(mkfs_cur_target_dir),$(TOPDIR)/files,tailscale)
 
 $(KDIR)/root.%: kernel_prepare
 	$(call Image/mkfs/$(word 1,$(target_params)),$(target_params))
