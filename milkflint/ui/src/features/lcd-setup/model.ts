@@ -44,6 +44,10 @@ export interface LcdForm {
   longitude: string;
   /** Enabled physical panel pages, in swipe order. */
   pages: PanelPageId[];
+  /** Advance those pages on its own. Off unless the panel section says so. */
+  slideshow: boolean;
+  /** Seconds each page stays up, 3–60. */
+  dwell: number;
   pinEnabled: boolean;
   pinIsSet: boolean;
   /** A replacement PIN typed in this session; the stored PIN is never returned. */
@@ -61,6 +65,8 @@ export const defaults: LcdForm = {
   latitude: '',
   longitude: '',
   pages: PANEL_PAGES.map((page) => page.id),
+  slideshow: false,
+  dwell: 8,
   pinEnabled: false,
   pinIsSet: false,
   pinValue: '',
@@ -69,6 +75,13 @@ export const defaults: LcdForm = {
 const validPage = (v: string): v is PanelPageId => PANEL_PAGES.some((page) => page.id === v);
 const clamp = (n: number, min: number, max: number, fallback: number): number =>
   Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+
+/** A pause the panel will honour. Anything else is the usual 8 seconds, same as the controller. */
+function dwellOf(raw: string | undefined): number {
+  const n = Number(raw ?? defaults.dwell);
+  if (!Number.isFinite(n) || n < 3 || n > 60) return defaults.dwell;
+  return Math.round(n);
+}
 
 /** Parse the anonymous upstream panel section without ever exposing its PIN. */
 export function parseLcd(section: Section | undefined): LcdForm {
@@ -86,6 +99,8 @@ export function parseLcd(section: Section | undefined): LcdForm {
     latitude: str(section, 'latitude') ?? '',
     longitude: str(section, 'longitude') ?? '',
     pages: rawPages.length > 0 ? rawPages : [...defaults.pages],
+    slideshow: str(section, 'slideshow') === '1',
+    dwell: dwellOf(str(section, 'dwell')),
     pinEnabled: str(section, 'pin') !== undefined,
     pinIsSet: str(section, 'pin') !== undefined,
     pinValue: '',
@@ -123,6 +138,7 @@ function coordinate(value: string, min: number, max: number): boolean {
 
 export function validateLcd(form: LcdForm): string | undefined {
   if (form.pages.length === 0) return 'Keep at least one touchscreen page enabled.';
+  if (form.dwell < 3 || form.dwell > 60) return 'Slideshow pause is 3 to 60 seconds.';
   if (form.pages.includes('weather')) {
     const latitudeSet = form.latitude.trim() !== '';
     const longitudeSet = form.longitude.trim() !== '';
@@ -152,6 +168,8 @@ export function toChanges(form: LcdForm, sections: readonly Section[]): Change[]
     list_opacity: String(clamp(form.listOpacity, 0, 100, defaults.listOpacity)),
     scroll: form.scroll ? '1' : '0',
     test_pages: form.testPages ? '1' : '0',
+    slideshow: form.slideshow ? '1' : '0',
+    dwell: String(clamp(form.dwell, 3, 60, defaults.dwell)),
     pages: form.pages,
   };
   const nextLatitude = form.latitude.trim();

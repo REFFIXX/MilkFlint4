@@ -3,6 +3,7 @@
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { type Change, type Section, str } from '@/lib/api/uci';
+import { linkSpeed, speedText } from '../dashboard/ports';
 import { isPppoeDevice, pppoeDevice, queueMove } from '../sqm/model';
 import { type ClientIdMode, fromStored, toStored } from './client-id';
 
@@ -54,6 +55,53 @@ export function wanPort(sections: Section[], device: string): Pick<InternetForm,
   return m?.[1] !== undefined && m[2] !== undefined
     ? { port: m[1], vlan: m[2], vlanSection: undefined }
     : { port: device, vlan: '', vlanSection: undefined };
+}
+
+export interface WanLink {
+  /** "10 Gbit/s", when the port reported a real speed. */
+  speed: string | undefined;
+  /** "Full duplex" or "Half duplex". */
+  duplex: string | undefined;
+  /**
+   * The WAN session is up and the port was seen, but it reported no speed.
+   * A hard wedge of the 10G WAN chip looks like this and needs a power cycle.
+   */
+  wedged: boolean;
+}
+
+/**
+ * The speed the WAN Ethernet port negotiated. PPPoE's session device has no
+ * speed of its own; the figure comes from the port underneath it.
+ */
+export function wanLink(
+  wan: { up?: boolean | undefined; device?: string | undefined; l3_device?: string | undefined } | undefined,
+  devices: Readonly<Record<string, { speed?: string | undefined; carrier?: boolean | undefined } | undefined>>,
+): WanLink {
+  const names: string[] = [];
+  for (const raw of [wan?.device, wan?.l3_device]) {
+    if (raw === undefined || raw === '' || raw.startsWith('pppoe-')) continue;
+    names.push(raw);
+    const base = raw.split('.')[0];
+    if (base !== undefined && base !== '' && base !== raw) names.push(base);
+  }
+  let seen = false;
+  let parsed: { mbit: number; half: boolean } | undefined;
+  for (const name of names) {
+    const device = devices[name];
+    if (device === undefined) continue;
+    seen = true;
+    if (device.carrier === false) continue;
+    const speed = linkSpeed(device.speed);
+    if (speed !== undefined) {
+      parsed = speed;
+      break;
+    }
+  }
+  return {
+    speed: parsed === undefined ? undefined : speedText(parsed.mbit),
+    duplex: parsed === undefined ? undefined : parsed.half ? 'Half duplex' : 'Full duplex',
+    wedged: wan?.up === true && seen && parsed === undefined,
+  };
 }
 
 export function clientIdForm(raw: string): Pick<InternetForm, 'clientIdMode' | 'clientId'> {

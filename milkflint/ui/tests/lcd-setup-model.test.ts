@@ -40,9 +40,16 @@ test('parseLcd reads glinet_panel config safely without exposing stored PIN', ()
   assert.equal(parsed.latitude, '55.6761');
   assert.equal(parsed.longitude, '12.5683');
   assert.deepEqual(parsed.pages, ['system', 'wifi', 'traffic']);
+  assert.equal(parsed.slideshow, false, 'a panel that never asked to spin stays still');
+  assert.equal(parsed.dwell, 8);
   assert.equal(parsed.pinEnabled, true);
   assert.equal(parsed.pinIsSet, true);
   assert.equal(parsed.pinValue, '');
+
+  const spinning = parseLcd(section('panel', 'panel', { slideshow: '1', dwell: '12' }));
+  assert.equal(spinning.slideshow, true);
+  assert.equal(spinning.dwell, 12);
+  assert.equal(parseLcd(section('panel', 'panel', { dwell: '1' })).dwell, 8, 'a pause outside 3–60 falls back to 8');
 });
 
 test('pageOn, withPage, and movePage manage enabled panel pages in swipe order', () => {
@@ -81,6 +88,8 @@ test('validateLcd checks page list, weather coordinates, and 6-digit PIN rules',
   assert.equal(validateLcd({ ...base, pinEnabled: true, pinIsSet: false, pinValue: '123456' }), undefined);
   // Keeping an existing PIN is valid with blank replacement
   assert.equal(validateLcd({ ...base, pinEnabled: true, pinIsSet: true, pinValue: '' }), undefined);
+  assert.ok(validateLcd({ ...base, dwell: 2 }) !== undefined);
+  assert.equal(validateLcd({ ...base, slideshow: true, dwell: 8 }), undefined);
 });
 
 test('toChanges builds add, set, and unset operations for glinet_panel', () => {
@@ -89,6 +98,8 @@ test('toChanges builds add, set, and unset operations for glinet_panel', () => {
   assert.ok(added[0] !== undefined);
   assert.equal(added[0].op, 'add');
   assert.equal(added[0].config, 'glinet_panel');
+  assert.equal(added[0].values['slideshow'], '0');
+  assert.equal(added[0].values['dwell'], '8');
   assert.equal(added[1]?.op, 'set');
 
   const existing = [

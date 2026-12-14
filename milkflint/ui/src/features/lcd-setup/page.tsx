@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { errorMessage } from '@/lib/utils';
-import { loadLcd, reloadLcd } from './api';
+import { loadLcd, reloadLcd, setLcdMode, type LcdPower } from './api';
 import { movePage, pageOn, PANEL_PAGES, type LcdForm, toChanges, validateLcd, withPage } from './model';
 
 const IDLE_OPTIONS: readonly { value: 'on' | 'blank'; label: string; title: string }[] = [
@@ -25,10 +25,23 @@ const IDLE_OPTIONS: readonly { value: 'on' | 'blank'; label: string; title: stri
   { value: 'blank', label: 'Turn panel dark', title: 'Switch off the backlight after inactivity' },
 ];
 
+const POWER_OPTIONS: readonly { value: LcdPower; label: string; title: string }[] = [
+  { value: 'on', label: 'On', title: 'Start the panel and wake the screen' },
+  { value: 'off', label: 'Off', title: 'Stop the panel until something turns it on' },
+  { value: 'idle', label: 'Idle', title: 'Lock the panel now' },
+];
+
+function shownPower(mode: LcdPower | undefined, running: boolean | undefined): LcdPower {
+  if (mode === 'on' || mode === 'off' || mode === 'idle') return mode;
+  return running === false ? 'off' : 'on';
+}
+
 export function LcdSetupPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadLcd);
   const [edit, setEdit] = useState<LcdForm>();
   const [reloadError, setReloadError] = useState<string>();
+  const [modeBusy, setModeBusy] = useState(false);
+  const [modeError, setModeError] = useState<string>();
   const form = edit ?? data?.form;
 
   const onApplied = useCallback(() => {
@@ -105,6 +118,46 @@ export function LcdSetupPage(): ReactElement {
               </Card>
             )}
 
+            <Card>
+              <CardContent className="flex flex-col gap-1 pt-5">
+                <CardHeading
+                  title="Panel power"
+                  description="On shows the pages. Off stops the panel. Idle locks it now. A schedule can do the same three things."
+                />
+                <Field
+                  id="lcd-power"
+                  label="Right now"
+                  {...explain(
+                    'On starts the panel and wakes the screen. Off stops it until you turn it on, or a schedule does. Idle locks it now: the clock stays up, or the panel goes dark, following Idle display below. A PIN, if you set one, is still required to leave that lock.',
+                    ['lcd-ctl on', 'lcd-ctl off', 'lcd-ctl idle'],
+                  )}
+                >
+                  <Segmented<LcdPower>
+                    label="Panel power"
+                    value={shownPower(data.liveStatus?.mode, data.liveStatus?.service_running)}
+                    options={POWER_OPTIONS}
+                    disabled={modeBusy}
+                    onChange={(value) => {
+                      if (modeBusy) return;
+                      setModeBusy(true);
+                      setModeError(undefined);
+                      void setLcdMode(value)
+                        .then(() => {
+                          reload();
+                        })
+                        .catch((err: unknown) => {
+                          setModeError(errorMessage(err));
+                        })
+                        .finally(() => {
+                          setModeBusy(false);
+                        });
+                    }}
+                  />
+                </Field>
+                {modeError !== undefined && <p className="px-1 pb-2 text-sm text-destructive">{modeError}</p>}
+              </CardContent>
+            </Card>
+
             <div className="grid gap-6 xl:grid-cols-2">
               <Card>
                 <CardContent className="flex flex-col gap-1 pt-5">
@@ -168,6 +221,46 @@ export function LcdSetupPage(): ReactElement {
                         set('idleMode', value);
                       }}
                     />
+                  </Field>
+                  <Field
+                    id="lcd-slideshow"
+                    label="Slideshow"
+                    {...explain(
+                      'Off unless you turn it on, including after an upgrade, so a panel that was sitting still stays still. On, the panel moves to the next enabled page after the pause below, and only while a page is already on screen. The idle clock, a dark panel, a PIN prompt, and an open detail stay where they are.',
+                      ['glinet_panel.panel.slideshow'],
+                    )}
+                  >
+                    <Switch
+                      id="lcd-slideshow"
+                      checked={form.slideshow}
+                      onCheckedChange={(value) => {
+                        set('slideshow', value);
+                      }}
+                    />
+                  </Field>
+                  <Field
+                    id="lcd-dwell"
+                    label="Slideshow pause"
+                    {...explain(
+                      'How long each page stays before the next one, from 3 to 60 seconds. Eight seconds is the usual pause.',
+                      ['glinet_panel.panel.dwell'],
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="lcd-dwell"
+                        type="number"
+                        min={3}
+                        max={60}
+                        className="w-28"
+                        value={form.dwell}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          if (Number.isFinite(value)) set('dwell', value);
+                        }}
+                      />
+                      <span className="text-sm text-muted-foreground">seconds</span>
+                    </div>
                   </Field>
                   <Field
                     id="lcd-background"

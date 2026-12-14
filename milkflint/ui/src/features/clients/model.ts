@@ -73,16 +73,36 @@ export function deviceCounts(devices: readonly Pick<Device, 'online' | 'wifi'>[]
   };
 }
 
-/** How it's connected now, in a few words: "5 GHz · Home", "Wired", "Offline". */
-export function connectionText(d: Pick<Device, 'online' | 'wifi'>): string {
-  if (d.wifi !== undefined) return [d.wifi.band ?? 'Wi-Fi', d.wifi.ssid].filter((x) => x !== undefined && x !== '').join(' · ');
-  return d.online ? 'Wired' : 'Offline';
+/** The network a device is on, as the list says it: LAN, Guest, Guest 2, or the interface's own name. */
+export function placeLabel(name: string | undefined): string | undefined {
+  if (name === undefined || name === '') return undefined;
+  if (name === 'lan') return 'LAN';
+  const guest = /^guest(\d*)$/.exec(name);
+  if (guest !== null) {
+    const n = guest[1];
+    return n === undefined || n === '' ? 'Guest' : `Guest ${n}`;
+  }
+  return name;
 }
 
-/** Whether a device matches what's typed in the search: its name, address, MAC or Wi-Fi network. */
-export function matches(d: Pick<Device, 'name' | 'ip' | 'mac' | 'wifi'>, query: string): boolean {
+/** How it's connected now, in a few words: "5 GHz · Home · LAN", "Wired · Guest", "Offline". */
+export function connectionText(d: Pick<Device, 'online' | 'wifi' | 'network'>): string {
+  const place = placeLabel(d.network);
+  if (d.wifi !== undefined) {
+    return [d.wifi.band ?? 'Wi-Fi', d.wifi.ssid, place, d.wifi.node].filter((x) => x !== undefined && x !== '').join(' · ');
+  }
+  if (!d.online) return place === undefined ? 'Offline' : `Offline · ${place}`;
+  return place === undefined ? 'Wired' : `Wired · ${place}`;
+}
+
+/** Whether a device matches what's typed in the search: its name, address, MAC, Wi-Fi network, LAN or mesh node. */
+export function matches(d: Pick<Device, 'name' | 'ip' | 'mac' | 'wifi' | 'network'>, query: string): boolean {
   const q = query.trim().toLowerCase();
-  return q === '' || [d.name, d.ip, d.mac, d.wifi?.ssid].some((v) => v?.toLowerCase().includes(q) === true);
+  const place = placeLabel(d.network);
+  return (
+    q === '' ||
+    [d.name, d.ip, d.mac, d.wifi?.ssid, d.network, place, d.wifi?.node].some((v) => v?.toLowerCase().includes(q) === true)
+  );
 }
 
 /** A name a device can have: it becomes its local name on the network. */

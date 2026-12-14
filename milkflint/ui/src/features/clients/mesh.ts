@@ -29,6 +29,14 @@ export interface MeshLink {
   signal: number | undefined;
   /** The remote AP's noise, dBm, when it measured one. */
   noise: number | undefined;
+  /** The other mesh node, as usteer names it: the address before "#iface". */
+  node: string;
+}
+
+/** "10.232.85.2#hostapd.phy1-ap0" → "10.232.85.2". The whole id if it has no host. */
+export function nodeLabel(id: string): string {
+  const host = id.split('#')[0]?.trim() ?? '';
+  return host === '' ? id : host;
 }
 
 /** ubus sends a negative dBm as a uint32. 0 means the AP did not measure it. */
@@ -67,6 +75,7 @@ export function meshLinks(
         band: bandOf(ap.freq),
         signal: signedDbm(info.signal),
         noise,
+        node: nodeLabel(node),
       };
       if (best === undefined || (link.signal ?? -200) > (best.signal ?? -200)) best = link;
     }

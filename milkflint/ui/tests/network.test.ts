@@ -15,6 +15,7 @@ import {
   isReachable,
   isUplinkInterface,
   localIpv4Subnets,
+  subnetOf,
   type NetworkInterface,
   prefixLength,
   wanInterfaces,
@@ -88,10 +89,13 @@ test('local subnets are every interface except the internet side', () => {
     iface('loopback', '127.0.0.1', 8),
   ]);
   assert.deepEqual(subnets, [
-    { address: '10.232.85.1', mask: 25 },
-    { address: '10.232.75.1', mask: 24 },
-    { address: '10.232.95.1', mask: 24 },
+    { name: 'lan', address: '10.232.85.1', mask: 25 },
+    { name: 'guest', address: '10.232.75.1', mask: 24 },
+    { name: 'iot', address: '10.232.95.1', mask: 24 },
   ]);
+  assert.equal(subnetOf('10.232.75.20', subnets)?.name, 'guest');
+  assert.equal(subnetOf('10.232.85.20', subnets)?.name, 'lan');
+  assert.equal(subnetOf('81.2.69.1', subnets), undefined);
   assert.equal(inAnySubnet('10.232.75.20', subnets), true);
   assert.equal(inAnySubnet('10.232.95.9', subnets), true);
   assert.equal(inAnySubnet('10.232.85.20', subnets), true);

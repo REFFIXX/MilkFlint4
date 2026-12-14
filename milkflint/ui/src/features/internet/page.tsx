@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getInterfaces, ipv4, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
+import { getDevices, getInterfaces, ipv4, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
 import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -28,7 +28,7 @@ import { withSqmSync } from '../sqm/sync';
 import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
-import { clientIdForm, type InternetForm, sqmQueueTo, toChanges, validate, wanPort } from './model';
+import { clientIdForm, type InternetForm, sqmQueueTo, toChanges, validate, wanLink, wanPort } from './model';
 
 async function loadInternet(): Promise<InternetForm> {
   const [sections, sqm] = await Promise.all([getConfig('network'), getConfig('sqm').catch(() => undefined)]);
@@ -87,10 +87,18 @@ function Mono({ children }: { children: string }): ReactElement {
   return <span className="font-mono text-xs break-all text-foreground">{children}</span>;
 }
 
-/** The connection now, live from the WAN port: online or not, its address, how long, its DNS servers. */
+function loadConnection() {
+  return Promise.all([getInterfaces(), getDevices().catch(() => undefined)]).then(([interfaces, devices]) => ({
+    interfaces,
+    devices,
+  }));
+}
+
+/** The connection now, live from the WAN port: online or not, its address, how long, its DNS servers, the speed the port agreed. */
 function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement {
-  const { data, error } = usePoll(getInterfaces, 5000);
-  const wan = data?.find((i) => i.interface === 'wan');
+  const { data, error } = usePoll(loadConnection, 5000);
+  const wan = data?.interfaces.find((i) => i.interface === 'wan');
+  const link = wanLink(wan, data?.devices ?? {});
   // pppd keeps looking for a server without reporting anything, and a stop
   // (USER_REQUEST) leaves its code behind: neither says what's wrong
   const code = wan?.up === true || proto !== 'pppoe' ? undefined : wan?.errors?.[0]?.code;
@@ -99,7 +107,7 @@ function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement 
   const trying = proto === 'pppoe' && wan?.up !== true && wan?.pending === true && reason === undefined;
   const gateway = wan?.route?.find((r) => r.target === '0.0.0.0')?.nexthop;
   // many providers give the router no IPv6 address of its own, only a range for the devices
-  const v6 = wanIpv6(wanInterfaces(data ?? []));
+  const v6 = wanIpv6(wanInterfaces(data?.interfaces ?? []));
   const address = ipv4(wan);
   const dns = wan?.['dns-server'] ?? [];
   const up = wan?.up === true;
@@ -126,7 +134,7 @@ function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement 
           : 'Check the WAN cable, and the connection settings below.'));
 
   return (
-    <Answer columns={4} label="The connection now">
+    <Answer columns={5} label="The connection now">
       <AnswerCell title="Connection" value={state}>
         <span className={cn(reason !== undefined && 'text-foreground')}>{stateText}</span>
       </AnswerCell>
@@ -167,6 +175,16 @@ function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement 
             {proto === 'static'
               ? 'Your provider’s, as set below.'
               : 'Your provider’s. The router uses them unless the DNS page chooses others.'}
+          </span>
+        </span>
+      </AnswerCell>
+      <AnswerCell title="WAN port" value={<Figure>{reading || link.speed === undefined ? '—' : link.speed}</Figure>}>
+        <span className={cn('flex flex-col gap-0.5', link.wedged && 'text-foreground')}>
+          {link.duplex !== undefined && <span>{link.duplex}.</span>}
+          <span>
+            {link.wedged
+              ? 'No speed from the WAN port. A hard wedge of the 10G WAN chip still needs a power cycle.'
+              : 'A hard wedge of the 10G WAN chip still needs a power cycle.'}
           </span>
         </span>
       </AnswerCell>

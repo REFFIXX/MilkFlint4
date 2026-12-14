@@ -7,7 +7,10 @@
 		},
 		"write": {
 			"uci": [ "glinet_panel" ],
-			"ubus": { "file": [ "exec" ] },
+			"ubus": {
+				"milkflint.lcd": [ "mode" ],
+				"file": [ "exec" ]
+			},
 			"file": {
 				"/etc/init.d/glinet-panel-ui restart": [ "exec" ]
 			}

@@ -71,7 +71,7 @@ export function ClientsPage(): ReactElement {
     <>
       <PageHeader
         title="All devices"
-        description="Every device on your network: rename one, give it a fixed address, or block it."
+        description="Every device on your network, and which LAN or mesh node it is on. Rename one, give it a fixed address, or block it."
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />

@@ -16,6 +16,7 @@ import {
   type Ipv4Subnet,
   localIpv4Subnets,
   prefixLength,
+  subnetOf,
 } from '@/lib/api/network';
 import { getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
@@ -39,8 +40,12 @@ export interface Device {
         /** station tx bytes (device download), for live rate between polls */
         txBytes: number | undefined;
         rxBytes: number | undefined;
+        /** The other mesh node this station is on. Absent when it is on this router. */
+        node: string | undefined;
       }
     | undefined;
+  /** Interface this address sits on: lan, guest, iot. Undefined with no address. */
+  network: string | undefined;
   online: boolean;
   /** seconds left on its DHCP lease */
   leaseExpires: number | undefined;
@@ -81,7 +86,7 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
     if (address === undefined || address === '') continue;
     const mask = bits !== undefined && bits !== '' ? Number(bits) : prefixLength(str(s, 'netmask'));
     if (!Number.isFinite(mask) || mask < 1 || mask > 30) continue;
-    out.push({ address, mask });
+    out.push({ name, address, mask });
   }
   return out;
 }
@@ -103,7 +108,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     str(lan, 'ipaddr')?.includes('/') === true ? Number(str(lan, 'ipaddr')?.split('/')[1]) : prefixLength(str(lan, 'netmask'));
   const live = localIpv4Subnets(interfaces);
   const subnets = live.length > 0 ? live : uciSubnets(network);
-  const nets = subnets.length > 0 ? subnets : [{ address: routerIp, mask: prefix }];
+  const nets = subnets.length > 0 ? subnets : [{ name: 'lan', address: routerIp, mask: prefix }];
   const own = new Set(nets.map((s) => s.address));
 
   const devices = new Map<string, Device>();
@@ -116,6 +121,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
         name: undefined,
         ip: undefined,
         wifi: undefined,
+        network: undefined,
         online: false,
         leaseExpires: undefined,
         reservation: undefined,
@@ -157,6 +163,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
         connected: s.connected_time,
         txBytes: s.tx?.bytes,
         rxBytes: s.rx?.bytes,
+        node: undefined,
       };
       // Same MAC on several radios (MLO / multi-AP): keep the strongest link
       // for display, but sum byte counters so live rates stay sane across polls.
@@ -184,6 +191,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
       connected: undefined,
       txBytes: undefined,
       rxBytes: undefined,
+      node: s.node,
     };
     if (d.wifi === undefined || (link.signal ?? -200) > (d.wifi.signal ?? -200)) {
       d.wifi = {
@@ -210,6 +218,10 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     if (d.wifi === undefined) continue;
     d.down = trafficRate(prev?.stations.get(d.mac)?.tx, d.wifi.txBytes, seconds);
     d.up = trafficRate(prev?.stations.get(d.mac)?.rx, d.wifi.rxBytes, seconds);
+  }
+
+  for (const d of devices.values()) {
+    d.network = d.ip === undefined ? undefined : subnetOf(d.ip, nets)?.name;
   }
 
   const onlineMacs = [...devices.values()].filter((d) => d.online).map((d) => d.mac);

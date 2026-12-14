@@ -1,7 +1,7 @@
 // Stations usteer sees on another mesh node, joined onto that node's AP.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { meshLinks, signedDbm } from '@/features/clients/mesh';
+import { meshLinks, nodeLabel, signedDbm } from '@/features/clients/mesh';
 
 const remote = {
   '10.232.85.2#hostapd.phy1-ap0': { ssid: 'MilkFlint', freq: 5180, noise: -95 },
@@ -37,6 +37,13 @@ test('remote usteer stations become Wi-Fi links; this router’s stations stay o
       band: '5 GHz',
       signal: -62,
       noise: -95,
+      node: '10.232.85.2',
     },
   ]);
+});
+
+test('a mesh node is the address usteer put before the interface', () => {
+  assert.equal(nodeLabel('10.232.85.2#hostapd.phy1-ap0'), '10.232.85.2');
+  assert.equal(nodeLabel('living-room'), 'living-room');
+  assert.equal(nodeLabel('#hostapd.phy0-ap0'), '#hostapd.phy0-ap0');
 });

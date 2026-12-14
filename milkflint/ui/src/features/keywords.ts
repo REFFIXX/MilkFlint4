@@ -6,7 +6,7 @@ import type { FeatureId } from './ids';
 
 export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   dashboard: 'overview status dashboard home',
-  internet: 'wan pppoe dhcp vlan provider isp connection',
+  internet: 'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy',
   dns: 'resolver nameserver doh dot quad9 cloudflare pi-hole encrypted',
   mode: 'access point ap bridge router mode',
   wifi: 'wireless ssid password network name channel band 2.4 5 ghz radio country transmit power dfs',
@@ -15,7 +15,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'wifi-health': 'wifi health signal weak clients snr roaming steering disconnects link quality mesh radios',
   mesh: 'mesh 802.11s mesh11sd backhaul portal peer access point',
   'wifi-scan': 'scan neighbours nearby interference channel survey radar dfs weather',
-  clients: 'devices dhcp leases reserve block rename hostname mac first seen speed',
+  clients: 'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place',
   'device-control': 'parental controls kids children family bedtime schedule pause internet block screen time safesearch youtube',
   lan: 'lan dhcp range subnet router address ip leases connections conntrack slaac',
   ipv6: 'ipv6 slaac dhcpv6 prefix delegation ula',
@@ -49,7 +49,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'admin-password': 'root login password ssh luci https certificate tls ssl router access',
   upgrade: 'firmware update sysupgrade flash image',
   time: 'hostname name time zone ntp clock',
-  'lcd-setup': 'lcd panel display splash slideshow screen front',
+  'lcd-setup': 'lcd panel display splash slideshow screen front idle clock schedule on off dwell',
   schedules: 'cron crontab reboot restart schedule wifi off command job timer',
   themes: 'theme appearance look colour color colours colors palette dark light mode honey plain custom accent contrast',
   logs: 'syslog kernel log crash kfence debug',

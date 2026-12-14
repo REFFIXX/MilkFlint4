@@ -150,6 +150,8 @@ export function isUplinkInterface(name: string): boolean {
 }
 
 export interface Ipv4Subnet {
+  /** Interface section this address belongs to: lan, guest, iot. */
+  name: string;
   address: string;
   mask: number;
 }
@@ -164,7 +166,7 @@ export function localIpv4Subnets(interfaces: readonly Pick<NetworkInterface, 'in
     if (isUplinkInterface(i.interface)) continue;
     for (const a of i['ipv4-address'] ?? []) {
       if (a.mask < 1 || a.mask > 30) continue;
-      out.push({ address: a.address, mask: a.mask });
+      out.push({ name: i.interface, address: a.address, mask: a.mask });
     }
   }
   return out;
@@ -173,6 +175,16 @@ export function localIpv4Subnets(interfaces: readonly Pick<NetworkInterface, 'in
 /** Whether `ip` is a usable host address in any of `subnets`. */
 export function inAnySubnet(ip: string, subnets: readonly Ipv4Subnet[]): boolean {
   return subnets.some((s) => inSubnet(ip, s.address, s.mask));
+}
+
+/** The most specific local subnet `ip` sits in, when it sits in one. */
+export function subnetOf(ip: string, subnets: readonly Ipv4Subnet[]): Ipv4Subnet | undefined {
+  let best: Ipv4Subnet | undefined;
+  for (const s of subnets) {
+    if (!inSubnet(ip, s.address, s.mask)) continue;
+    if (best === undefined || s.mask > best.mask) best = s;
+  }
+  return best;
 }
 
 const hintSchema = z.object({

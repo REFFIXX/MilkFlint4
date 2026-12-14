@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromStored, hexToText, textToHex, toStored } from '../src/features/internet/client-id.ts';
-import { type InternetForm, sqmQueueTo, toChanges, validate, wanPort } from '../src/features/internet/model.ts';
+import { type InternetForm, sqmQueueTo, toChanges, validate, wanLink, wanPort } from '../src/features/internet/model.ts';
 import { sqmData } from '../src/features/sqm/model.ts';
 import type { Change, Section } from '../src/lib/api/uci.ts';
 import { applied, section } from './uci-fixture.ts';
@@ -363,4 +363,36 @@ test('WAN MAC, MTU, and DHCP hostname: validate and write to config device / wan
       values: { macaddr: '02:aa:bb:cc:dd:ee', mtu: '1492' },
     },
   );
+});
+
+test('the WAN port’s negotiated speed, including the port under PPPoE or a VLAN', () => {
+  assert.deepEqual(wanLink({ up: true, device: 'eth1' }, { eth1: { carrier: true, speed: '10000F' } }), {
+    speed: '10 Gbit/s',
+    duplex: 'Full duplex',
+    wedged: false,
+  });
+  assert.deepEqual(wanLink({ up: true, device: 'eth1' }, { eth1: { carrier: true, speed: '2500H' } }), {
+    speed: '2.5 Gbit/s',
+    duplex: 'Half duplex',
+    wedged: false,
+  });
+  assert.deepEqual(
+    wanLink({ up: true, device: 'eth1', l3_device: 'pppoe-wan' }, { eth1: { carrier: true, speed: '1000F' }, 'pppoe-wan': {} }),
+    { speed: '1 Gbit/s', duplex: 'Full duplex', wedged: false },
+  );
+  assert.deepEqual(
+    wanLink({ up: true, device: 'eth1.911' }, { 'eth1.911': { carrier: true }, eth1: { carrier: true, speed: '10000F' } }),
+    {
+      speed: '10 Gbit/s',
+      duplex: 'Full duplex',
+      wedged: false,
+    },
+  );
+  assert.deepEqual(wanLink({ up: true, device: 'eth1' }, { eth1: { carrier: false } }), {
+    speed: undefined,
+    duplex: undefined,
+    wedged: true,
+  });
+  assert.equal(wanLink({ up: false, device: 'eth1' }, { eth1: { carrier: false } }).wedged, false);
+  assert.equal(wanLink({ up: true, device: 'eth1' }, {}).wedged, false, 'a missing device list is not a wedge');
 });

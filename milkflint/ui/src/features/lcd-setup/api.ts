@@ -5,8 +5,15 @@ import { call } from '@/lib/ubus';
 import { parseLcd, type LcdForm } from './model';
 
 const execResult = z.object({ code: z.number(), stdout: z.string().optional(), stderr: z.string().optional() }).loose();
-const lcdStatusSchema = z.object({ display_present: z.boolean(), service_running: z.boolean() });
+const lcdStatusSchema = z.object({
+  display_present: z.boolean(),
+  service_running: z.boolean(),
+  mode: z.enum(['on', 'off', 'idle']).optional(),
+});
 export type LcdStatus = z.output<typeof lcdStatusSchema>;
+export type LcdPower = 'on' | 'off' | 'idle';
+
+const modeResult = z.object({ ok: z.boolean() }).loose();
 
 export interface LcdData {
   form: LcdForm;
@@ -22,6 +29,13 @@ export async function loadLcd(): Promise<LcdData> {
   ]);
   const section = sections.find((s) => s['.type'] === 'panel');
   return { form: parseLcd(section), sections, liveStatus };
+}
+
+/** On wakes the panel, Off stops it, Idle locks it now. The same three actions as Schedules. */
+export async function setLcdMode(action: LcdPower): Promise<void> {
+  const r = await call('milkflint.lcd', 'mode', { action }, modeResult);
+  if (r.ok) return;
+  throw new Error('The panel did not change. The controller may not be installed.');
 }
 
 /** Restart the upstream DRM/touchscreen controller so it reloads its UCI settings. */
