@@ -13,11 +13,13 @@ import {
   getNeighbors,
   globalIpv6,
   isPrivateMac,
+  localIpv4Subnets,
   type NetworkInterface,
 } from '@/lib/api/network';
 import { getSqmStatus, getStats, type Stats } from '@/lib/api/stats';
 import { getBoard, getInfo, memoryInUse, type Board, type SystemInfo } from '@/lib/api/system';
 import { getConfig, list, str } from '@/lib/api/uci';
+import { snrOf } from '@/lib/snr';
 import {
   apBand,
   apsOnRadio,
@@ -28,6 +30,7 @@ import {
   getWirelessStatus,
   stationSnr,
 } from '@/lib/api/wireless';
+import { getMeshLinks } from '../clients/mesh';
 import { deviceName } from '../clients/model';
 import { directionsOf, type DirectionSummary, summarize } from '../sqm/cake';
 import { wiredDevices } from './model';
@@ -229,8 +232,9 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     ]);
     const now = performance.now();
 
-    // Access points with their live details (a second batched request).
-    const live = await getAccessPoints(wireless);
+    // Access points with their live details, and stations on other mesh nodes
+    // (a second batched request).
+    const [live, mesh] = await Promise.all([getAccessPoints(wireless), getMeshLinks()]);
 
     // Rates since the previous sample.
     const prev = counters.current;
@@ -343,6 +347,44 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
         });
       }
     }
+    for (const s of mesh) {
+      const mac = s.mac.toLowerCase();
+      if (byMac.has(mac)) continue;
+      const lease = leaseByMac.get(mac);
+      const hint = hintByMac.get(mac);
+      const host = hostByMac.get(mac);
+      const name = deviceName(str(host, 'name'), lease?.hostname, hint?.name);
+      byMac.set(mac, {
+        mac,
+        name,
+        nameFrom:
+          name === undefined
+            ? undefined
+            : str(host, 'name') !== undefined
+              ? 'you'
+              : lease?.hostname !== undefined
+                ? 'device'
+                : 'router',
+        privateMac: isPrivateMac(mac),
+        generation: undefined,
+        ip: lease?.ipaddr ?? hint?.ipaddrs?.[0] ?? str(host, 'ip'),
+        reservedIp: str(host, 'ip'),
+        ipv6: globalIpv6(hint?.ip6addrs),
+        band: s.band,
+        ssid: s.ssid,
+        signal: s.signal,
+        snr: snrOf(s.signal, s.noise),
+        rxRate: undefined,
+        txRate: undefined,
+        rxDescription: undefined,
+        txDescription: undefined,
+        txBytes: undefined,
+        rxBytes: undefined,
+        connectedSeconds: undefined,
+        down: undefined,
+        up: undefined,
+      });
+    }
     generations.current = seen;
     const uniqueClients = [...byMac.values()].map((c) => ({
       ...c,
@@ -359,7 +401,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     const gateway = lan?.route?.find((r) => r.target === '0.0.0.0' && r.mask === 0)?.nexthop;
     const wired = wiredDevices(
       neighbors,
-      lan?.['ipv4-address']?.[0],
+      localIpv4Subnets(interfaces),
       new Set(uniqueClients.map((c) => c.mac)),
       new Set(gateway === undefined ? [] : [gateway]),
     );
