@@ -27,6 +27,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'network-diagnostics': 'diagnostics ping traceroute nslookup dns lookup route table arp ndp neighbour neighbor wan health',
   notifications: 'notifications ntfy alert event interface down device joined webhook push',
   'burrow-vpn': 'burrow vpn wireguard mullvad proton nord rotation kill switch provider',
+  tailscale: 'tailscale tailnet vpn wireguard login remote mesh subnet',
   'test-bench': 'test speed devices together benchmark',
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',

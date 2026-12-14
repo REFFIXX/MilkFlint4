@@ -1,0 +1,154 @@
+// Tailscale stays off until the switch is on. Log in shows Tailscale's own
+// link. The daemon is not asked to take over DNS or accept other nodes' routes.
+import { type ReactElement, useState } from 'react';
+import { z } from 'zod';
+import { ApplyStatus } from '@/components/apply-status';
+import { explain } from '@/components/explain';
+import { Field } from '@/components/field';
+import { PageHeader } from '@/components/layout/page-header';
+import { FormSkeleton, LoadError } from '@/components/page-states';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { usePoll } from '@/hooks/use-poll';
+import { call } from '@/lib/ubus';
+import { authUrl, phaseText, tailscaleStates } from './model';
+
+const statusSchema = z.object({
+  installed: z.boolean(),
+  enabled: z.boolean(),
+  running: z.boolean(),
+  state: z.enum(tailscaleStates),
+  name: z.string(),
+  ip: z.string(),
+  url: z.string(),
+});
+
+type TailscaleStatus = z.output<typeof statusSchema>;
+
+function loadStatus(): Promise<TailscaleStatus> {
+  return call('milkflint.tailscale', 'status', {}, statusSchema);
+}
+
+export function TailscalePage(): ReactElement {
+  const { data, error, loading, refresh } = usePoll(loadStatus, 3000);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const login = data === undefined ? undefined : authUrl(data.url);
+
+  const run = async (fn: () => Promise<unknown>, message: string): Promise<void> => {
+    setBusy(true);
+    setFailed(undefined);
+    try {
+      await fn();
+      refresh();
+    } catch (err) {
+      setFailed(err instanceof Error ? err.message : message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Tailscale"
+        description="Join a tailnet from this router. Off until you turn it on, so it stays quiet when you do not use it."
+      />
+      <div className="flex flex-col gap-4">
+        {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
+        {error !== undefined && data === undefined ? (
+          <LoadError error={error} retry={refresh} />
+        ) : loading || data === undefined ? (
+          <FormSkeleton />
+        ) : (
+          <>
+            {!data.installed && (
+              <Alert>
+                <AlertTitle>Tailscale is not installed</AlertTitle>
+                <AlertDescription>This firmware image does not include the Tailscale program.</AlertDescription>
+              </Alert>
+            )}
+            <Card>
+              <CardContent>
+                <Field
+                  id="tailscale-on"
+                  label="Tailscale"
+                  {...explain(
+                    'Off on a new router, so Tailscale does not run or open a port until you turn it on. Turning it on starts the daemon and starts it again after a reboot. Turning it off stops it and leaves the login saved, so the next time it starts it reconnects. Log in joins your tailnet. This page tells Tailscale not to replace the router’s DNS and not to accept other nodes’ routes. Exit node and subnet routing stay on the command line, because each one changes who can see this network.',
+                    [],
+                  )}
+                >
+                  <Switch
+                    id="tailscale-on"
+                    checked={data.enabled}
+                    disabled={busy || !data.installed}
+                    onCheckedChange={(on) => {
+                      void run(
+                        () => call('milkflint.tailscale', 'set_enabled', { enabled: on }, statusSchema),
+                        'Tailscale could not be switched.',
+                      );
+                    }}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex flex-col gap-3">
+                <h2 className="font-medium">{phaseText(data.state)}</h2>
+                {data.state === 'off' && <p className="text-sm text-muted-foreground">Tailscale is off. Nothing is joined.</p>}
+                {data.state === 'starting' && <p className="text-sm text-muted-foreground">The daemon is starting.</p>}
+                {data.state === 'stopped' && (
+                  <p className="text-sm text-muted-foreground">Tailscale is set to run, but the daemon is not running.</p>
+                )}
+                {data.state === 'login' && (
+                  <p className="text-sm text-muted-foreground">
+                    Open the login link and sign in. This page updates when the router joins.
+                  </p>
+                )}
+                {data.state === 'connected' && (
+                  <p className="text-sm">
+                    {data.name !== '' ? data.name : 'This router'}
+                    {data.ip !== '' ? ` · ${data.ip}` : ''}
+                  </p>
+                )}
+                {login !== undefined && (
+                  <a href={login} target="_blank" rel="noreferrer" className="font-medium break-all link">
+                    {login}
+                  </a>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {(data.state === 'login' || data.state === 'stopped') && (
+                    <Button
+                      disabled={busy || !data.installed}
+                      onClick={() => {
+                        void run(
+                          () => call('milkflint.tailscale', 'login', {}, statusSchema),
+                          'Tailscale could not start a login.',
+                        );
+                      }}
+                    >
+                      {data.state === 'login' ? 'Log in' : 'Connect'}
+                    </Button>
+                  )}
+                  {data.state === 'connected' && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(() => call('milkflint.tailscale', 'logout', {}, statusSchema), 'Tailscale could not log out.');
+                      }}
+                    >
+                      Log out
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

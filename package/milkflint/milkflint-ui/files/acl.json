@@ -14,6 +14,7 @@
 				"network.interface": [ "dump" ],
 				"network.device": [ "status" ],
 				"luci-rpc": [ "getDHCPLeases", "getHostHints", "getWirelessDevices" ],
+				"usteer": [ "get_clients", "remote_info" ],
 				"uci": [ "get", "changes" ],
 				"luci": [ "getTimezones", "getUnixtime", "getBuiltinEthernetPorts" ],
 				"session": [ "destroy" ]

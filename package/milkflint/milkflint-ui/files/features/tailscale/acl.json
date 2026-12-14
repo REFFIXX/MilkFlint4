@@ -1,0 +1,15 @@
+{
+	"milkflint-tailscale": {
+		"description": "Tailscale on or off, its status, and the login link",
+		"read": {
+			"ubus": {
+				"milkflint.tailscale": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"milkflint.tailscale": [ "set_enabled", "login", "logout" ]
+			}
+		}
+	}
+}

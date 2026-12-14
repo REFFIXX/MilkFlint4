@@ -3,11 +3,25 @@
 // sections (names and reserved addresses). First-seen comes from
 // milkflint.devices; live speed from Wi-Fi station byte counters between polls
 // (the same math as Home).
-import { getHostHints, getLeases, getNeighbors, hintName, inSubnet, ipToInt, isReachable, prefixLength } from '@/lib/api/network';
+import {
+  getHostHints,
+  getInterfaces,
+  getLeases,
+  getNeighbors,
+  hintName,
+  inAnySubnet,
+  ipToInt,
+  isReachable,
+  isUplinkInterface,
+  type Ipv4Subnet,
+  localIpv4Subnets,
+  prefixLength,
+} from '@/lib/api/network';
 import { getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
 import { syncFirstSeen } from './devices-api';
 import { macKey, type FirstSeenStore } from './first-seen';
+import { getMeshLinks } from './mesh';
 import { trafficRate } from './speed';
 
 export interface Device {
@@ -54,19 +68,43 @@ function sumBytes(a: number | undefined, b: number | undefined): number | undefi
   return a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0);
 }
 
+/** Static addresses from /etc/config/network, when netifd's live list is missing. */
+function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
+  const out: Ipv4Subnet[] = [];
+  for (const s of network) {
+    if (s['.type'] !== 'interface') continue;
+    const name = s['.name'];
+    if (isUplinkInterface(name)) continue;
+    const raw = str(s, 'ipaddr');
+    if (raw === undefined || raw === '') continue;
+    const [address, bits] = raw.split('/');
+    if (address === undefined || address === '') continue;
+    const mask = bits !== undefined && bits !== '' ? Number(bits) : prefixLength(str(s, 'netmask'));
+    if (!Number.isFinite(mask) || mask < 1 || mask > 30) continue;
+    out.push({ address, mask });
+  }
+  return out;
+}
+
 export async function loadClients(prev?: ClientsCounters): Promise<{ data: ClientsData; counters: ClientsCounters }> {
-  const [leases, hints, neighbors, aps, dhcp, network] = await Promise.all([
+  const [leases, hints, neighbors, aps, dhcp, network, interfaces, mesh] = await Promise.all([
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
     getNeighbors().catch(() => []),
     getAccessPoints().catch(() => []),
     getConfig('dhcp'),
     getConfig('network'),
+    getInterfaces().catch(() => []),
+    getMeshLinks(),
   ]);
   const lan = network.find((s) => s['.name'] === 'lan');
   const routerIp = str(lan, 'ipaddr')?.split('/')[0] ?? '192.168.1.1';
   const prefix =
     str(lan, 'ipaddr')?.includes('/') === true ? Number(str(lan, 'ipaddr')?.split('/')[1]) : prefixLength(str(lan, 'netmask'));
+  const live = localIpv4Subnets(interfaces);
+  const subnets = live.length > 0 ? live : uciSubnets(network);
+  const nets = subnets.length > 0 ? subnets : [{ address: routerIp, mask: prefix }];
+  const own = new Set(nets.map((s) => s.address));
 
   const devices = new Map<string, Device>();
   const get = (mac: string): Device => {
@@ -91,7 +129,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   };
 
   for (const n of neighbors) {
-    if (!inSubnet(n.ip, routerIp, prefix) || n.ip === routerIp) continue;
+    if (own.has(n.ip) || !inAnySubnet(n.ip, nets)) continue;
     const d = get(n.mac);
     d.ip = n.ip;
     if (isReachable(n)) d.online = true;
@@ -131,6 +169,29 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
         ...(stronger ? link : d.wifi),
         txBytes: sumBytes(d.wifi.txBytes, link.txBytes),
         rxBytes: sumBytes(d.wifi.rxBytes, link.rxBytes),
+      };
+    }
+  }
+  for (const s of mesh) {
+    const d = get(s.mac);
+    d.online = true;
+    const link = {
+      band: s.band,
+      ssid: s.ssid,
+      signal: s.signal,
+      snr: stationSnr({ mac: s.mac, signal: s.signal, noise: s.noise }, undefined),
+      rate: undefined,
+      connected: undefined,
+      txBytes: undefined,
+      rxBytes: undefined,
+    };
+    if (d.wifi === undefined || (link.signal ?? -200) > (d.wifi.signal ?? -200)) {
+      d.wifi = {
+        ...link,
+        rate: d.wifi?.rate,
+        connected: d.wifi?.connected,
+        txBytes: d.wifi?.txBytes,
+        rxBytes: d.wifi?.rxBytes,
       };
     }
   }

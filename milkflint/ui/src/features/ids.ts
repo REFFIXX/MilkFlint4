@@ -22,6 +22,7 @@ export const featureIds = [
   'remote-access',
   'vpn-client',
   'burrow-vpn',
+  'tailscale',
   'notifications',
   'network-quality',
   'network-diagnostics',

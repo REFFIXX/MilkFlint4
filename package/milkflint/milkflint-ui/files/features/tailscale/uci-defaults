@@ -1,0 +1,17 @@
+#!/bin/sh
+# The image build leaves Tailscale's init script disabled. If a router
+# already booted a build that had enabled it, turn it off once. The
+# Tailscale page's later choice is kept: this does nothing once the marker
+# is set, including after an upgrade.
+[ -x /etc/init.d/tailscale ] || exit 0
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.defaults.tailscale_off)" ]; then
+	/etc/init.d/tailscale stop >/dev/null 2>&1 || true
+	/etc/init.d/tailscale disable >/dev/null 2>&1 || true
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.tailscale_off='1'
+		commit milkflint
+	UCI
+fi
+exit 0
