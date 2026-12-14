@@ -9,7 +9,11 @@ Catches the misses that compiled and still shipped:
   never creates
 - a page that writes an sqm queue without syncSmartQueue (the init stays
   disabled, so the queue never runs)
-- CONFIG_VERSION_NUMBER with no matching release notes
+- CONFIG_VERSION_NUMBER with no matching release notes, or notes that skip
+  the on-router checks
+- a selected package whose kernel-module dependency is not selected in
+  diffconfig, or an init script that is not marked on or off
+- an init script marked off that prepare_rootfs still enables
 
 The known 2.1.x fixes are locked as source contracts at the bottom.
 """
@@ -412,6 +416,209 @@ def check_sqm_sync() -> None:
             fail(f"{directory.relative_to(ROOT)}: writes an sqm queue and never syncs it afterwards")
 
 
+# Release notes have to name the checks no runner can do. The wording is
+# fixed so a future notes file cannot drop them by accident.
+ROUTER_CHECKS = (
+    "A wired device and a phone both show online.",
+    "The WAN link is up.",
+    "Settings from the previous version are still there.",
+)
+
+SKIP_SCAN = {
+    ".git",
+    "node_modules",
+    "dist",
+    "htdocs",
+    "build_dir",
+    "staging_dir",
+    "tmp",
+    "feeds",
+    "bin",
+}
+
+
+def continued(text: str) -> str:
+    out: list[str] = []
+    buf = ""
+    for line in text.splitlines():
+        if line.rstrip().endswith("\\"):
+            buf += line.rstrip()[:-1] + " "
+        else:
+            out.append(buf + line)
+            buf = ""
+    if buf:
+        out.append(buf)
+    return "\n".join(out)
+
+
+def define_blocks(text: str) -> dict[str, str]:
+    """Map `Package/name` and `KernelPackage/name` define bodies, through endef."""
+    lines = text.splitlines()
+    blocks: dict[str, str] = {}
+    i = 0
+    while i < len(lines):
+        match = re.match(r"^define (Package|KernelPackage)/([A-Za-z0-9_+./-]+)\s*$", lines[i])
+        if match is None:
+            i += 1
+            continue
+        kind, name = match.group(1), match.group(2)
+        i += 1
+        body: list[str] = []
+        while i < len(lines) and lines[i] != "endef":
+            body.append(lines[i])
+            i += 1
+        key = name if kind == "Package" else f"kmod-{name}"
+        blocks[key] = "\n".join(body)
+        i += 1
+    return blocks
+
+
+def unconditional_kmods(body: str) -> set[str]:
+    found: set[str] = set()
+    for line in continued(body).splitlines():
+        if "DEPENDS" not in line and not line.lstrip().startswith("+"):
+            continue
+        for match in re.finditer(r"(?<![:\w])\+kmod-[a-z0-9-]+", line):
+            found.add(match.group(0)[1:])
+    return found
+
+
+def init_names(body: str) -> set[str]:
+    names: set[str] = set()
+    for match in re.finditer(r"init\.d/([A-Za-z0-9_-]+)", body):
+        if match.end() < len(body) and body[match.end()] == "$":
+            continue
+        name = match.group(1).strip("-")
+        if name and "$" not in name:
+            names.add(name)
+    return names
+
+
+def follow(key: str, blocks: dict[str, str], seen: set[str], want_inits: bool) -> set[str]:
+    if key in seen or key not in blocks:
+        return set()
+    seen.add(key)
+    body = blocks[key]
+    found = init_names(body) if want_inits else unconditional_kmods(body)
+    for ref in re.findall(r"\$\(call Package/([A-Za-z0-9_+./-]+)", body):
+        found |= follow(ref, blocks, seen, want_inits)
+    return found
+
+
+def source_files() -> list[Path]:
+    files: list[Path] = []
+    for pattern in ("**/Makefile", "**/*.mk"):
+        for path in ROOT.glob(pattern):
+            if any(part in SKIP_SCAN for part in path.parts):
+                continue
+            if path.name == "feed-packages.mk":
+                continue
+            files.append(path)
+    extra = ROOT / "milkflint" / "feed-packages.mk"
+    if extra.is_file():
+        files.append(extra)
+    return files
+
+
+def package_records() -> dict[str, dict[str, set[str]]]:
+    blocks: dict[str, str] = {}
+    for path in source_files():
+        text = path.read_text(errors="replace")
+        blocks.update(define_blocks(text))
+        for name in re.findall(r"^Package/([A-Za-z0-9_+-]+) =", text, re.M):
+            blocks.setdefault(name, "")
+    records: dict[str, dict[str, set[str]]] = {}
+    for key in blocks:
+        if "/" in key:
+            continue
+        records[key] = {
+            "kmods": follow(key, blocks, set(), False),
+            "inits": follow(f"{key}/install", blocks, set(), True),
+        }
+    features = ROOT / "package" / "milkflint" / "milkflint-ui" / "files" / "features"
+    if features.is_dir():
+        record = records.setdefault("milkflint-ui", {"kmods": set(), "inits": set()})
+        for init in features.glob("*/init"):
+            record["inits"].add(f"milkflint-{init.parent.name}")
+    return records
+
+
+def enabled_packages() -> set[str]:
+    names: set[str] = set()
+    for line in (ROOT / "milkflint" / "diffconfig").read_text().splitlines():
+        match = re.match(r"^CONFIG_PACKAGE_([A-Za-z0-9+-]+)=y\s*$", line)
+        if match and "_" not in match.group(1):
+            names.add(match.group(1))
+    return names
+
+
+def boot_disabled() -> set[str]:
+    text = (ROOT / "include" / "image.mk").read_text()
+    names: set[str] = set()
+    for match in re.finditer(r"\$\(call prepare_rootfs,[^,\n]*,[^,\n]*,([^)\n]*)\)", text):
+        names.update(match.group(1).split())
+    return names
+
+
+def boot_policy() -> dict[str, str]:
+    policy: dict[str, str] = {}
+    path = ROOT / "milkflint" / "boot-policy.txt"
+    if not path.is_file():
+        fail("milkflint/boot-policy.txt is missing")
+        return policy
+    for lineno, raw in enumerate(path.read_text().splitlines(), 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2 or parts[1] not in {"on", "off"}:
+            fail(f"milkflint/boot-policy.txt:{lineno}: expected `name on` or `name off`")
+            continue
+        policy[parts[0]] = parts[1]
+    return policy
+
+
+def check_image_packages() -> None:
+    records = package_records()
+    enabled = enabled_packages()
+    disabled = boot_disabled()
+    policy = boot_policy()
+    for name in sorted(enabled):
+        if name.startswith("kmod-"):
+            continue
+        record = records.get(name)
+        if record is None:
+            fail(
+                f"milkflint/diffconfig selects {name} with no makefile in this tree "
+                "or milkflint/feed-packages.mk"
+            )
+            continue
+        for kmod in sorted(record["kmods"]):
+            if kmod not in enabled:
+                fail(
+                    f"{name} depends on {kmod}, which is not CONFIG_PACKAGE_{kmod}=y "
+                    "in milkflint/diffconfig"
+                )
+        for init in sorted(record["inits"]):
+            mode = policy.get(init)
+            if mode is None:
+                fail(
+                    f"{name} installs init script {init}; add `{init} on` or `{init} off` "
+                    "to milkflint/boot-policy.txt"
+                )
+            elif mode == "off" and init not in disabled:
+                fail(
+                    f"{init} is off in milkflint/boot-policy.txt, and include/image.mk "
+                    "prepare_rootfs does not disable it"
+                )
+    for init, mode in sorted(policy.items()):
+        if mode == "off" and init not in disabled:
+            fail(
+                f"{init} is off in milkflint/boot-policy.txt, and include/image.mk "
+                "prepare_rootfs does not disable it"
+            )
+
+
 def check_version() -> None:
     diff = (ROOT / "milkflint" / "diffconfig").read_text()
     match = re.search(r'^CONFIG_VERSION_NUMBER="([^"]+)"', diff, re.M)
@@ -421,6 +628,11 @@ def check_version() -> None:
     notes = ROOT / "docs" / f"RELEASE-{match.group(1)}.md"
     if not notes.is_file():
         fail(f"version {match.group(1)} has no {notes.relative_to(ROOT)}")
+        return
+    text = notes.read_text()
+    missing = [line for line in ROUTER_CHECKS if line not in text]
+    if missing:
+        fail(f"{notes.relative_to(ROOT)} is missing the on-router checks: {'; '.join(missing)}")
 
 
 def check_contracts() -> None:
@@ -453,6 +665,7 @@ def main() -> int:
     check_ubus()
     check_sqm_sync()
     check_contracts()
+    check_image_packages()
     if errors:
         print(f"check-milkflint: {len(errors)} problem(s)")
         for message in errors:
