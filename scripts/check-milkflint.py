@@ -553,11 +553,19 @@ def enabled_packages() -> set[str]:
 
 
 def boot_disabled() -> set[str]:
-    text = (ROOT / "include" / "image.mk").read_text()
-    names: set[str] = set()
-    for match in re.finditer(r"\$\(call prepare_rootfs,[^,\n]*,[^,\n]*,([^)\n]*)\)", text):
-        names.update(match.group(1).split())
-    return names
+    """Names left disabled by every prepare_rootfs call that builds an image.
+
+    include/image.mk runs for a per-device rootfs. package/Makefile runs for
+    the shared rootfs this firmware actually packs. A call that omits the
+    exclusion list enables every init script, so it counts as disabling none.
+    """
+    disabled: set[str] | None = None
+    call = re.compile(r"\$\(call prepare_rootfs,([^,\n]*),([^,\n]*)(?:,([^)\n]*))?\)")
+    for path in (ROOT / "include" / "image.mk", ROOT / "package" / "Makefile"):
+        for match in call.finditer(path.read_text()):
+            names = set(match.group(3).split()) if match.group(3) else set()
+            disabled = names if disabled is None else disabled & names
+    return disabled or set()
 
 
 def boot_policy() -> dict[str, str]:
@@ -608,14 +616,14 @@ def check_image_packages() -> None:
                 )
             elif mode == "off" and init not in disabled:
                 fail(
-                    f"{init} is off in milkflint/boot-policy.txt, and include/image.mk "
-                    "prepare_rootfs does not disable it"
+                    f"{init} is off in milkflint/boot-policy.txt, and a prepare_rootfs "
+                    "call in include/image.mk or package/Makefile does not disable it"
                 )
     for init, mode in sorted(policy.items()):
         if mode == "off" and init not in disabled:
             fail(
-                f"{init} is off in milkflint/boot-policy.txt, and include/image.mk "
-                "prepare_rootfs does not disable it"
+                f"{init} is off in milkflint/boot-policy.txt, and a prepare_rootfs "
+                "call in include/image.mk or package/Makefile does not disable it"
             )
 
 
