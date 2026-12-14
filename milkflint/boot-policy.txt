@@ -1,0 +1,37 @@
+# Init scripts this image installs, and whether prepare_rootfs may enable them.
+# `on`  the service may start at boot.
+# `off` include/image.mk must pass the name to prepare_rootfs so the image
+#       leaves it disabled. Tailscale is off until its page turns it on.
+# A package that installs a new init script fails the wiring check until it
+# has a line here.
+
+adguardhome on
+banip on
+burrow on
+burrow-tunnel on
+ddns on
+dnsmasq on
+fstab on
+dnsproxy on
+glinet-panel-ui on
+mesh11sd on
+milkflint-adguardhome on
+milkflint-airtime on
+milkflint-banip on
+milkflint-dashboard on
+milkflint-data-statistics on
+milkflint-device-control on
+milkflint-dns on
+milkflint-logs on
+milkflint-network-quality on
+milkflint-vpn on
+milkflint-wifi on
+miniupnpd on
+mwan3 on
+nfsd on
+nlbwmon on
+samba4 on
+sqm on
+tailscale off
+usteer on
+wsdd2 on

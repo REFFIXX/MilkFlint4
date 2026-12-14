@@ -23,7 +23,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: UI calls, rpcd, ACLs, imports, queues
-        run: python3 scripts/check-milkflint.py
+        run: |
+          python3 scripts/check-milkflint.py
+          python3 scripts/require-green-check.py --self-test
 
   ui:
     name: UI
@@ -55,3 +57,11 @@ jobs:
 
       - name: Check
         run: pnpm check
+
+      - name: Shipped UI matches this source
+        run: |
+          node scripts/package.ts
+          if ! git -C ../.. diff --exit-code -- package/milkflint/milkflint-ui/htdocs; then
+            echo "::error::The committed UI under package/milkflint/milkflint-ui/htdocs does not match this source. From milkflint/ui run pnpm check, then node scripts/package.ts, and commit the result."
+            exit 1
+          fi

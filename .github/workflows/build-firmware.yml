@@ -4,8 +4,10 @@ name: Build GL-BE14000 firmware
 # (docs/README merges were cancelling each other and racing release tags).
 # Build on version tags (publish release) or manual workflow_dispatch only.
 # A dispatch with publish=true creates the version tag and GitHub release
-# after the build succeeds. A tag push from this token does not start
-# another workflow run, so the release is published by the same run.
+# after the build succeeds. The publish job waits until Check MilkFlint is
+# green on this commit, and reruns that check once if it failed. Deleting
+# the check run does not count as a pass. A tag push from this token does
+# not start another workflow run, so the release is published by the same run.
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: firmware-${{ github.ref }}
@@ -78,7 +81,7 @@ jobs:
         run: |
           cp milkflint/diffconfig .config
           make defconfig
-          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control milkflint-ui burrow burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-ifb uhttpd-mod-ucode samba4-server kmod-usb-storage miniupnpd-nftables banip adguardhome dnsmasq-full; do
+          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control milkflint-ui burrow burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-ifb uhttpd-mod-ucode samba4-server kmod-usb-storage miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun; do
             if ! grep -qx "CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "::error::Missing CONFIG_PACKAGE_${pkg}=y in .config after make defconfig"
               grep -E "CONFIG_PACKAGE_${pkg}(=| )" .config || true
@@ -90,12 +93,18 @@ jobs:
         run: |
           make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
-          for f in lib/modules/*/mt7996e.ko usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/ivpn.uc; do
+          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko usr/sbin/tailscaled usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/ivpn.uc; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
               exit 1
             fi
           done
+          while read -r name mode; do
+            if [ "$mode" = off ] && compgen -G "${rootfs}/etc/rc.d/*${name}" >/dev/null; then
+              echo "::error::${name} is marked off in milkflint/boot-policy.txt but an rc.d link enables it"
+              exit 1
+            fi
+          done < <(grep -E '^[^#].* (on|off)$' milkflint/boot-policy.txt)
           # Verify every wireless ucode script in the built rootfs compiles cleanly
           # against the exact ucode version shipped in this image.
           host_ucode="staging_dir/hostpkg/bin/ucode"
@@ -166,8 +175,27 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  publish:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require a green check on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/require-green-check.py
+
+      - name: Download firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: gl-be14000-firmware
+          path: out
+
       - name: Release metadata
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
         id: rel
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -182,7 +210,6 @@ jobs:
           echo "notes=$notes" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.rel.outputs.version }}

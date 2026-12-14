@@ -13,3 +13,9 @@ MilkFlint4 2.1.5 lists clients on every LAN the router holds, including idle wir
 - **kmod-tun and tailscale.** Both are in the image. The TUN driver has to be built with this kernel; the public package feed’s kmod-tun is for another kernel, which is why installing Tailscale stopped on “kmod-tun is not available”.
 - **Off until you turn it on.** The image leaves Tailscale’s service disabled, including on a new router and on the first boot of this version. People who never use it do not get the daemon or its UDP port.
 - **Tailscale page.** Under VPN: a switch, the connection state, and Tailscale’s login link. Logging in from the page does not hand the router’s DNS to Tailscale and does not accept other nodes’ routes. Exit node and subnet routing stay on the command line. Turning the switch off stops the daemon and keeps the login for next time. Log out removes this router from the tailnet.
+
+## On the router
+
+- A wired device and a phone both show online.
+- The WAN link is up.
+- Settings from the previous version are still there.
