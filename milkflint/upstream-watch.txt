@@ -1,0 +1,20 @@
+# What the firmware build compares before it compiles.
+# hold: this tree keeps its own copy. A newer upstream stops the build until
+#       milkflint/upstream-accepted.txt records that exact upstream id as hold
+#       or the tree is updated and recorded as taken. The script does not
+#       rewrite these packages. mt76 also carries the MT7996 radio firmware.
+# take: the image compiles this from the packages feed. A newer version stops
+#       the build until that version is recorded as take. Check MilkFlint has
+#       to pass on that commit before a firmware build is started.
+# security: published GitHub advisories. A new id stops the build until recorded.
+
+hold ubus openwrt/openwrt main package/system/ubus/Makefile PKG_SOURCE_VERSION
+hold uci openwrt/openwrt main package/system/uci/Makefile PKG_SOURCE_VERSION
+hold netifd openwrt/openwrt main package/network/config/netifd/Makefile PKG_SOURCE_VERSION
+hold hostapd openwrt/openwrt main package/network/services/hostapd/Makefile PKG_SOURCE_VERSION
+hold mt76 openwrt/openwrt main package/kernel/mt76/Makefile PKG_SOURCE_VERSION
+take adguardhome openwrt/packages master net/adguardhome/Makefile PKG_VERSION
+take usteer openwrt/packages master net/usteer/Makefile PKG_SOURCE_VERSION
+take mesh11sd openwrt/packages master net/mesh11sd/Makefile PKG_VERSION
+security security-openwrt openwrt/openwrt
+security security-packages openwrt/packages

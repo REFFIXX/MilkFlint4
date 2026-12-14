@@ -6,7 +6,10 @@ name: Build GL-BE14000 firmware
 # A dispatch with publish=true creates the version tag and GitHub release
 # after the build succeeds. The publish job waits until Check MilkFlint is
 # green on this commit, and reruns that check once if it failed. Deleting
-# the check run does not count as a pass. A tag push from this token does
+# the check run does not count as a pass. Before feeds are fetched, upstream
+# watch compares AdGuard Home, usteer, mesh11sd, ubus, uci, netifd, hostapd,
+# mt76, and OpenWrt security advisories with milkflint/upstream-accepted.txt.
+# A tag push from this token does
 # not start another workflow run, so the release is published by the same run.
 on:
   workflow_dispatch:
@@ -59,6 +62,11 @@ jobs:
           path: ~/.cache/ccache
           key: ccache-firmware-${{ github.sha }}
           restore-keys: ccache-firmware-
+
+      - name: Upstream packages, drivers, and security advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/upstream-watch.py
 
       - name: Feeds (packages / luci / …)
         run: |

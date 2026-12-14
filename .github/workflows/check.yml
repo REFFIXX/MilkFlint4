@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 scripts/check-milkflint.py
           python3 scripts/require-green-check.py --self-test
+          python3 scripts/upstream-watch.py --self-test
 
   ui:
     name: UI
