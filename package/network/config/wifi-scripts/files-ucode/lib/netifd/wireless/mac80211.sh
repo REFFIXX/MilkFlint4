@@ -238,7 +238,16 @@ function setup() {
 			if (mode != "ap")
 				data.config.noscan = true;
 			validate('iface', v.config);
+			/* prepare() skips a BSSID this phy cannot answer only when phy is set.
+			 * answer_radio is this band. Another band's MAC on the same phy
+			 * must not pass. Station, mesh, and adhoc keep their own address. */
+			if (mode == 'ap') {
+				v.config.phy = data.phy;
+				if (data.config.radio != null)
+					v.config.answer_radio = data.config.radio;
+			}
 			iface.prepare(v.config);
+			delete v.config.answer_radio;
 			netifd.set_vif(k, v.config.ifname);
 			break;
 		}

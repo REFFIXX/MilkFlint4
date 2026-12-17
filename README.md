@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.1** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.1 keeps a Wi-Fi band joinable when a hardware address is set, adds that setting to Guest and IoT, and shows Connected devices on the front panel. 2.2.0 names the LAN and the mesh node a device is on, adds a front-panel slideshow and On / Off / Idle controls, and shows the speed the WAN port negotiated. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.2** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.2 applies the Wi-Fi address check at startup, keeps each band on its own address, and ships `kmod-inet-diag` so `apk add sing-box` can install. 2.2.1 adds that address setting to Guest and IoT and shows Connected devices on the front panel. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.2.2
+
+Applies the Wi-Fi address check when Wi-Fi starts, skips another band’s address on the shared radio, and ships `kmod-inet-diag` and `kmod-netlink-diag` in this image’s kernel. **Keep settings from 2.0.0 through 2.2.1.** See [`docs/RELEASE-2.2.2.md`](docs/RELEASE-2.2.2.md).
+
 ### 2.2.1
 
 Keeps a Wi-Fi band joinable when a hardware address is set, adds that setting to Guest and IoT, and shows Connected devices on the front panel. An address the radio cannot answer is skipped when Wi-Fi starts. **Keep settings from 2.0.0 through 2.2.0.** See [`docs/RELEASE-2.2.1.md`](docs/RELEASE-2.2.1.md).
@@ -158,7 +162,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.1** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.0**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.2** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.1**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

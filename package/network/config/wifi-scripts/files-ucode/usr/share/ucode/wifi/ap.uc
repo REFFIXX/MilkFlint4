@@ -718,8 +718,9 @@ export function generate(interface, data, config, vlans, stas, phy_features) {
 	config.ctrl_interface = '/var/run/hostapd';
 
 	config.start_disabled = data.ap_start_disabled;
-	/* prepare() checks a chosen BSSID against this phy */
-	config.phy = data.config.phy;
+	/* The BSSID check already ran in mac80211.sh, which sets phy before prepare().
+	 * iface_setup() does not call prepare() again except for an OWE transition,
+	 * and that call clears macaddr first. */
 	iface_setup(config);
 
 	config.sae_station_passwords = station_password_count(stas);

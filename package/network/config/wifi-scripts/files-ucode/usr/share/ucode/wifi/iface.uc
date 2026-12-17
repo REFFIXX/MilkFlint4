@@ -426,21 +426,61 @@ function address_derived(want, base) {
 	return (delta >> 2) < 32;
 }
 
-function radio_answers(phy, mac) {
+function radio_index(value) {
+	if (value == null || value == '')
+		return null;
+
+	let idx = int(value);
+
+	if (idx != idx || idx < 0)
+		return null;
+
+	return idx;
+}
+
+/* Radio 0 answers the phy MAC. A later radio answers addresses[index] when
+ * that line is its own, matching netifd's macaddr_radio_base(). A radio with
+ * no address of its own shares the phy MAC. No index means every listed
+ * address, which is the single-radio case. */
+function radio_bases(phy, radio_idx) {
+	let primary = trim(fs.readfile(`/sys/class/ieee80211/${phy}/macaddress`) ?? '');
+	let lines = split(fs.readfile(`/sys/class/ieee80211/${phy}/addresses`) ?? '', '\n');
+	let idx = radio_index(radio_idx);
+
+	if (idx == null) {
+		let bases = [];
+
+		if (primary != '')
+			push(bases, primary);
+
+		for (let line in lines)
+			if (trim(line) != '')
+				push(bases, trim(line));
+
+		return bases;
+	}
+
+	if (!idx)
+		return primary != '' ? [ primary ] : [];
+
+	let addr = trim(lines[idx] ?? '');
+
+	if (!addr || addr == primary)
+		return primary != '' ? [ primary ] : [];
+
+	if (length(filter(lines, (line) => trim(line) == addr)) > 1)
+		return primary != '' ? [ primary ] : [];
+
+	return [ addr ];
+}
+
+function radio_answers(phy, mac, radio_idx) {
 	let want = address_bytes(mac);
 
 	if (!want)
 		return false;
 
-	let bases = [];
-	let primary = trim(fs.readfile(`/sys/class/ieee80211/${phy}/macaddress`) ?? '');
-
-	if (primary != '')
-		push(bases, primary);
-
-	for (let line in split(fs.readfile(`/sys/class/ieee80211/${phy}/addresses`) ?? '', '\n'))
-		if (trim(line) != '')
-			push(bases, trim(line));
+	let bases = radio_bases(phy, radio_idx);
 
 	/* No phy in this rootfs (a build test): don't invent a refusal. */
 	if (length(bases) == 0)
@@ -489,7 +529,7 @@ export function prepare(data) {
 		data.random_macaddr = true;
 	}
 
-	if (data.macaddr && !data.default_macaddr && data.phy && !radio_answers(data.phy, data.macaddr)) {
+	if (data.macaddr && !data.default_macaddr && data.phy && !radio_answers(data.phy, data.macaddr, data.answer_radio)) {
 		log(`BSSID ${data.macaddr} on ${data.ifname} is outside the addresses phy ${data.phy} answers. The radio keeps its own address so devices can still join.`);
 		delete data.macaddr;
 		delete data.random_macaddr;

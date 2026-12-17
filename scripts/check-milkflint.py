@@ -13,7 +13,11 @@ Catches the misses that compiled and still shipped:
   the on-router checks
 - a selected package whose kernel-module dependency is not selected in
   diffconfig, or an init script that is not marked on or off
+- an init script installed by the GL-BE14000 device profile, which diffconfig
+  does not name
 - an init script marked off that prepare_rootfs still enables
+- an AP start that calls iface.prepare() before the interface knows its phy,
+  so a BSSID the radio cannot answer is still beaconed
 
 The known 2.1.x fixes are locked as source contracts at the bottom.
 """
@@ -543,6 +547,26 @@ def package_records() -> dict[str, dict[str, set[str]]]:
     return records
 
 
+def device_profile_packages() -> set[str]:
+    """Packages the GL-BE14000 profile installs even when diffconfig does not name them."""
+    text = (ROOT / "target/linux/mediatek/image/filogic.mk").read_text()
+    match = re.search(r"define Device/glinet_gl-be14000\n(.*)\nendef\n", text, re.S)
+    if match is None:
+        fail("target/linux/mediatek/image/filogic.mk has no Device/glinet_gl-be14000")
+        return set()
+    body = continued(match.group(1))
+    names: set[str] = set()
+    for key in ("DEVICE_PACKAGES", "FEED_DEVICE_PACKAGES"):
+        found = re.search(rf"^\s*{key}\s*:?=\s*(.+)$", body, re.M)
+        if found is None:
+            continue
+        for token in found.group(1).split():
+            if token.startswith("-"):
+                continue
+            names.add(token)
+    return names
+
+
 def enabled_packages() -> set[str]:
     names: set[str] = set()
     for line in (ROOT / "milkflint" / "diffconfig").read_text().splitlines():
@@ -619,6 +643,18 @@ def check_image_packages() -> None:
                     f"{init} is off in milkflint/boot-policy.txt, and a prepare_rootfs "
                     "call in include/image.mk or package/Makefile does not disable it"
                 )
+    for name in sorted(device_profile_packages() - enabled):
+        if name.startswith("kmod-"):
+            continue
+        record = records.get(name)
+        if record is None:
+            continue
+        for init in sorted(record["inits"]):
+            if policy.get(init) is None:
+                fail(
+                    f"{name} is in the GL-BE14000 device profile and installs init script "
+                    f"{init}; add `{init} on` or `{init} off` to milkflint/boot-policy.txt"
+                )
     for init, mode in sorted(policy.items()):
         if mode == "off" and init not in disabled:
             fail(
@@ -641,6 +677,39 @@ def check_version() -> None:
     missing = [line for line in ROUTER_CHECKS if line not in text]
     if missing:
         fail(f"{notes.relative_to(ROOT)} is missing the on-router checks: {'; '.join(missing)}")
+
+
+def check_ap_bssid_phy() -> None:
+    """prepare() drops a BSSID the radio cannot answer only when data.phy is set.
+
+    mac80211.sh is the call that still has the chosen address. ap.uc assigns
+    phy later, on a copy, and does not call prepare() again.
+    """
+    rel = "package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh"
+    text = (ROOT / rel).read_text()
+    if not re.search(
+        r"if \(mode == 'ap'\) \{\s*"
+        r"v\.config\.phy = data\.phy;\s*"
+        r"if \(data\.config\.radio != null\)\s*"
+        r"v\.config\.answer_radio = data\.config\.radio;\s*"
+        r"\}\s*"
+        r"iface\.prepare\(v\.config\);",
+        text,
+    ):
+        fail(
+            f"{rel}: set v.config.phy and v.config.answer_radio for an AP before "
+            "iface.prepare(), or a custom or random BSSID is beaconed on an address "
+            "the radio never answers"
+        )
+    iface = (
+        ROOT
+        / "package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/iface.uc"
+    ).read_text()
+    if "radio_answers(data.phy, data.macaddr, data.answer_radio)" not in iface:
+        fail(
+            "wifi/iface.uc: prepare() must ask radio_answers about this radio, "
+            "not every address on the phy"
+        )
 
 
 def check_contracts() -> None:
@@ -673,6 +742,7 @@ def main() -> int:
     check_ubus()
     check_sqm_sync()
     check_contracts()
+    check_ap_bssid_phy()
     check_image_packages()
     if errors:
         print(f"check-milkflint: {len(errors)} problem(s)")
