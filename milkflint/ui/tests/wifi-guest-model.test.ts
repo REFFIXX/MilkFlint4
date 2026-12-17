@@ -238,10 +238,16 @@ test('a guest or IoT network can set its own hardware address per band', () => {
   const f = form({ bssid: { radio0: '02-11-22-33-44-55', radio1: 'random' } });
   const made = toChanges(f, blankNet(f, data()), data());
   assert.equal(add(made, 'guest_radio0')['macaddr'], '02:11:22:33:44:55');
-  assert.equal(add(made, 'guest_radio1')['macaddr'], 'random');
-  const net = existing(f);
+  assert.equal(add(made, 'guest_radio1')['macaddr'], undefined, 'a new address at each start is not written');
+  const net = existing(form());
+  const stored = net.aps['radio1'];
+  assert.ok(stored !== undefined);
+  stored['macaddr'] = 'random';
+  const clearedRandom = toChanges(form(), net, data());
+  assert.ok(clearedRandom.some((c) => c.op === 'unset' && c.section === 'guest_radio1' && c.options.includes('macaddr')));
+  const kept = existing(f);
   const cleared = form({ bssid: { radio0: '', radio1: 'random' } });
-  const changes = toChanges(cleared, net, data());
+  const changes = toChanges(cleared, kept, data());
   assert.ok(changes.some((c) => c.op === 'unset' && c.section === 'guest_radio0' && c.options.includes('macaddr')));
   assert.equal(
     validate(form({ bssid: { radio0: '01:00:5e:00:00:01' } }), blankNet(f, data()), data(), [])['guest-radio0-bssid'] !==
@@ -280,10 +286,30 @@ test('rules made elsewhere count, unless they’re off or not accepting', () => 
 test('off: its access points stop and everything else stays', () => {
   const f = form();
   const net = existing(f);
-  assert.deepEqual(toChanges(form({ enabled: false }), net, data()), [
+  assert.deepEqual(toChanges({ ...f, enabled: false }, net, data()), [
     { op: 'set', config: 'wireless', section: 'guest_radio0', values: { disabled: '1' } },
     { op: 'set', config: 'wireless', section: 'guest_radio1', values: { disabled: '1' } },
   ]);
+});
+
+test('edits made while a guest network is off are saved, and the access points stay down', () => {
+  const f = form();
+  const net = existing(f);
+  const edited = form({
+    enabled: false,
+    shared: { ...f.shared, key: 'another-long-key' },
+    ipaddr: '192.168.20.1',
+    isolate: false,
+  });
+  const changes = toChanges(edited, net, data());
+  const ap = changes.find((c) => c.op === 'set' && c.section === 'guest_radio0');
+  assert.ok(ap?.op === 'set');
+  assert.equal(ap.values['key'], 'another-long-key');
+  assert.equal(ap.values['isolate'], '0');
+  assert.equal(ap.values['disabled'], '1');
+  const ip = changes.find((c) => c.op === 'set' && c.config === 'network');
+  assert.ok(ip?.op === 'set');
+  assert.deepEqual(ip.values['ipaddr'], ['192.168.20.1/24']);
 });
 
 test('added and turned off before it was ever saved: nothing to do', () => {

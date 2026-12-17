@@ -110,7 +110,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 2.2.2
 
-Applies the Wi-Fi address check when Wi-Fi starts, skips another band’s address on the shared radio, and ships `kmod-inet-diag` and `kmod-netlink-diag` in this image’s kernel. **Keep settings from 2.0.0 through 2.2.1.** See [`docs/RELEASE-2.2.2.md`](docs/RELEASE-2.2.2.md).
+Applies the Wi-Fi address check when Wi-Fi starts, skips another band’s address on the shared radio, ships `kmod-inet-diag` and `kmod-netlink-diag` in this image’s kernel, and saves Guest, beamforming, and panel-opacity settings the way the page shows them. **Keep settings from 2.0.0 through 2.2.1.** See [`docs/RELEASE-2.2.2.md`](docs/RELEASE-2.2.2.md).
 
 ### 2.2.1
 

@@ -90,7 +90,15 @@ test('a network save writes the band’s network and radio, never a driver optio
   assert.ok(options.includes('default_radio0.ssid'));
   assert.ok(options.includes('default_radio0.key'));
   assert.ok(options.includes('default_radio0.macaddr'));
+  assert.ok(
+    networkChanges(after, before).some(
+      (c) => c.op === 'unset' && c.section === 'default_radio0' && c.options.includes('macaddr'),
+    ),
+    'a new address at each start is cleared, not written',
+  );
   assert.ok(options.includes('radio0.mu_beamformee'));
+  assert.ok(options.includes('radio0.eht_su_beamformer'));
+  assert.ok(options.includes('radio0.eht_mu_beamformer'));
   assert.deepEqual(
     options.filter((o) => DRIVER_OPTIONS.test(o)),
     [],
@@ -267,6 +275,19 @@ test('downlink MU-MIMO on 5 and 6 GHz writes hostapd beamformers; OFDMA does not
   assert.deepEqual(driverChanges({ ...five, muru: { ...five.muru, ofdmaDl: false, ofdmaUl: true } }, five), []);
   const g2 = band('radio0', '2g');
   assert.deepEqual(driverChanges({ ...g2, muru: { ...g2.muru, mimoDl: false } }, g2), []);
+});
+
+test('beamforming and MU-MIMO also write the Wi-Fi 7 flags', () => {
+  const [before] = two();
+  assert.ok(before !== undefined);
+  const off = networkChanges({ ...before, beamforming: false, muMimo: false }, before);
+  const su = off.find((c) => c.op === 'set' && c.values['eht_su_beamformer'] !== undefined);
+  const mu = off.find((c) => c.op === 'set' && c.values['eht_mu_beamformer'] !== undefined);
+  assert.equal(su?.op === 'set' ? su.values['eht_su_beamformer'] : undefined, '0');
+  assert.equal(mu?.op === 'set' ? mu.values['eht_mu_beamformer'] : undefined, '0');
+  const on = networkChanges(before, { ...before, beamforming: false, muMimo: false });
+  assert.equal(on.find((c) => c.op === 'set' && c.values['eht_su_beamformer'] === '1') !== undefined, true);
+  assert.equal(on.find((c) => c.op === 'set' && c.values['eht_mu_beamformer'] === '1') !== undefined, true);
 });
 
 test('custom BSSID validates unicast MACs and writes wireless.<iface>.macaddr', () => {

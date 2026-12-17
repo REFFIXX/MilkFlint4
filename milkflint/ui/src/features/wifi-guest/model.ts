@@ -69,7 +69,8 @@ export interface NetForm {
   leasetime: string;
   /**
    * radio -> BSSID for that band's access point. '' is the factory address,
-   * 'random' asks for a new one at each start, otherwise a unicast MAC.
+   * otherwise a unicast MAC. A stored 'random' is cleared: this radio cannot
+   * answer a new address at each start.
    */
   bssid: Record<string, string>;
 }
@@ -317,6 +318,12 @@ function encryptionOf(c: Creds): string {
   return c.cipher === '' ? c.encryption : `${c.encryption}+${c.cipher}`;
 }
 
+/** Whether anything but the on/off switch differs from the network as saved. */
+function restChanged(f: NetForm, saved: NetForm): boolean {
+  const rest = (form: NetForm): string => JSON.stringify({ ...form, enabled: true });
+  return rest(f) !== rest(saved);
+}
+
 /** Everything a network needs to be what its settings say. */
 export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   const changes: Change[] = [];
@@ -337,8 +344,10 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
     }
   }
 
-  // off: the access points stop, the rest stays (and stays in LuCI) for next time
-  if (!f.enabled) {
+  // Off, and nothing else was edited: stop the access points and leave a
+  // hand-edited config for next time. Edits made while it is off are written
+  // below, and the access points stay down.
+  if (!f.enabled && !restChanged(f, net.form)) {
     for (const s of Object.values(net.aps))
       changes.push({ op: 'set', config: 'wireless', section: s['.name'], values: { disabled: '1' } });
     return changes;
@@ -470,7 +479,7 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
       continue;
     }
     const mac = (f.bssid[r.name] ?? '').trim();
-    const macNorm = mac === '' || mac === 'random' ? mac : (normalizeMac(mac) ?? mac);
+    const macNorm = mac === '' || mac === 'random' ? '' : (normalizeMac(mac) ?? mac);
     const values = {
       ssid: creds.ssid,
       encryption: encryptionOf(creds),
@@ -480,7 +489,12 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
       ...(macNorm !== '' ? { macaddr: macNorm } : {}),
     };
     if (ap !== undefined) {
-      changes.push({ op: 'set', config: 'wireless', section: ap['.name'], values: { ...values, disabled: '0' } });
+      changes.push({
+        op: 'set',
+        config: 'wireless',
+        section: ap['.name'],
+        values: { ...values, disabled: f.enabled ? '0' : '1' },
+      });
       if (creds.encryption === 'none' && str(ap, 'key') !== undefined)
         changes.push({ op: 'unset', config: 'wireless', section: ap['.name'], options: ['key'] });
       const beforeMac = str(ap, 'macaddr') ?? '';
@@ -498,7 +512,7 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
           network: id,
           ...values,
           ...(d.dtim === undefined ? {} : { dtim_period: d.dtim }),
-          disabled: '0',
+          disabled: f.enabled ? '0' : '1',
         },
       });
     }

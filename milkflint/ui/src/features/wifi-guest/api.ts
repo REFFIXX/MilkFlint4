@@ -155,7 +155,12 @@ export async function loadGuest(): Promise<GuestData> {
           upMbit: mbit('download'),
           // a pool without one has OpenWrt's default; a new pool is made with the page's
           leasetime: pool === undefined ? '1h' : (str(pool, 'leasetime') ?? '12h'),
-          bssid: Object.fromEntries(radios.map((r) => [r.name, str(aps[r.name], 'macaddr') ?? ''])),
+          bssid: Object.fromEntries(
+            radios.map((r) => {
+              const stored = str(aps[r.name], 'macaddr') ?? '';
+              return [r.name, stored === 'random' ? '' : stored];
+            }),
+          ),
         },
       },
     ];

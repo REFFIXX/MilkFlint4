@@ -41,7 +41,8 @@ export interface LcdForm {
   autoLock: number;
   idleMode: IdleMode;
   background: number;
-  listOpacity: number;
+  /** 0–100, or null when the option is absent. Absent is a solid card. */
+  listOpacity: number | null;
   scroll: boolean;
   testPages: boolean;
   latitude: string;
@@ -63,7 +64,7 @@ export const defaults: LcdForm = {
   autoLock: 5,
   idleMode: 'on',
   background: 7,
-  listOpacity: 85,
+  listOpacity: null,
   scroll: true,
   testPages: false,
   latitude: '',
@@ -79,6 +80,14 @@ export const defaults: LcdForm = {
 const validPage = (v: string): v is PanelPageId => PANEL_PAGES.some((page) => page.id === v);
 const clamp = (n: number, min: number, max: number, fallback: number): number =>
   Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+
+/** A saved 0–100. Missing, blank, or out of range is a solid card (the panel's cover). */
+function opacityOf(raw: string | undefined): number | null {
+  if (raw === undefined || raw.trim() === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 100) return null;
+  return Math.round(n);
+}
 
 /** A pause the panel will honour. Anything else is the usual 8 seconds, same as the controller. */
 function dwellOf(raw: string | undefined): number {
@@ -97,7 +106,7 @@ export function parseLcd(section: Section | undefined): LcdForm {
     autoLock: clamp(Number(str(section, 'auto_lock') ?? defaults.autoLock), 1, 30, defaults.autoLock),
     idleMode: rawIdle === 'blank' ? 'blank' : 'on',
     background: clamp(Number(str(section, 'background') ?? defaults.background), 0, 8, defaults.background),
-    listOpacity: clamp(Number(str(section, 'list_opacity') ?? defaults.listOpacity), 0, 100, defaults.listOpacity),
+    listOpacity: opacityOf(str(section, 'list_opacity')),
     scroll: bool(section, 'scroll', true),
     testPages: bool(section, 'test_pages'),
     latitude: str(section, 'latitude') ?? '',
@@ -169,7 +178,6 @@ export function toChanges(form: LcdForm, sections: readonly Section[]): Change[]
     auto_lock: String(clamp(form.autoLock, 1, 30, defaults.autoLock)),
     idle_mode: form.idleMode,
     background: String(clamp(form.background, 0, 8, defaults.background)),
-    list_opacity: String(clamp(form.listOpacity, 0, 100, defaults.listOpacity)),
     scroll: form.scroll ? '1' : '0',
     test_pages: form.testPages ? '1' : '0',
     slideshow: form.slideshow ? '1' : '0',
@@ -180,6 +188,7 @@ export function toChanges(form: LcdForm, sections: readonly Section[]): Change[]
   const nextLongitude = form.longitude.trim();
   if (nextLatitude !== '') values['latitude'] = nextLatitude;
   if (nextLongitude !== '') values['longitude'] = nextLongitude;
+  if (form.listOpacity !== null) values['list_opacity'] = String(clamp(form.listOpacity, 0, 100, 0));
 
   const changes: Change[] = [
     section === undefined
@@ -187,8 +196,9 @@ export function toChanges(form: LcdForm, sections: readonly Section[]): Change[]
       : { op: 'set', config: 'glinet_panel', section: section['.name'], values },
   ];
   if (section !== undefined) {
-    const unset = ['latitude', 'longitude'].filter((key) => {
-      const desired = key === 'latitude' ? nextLatitude : nextLongitude;
+    const unset = ['latitude', 'longitude', 'list_opacity'].filter((key) => {
+      const desired =
+        key === 'latitude' ? nextLatitude : key === 'longitude' ? nextLongitude : form.listOpacity === null ? '' : 'set';
       return desired === '' && section[key] !== undefined;
     });
     if (unset.length > 0) changes.push({ op: 'unset', config: 'glinet_panel', section: section['.name'], options: unset });

@@ -298,59 +298,41 @@ export function RadioFields({
               />
             </Field>
             <Field
-              id={id('random-bssid')}
-              label="New address at each start"
+              id={id('custom-bssid')}
+              label="Custom BSSID (MAC)"
               {...explain(
-                'Asks for a new hardware address (BSSID) each time Wi-Fi starts. This radio only answers its factory address, or that address with the first byte changed for another network on the band. A fully random one is not used, so devices can still join this band, including Guest and IoT.',
+                'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',
                 [`${iface}.macaddr`],
               )}
+              error={bssidError}
             >
-              <Switch
-                id={id('random-bssid')}
-                checked={form.randomBssid}
-                onCheckedChange={(v) => {
-                  set('randomBssid', v);
-                }}
-              />
-            </Field>
-            {!form.randomBssid && (
-              <Field
-                id={id('custom-bssid')}
-                label="Custom BSSID (MAC)"
-                {...explain(
-                  'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join.',
-                  [`${iface}.macaddr`],
-                )}
-                error={bssidError}
-              >
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    id={id('custom-bssid')}
-                    className="max-w-52 font-mono"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="Hardware default"
-                    value={form.customBssid ?? ''}
-                    aria-invalid={bssidError !== undefined}
-                    onChange={(e) => {
-                      set('customBssid', e.target.value);
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id={id('custom-bssid')}
+                  className="max-w-52 font-mono"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Hardware default"
+                  value={form.customBssid ?? ''}
+                  aria-invalid={bssidError !== undefined}
+                  onChange={(e) => {
+                    set('customBssid', e.target.value);
+                  }}
+                />
+                {(form.customBssid ?? '') !== '' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      set('customBssid', '');
                     }}
-                  />
-                  {(form.customBssid ?? '') !== '' && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        set('customBssid', '');
-                      }}
-                    >
-                      Reset
-                    </Button>
-                  )}
-                </div>
-              </Field>
-            )}
+                  >
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </Field>
           </>
         )}
         {iface !== undefined && ciphers.length > 0 && (

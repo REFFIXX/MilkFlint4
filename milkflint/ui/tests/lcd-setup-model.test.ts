@@ -35,6 +35,7 @@ test('parseLcd reads glinet_panel config safely without exposing stored PIN', ()
   assert.equal(parsed.idleMode, 'blank');
   assert.equal(parsed.background, 3);
   assert.equal(parsed.listOpacity, 60);
+  assert.equal(parseLcd(section('panel', 'panel', { brightness: '80' })).listOpacity, null);
   assert.equal(parsed.scroll, false);
   assert.equal(parsed.testPages, true);
   assert.equal(parsed.latitude, '55.6761');
@@ -117,4 +118,13 @@ test('toChanges builds add, set, and unset operations for glinet_panel', () => {
     updated.filter((c) => c.op === 'unset').map((c) => c.options),
     [['latitude', 'longitude'], ['pin']],
   );
+
+  const solid = toChanges({ ...defaults, listOpacity: null }, [section('panel', 'panel', { list_opacity: '85' })]);
+  assert.deepEqual(
+    solid.filter((c) => c.op === 'unset').map((c) => c.options),
+    [['list_opacity']],
+  );
+  assert.equal(solid[0]?.op === 'set' ? solid[0].values['list_opacity'] : 'present', undefined);
+  const half = toChanges({ ...defaults, listOpacity: 100 }, [section('panel', 'panel', {})]);
+  assert.equal(half[0]?.op === 'set' ? half[0].values['list_opacity'] : undefined, '100');
 });

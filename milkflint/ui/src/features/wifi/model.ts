@@ -194,7 +194,10 @@ export interface RadioForm {
   cipher: string;
   key: string;
   hidden: boolean;
-  /** A new random BSSID each time the network starts (macaddr 'random'). */
+  /**
+   * The saved config asked for a new BSSID at each start (`macaddr` `random`).
+   * The switch is gone: this radio cannot answer that address, so a save clears it.
+   */
   randomBssid: boolean;
   /** Optional custom BSSID / MAC address when not randomized (`''` for hardware default). */
   customBssid?: string | undefined;
@@ -523,13 +526,23 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
   } else {
     changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { txpower: f.txpower } });
   }
-  // only when switched: on is OpenWrt's default, so it's left unset
+  // On is OpenWrt's default for the VHT/HE flags, so those are left unset.
+  // Wi-Fi 7 does not copy that choice: eht_su_beamformer and eht_mu_beamformer
+  // stay as they were unless they are written 1 or 0 here.
   if (f.beamforming !== before.beamforming) {
     changes.push(
       f.beamforming
         ? { op: 'unset', config: 'wireless', section: f.radio, options: ['su_beamformer', 'he_su_beamformer'] }
-        : { op: 'set', config: 'wireless', section: f.radio, values: { su_beamformer: '0', he_su_beamformer: '0' } },
+        : {
+            op: 'set',
+            config: 'wireless',
+            section: f.radio,
+            values: { su_beamformer: '0', he_su_beamformer: '0', eht_su_beamformer: '0' },
+          },
     );
+    if (f.beamforming) {
+      changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { eht_su_beamformer: '1' } });
+    }
   }
   if (f.muMimo !== before.muMimo) {
     changes.push(
@@ -539,9 +552,12 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
             op: 'set',
             config: 'wireless',
             section: f.radio,
-            values: { mu_beamformer: '0', he_mu_beamformer: '0', mu_beamformee: '0' },
+            values: { mu_beamformer: '0', he_mu_beamformer: '0', mu_beamformee: '0', eht_mu_beamformer: '0' },
           },
     );
+    if (f.muMimo) {
+      changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { eht_mu_beamformer: '1' } });
+    }
   }
   if (f.iface !== undefined) {
     changes.push({
@@ -563,12 +579,10 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
     const beforeMac = (before.customBssid ?? '').trim();
     const macNorm = mac === '' ? '' : (normalizeMac(mac) ?? mac);
     const beforeMacNorm = beforeMac === '' ? '' : (normalizeMac(beforeMac) ?? beforeMac);
-    if (f.randomBssid !== before.randomBssid || (!f.randomBssid && macNorm !== beforeMacNorm)) {
-      if (f.randomBssid) {
-        changes.push({ op: 'set', config: 'wireless', section: f.iface, values: { macaddr: 'random' } });
-      } else if (macNorm !== '') {
+    if (f.randomBssid || before.randomBssid || macNorm !== beforeMacNorm) {
+      if (macNorm !== '') {
         changes.push({ op: 'set', config: 'wireless', section: f.iface, values: { macaddr: macNorm } });
-      } else if (before.randomBssid || beforeMacNorm !== '') {
+      } else if (f.randomBssid || before.randomBssid || beforeMacNorm !== '') {
         changes.push({ op: 'unset', config: 'wireless', section: f.iface, options: ['macaddr'] });
       }
     }

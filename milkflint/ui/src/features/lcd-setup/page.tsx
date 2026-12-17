@@ -297,9 +297,14 @@ export function LcdSetupPage(): ReactElement {
                         min={0}
                         max={100}
                         className="w-28"
-                        value={form.listOpacity}
+                        value={form.listOpacity ?? ''}
                         onChange={(event) => {
-                          const value = Number(event.target.value);
+                          const raw = event.target.value;
+                          if (raw === '') {
+                            set('listOpacity', null);
+                            return;
+                          }
+                          const value = Number(raw);
                           if (Number.isFinite(value)) set('listOpacity', value);
                         }}
                       />
