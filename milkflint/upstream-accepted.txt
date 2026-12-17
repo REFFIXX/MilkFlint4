@@ -4,7 +4,7 @@
 # seen: those advisory ids are already reviewed. "-" means none were published.
 #
 # uci, netifd, and hostapd are newer on OpenWrt main than this tree. They stay
-# held: the firmware job does not rewrite them. mt76 on main (2026-12-09) is
+# held: the firmware job does not rewrite them. mt76 on main (2026-12-18) is
 # newer than this tree (2026-10-28) and stays held for the same reason.
 # AdGuard Home 1.0.2, usteer 7532e125, and mesh11sd 7.3.1 are the feed versions
 # the next image is allowed to compile.
@@ -13,7 +13,7 @@ ubus faa929a7e720815e972768ce1bb04c4e572a1332 taken
 uci 74f6277aabffc943d026f406df57c22595134c42 hold
 netifd 9cc9a5aa75fb138de1a4663bf7352d5a51327371 hold
 hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 hold
-mt76 d51a5f8f10cf69823c7a7711f8b856d868edade4 hold
+mt76 8ff5a5a13ace9dc7156bd53644243b30d9ef7df9 hold
 adguardhome 1.0.2 take
 usteer 7532e1252fb937fe34b6da05e86fd34babd91ef5 take
 mesh11sd 7.3.1 take

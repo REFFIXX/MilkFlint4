@@ -71,10 +71,12 @@ jobs:
       - name: Feeds (packages / luci / …)
         run: |
           ./scripts/feeds update -a
-          # Extend the pinned Burrow ubus API with validated methods used by
-          # MilkFlint's native settings editor (no browser-side UCI writes).
-          git -C feeds/burrow apply --check "$GITHUB_WORKSPACE/package/milkflint/patches/feeds-burrow/100-milkflint-native-settings.patch"
-          git -C feeds/burrow apply "$GITHUB_WORKSPACE/package/milkflint/patches/feeds-burrow/100-milkflint-native-settings.patch"
+          # MilkFlint patches on the pinned Burrow tree: native settings methods,
+          # and the Proton client version Proton currently accepts.
+          for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-burrow/*.patch; do
+            git -C feeds/burrow apply --check "$patch"
+            git -C feeds/burrow apply "$patch"
+          done
           # Keep the upstream Flint 4 LCD controller, but expose a safe lock
           # action to MilkFlint schedules and carry the Monokai milk palette.
           mkdir -p feeds/packages/utils/glinet-panel-ui/patches
@@ -101,12 +103,25 @@ jobs:
         run: |
           make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
-          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/ivpn.uc; do
+          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
               exit 1
             fi
           done
+          distfeeds="${rootfs}/etc/apk/repositories.d/distfeeds.list"
+          if [ ! -f "$distfeeds" ]; then
+            echo "::error::Missing ${distfeeds}"
+            exit 1
+          fi
+          if grep -vE '^[[:space:]]*#' "$distfeeds" | grep -q '/burrow/packages.adb'; then
+            echo "::error::distfeeds.list still lists Burrow on the OpenWrt download server"
+            exit 1
+          fi
+          if ! grep -q 'linux-vpn-gui@7.0.0' "${rootfs}/usr/share/ucode/burrow/provider/proton/api.uc"; then
+            echo "::error::Proton client version in the image is not linux-vpn-gui@7.0.0"
+            exit 1
+          fi
           while read -r name mode; do
             if [ "$mode" = off ] && compgen -G "${rootfs}/etc/rc.d/*${name}" >/dev/null; then
               echo "::error::${name} is marked off in milkflint/boot-policy.txt but an rc.d link enables it"

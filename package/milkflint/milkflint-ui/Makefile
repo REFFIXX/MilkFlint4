@@ -109,8 +109,7 @@ define Package/milkflint-ui/install
 	# do not fight luci-theme-footstrap's apk ownership of the same paths.
 	$(INSTALL_DIR) $(1)/usr/share/milkflint/luci-footstrap
 	$(INSTALL_DATA) ./files/luci-footstrap/cascade.css $(1)/usr/share/milkflint/luci-footstrap/cascade.css
-	$(INSTALL_DATA) ./files/luci-footstrap/fs-axes.js $(1)/usr/share/milkflint/luci-footstrap/fs-axes.js
-	$(INSTALL_DATA) ./files/luci-footstrap/fs-appearance.js $(1)/usr/share/milkflint/luci-footstrap/fs-appearance.js
+	$(INSTALL_DATA) ./files/luci-footstrap/appearance.js $(1)/usr/share/milkflint/luci-footstrap/appearance.js
 	$(INSTALL_DATA) ./files/luci-footstrap/partials/head.ut $(1)/usr/share/milkflint/luci-footstrap/head.ut
 	for f in ./files/features/*/; do \
 		id=$$$$(basename $$$$f); \
@@ -142,10 +141,13 @@ fi
 mkdir -p "$${root}/www/luci-static/footstrap" "$${root}/www/luci-static/resources" \
 	"$${root}/usr/share/ucode/luci/template/themes/footstrap/partials"
 cp -f "$$src/cascade.css" "$${root}/www/luci-static/footstrap/cascade.css"
-cp -f "$$src/fs-axes.js" "$${root}/www/luci-static/resources/fs-axes.js"
-cp -f "$$src/fs-appearance.js" "$${root}/www/luci-static/resources/fs-appearance.js"
 [ -f "$$src/head.ut" ] && cp -f "$$src/head.ut" \
 	"$${root}/usr/share/ucode/luci/template/themes/footstrap/partials/head.ut"
+# Monokai milk is the look. The Footstrap Appearance page calls prefs.listAxis,
+# which this theme no longer provides, and it is not a place to restyle the router.
+mkdir -p "$${root}/www/luci-static/resources/view/footstrap" "$${root}/usr/share/luci/menu.d"
+cp -f "$$src/appearance.js" "$${root}/www/luci-static/resources/view/footstrap/appearance.js"
+printf '%s\n' '{}' > "$${root}/usr/share/luci/menu.d/luci-theme-footstrap.json"
 endef
 
 $(eval $(call BuildPackage,milkflint-ui))

@@ -43,6 +43,7 @@ import {
   type BurrowProvider,
   type BurrowSettings,
 } from './api';
+import { tunnelCanConnect } from './connect';
 import { beginProtonLogin, finishProtonSecondFactor } from './proton-srp';
 
 interface BurrowPageData {
@@ -552,8 +553,7 @@ export function BurrowVpnPage(): ReactElement {
             data?.instances.map((tunnel) => {
               const isBusy = busy === tunnel.instance;
               const connected = tunnel.state === 'connected' || tunnel.state === 'degraded';
-              const canConnect =
-                tunnel.configured !== false && tunnel.action_required !== 'login' && tunnel.action_required !== 'set_account';
+              const canConnect = tunnelCanConnect(tunnel);
               const route = tunnel.routing;
               const settings = settingsDrafts[tunnel.instance] ?? data.settings[tunnel.instance];
               const details = [tunnel.provider, tunnel.account_label ?? tunnel.account, tunnel.gateway ?? tunnel.endpoint].filter(
@@ -570,6 +570,12 @@ export function BurrowVpnPage(): ReactElement {
                     </div>
                     <span className="rounded-full border px-2.5 py-1 text-xs font-medium">{stateLabel(tunnel.state)}</span>
                   </div>
+                  {tunnel.state === 'not_configured' && (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      This tunnel has no key yet. Sign in on the account, then connect. Connecting registers the key with the
+                      provider.
+                    </p>
+                  )}
                   {tunnel.action_required !== undefined && tunnel.action_required !== null && tunnel.action_required !== '' && (
                     <p className="mt-3 text-sm text-warning">Action needed: {tunnel.action_required.replaceAll('_', ' ')}</p>
                   )}

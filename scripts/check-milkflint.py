@@ -679,6 +679,22 @@ def check_version() -> None:
         fail(f"{notes.relative_to(ROOT)} is missing the on-router checks: {'; '.join(missing)}")
 
 
+def check_apk_feeds_and_footstrap() -> None:
+    diff = (ROOT / "milkflint" / "diffconfig").read_text()
+    if 'CONFIG_FEED_burrow=m' not in diff:
+        fail("milkflint/diffconfig must set CONFIG_FEED_burrow=m so apk does not fetch a missing OpenWrt burrow index")
+    if 'CONFIG_PACKAGE_openwrt-keyring=y' not in diff:
+        fail("milkflint/diffconfig must install openwrt-keyring so snapshot apk indexes are trusted")
+    postinst = (ROOT / "package/milkflint/milkflint-ui/Makefile").read_text()
+    if "fs-axes.js" in postinst:
+        fail("milkflint-ui still installs fs-axes.js, which calls prefs.listAxis and breaks the LuCI Footstrap page")
+    if "appearance.js" not in postinst or "luci-theme-footstrap.json" not in postinst:
+        fail("milkflint-ui postinst must replace the Footstrap appearance page and drop its menu entry")
+    proton = (ROOT / "package/milkflint/patches/feeds-burrow/110-proton-app-version.patch").read_text()
+    if "linux-vpn-gui@7.0.0" not in proton:
+        fail("Burrow Proton patch must stamp linux-vpn-gui@7.0.0")
+
+
 def check_ap_bssid_phy() -> None:
     """prepare() drops a BSSID the radio cannot answer only when data.phy is set.
 
@@ -742,6 +758,7 @@ def main() -> int:
     check_ubus()
     check_sqm_sync()
     check_contracts()
+    check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()
     check_image_packages()
     if errors:
