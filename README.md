@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.0 names the LAN and the mesh node a device is on, adds a front-panel slideshow and On / Off / Idle controls, and shows the speed the WAN port negotiated. 2.1.5 lists clients on every LAN the router holds (including idle wired devices and mesh clients) and adds **Tailscale** with `kmod-tun` (off until turned on). The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.1** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.1 keeps a Wi-Fi band joinable when a hardware address is set, adds that setting to Guest and IoT, and shows Connected devices on the front panel. 2.2.0 names the LAN and the mesh node a device is on, adds a front-panel slideshow and On / Off / Idle controls, and shows the speed the WAN port negotiated. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -102,11 +102,15 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
-    <td><code>glinet-panel-ui</code> (Monokai milk LVGL theme) + <code>milkflint4-lcd-control</code></td>
+    <td><code>glinet-panel-ui</code> (Monokai milk LVGL theme) + <code>udhcpsnoop</code> (Connected devices) + <code>milkflint4-lcd-control</code></td>
   </tr>
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 2.2.1
+
+Keeps a Wi-Fi band joinable when a hardware address is set, adds that setting to Guest and IoT, and shows Connected devices on the front panel. An address the radio cannot answer is skipped when Wi-Fi starts. **Keep settings from 2.0.0 through 2.2.0.** See [`docs/RELEASE-2.2.1.md`](docs/RELEASE-2.2.1.md).
 
 ### 2.2.0
 
@@ -154,7 +158,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.1.5**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.1** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.0**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|
