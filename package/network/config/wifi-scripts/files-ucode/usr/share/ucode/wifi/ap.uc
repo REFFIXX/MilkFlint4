@@ -718,6 +718,8 @@ export function generate(interface, data, config, vlans, stas, phy_features) {
 	config.ctrl_interface = '/var/run/hostapd';
 
 	config.start_disabled = data.ap_start_disabled;
+	/* prepare() checks a chosen BSSID against this phy */
+	config.phy = data.config.phy;
 	iface_setup(config);
 
 	config.sae_station_passwords = station_password_count(stas);

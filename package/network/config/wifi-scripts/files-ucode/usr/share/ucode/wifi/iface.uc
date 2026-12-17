@@ -381,12 +381,119 @@ function macaddr_random() {
 	return join(":", map(addr, (v) => sprintf("%02x", v)));
 }
 
+function address_bytes(text) {
+	let parts = split(lc(trim(text ?? '')), ':');
+
+	if (length(parts) != 6)
+		return null;
+
+	let bytes = [];
+
+	for (let part in parts) {
+		if (length(part) != 2)
+			return null;
+
+		let n = hex(part);
+
+		if (n == null || n != n || n < 0 || n > 255)
+			return null;
+
+		push(bytes, n);
+	}
+
+	return bytes;
+}
+
+/* MT7996 publishes no address mask, so mac80211 accepts any MAC. The radio
+ * still only receives on a phy address, or on an extra address derived from
+ * it the way netifd does: bytes 1-5 stay, and the first byte is the locally
+ * administered form xored with an index. A fully random BSSID is beaconed
+ * and then never receives an association, which takes that band down. */
+function address_derived(want, base) {
+	for (let i = 1; i < 6; i++)
+		if (want[i] != base[i])
+			return false;
+
+	if (want[0] == base[0])
+		return true;
+
+	let delta = want[0] ^ (base[0] | 2);
+
+	/* low 2 bits stay put; the index lives in the rest of the first byte */
+	if (delta & 3)
+		return false;
+
+	return (delta >> 2) < 32;
+}
+
+function radio_answers(phy, mac) {
+	let want = address_bytes(mac);
+
+	if (!want)
+		return false;
+
+	let bases = [];
+	let primary = trim(fs.readfile(`/sys/class/ieee80211/${phy}/macaddress`) ?? '');
+
+	if (primary != '')
+		push(bases, primary);
+
+	for (let line in split(fs.readfile(`/sys/class/ieee80211/${phy}/addresses`) ?? '', '\n'))
+		if (trim(line) != '')
+			push(bases, trim(line));
+
+	/* No phy in this rootfs (a build test): don't invent a refusal. */
+	if (length(bases) == 0)
+		return true;
+
+	let mask = address_bytes(trim(fs.readfile(`/sys/class/ieee80211/${phy}/address_mask`) ?? ''));
+	let open = 0;
+
+	if (mask)
+		for (let i = 0; i < 6; i++)
+			open |= mask[i];
+
+	for (let base_text in bases) {
+		let base = address_bytes(base_text);
+
+		if (!base)
+			continue;
+
+		if (!open) {
+			if (address_derived(want, base))
+				return true;
+			continue;
+		}
+
+		let ok = true;
+
+		for (let i = 0; i < 6; i++) {
+			let fixed = mask[i] ^ 0xff;
+
+			if ((want[i] & fixed) != (base[i] & fixed))
+				ok = false;
+		}
+
+		if (ok)
+			return true;
+	}
+
+	return false;
+}
+
 export function prepare(data) {
 	if (!data.macaddr) {
 		data.default_macaddr = true;
 	} else if (data.macaddr == 'random') {
 		data.macaddr = macaddr_random();
 		data.random_macaddr = true;
+	}
+
+	if (data.macaddr && !data.default_macaddr && data.phy && !radio_answers(data.phy, data.macaddr)) {
+		log(`BSSID ${data.macaddr} on ${data.ifname} is outside the addresses phy ${data.phy} answers. The radio keeps its own address so devices can still join.`);
+		delete data.macaddr;
+		delete data.random_macaddr;
+		data.default_macaddr = true;
 	}
 
 	log(`Preparing interface: ${data.ifname}` + (data.macaddr ? ` with MAC: ${data.macaddr}` : ""));

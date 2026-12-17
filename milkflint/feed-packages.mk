@@ -97,6 +97,17 @@ define Package/glinet-panel-ui/install
 	$(INSTALL_BIN) ./files/etc/init.d/glinet-panel-ui $(1)/etc/init.d/glinet-panel-ui
 endef
 
+# The Connected devices panel page loads only while ubus has dhcpsnoop.
+# Its own ifb is not the Smart Queue ifb. Devices stay commented out, so it
+# publishes the object and reads DHCP leases without attaching tc filters.
+define Package/udhcpsnoop
+  DEPENDS:=+libubox +libubus +kmod-ifb +tc
+endef
+
+define Package/udhcpsnoop/install
+	$(INSTALL_BIN) ./files/dhcpsnoop.init $(1)/etc/init.d/dhcpsnoop
+endef
+
 define Package/samba4-server
   DEPENDS:=+samba4-libs
 endef

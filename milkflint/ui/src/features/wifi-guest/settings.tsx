@@ -495,6 +495,61 @@ export function NetworkSettings({
               </div>
             </Field>
           )}
+          {data.radios
+            .filter((r) => form.bands[r.name] === true)
+            .map((r) => {
+              const chosen = form.bssid[r.name] ?? '';
+              const random = chosen === 'random';
+              const section = net.aps[r.name]?.['.name'];
+              const macPath = section === undefined ? [] : [`wireless.${section}.macaddr`];
+              const setMac = (value: string): void => {
+                set('bssid', { ...form.bssid, [r.name]: value });
+              };
+              return (
+                <div key={r.name} className="flex flex-col gap-3">
+                  <Field
+                    id={`${id}-${r.name}-random-bssid`}
+                    label={`${bandLabel(r.band)} address changes at each start`}
+                    {...explain(
+                      'Asks for a new hardware address (BSSID) each time Wi-Fi starts. This radio only answers its factory address, or that address with the first byte changed for another network on the band. A fully random one is not used, so devices can still join.',
+                      macPath,
+                    )}
+                  >
+                    <Switch
+                      id={`${id}-${r.name}-random-bssid`}
+                      checked={random}
+                      onCheckedChange={(v) => {
+                        setMac(v ? 'random' : '');
+                      }}
+                    />
+                  </Field>
+                  {!random && (
+                    <Field
+                      id={`${id}-${r.name}-bssid`}
+                      label={`${bandLabel(r.band)} hardware address`}
+                      error={errors[`${id}-${r.name}-bssid`]}
+                      {...explain(
+                        'Optional fixed hardware address (BSSID) for this network on this band. Leave blank for the factory address. It has to be that address, or that address with only the first byte changed, and it has to differ from the other networks on the band. Any other address is ignored so devices can still join.',
+                        macPath,
+                      )}
+                    >
+                      <Input
+                        id={`${id}-${r.name}-bssid`}
+                        className="max-w-52 font-mono"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Factory address"
+                        value={chosen}
+                        aria-invalid={errors[`${id}-${r.name}-bssid`] !== undefined}
+                        onChange={(e) => {
+                          setMac(e.target.value);
+                        }}
+                      />
+                    </Field>
+                  )}
+                </div>
+              );
+            })}
           <Field
             id={`${id}-ip`}
             label="Router address"

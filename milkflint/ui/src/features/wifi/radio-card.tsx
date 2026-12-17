@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { randomLocalMac } from '@/lib/api/network';
 import type { RegRule } from '@/lib/api/wireless';
 import { href } from '@/lib/router';
 import { blockOf, describeBlock, isPsc6g } from './channels';
@@ -302,7 +301,7 @@ export function RadioFields({
               id={id('random-bssid')}
               label="New address at each start"
               {...explain(
-                'A new random hardware address (BSSID) each time Wi-Fi starts. It can’t then be used to recognise this router; devices still find the network by name.',
+                'Asks for a new hardware address (BSSID) each time Wi-Fi starts. This radio only answers its factory address, or that address with the first byte changed for another network on the band. A fully random one is not used, so devices can still join this band, including Guest and IoT.',
                 [`${iface}.macaddr`],
               )}
             >
@@ -319,7 +318,7 @@ export function RadioFields({
                 id={id('custom-bssid')}
                 label="Custom BSSID (MAC)"
                 {...explain(
-                  'Optional fixed hardware address (BSSID) for this wireless network. Leave blank for the radio’s factory address.',
+                  'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join.',
                   [`${iface}.macaddr`],
                 )}
                 error={bssidError}
@@ -337,16 +336,6 @@ export function RadioFields({
                       set('customBssid', e.target.value);
                     }}
                   />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      set('customBssid', randomLocalMac());
-                    }}
-                  >
-                    Random
-                  </Button>
                   {(form.customBssid ?? '') !== '' && (
                     <Button
                       type="button"

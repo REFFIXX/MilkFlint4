@@ -234,6 +234,22 @@ test('devices may talk: isolation off, on the radio and across bands', () => {
   assert.equal(v['bridge_isolate'], '0');
 });
 
+test('a guest or IoT network can set its own hardware address per band', () => {
+  const f = form({ bssid: { radio0: '02-11-22-33-44-55', radio1: 'random' } });
+  const made = toChanges(f, blankNet(f, data()), data());
+  assert.equal(add(made, 'guest_radio0')['macaddr'], '02:11:22:33:44:55');
+  assert.equal(add(made, 'guest_radio1')['macaddr'], 'random');
+  const net = existing(f);
+  const cleared = form({ bssid: { radio0: '', radio1: 'random' } });
+  const changes = toChanges(cleared, net, data());
+  assert.ok(changes.some((c) => c.op === 'unset' && c.section === 'guest_radio0' && c.options.includes('macaddr')));
+  assert.equal(
+    validate(form({ bssid: { radio0: '01:00:5e:00:00:01' } }), blankNet(f, data()), data(), [])['guest-radio0-bssid'] !==
+      undefined,
+    true,
+  );
+});
+
 test('saving a network that’s there again leaves its setup alone', () => {
   const f = form();
   const net = existing(f);

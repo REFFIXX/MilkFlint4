@@ -24,7 +24,11 @@ export const PANEL_PAGES: readonly { id: PanelPageId; label: string; help: strin
   { id: 'wifitoggles', label: 'Wi-Fi switches', help: 'Lets someone at the router turn wireless networks on or off.' },
   { id: 'radio', label: 'Radios', help: 'Radio band and channel information.' },
   { id: 'qrcodes', label: 'Wi-Fi QR codes', help: 'Displays QR codes that can reveal wireless credentials to nearby people.' },
-  { id: 'clients', label: 'Connected devices', help: 'Devices currently connected to the router.' },
+  {
+    id: 'clients',
+    label: 'Connected devices',
+    help: 'Wi-Fi devices currently connected, with names from DHCP. The panel shows this page while the DHCP snoop service is running.',
+  },
   { id: 'interfaces', label: 'Interfaces', help: 'Network interface addresses and link state.' },
   { id: 'ports', label: 'Ethernet ports', help: 'Wired port link status and negotiated speed.' },
   { id: 'system', label: 'System', help: 'Router load, memory, uptime, and temperature.' },

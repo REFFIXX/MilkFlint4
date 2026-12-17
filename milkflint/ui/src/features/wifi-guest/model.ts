@@ -5,7 +5,7 @@
 // the network's name, security and password or have its own. What the page
 // calls a network ("Guests", "Smart home") is MilkFlint's own setting
 // (milkflint.<id>.label): OpenWrt has nowhere for it.
-import { ipToInt } from '@/lib/api/network';
+import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { addIntercept, interceptSection } from '../dns/intercept';
 import { keyError } from '../wifi/security';
@@ -67,6 +67,11 @@ export interface NetForm {
   upMbit: string;
   /** For a new network's DHCP pool. */
   leasetime: string;
+  /**
+   * radio -> BSSID for that band's access point. '' is the factory address,
+   * 'random' asks for a new one at each start, otherwise a unicast MAC.
+   */
+  bssid: Record<string, string>;
 }
 
 export interface Range {
@@ -232,6 +237,7 @@ export function newForm(id: GuestId, kind: Kind, d: GuestData, others: readonly 
     downMbit: '',
     upMbit: '',
     leasetime: k.leasetime,
+    bssid: Object.fromEntries(d.radios.map((r) => [r.name, ''])),
   };
 }
 
@@ -299,6 +305,11 @@ export function validate(f: NetForm, net: NetData, d: GuestData, others: readonl
     else if (sibling !== undefined) e[`${id}-ip`] = `${labelOf(sibling)} uses that range: pick another.`;
   }
   if (!speedOk(f.downMbit) || !speedOk(f.upMbit)) e[`${id}-speed`] = 'Use 0.5 to 10,000 Mbit/s, or leave it empty for no limit.';
+  for (const r of d.radios) {
+    const mac = (f.bssid[r.name] ?? '').trim();
+    if (mac !== '' && mac !== 'random' && !isValidUnicastMac(mac))
+      e[`${id}-${r.name}-bssid`] = 'Enter a unicast address like 02:11:22:33:44:55, or leave it blank.';
+  }
   return e;
 }
 
@@ -458,17 +469,23 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
       if (ap !== undefined) changes.push({ op: 'set', config: 'wireless', section: ap['.name'], values: { disabled: '1' } });
       continue;
     }
+    const mac = (f.bssid[r.name] ?? '').trim();
+    const macNorm = mac === '' || mac === 'random' ? mac : (normalizeMac(mac) ?? mac);
     const values = {
       ssid: creds.ssid,
       encryption: encryptionOf(creds),
       isolate: f.isolate ? '1' : '0',
       bridge_isolate: f.isolate ? '1' : '0',
       ...(creds.encryption === 'none' ? {} : { key: creds.key }),
+      ...(macNorm !== '' ? { macaddr: macNorm } : {}),
     };
     if (ap !== undefined) {
       changes.push({ op: 'set', config: 'wireless', section: ap['.name'], values: { ...values, disabled: '0' } });
       if (creds.encryption === 'none' && str(ap, 'key') !== undefined)
         changes.push({ op: 'unset', config: 'wireless', section: ap['.name'], options: ['key'] });
+      const beforeMac = str(ap, 'macaddr') ?? '';
+      if (macNorm === '' && beforeMac !== '')
+        changes.push({ op: 'unset', config: 'wireless', section: ap['.name'], options: ['macaddr'] });
     } else {
       changes.push({
         op: 'add',
