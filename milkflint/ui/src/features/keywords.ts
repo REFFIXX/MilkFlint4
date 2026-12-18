@@ -32,6 +32,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
   firewall: 'rules ports zones nat block forward allow drop reject preview exposure',
+  'firewall-log': 'firewall log dropped blocked probes wan watch geoip country',
   'luci-access': 'luci cgi third-party adblock lean darkmoon',
   'content-filtering':
     'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',

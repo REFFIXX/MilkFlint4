@@ -1,0 +1,19 @@
+#!/bin/sh
+# The package ships the watch enabled. A clean flash and the first upgrade
+# that adds this package leave it off. A later keep-settings upgrade keeps
+# the choice already saved.
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.defaults.firewall_log)" ]; then
+	if uci -q get infra-port-watch.main >/dev/null; then
+		uci set infra-port-watch.main.enabled='0'
+		uci -q commit infra-port-watch
+	fi
+	/etc/init.d/infra-port-watch disable >/dev/null 2>&1 || true
+	/etc/init.d/log-viewer-history disable >/dev/null 2>&1 || true
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.firewall_log='1'
+		commit milkflint
+	UCI
+fi
+exit 0

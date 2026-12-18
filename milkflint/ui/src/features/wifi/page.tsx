@@ -26,6 +26,7 @@ import { MloCard } from './mlo-card';
 import {
   bandLabel,
   bandOrder,
+  encryptionWhenEnablingAll,
   impactLines,
   networkChanged,
   networkChanges,
@@ -42,8 +43,9 @@ const RADAR_CARD = 'wifi-radar';
 
 /**
  * Every band is off (a fresh install starts so): say how to turn Wi-Fi on.
- * The button turns every band on here, with WPA2/WPA3 for one left open, so
- * saving asks for a password first.
+ * The button turns every band on here. An open 2.4 or 5 GHz network becomes
+ * WPA2/WPA3, and a 6 GHz network left as OWE becomes WPA3, so saving asks
+ * for a password first.
  */
 function WifiOffNotice({ forms, onTurnOn }: { forms: readonly RadioForm[]; onTurnOn: () => void }): ReactElement {
   const turningOn = forms.every((f) => f.enabled);
@@ -182,7 +184,7 @@ export function WifiPage(): ReactElement {
                 Object.fromEntries(
                   forms.map((f) => [
                     f.radio,
-                    { ...f, enabled: true, encryption: f.encryption === 'none' ? 'sae-mixed' : f.encryption },
+                    { ...f, enabled: true, encryption: encryptionWhenEnablingAll(f.band, f.encryption) },
                   ]),
                 ),
               );

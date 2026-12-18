@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { channelLabel, LIVE_HISTORY, LIVE_POLL_MS, type LiveBand, modeLabel } from './live';
 import { bandLabel, cipherFits, type RadioForm, type RadioOptions, SECURITY_PLAIN, validateNetwork } from './model';
-import { securityOptions } from './security';
+import { needsPassword, securityOptionsFor } from './security';
 import type { RegRule } from '@/lib/api/wireless';
 import { RadioFields } from './radio-card';
 
@@ -316,7 +316,8 @@ export function BandCard({
   const id = (field: string): string => `${form.radio}-${field}`;
   const band = bandLabel(form.band);
   const iface = form.iface;
-  const security = securityOptions.find((o) => o.value === form.encryption);
+  const choices = securityOptionsFor(form.band);
+  const security = choices.find((o) => o.value === form.encryption);
   const credentialsEdited =
     form.ssid !== saved.ssid || form.key !== saved.key || form.encryption !== saved.encryption || form.hidden !== saved.hidden;
 
@@ -380,7 +381,7 @@ export function BandCard({
                     }}
                   />
                 </Field>
-                {form.encryption !== 'none' && (
+                {needsPassword(form.encryption) && (
                   <Field
                     id={id('key')}
                     label="Password"
@@ -419,7 +420,7 @@ export function BandCard({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {securityOptions.map((o) => (
+                      {choices.map((o) => (
                         <SelectItem key={o.value} value={o.value}>
                           {SECURITY_PLAIN[o.value] ?? o.label}
                         </SelectItem>

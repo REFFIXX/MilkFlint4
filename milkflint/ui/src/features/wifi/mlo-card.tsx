@@ -410,7 +410,10 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                 <Field
                   id="mlo-hidden"
                   label="Hide the network name"
-                  {...explain('Devices must type the name to join.', [`${section}.hidden`])}
+                  {...explain(
+                    'Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.',
+                    [`${section}.hidden`],
+                  )}
                 >
                   <Switch
                     id="mlo-hidden"

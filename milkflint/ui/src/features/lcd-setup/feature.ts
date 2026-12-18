@@ -8,7 +8,7 @@ export const feature = {
   description: 'What the Flint 4 front panel shows, and when it sleeps.',
   icon: MonitorIcon,
   group: 'system',
-  order: 35,
+  order: 34,
   page: lazyPage(
     () => import('./page'),
     (m) => m.LcdSetupPage,

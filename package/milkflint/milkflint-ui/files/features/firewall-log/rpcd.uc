@@ -1,0 +1,232 @@
+// Firewall log. The package (luci-app-log-viewer) has no ubus object of its
+// own: it logs through nftables and answers through helper programs. This
+// wraps those helpers. The inits stay off until the page sets the watch on
+// and calls sync.
+'use strict';
+
+import { access, popen, readfile } from 'fs';
+import { cursor } from 'uci';
+
+function sh(cmd) {
+	const p = popen(cmd, 'r');
+	if (!p)
+		return '';
+	const v = p.read('all') ?? '';
+	p.close();
+	return v;
+}
+
+function read_json(raw) {
+	if (raw == '')
+		return null;
+	try {
+		return json(raw);
+	}
+	catch (e) {
+		return null;
+	}
+}
+
+function one_of(value, allowed, fallback) {
+	if (type(value) != 'string')
+		return fallback;
+	for (let item in allowed) {
+		if (item == value)
+			return value;
+	}
+	return fallback;
+}
+
+function clip_search(value) {
+	if (type(value) != 'string')
+		return '';
+	let out = '';
+	let i = 0;
+	while (i < length(value) && length(out) < 64) {
+		const c = substr(value, i, 1);
+		if (match(c, /^[0-9A-Za-z:._ -]$/))
+			out += c;
+		i++;
+	}
+	return out;
+}
+
+function field(line, key) {
+	let re = null;
+	if (key == 'SRC')
+		re = /(?:^|[ \t])SRC=([^ \t]+)/;
+	else if (key == 'DST')
+		re = /(?:^|[ \t])DST=([^ \t]+)/;
+	else if (key == 'DPT')
+		re = /(?:^|[ \t])DPT=([^ \t]+)/;
+	else if (key == 'PROTO')
+		re = /(?:^|[ \t])PROTO=([^ \t]+)/;
+	else
+		return '';
+	const m = match(line, re);
+	return m ? m[1] : '';
+}
+
+function verdict_of(line) {
+	if (index(line, 'INFRA_PORT_OTHER:') >= 0)
+		return 'other';
+	if (index(line, 'INFRA_PORT_BLOCK:') >= 0)
+		return 'blocked';
+	if (index(line, 'INFRA_PORT_HIT:') >= 0)
+		return 'probe';
+	if (match(line, /(ALLOWED|ALLOW:|ACCEPTED|ACCEPT:|PASSED|PASS:)/))
+		return 'allowed';
+	if (match(line, /(DROP|REJECT|BLOCK)/))
+		return 'blocked';
+	return 'probe';
+}
+
+function row_of(line, geo) {
+	const tm = match(line, /^([A-Z][a-z]{2}[ \t]+\S+[ \t]+\d+[ \t]+[0-9:]+[ \t]+\d{4})/);
+	const source = field(line, 'SRC');
+	const dpt = field(line, 'DPT');
+	const place = geo[source];
+	return {
+		time: tm ? tm[1] : '',
+		verdict: verdict_of(line),
+		source: source,
+		destination: field(line, 'DST'),
+		port: match(dpt, /^[0-9]+$/) ? +dpt : 0,
+		protocol: uc(field(line, 'PROTO')),
+		country: place?.country ?? '',
+		country_code: place?.code ?? ''
+	};
+}
+
+function geo_for(sources) {
+	let args = '';
+	let n = 0;
+	for (let ip, _v in sources) {
+		if (n >= 40)
+			break;
+		if (!match(ip, /^[0-9A-Fa-f:.]+$/) || length(ip) > 45)
+			continue;
+		args += ' ' + ip;
+		n++;
+	}
+	const geo = {};
+	let found = false;
+	if (n == 0 || access('/usr/bin/flint4-geoip', 'x') != true)
+		return { map: geo, found: found };
+	for (let line in split(sh('/usr/bin/flint4-geoip --batch' + args), '\n')) {
+		const obj = read_json(trim(line));
+		if (type(obj) != 'object' || type(obj.ip) != 'string')
+			continue;
+		const country = type(obj.country_name) == 'string' ? obj.country_name : '';
+		const code = type(obj.country_code) == 'string' ? obj.country_code : '';
+		geo[obj.ip] = { country: country, code: code };
+		if (country != '' || code != '')
+			found = true;
+	}
+	return { map: geo, found: found };
+}
+
+return {
+	'milkflint.firewalllog': {
+		status: {
+			call: function() {
+				const installed = access('/usr/sbin/infra-port-watch', 'x') == true;
+				let watch = null;
+				if (installed)
+					watch = read_json(trim(sh('/usr/sbin/infra-port-watch get')));
+				let geo = null;
+				if (access('/usr/bin/flint4-geoip', 'x') == true)
+					geo = read_json(trim(sh('/usr/bin/flint4-geoip --status')));
+				const upd = read_json(trim(readfile('/tmp/log-viewer/geoip-update.status') ?? ''));
+				const w = type(watch) == 'object' ? watch : {};
+				const g = type(geo) == 'object' ? geo : {};
+				const u = type(upd) == 'object' ? upd : {};
+				let ports = 0;
+				if (type(w.port_count) == 'int' || type(w.port_count) == 'double')
+					ports = int(w.port_count);
+				return {
+					installed: installed,
+					rules: w.installed == true,
+					zone_found: w.zone_found == true,
+					port_count: ports,
+					geoip: g.available == true,
+					geo_reason: type(g.reason) == 'string' ? g.reason : '',
+					geo_stale: g.stale == true,
+					update_state: type(u.state) == 'string' ? u.state : 'idle',
+					update_message: type(u.message) == 'string' ? u.message : ''
+				};
+			}
+		},
+		events: {
+			call: function(req) {
+				if (access('/usr/sbin/log-viewer-query', 'x') != true)
+					return { total: 0, rows: [], geoip: false };
+				const args = req.args ?? {};
+				const verdict = one_of(args.verdict, [ 'all', 'blocked', 'allowed', 'other', 'probe' ], 'blocked');
+				const protocol = one_of(args.protocol, [ 'all', 'tcp', 'udp', 'icmp' ], 'all');
+				let limit = type(args.limit) == 'int' ? args.limit : 50;
+				if (limit < 1 || limit > 100)
+					limit = 50;
+				const search = clip_search(args.search);
+				let cmd = '/usr/sbin/log-viewer-query --verdict ' + verdict + ' --protocol ' + protocol + ' --limit ' + limit + ' --sort time --order desc';
+				if (search != '')
+					cmd += " --search '" + search + "'";
+				const page = read_json(trim(sh(cmd)));
+				const lines = type(page) == 'object' && type(page.lines) == 'array' ? page.lines : [];
+				const sources = {};
+				let n = 0;
+				for (let line in lines) {
+					if (type(line) != 'string')
+						continue;
+					const ip = field(line, 'SRC');
+					if (ip == '' || sources[ip] != null)
+						continue;
+					sources[ip] = 1;
+					n++;
+					if (n >= 40)
+						break;
+				}
+				const looked = geo_for(sources);
+				const rows = [];
+				for (let line in lines) {
+					if (type(line) != 'string')
+						continue;
+					push(rows, row_of(line, looked.map));
+				}
+				return {
+					total: type(page) == 'object' && type(page.total) == 'int' ? page.total : length(rows),
+					rows: rows,
+					geoip: looked.found == true
+				};
+			}
+		},
+		// enabled=1 does not start the watch while its init is disabled, and
+		// the history collector is what fills the ring the query reads.
+		sync: {
+			call: function() {
+				const on = cursor().get('infra-port-watch', 'main', 'enabled') == '1';
+				if (on) {
+					system('/etc/init.d/infra-port-watch enable >/dev/null 2>&1');
+					system('/etc/init.d/infra-port-watch restart >/dev/null 2>&1');
+					system('/etc/init.d/log-viewer-history enable >/dev/null 2>&1');
+					system('/etc/init.d/log-viewer-history restart >/dev/null 2>&1');
+				}
+				else {
+					system('/etc/init.d/infra-port-watch stop >/dev/null 2>&1');
+					system('/etc/init.d/infra-port-watch disable >/dev/null 2>&1');
+					system('/etc/init.d/log-viewer-history stop >/dev/null 2>&1');
+					system('/etc/init.d/log-viewer-history disable >/dev/null 2>&1');
+				}
+				return { enabled: on };
+			}
+		},
+		geoip: {
+			call: function() {
+				if (access('/usr/bin/flint4-geoip-update', 'x') != true)
+					return { started: false };
+				system('mkdir -p /tmp/log-viewer && nohup /usr/bin/flint4-geoip-update >/tmp/log-viewer/geoip-update.out 2>&1 &');
+				return { started: true };
+			}
+		}
+	}
+};

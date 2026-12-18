@@ -8,6 +8,8 @@ if [ -z "$(uci -q get milkflint.usb.sharing)" ]; then
 	uci commit milkflint
 fi
 if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
+	/etc/init.d/wsdd2 stop >/dev/null 2>&1 || true
+	/etc/init.d/wsdd2 disable >/dev/null 2>&1 || true
 	/etc/init.d/samba4 stop >/dev/null 2>&1 || true
 	/etc/init.d/samba4 disable >/dev/null 2>&1 || true
 	/etc/init.d/nfsd stop >/dev/null 2>&1 || true

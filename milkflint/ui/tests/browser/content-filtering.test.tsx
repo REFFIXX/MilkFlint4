@@ -85,7 +85,7 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
     </TooltipProvider>,
   );
 
-  await expect.element(screen.getByText('Hardware flow & WED offload stay on')).toBeVisible();
+  await expect.element(screen.getByText('DNS filtering is on. Flow offload and Smart Queue stay as you set them.')).toBeVisible();
   await expect.element(screen.getByText('87')).toBeVisible();
 
   // Select Family preset and save

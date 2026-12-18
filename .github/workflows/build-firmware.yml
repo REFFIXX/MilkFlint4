@@ -85,13 +85,25 @@ jobs:
           mkdir -p feeds/packages/utils/ucode-mod-lvgl/patches
           cp package/milkflint/patches/feeds-packages/ucode-mod-lvgl/*.patch \
             feeds/packages/utils/ucode-mod-lvgl/patches/
+          # dnsproxy 0.87.1 is not in the packages feed yet. The feed checkout
+          # is a git tree, so the Makefile bump applies there.
+          for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-packages/dnsproxy/*.patch; do
+            git -C feeds/packages apply --check "$patch"
+            git -C feeds/packages apply "$patch"
+          done
+          grep -q 'PKG_VERSION:=0.87.1' feeds/packages/net/dnsproxy/Makefile
+          # One sqm-scripts commit past the feed: a failed queue start must
+          # come back as a failure. Quilt applies this when the package builds.
+          mkdir -p feeds/packages/net/sqm-scripts/patches
+          cp package/milkflint/patches/feeds-packages/sqm-scripts/*.patch \
+            feeds/packages/net/sqm-scripts/patches/
           ./scripts/feeds install -a
 
       - name: Configure (GL-BE14000)
         run: |
           cp milkflint/diffconfig .config
           make defconfig
-          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb uhttpd-mod-ucode samba4-server kmod-usb-storage miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6; do
+          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb uhttpd-mod-ucode samba4-server kmod-usb-storage miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb; do
             if ! grep -qx "CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "::error::Missing CONFIG_PACKAGE_${pkg}=y in .config after make defconfig"
               grep -E "CONFIG_PACKAGE_${pkg}(=| )" .config || true

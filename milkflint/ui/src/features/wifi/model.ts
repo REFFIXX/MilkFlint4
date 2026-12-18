@@ -18,7 +18,7 @@ import { blockOf } from './channels';
 import { type HoldBack, holdBackValues } from './hold-back';
 import { type MuruSetting, muruDriverOptions } from './muru';
 import type { MloForm } from './mlo';
-import { keyError } from './security';
+import { keyError, needsPassword } from './security';
 import { type SprSetting, sprDriverMode, sprOption, sprRadioOptions } from './spatial-reuse';
 import { type TwtSetting, twtDriverOptions, twtRadioOptions, twtRestarts } from './twt';
 
@@ -87,7 +87,18 @@ export const SECURITY_PLAIN: Record<string, string> = {
   psk2: 'WPA2 only',
   'psk-mixed': 'WPA/WPA2 (very old devices)',
   none: 'None: an open network',
+  owe: 'Open, encrypted (no password)',
 };
+
+/**
+ * What "Turn on Wi-Fi" uses for a band that is still at the clean-install
+ * security. 2.4 and 5 GHz are open (`none`) and become WPA2/WPA3. 6 GHz is
+ * generated as OWE, which has no password, and becomes WPA3.
+ */
+export function encryptionWhenEnablingAll(band: string, encryption: string): string {
+  if (band === '6g') return encryption === 'owe' || encryption === 'none' ? 'sae' : encryption;
+  return encryption === 'none' ? 'sae-mixed' : encryption;
+}
 
 // Wi-Fi mode is the first part of OpenWrt's htmode (HE80 = 802.11ax at
 // 80 MHz); NOHT is legacy 802.11a/g (no 802.11b: OpenWrt leaves its rates
@@ -448,12 +459,15 @@ type DriverErrors = Partial<Record<AirtimeBandKey, string>>;
 
 export function validateNetwork(f: RadioForm): NetworkErrors {
   const errors: NetworkErrors = {};
+  // A band that is off is not broadcasting. Its generated 6 GHz OWE section
+  // has no password, and that must not block saving the bands that are on.
+  if (!f.enabled || f.iface === undefined) return errors;
   const bytes = new TextEncoder().encode(f.ssid).length;
-  if (f.iface !== undefined && (bytes < 1 || bytes > 32)) errors.ssid = 'Use 1 to 32 characters.';
-  const keyBad = f.iface === undefined ? undefined : keyError(f.encryption, f.key);
+  if (bytes < 1 || bytes > 32) errors.ssid = 'Use 1 to 32 characters.';
+  const keyBad = keyError(f.encryption, f.key);
   if (keyBad !== undefined) errors.key = keyBad;
   const bssid = (f.customBssid ?? '').trim();
-  if (f.iface !== undefined && !f.randomBssid && bssid !== '' && !isValidUnicastMac(bssid)) {
+  if (!f.randomBssid && bssid !== '' && !isValidUnicastMac(bssid)) {
     errors.customBssid = 'Enter a valid unicast MAC address like 02:11:22:33:44:55, or leave blank.';
   }
   return errors;
@@ -699,7 +713,7 @@ export function networkImpacts(
     const changed: Impact['changed'] = [];
     if (f.iface !== undefined) {
       if (f.ssid !== before.ssid) changed.push('name');
-      if (f.encryption !== 'none' && f.key !== before.key) changed.push('password');
+      if (needsPassword(f.encryption) && f.key !== before.key) changed.push('password');
       if (f.encryption !== before.encryption || f.cipher !== before.cipher) changed.push('security');
     }
     if (!countryChanged && !networkChanged(f, before)) return [];

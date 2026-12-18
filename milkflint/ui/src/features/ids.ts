@@ -32,6 +32,7 @@ export const featureIds = [
   'wifi-driver',
   'tuning',
   'firewall',
+  'firewall-log',
   'luci-access',
   'port-forwards',
   'dynamic-dns',

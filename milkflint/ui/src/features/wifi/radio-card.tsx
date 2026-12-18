@@ -152,7 +152,10 @@ export function RadioFields({
           <Field
             id={id('width')}
             label="Channel width"
-            {...explain('Wider is faster; narrower reaches further and meets less interference.', [`${radio}.htmode`])}
+            {...explain(
+              'Wider is faster; narrower reaches further and meets less interference. On 2.4 GHz leave 20 MHz. On 5 GHz leave 80 MHz unless nearby networks crowd the channel.',
+              [`${radio}.htmode`],
+            )}
             // an error, not an explanation: it shows in every theme
             error={
               modeWidths.includes(form.width)
@@ -287,7 +290,9 @@ export function RadioFields({
             <Field
               id={id('hidden')}
               label="Hide the network name"
-              {...explain('Devices must type the name to join.', [`${iface}.hidden`])}
+              {...explain('Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.', [
+                `${iface}.hidden`,
+              ])}
             >
               <Switch
                 id={id('hidden')}

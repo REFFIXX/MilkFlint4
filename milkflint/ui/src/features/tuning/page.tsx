@@ -74,7 +74,7 @@ export function TuningPage(): ReactElement {
     <>
       <PageHeader
         title="Performance tuning"
-        description="How the Flint 4 moves packets, and how fast the CPU is allowed to run. Offload and steering use OpenWrt’s own settings."
+        description="How the Flint 4 moves packets, and how fast the CPU is allowed to run. Leave the defaults unless a speed test says otherwise. These are OpenWrt’s own settings."
       />
       <div className="flex flex-col gap-4">
         {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
@@ -106,7 +106,7 @@ export function TuningPage(): ReactElement {
                 id="tune-hw"
                 label="Hardware flow offloading"
                 {...explain(
-                  'The Ethernet chip forwards established connections itself, so the CPU does almost nothing. Smart Queue cannot shape those packets, so this stays off while Smart Queue is on. Wireless Ethernet Dispatch is not used on this image.',
+                  'The Ethernet chip forwards established connections itself, so the CPU does almost nothing. Leave this off. Smart Queue cannot shape those packets, so this stays off while Smart Queue is on. Wireless Ethernet Dispatch is not used on this image.',
                   ['firewall.@defaults[0].flow_offloading_hw'],
                 )}
               >
@@ -132,7 +132,7 @@ export function TuningPage(): ReactElement {
                 id="tune-steer"
                 label="Packet steering"
                 {...explain(
-                  'OpenWrt spreads incoming packets across the four Cortex-A73 cores. Off leaves that to the kernel. Standard and all-CPUs are network.globals packet_steering. This does not install a Flint 2 steering script.',
+                  'OpenWrt spreads incoming packets across the four Cortex-A73 cores. Leave Standard. Off leaves the spread to the kernel. All CPUs is rarely worth it on a home connection. This is OpenWrt’s own packet_steering setting.',
                   ['network.@globals[0].packet_steering'],
                 )}
               >
@@ -156,7 +156,7 @@ export function TuningPage(): ReactElement {
                 id="tune-gov"
                 label="CPU speed policy"
                 {...explain(
-                  'The kernel’s CPU governor. schedutil and ondemand raise the clock when there is work. Performance stays fast and warmer. The choice is saved and put back on boot. The fan still follows the board’s thermal trips.',
+                  'The kernel’s CPU governor. Leave schedutil. It raises the clock when there is work and drops it when the router is idle. Performance stays fast and warmer. The choice is saved and put back on boot. The fan still follows the board’s thermal trips.',
                   ['milkflint.tuning.governor'],
                 )}
               >

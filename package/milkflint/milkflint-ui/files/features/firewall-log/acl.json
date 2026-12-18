@@ -1,0 +1,13 @@
+{
+	"milkflint-firewalllog": {
+		"description": "MilkFlint web interface: firewall log",
+		"read": {
+			"ubus": { "milkflint.firewalllog": [ "status", "events" ] },
+			"uci": [ "infra-port-watch" ]
+		},
+		"write": {
+			"ubus": { "milkflint.firewalllog": [ "sync", "geoip" ] },
+			"uci": [ "infra-port-watch" ]
+		}
+	}
+}

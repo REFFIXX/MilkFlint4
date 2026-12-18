@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { SECURITY_PLAIN } from '../wifi/model';
 import { MoreSettings } from '@/components/more-settings';
-import { securityOptions } from '../wifi/security';
+import { needsPassword, securityOptions } from '../wifi/security';
 import { KindChoice } from './kind';
 import {
   apSections,
@@ -140,7 +140,7 @@ function CredsFields({
           }}
         />
       </Field>
-      {creds.encryption !== 'none' && (
+      {needsPassword(creds.encryption) && (
         <Field
           id={`${at}-key`}
           label="Password"

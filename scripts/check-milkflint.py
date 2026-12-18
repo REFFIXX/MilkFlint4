@@ -683,6 +683,8 @@ def check_apk_feeds_and_footstrap() -> None:
     diff = (ROOT / "milkflint" / "diffconfig").read_text()
     if 'CONFIG_FEED_burrow=m' not in diff:
         fail("milkflint/diffconfig must set CONFIG_FEED_burrow=m so apk does not fetch a missing OpenWrt burrow index")
+    if 'CONFIG_FEED_logviewer=m' not in diff:
+        fail("milkflint/diffconfig must set CONFIG_FEED_logviewer=m so apk does not fetch a missing firewall-log index")
     if 'CONFIG_PACKAGE_openwrt-keyring=y' not in diff:
         fail("milkflint/diffconfig must install openwrt-keyring so snapshot apk indexes are trusted")
     postinst = (ROOT / "package/milkflint/milkflint-ui/Makefile").read_text()

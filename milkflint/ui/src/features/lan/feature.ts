@@ -8,7 +8,7 @@ export const feature = {
   description: "The router's address and DHCP pool, leases, and live connections.",
   icon: NetworkIcon,
   group: 'network',
-  order: 30,
+  order: 8,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

@@ -66,7 +66,11 @@ function service(on) {
 		write_exports();
 		system('/etc/init.d/nfsd enable >/dev/null 2>&1');
 		system('/etc/init.d/nfsd restart >/dev/null 2>&1');
+		system('/etc/init.d/wsdd2 enable >/dev/null 2>&1');
+		system('/etc/init.d/wsdd2 restart >/dev/null 2>&1');
 	} else {
+		system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
+		system('/etc/init.d/wsdd2 disable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 		system('/etc/init.d/nfsd stop >/dev/null 2>&1');

@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.3** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.3 comments the missing Burrow package index out of `apk`, removes the LuCI theme page that crashed, and lets a VPN tunnel connect before it has a key. Proton sign-in sends the client version Proton currently accepts. 2.2.2 applies the Wi-Fi address check at startup and ships `kmod-inet-diag` so `apk add sing-box` can install. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.4** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.4 patches three mt7996 bugs on the October Wi-Fi driver, updates dnsproxy, sqm-scripts, and Burrow, adds Firewall Log under Security, and leaves extra features off on a clean flash. 2.2.3 comments the missing Burrow package index out of `apk`, removes the LuCI theme page that crashed, and lets a VPN tunnel connect before it has a key. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -98,7 +98,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Burrow VPN</b></td>
-    <td><code>burrow</code> (upstream <code>v0.3.1</code>, pin <code>47ad4a0</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
+    <td><code>burrow</code> (upstream <code>v0.3.2</code>, pin <code>01156582</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
@@ -107,6 +107,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 2.2.4
+
+Patches three mt7996 bugs on the October driver, updates dnsproxy to 0.87.1, takes the sqm-scripts startup-failure fix, and moves Burrow to 0.3.2. Security gains Firewall Log, off until that page turns it on. A clean flash is a basic router: Wi-Fi stays off until you turn it on, and that save brings 2.4, 5, and 6 GHz up without a reboot. Extra services stay off until their page turns them on. **Keep settings from 2.0.0 through 2.2.3.** See [`docs/RELEASE-2.2.4.md`](docs/RELEASE-2.2.4.md).
 
 ### 2.2.3
 
@@ -166,7 +170,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.3** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.2**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.4** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.3**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

@@ -8,7 +8,7 @@ export const feature = {
   description: 'See USB disks and share a folder on the network. Off until you turn it on.',
   icon: HardDriveIcon,
   group: 'system',
-  order: 35,
+  order: 36,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

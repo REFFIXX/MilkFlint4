@@ -8,7 +8,7 @@ export const feature = {
   description: "The router's name, time zone and clock.",
   icon: ClockIcon,
   group: 'system',
-  order: 40,
+  order: 12,
   page: lazyPage(
     () => import('./page'),
     (m) => m.TimePage,

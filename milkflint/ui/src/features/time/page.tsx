@@ -300,7 +300,7 @@ export function TimePage(): ReactElement {
               <Field
                 id="ntp"
                 label="Internet time"
-                {...explain('Keeps the clock right using time servers (NTP).', ['system.ntp.enabled'])}
+                {...explain('Keeps the clock right using time servers (NTP). Leave this on.', ['system.ntp.enabled'])}
               >
                 <Switch
                   id="ntp"

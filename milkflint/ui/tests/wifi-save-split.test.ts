@@ -11,6 +11,7 @@ import {
   driverChanges,
   driverImpacts,
   driverSection,
+  encryptionWhenEnablingAll,
   impactLines,
   networkChanged,
   networkChanges,
@@ -147,6 +148,19 @@ test('validation is split the same way', () => {
   assert.ok(Object.keys(validateDriver(f)).includes('full'));
   // with the policy off its settings aren't saved, so they can't block a save
   assert.deepEqual(validateDriver({ ...f, airtime: false }), {});
+});
+
+test('a clean install can turn on 2.4 and 5 GHz while 6 GHz is still OWE and off', () => {
+  const off6 = band('radio2', '6g', { enabled: false, encryption: 'owe', key: '' });
+  assert.deepEqual(validateNetwork(off6), {});
+  const on6 = band('radio2', '6g', { enabled: true, encryption: 'owe', key: '' });
+  assert.deepEqual(validateNetwork(on6), {});
+  const wpa3 = band('radio2', '6g', { enabled: true, encryption: 'sae', key: '' });
+  assert.deepEqual(Object.keys(validateNetwork(wpa3)), ['key']);
+  assert.equal(encryptionWhenEnablingAll('2g', 'none'), 'sae-mixed');
+  assert.equal(encryptionWhenEnablingAll('5g', 'none'), 'sae-mixed');
+  assert.equal(encryptionWhenEnablingAll('6g', 'owe'), 'sae');
+  assert.equal(encryptionWhenEnablingAll('6g', 'sae'), 'sae');
 });
 
 test('the driver’s own options for every band go to milkflint.wifi', () => {

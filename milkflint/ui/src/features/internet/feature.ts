@@ -5,9 +5,9 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'internet',
   title: 'Internet',
-  description: 'How the router connects to your provider, and which DNS it uses.',
+  description: 'How the router connects to your provider.',
   icon: GlobeIcon,
-  order: 30,
+  order: 5,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

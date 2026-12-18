@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import { type Change, bool, getConfig, str } from '@/lib/api/uci';
+import { call, exec } from '@/lib/ubus';
+
+export interface FirewallLogSettings {
+  enabled: boolean;
+  mode: 'verdict' | 'probe';
+  ipv6: boolean;
+  other: boolean;
+}
+
+const statusSchema = z.object({
+  installed: z.boolean(),
+  rules: z.boolean(),
+  zone_found: z.boolean(),
+  port_count: z.number(),
+  geoip: z.boolean(),
+  geo_reason: z.string(),
+  geo_stale: z.boolean(),
+  update_state: z.string(),
+  update_message: z.string(),
+});
+
+export type FirewallLogStatus = z.output<typeof statusSchema>;
+
+const rowSchema = z.object({
+  time: z.string(),
+  verdict: z.enum(['blocked', 'allowed', 'other', 'probe']),
+  source: z.string(),
+  destination: z.string(),
+  port: z.number(),
+  protocol: z.string(),
+  country: z.string(),
+  country_code: z.string(),
+});
+
+export type FirewallLogRow = z.output<typeof rowSchema>;
+
+const eventsSchema = z.object({
+  total: z.number(),
+  rows: z.array(rowSchema),
+  geoip: z.boolean(),
+});
+
+export interface EventQuery {
+  verdict: 'all' | 'blocked' | 'allowed' | 'other' | 'probe';
+  protocol: 'all' | 'tcp' | 'udp' | 'icmp';
+  search: string;
+}
+
+export async function loadLogSettings(): Promise<FirewallLogSettings | null> {
+  const s = (await getConfig('infra-port-watch').catch((): never[] => [])).find((x) => x['.name'] === 'main');
+  if (s === undefined) return null;
+  const mode = str(s, 'mode');
+  return {
+    enabled: bool(s, 'enabled'),
+    mode: mode === 'probe' ? 'probe' : 'verdict',
+    ipv6: bool(s, 'ipv6', true),
+    other: bool(s, 'log_other_ports'),
+  };
+}
+
+export function loadLogStatus(): Promise<FirewallLogStatus> {
+  return call('milkflint.firewalllog', 'status', {}, statusSchema);
+}
+
+export function loadLogEvents(query: EventQuery): Promise<z.output<typeof eventsSchema>> {
+  return call('milkflint.firewalllog', 'events', { ...query, limit: 50 }, eventsSchema);
+}
+
+export function syncLog(): Promise<void> {
+  return call('milkflint.firewalllog', 'sync', {}, z.object({ enabled: z.boolean() })).then(() => undefined);
+}
+
+export function updateGeo(): Promise<void> {
+  return exec('milkflint.firewalllog', 'geoip');
+}
+
+export function toChanges(f: FirewallLogSettings): Change[] {
+  return [
+    {
+      op: 'set',
+      config: 'infra-port-watch',
+      section: 'main',
+      values: {
+        enabled: f.enabled ? '1' : '0',
+        mode: f.mode,
+        ipv6: f.ipv6 ? '1' : '0',
+        log_other_ports: f.other ? '1' : '0',
+      },
+    },
+  ];
+}

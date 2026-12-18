@@ -1,12 +1,14 @@
 # Init scripts this image installs, and whether prepare_rootfs may enable them.
 # `on`  the service may start at boot.
-# `off` include/image.mk must pass the name to prepare_rootfs so the image
-#       leaves it disabled. Tailscale is off until its page turns it on.
+# `off` include/image.mk and package/Makefile pass the name to prepare_rootfs
+#       so a clean flash leaves it disabled. The page, or the monitor that
+#       owns it, turns it on. A keep-settings upgrade keeps the symlinks the
+#       router already has.
 # A package that installs a new init script fails the wiring check until it
 # has a line here.
 
-adguardhome on
-banip on
+adguardhome off
+banip off
 # GL-BE14000 device profile. The image already starts it.
 bridger on
 burrow on
@@ -15,7 +17,9 @@ ddns on
 dhcpsnoop on
 dnsmasq on
 fstab on
-dnsproxy on
+dnsproxy off
+infra-port-watch off
+log-viewer-history off
 glinet-panel-ui on
 mesh11sd on
 milkflint-adguardhome on
@@ -29,12 +33,12 @@ milkflint-logs on
 milkflint-network-quality on
 milkflint-vpn on
 milkflint-wifi on
-miniupnpd on
-mwan3 on
-nfsd on
+miniupnpd off
+mwan3 off
+nfsd off
 nlbwmon on
-samba4 on
-sqm on
+samba4 off
+sqm off
 tailscale off
 usteer on
-wsdd2 on
+wsdd2 off

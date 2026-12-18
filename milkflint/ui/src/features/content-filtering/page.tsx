@@ -288,7 +288,9 @@ export function ContentFilteringPage(): ReactElement {
                     </div>
                   }
                 >
-                  {data.ready.enabled ? 'Hardware flow & WED offload stay on' : 'Needs AdGuard Home enabled'}
+                  {data.ready.enabled
+                    ? 'DNS filtering is on. Flow offload and Smart Queue stay as you set them.'
+                    : 'Needs AdGuard Home enabled'}
                 </AnswerCell>
                 <AnswerCell title="Per-person profiles" value={<Figure>{String(summary?.activeProfiles ?? 0)}</Figure>}>
                   {`Out of ${String(data.people.length)} Device control group${data.people.length === 1 ? '' : 's'}`}
@@ -367,7 +369,7 @@ export function ContentFilteringPage(): ReactElement {
                       }}
                       title="Enable network-wide content filtering"
                       {...explain(
-                        'Applies your chosen preset, category blocks, curated lists and custom domain rules across the network. Unlike Netify DPI on stock firmware, MilkFlint’s DNS and firewall approach keeps MT7988A and WED 10G hardware offload running at full wire speed.',
+                        'Applies your chosen preset, category blocks, curated lists and custom domain rules across the network. Leave this off until AdGuard Home is running. Start with Safe. Choose Family when children use the network. This filters DNS names. It does not use Wireless Ethernet Dispatch, and it does not turn Smart Queue off.',
                         ['milkflint.contentfilter.enabled'],
                       )}
                     />

@@ -8,7 +8,7 @@ export const feature = {
   description: 'Which services start at boot, and commands in /etc/rc.local.',
   icon: PowerIcon,
   group: 'system',
-  order: 15,
+  order: 55,
   page: lazyPage(
     () => import('./page'),
     (m) => m.StartupPage,

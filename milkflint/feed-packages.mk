@@ -156,3 +156,19 @@ endef
 define Package/burrow-wireguard
   DEPENDS:=+burrow
 endef
+
+# Firewall log. The pinned logviewer feed ships both packages. libmaxminddb
+# has no init script. The watch and the tmpfs collector stay off until the
+# Firewall Log page turns them on.
+define Package/libmaxminddb
+  DEPENDS:=
+endef
+
+define Package/luci-app-log-viewer
+  DEPENDS:=+luci-base +logd +ucode +ucode-mod-fs +jsonfilter +libmaxminddb +firewall4
+endef
+
+define Package/luci-app-log-viewer/install
+	$(INSTALL_BIN) ./root/etc/init.d/infra-port-watch $(1)/etc/init.d/infra-port-watch
+	$(INSTALL_BIN) ./root/etc/init.d/log-viewer-history $(1)/etc/init.d/log-viewer-history
+endef

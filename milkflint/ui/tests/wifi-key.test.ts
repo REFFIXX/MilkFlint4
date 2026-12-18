@@ -2,7 +2,7 @@
 // networks): a 64-digit hex key is a raw WPA2 key, which WPA3-SAE can't use.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keyError, securityOptions } from '../src/features/wifi/security.ts';
+import { keyError, needsPassword, securityOptions, securityOptionsFor } from '../src/features/wifi/security.ts';
 
 const hex64 = '0123456789abcdefABCDEF0123456789abcdef0123456789abcdef0123456789';
 const sae = ['sae', 'sae-mixed', 'psk3', 'psk3-mixed', 'sae-compat'];
@@ -40,4 +40,18 @@ test('every password mode the pages offer takes 8 to 63 characters', () => {
 test('an open network needs no password', () => {
   assert.equal(keyError('none', ''), undefined);
   assert.equal(keyError('none', hex64), undefined);
+});
+
+test('OWE needs no password, and 6 GHz offers WPA3 and OWE', () => {
+  assert.equal(needsPassword('owe'), false);
+  assert.equal(keyError('owe', ''), undefined);
+  assert.equal(keyError('owe', 'short'), undefined);
+  assert.deepEqual(
+    securityOptionsFor('6g').map((o) => o.value),
+    ['sae', 'owe'],
+  );
+  assert.deepEqual(
+    securityOptionsFor('5g').map((o) => o.value),
+    securityOptions.map((o) => o.value),
+  );
 });

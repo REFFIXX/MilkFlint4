@@ -13,6 +13,7 @@ import { feature as deviceControl } from './device-control/feature';
 import { feature as dynamicDns } from './dynamic-dns/feature';
 import { feature as dns } from './dns/feature';
 import { feature as firewall } from './firewall/feature';
+import { feature as firewallLog } from './firewall-log/feature';
 import { groups } from './groups';
 import { feature as https } from './https/feature';
 import type { FeatureId } from './ids';
@@ -87,6 +88,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'wifi-driver': wifiDriver,
   tuning,
   firewall,
+  'firewall-log': firewallLog,
   'luci-access': luciAccess,
   'port-forwards': portForwards,
   'dynamic-dns': dynamicDns,

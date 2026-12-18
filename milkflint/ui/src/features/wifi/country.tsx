@@ -200,7 +200,7 @@ export function CountryCard({
               labelHidden
               className="pt-1 pb-0"
               {...explain(
-                'Its rules set every band’s channels and power, and following them is up to you. Each country’s law decides which Wi-Fi channels may be used, how much power they may transmit, which are indoors only, and where Wi-Fi must listen for and give way to radar (weather, aviation, military); the wrong country can break those rules and interfere with radar. The limits shown come from wireless-regdb, the list of country rules OpenWrt and Linux use, and may be out of date or incomplete: check them where you are.',
+                'Its rules set every band’s channels and power, and following them is up to you. Set the country the router is in. A fresh install uses GB until you save another. Each country’s law decides which Wi-Fi channels may be used, how much power they may transmit, which are indoors only, and where Wi-Fi must listen for and give way to radar (weather, aviation, military). The wrong country can break those rules and interfere with radar. The limits shown come from wireless-regdb, the list of country rules OpenWrt and Linux use, and may be out of date or incomplete: check them where you are.',
                 radios.map((r) => `wireless.${r}.country`),
               )}
             >
