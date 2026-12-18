@@ -66,7 +66,7 @@ extract_json_field() {
 find_manufacturer_info()
 {
 	local _id
-	# extract the model->id field, e.g.: "id": "glinet,gl-mt6000",
+	# extract the model->id field, e.g.: "id": "glinet,gl-be14000",
 	_id=$(extract_json_field '@.model.id')
 	# stash text up to first comma
 	_id="${_id%%,*}"
@@ -76,7 +76,7 @@ find_manufacturer_info()
 find_model_info()
 {
 	local _name
-	# extract the model->name field, e.g.: "name": "GL.iNet GL-MT6000"
+	# extract the model->name field, e.g.: "name": "GL.iNet GL-BE14000"
 	_name=$(extract_json_field '@.model.name')
 	echo "${_name:-Unknown model name}"
 }

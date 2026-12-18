@@ -85,13 +85,9 @@ jobs:
           mkdir -p feeds/packages/utils/ucode-mod-lvgl/patches
           cp package/milkflint/patches/feeds-packages/ucode-mod-lvgl/*.patch \
             feeds/packages/utils/ucode-mod-lvgl/patches/
-          # dnsproxy 0.87.1 is not in the packages feed yet. The feed checkout
-          # is a git tree, so the Makefile bump applies there.
-          for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-packages/dnsproxy/*.patch; do
-            git -C feeds/packages apply --check "$patch"
-            git -C feeds/packages apply "$patch"
-          done
-          grep -q 'PKG_VERSION:=0.87.1' feeds/packages/net/dnsproxy/Makefile
+          # dnsproxy 0.87.1 lives in package/milkflint/dnsproxy. That core
+          # package is what the image builds; the packages-feed copy is not used.
+          grep -q 'PKG_VERSION:=0.87.1' package/milkflint/dnsproxy/Makefile
           # One sqm-scripts commit past the feed: a failed queue start must
           # come back as a failure. Quilt applies this when the package builds.
           mkdir -p feeds/packages/net/sqm-scripts/patches

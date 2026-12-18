@@ -594,9 +594,8 @@ export function moveTo(current: readonly string[], section: string, target: stri
   return { op: 'order', config: 'firewall', sections: order };
 }
 
-// SYN flood protection's rate: new TCP connections each address may open to
-// the router itself a second (our fw4 counts every source address on its
-// own), with twice that at once, fw4's own ratio.
+// SYN flood protection's rate: new TCP connections a second to the router
+// itself. fw4 counts them together, with twice that many at once.
 // Connections through the router aren't counted.
 /** fw4's rate when synflood_rate is unset (25/second, 50 at once). */
 export const SYN_RATE_FW4 = 25;
@@ -625,10 +624,10 @@ export function synRateText(value: string | undefined): string {
   return value === undefined ? '' : n !== undefined && Number.isInteger(n) ? String(n) : value;
 }
 
-/** The rule in a few words for the zones table: "200/s per address", or what's set if it's in other units. */
+/** The rule in a few words for the zones table: "200/s", or what's set if it's in other units. */
 export function synRateLabel(value: string | undefined): string {
   const n = synRatePerSecond(value ?? String(SYN_RATE_FW4));
-  return n !== undefined && Number.isInteger(n) ? `${String(n)}/s per address` : `${value ?? ''} per address`;
+  return n !== undefined && Number.isInteger(n) ? `${String(n)}/s` : (value ?? '');
 }
 
 /** Why the field's text isn't a rate the page can set; '' (fw4's own) is one. */

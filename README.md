@@ -110,7 +110,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 2.2.4
 
-Patches three mt7996 bugs on the October driver, updates dnsproxy to 0.87.1, takes the sqm-scripts startup-failure fix, and moves Burrow to 0.3.2. Security gains Firewall Log, off until that page turns it on. A clean flash is a basic router: Wi-Fi stays off until you turn it on, and that save brings 2.4, 5, and 6 GHz up without a reboot. Extra services stay off until their page turns them on. **Keep settings from 2.0.0 through 2.2.3.** See [`docs/RELEASE-2.2.4.md`](docs/RELEASE-2.2.4.md).
+Patches three mt7996 bugs on the October driver, updates dnsproxy to 0.87.1, takes the sqm-scripts startup-failure fix, and moves Burrow to 0.3.2. Security gains Firewall Log, off until that page turns it on. GL-MT6000 device support is not in this tree. A clean flash is a basic router: Wi-Fi stays off until you turn it on, and that save brings 2.4, 5, and 6 GHz up without a reboot. Extra services stay off until their page turns them on. **Keep settings from 2.0.0 through 2.2.3.** See [`docs/RELEASE-2.2.4.md`](docs/RELEASE-2.2.4.md).
 
 ### 2.2.3
 

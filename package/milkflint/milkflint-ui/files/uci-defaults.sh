@@ -91,13 +91,11 @@ if [ -z "$(uci -q get milkflint.defaults.stealth_ipv6)" ]; then
 	UCI
 fi
 
-# SYN flood protection lets each address open 200 new connections a second
-# to the router, and 400 at once, instead of fw4's 25 and 50. Our fw4 counts
-# every address on its own (source/patches/0053), so this is per device,
-# and nothing that goes through the router (to the internet) is counted at
-# all; past the limit, the kernel's SYN cookies still guard the router.
-# Only where no rate is set: one chosen on the Firewall page (which also
-# turns the protection off) or in LuCI stays. Once, like ping_off.
+# SYN flood protection accepts 200 new connections a second to the router,
+# and 400 at once, instead of fw4's 25 and 50. fw4 counts them together.
+# Traffic through the router to the internet is not counted. Past the
+# limit, the kernel's SYN cookies still guard the router. Only where no
+# rate is set: one chosen on the Firewall page stays. Once, like ping_off.
 if [ -z "$(uci -q get milkflint.defaults.synflood)" ]; then
 	for section in $(uci -q show firewall | sed -n "s/^firewall\.\([^.=]*\)=defaults$/\1/p"); do
 		[ -n "$(uci -q get "firewall.$section.synflood_rate")" ] && continue

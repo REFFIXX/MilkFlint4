@@ -10,7 +10,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 - UI gate locally: from the repo root, `python3 scripts/check-milkflint.py`, then `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
 - Do not add a WSL or local world-build path. Image builds stay on the tag workflow. This tree is edited on WSL; that is not a firmware build machine.
 - 2.0 is a clean rebase onto stock OpenWrt `main` (kernel 6.18) for GL-BE14000 only. Do not paste Flint 2 / MT6000 packet-steering, WED, CAKE ECN, GRO, or IRQ maps. Smart Queue (`sqm-scripts`, `kmod-sched`, `kmod-sched-core`, `kmod-sched-cake`, `kmod-sched-ctinfo`, `kmod-ifb`) is installed and **off** on first boot (`enabled=0`, cake / `piece_of_cake.qos`). Performance Tuning only writes stock UCI and sysctl (packet steering, flow offload, conntrack, CPU governor). No WED toggle.
-- Do not rebase `mt76`. Do not add PPE/QDMA shaping or other board sysctls as fixes. Upstream Flint 4 board support (DTS, image, RTL8261 PHY) already lives under `target/linux`. Stock OpenWrt device support for other boards, including GL-MT6000, stays; it is not a MilkFlint tweak.
+- Do not rebase `mt76`. Do not add PPE/QDMA shaping or other board sysctls as fixes. Upstream Flint 4 board support (DTS, image, RTL8261 PHY) already lives under `target/linux`. This tree does not carry GL-MT6000 (Flint 2) device trees, image recipes, or U-Boot. Other upstream boards stay.
 - Cloud agents: prefer `PATH=/usr/local/bin:$PATH` so Node **24.11** wins over `/exec-daemon` Node 22.
 - Research: Context.dev for OpenWrt/mt76; Context7 for Vitest/React/Vite; Supermemory for durable project memory.
 

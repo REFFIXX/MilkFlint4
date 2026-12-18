@@ -972,18 +972,6 @@ define U-Boot/mt7986_bananapi_bpi-r3-mini-snand
   DEPENDS:=+trusted-firmware-a-mt7986-spim-nand-ubi-ddr4
 endef
 
-define U-Boot/mt7986_glinet_gl-mt6000
-  NAME:=GL.iNet GL-MT6000
-  BUILD_SUBTARGET:=filogic
-  BUILD_DEVICES:=glinet_gl-mt6000
-  UBOOT_CONFIG:=mt7986a_glinet_gl-mt6000
-  UBOOT_IMAGE:=u-boot.fip
-  BL2_BOOTDEV:=emmc
-  BL2_SOC:=mt7986
-  BL2_DDRTYPE:=ddr4
-  DEPENDS:=+trusted-firmware-a-mt7986-emmc-ddr4
-endef
-
 define U-Boot/mt7986_jdcloud_re-cp-03
   NAME:=JDCloud RE-CP-03
   BUILD_SUBTARGET:=filogic
@@ -1606,7 +1594,6 @@ UBOOT_TARGETS := \
 	mt7986_bananapi_bpi-r3-nor \
 	mt7986_bananapi_bpi-r3-mini-emmc \
 	mt7986_bananapi_bpi-r3-mini-snand \
-	mt7986_glinet_gl-mt6000 \
 	mt7986_jdcloud_re-cp-03 \
 	mt7986_mercusys_h90x-v1 \
 	mt7986_mercusys_mr90x-v1 \

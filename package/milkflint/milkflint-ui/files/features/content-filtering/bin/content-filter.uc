@@ -2,7 +2,7 @@
 // and adguardhome-monitor). Reads UCI (/etc/config/milkflint), reconciles
 // AdGuard Home global safety settings, per-person profiles, scheduled blocked
 // services, curated category blocklists, managed custom rules, and fw4/nftables
-// DoT/DoH anti-bypass sets without disabling WED hardware acceleration.
+// DoT/DoH anti-bypass sets. Normal traffic is left as the firewall has it.
 'use strict';
 
 import { cursor } from 'uci';
@@ -432,9 +432,8 @@ export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 };
 
 // Phase 2 nftables anti-bypass rules embedded in table inet milkflint_adguardhome.
-// Forward filter priority filter - 5 runs before fw4 flow offload so normal
-// flows stay hardware/WED-accelerated while port 853 and known DoH resolvers
-// are rejected before offloading.
+// Forward filter priority filter - 5 runs before fw4 flow offload, so port
+// 853 and known DoH resolvers are rejected before a flow can be offloaded.
 export function enforcement_rules(cfg, profile_ips) {
 	if (!cfg?.enabled || (!cfg.block_dot && !cfg.block_doh))
 		return '';

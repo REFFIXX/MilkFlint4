@@ -483,7 +483,7 @@ interface DefaultsForm {
   output: Policy;
   forward: Policy;
   synFlood: boolean;
-  /** new connections a second per address, as typed; '' is fw4's own */
+  /** new connections a second, counted together; '' is fw4's own */
   synRate: string;
   dropInvalid: boolean;
   offload: boolean;
@@ -605,10 +605,10 @@ function DefaultsSheet({
               'synFlood',
               'SYN flood protection',
               d.synFloodOption,
-              'Limits how fast each address may open new connections to the router itself. Connections through the router to the internet aren’t counted.',
+              'Limits how fast new connections may be opened to the router itself. fw4 counts them together. Connections through the router to the internet aren’t counted.',
             )}
             <div className="grid gap-1.5">
-              <FieldLabel htmlFor={`${id}-synrate`} label="New connections a second, per address" opt="synflood_rate" />
+              <FieldLabel htmlFor={`${id}-synrate`} label="New connections a second" opt="synflood_rate" />
               <Input
                 id={`${id}-synrate`}
                 inputMode="numeric"
@@ -623,7 +623,7 @@ function DefaultsSheet({
               />
               <p className={cn('text-xs', rateError === undefined ? 'text-muted-foreground' : 'text-destructive')}>
                 {rateError ??
-                  `Each device, and each address on the internet, may open this many to the router (its pages, SSH, DNS over TCP), and twice as many at once (synflood_burst); more wait a second to be sent again. Empty is OpenWrt’s ${String(SYN_RATE_FW4)}; MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
+                  `The router accepts this many new connections a second to itself (its pages, SSH, DNS over TCP), and twice as many at once (synflood_burst). fw4 counts them together. Empty is OpenWrt’s ${String(SYN_RATE_FW4)}; MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
               </p>
             </div>
             {toggle(
