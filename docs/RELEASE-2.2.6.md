@@ -40,7 +40,20 @@ A backup archive is not unpacked. Open it and choose `etc/config/dhcp`. Rows wit
 
 The Internet page lists the ten sockets the way the case and the GL.iNet UI number them. Port 02 is the 10G copper socket. The case calls it WAN/LAN 1. Linux calls that same socket `wan`, so you will never see a device named `lan1`. It starts as the internet port, and any other socket can take that role.
 
-Two switch chips sit behind the other sockets. The 10G copper port is on neither of them.
+Two switch chips sit behind the other sockets. The 10G copper port is on neither of them. Read the case number, then the column it belongs to:
+
+```
+Motorcomm YT9224                    Own PHY                         Built-in MT7988 switch
+LuCI draws this chip only.          Not on a switch page.           The four 1G sockets.
+The CPU row is its uplink,          This is the internet port       They show up as their
+not a socket on the case.           until you move it.              own devices.
+
+01  SFP+        10G   sfp           02  WAN/LAN 1   10G   wan       07  LAN 6   1G   lan6
+03  WAN/LAN 2   2.5G  lan2                                          08  LAN 7   1G   lan7
+04  LAN 3       2.5G  lan3                                          09  LAN 8   1G   lan8
+05  LAN 4       2.5G  lan4                                          10  LAN 9   1G   lan9
+06  LAN 5       2.5G  lan5
+```
 
 | Port | On the case | Linux name | Speed | Where it sits |
 | --- | --- | --- | --- | --- |
@@ -60,6 +73,10 @@ LuCI’s switch page draws only the Motorcomm chip. The CPU row at 10 Gbit/s ful
 Pick **Use as internet** on the socket that should face the provider. That port leaves the LAN bridge. The port that was the internet port joins the LAN bridge, so it does not disappear. A provider VLAN moves with the role: `wan.100` becomes `lan3.100`.
 
 The confirm step says to move the cable first if this browser is using the port you are about to make the internet port. If Smart Queue is on, open Speed and save so the queue follows the new port. This page does not rewrite the queue itself. A hard wedge of the 10G copper port still needs a power cycle, whichever role that port has. An existing internet port is unchanged until you pick a different one.
+
+## Wi-Fi roaming daemon
+
+usteer, the daemon behind Wi-Fi roaming, is the 16 December 2026 feed version. Remote messages on UDP port 16720 arrive without a login. This version rejects a message that is too short to parse, which could crash the daemon. Roaming stays off until that page turns it on.
 
 ## LuCI access
 
