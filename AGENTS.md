@@ -4,7 +4,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.2.5**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.2.6**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
 - Release notes: `docs/RELEASE-*.md`. GitHub release publishes from that workflow after a successful world build.
 - Pull-request gate (`.github/workflows/check.yml`, also on push to `main`): `python3 scripts/check-milkflint.py` and `cd milkflint/ui && pnpm check`. The script checks UI ubus calls against rpcd methods and ACLs, fs imports, mkdir parents, and that a page which writes an `sqm` queue calls `syncSmartQueue` / `afterSqm`.
 - UI gate locally: from the repo root, `python3 scripts/check-milkflint.py`, then `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
@@ -18,7 +18,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 - This repository is the OpenWrt build tree. Flint 4 configuration lives in `milkflint/diffconfig`; board support and device defaults live under `target/linux/mediatek`; MilkFlint packages live in `package/milkflint`; the React UI source lives in `milkflint/ui`.
 - The build uses pinned OpenWrt feeds from `feeds.conf.default`. Keep kernel modules aligned with this firmware's kernel/configuration; do not install snapshot `kmod-*` packages from openwrt.org.
-- The React UI is the primary everyday management interface. Full LuCI is an **Advanced** opt-in only, from **ACCESS Luci** placed directly below **Firewall** in the sidebar (`milkflint.luci.access`, default `0`). While that is off, `/cgi-bin/luci/` redirects back to MilkFlint4. Turning it on adds uhttpd `ucode_prefix` `/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc` (`uhttpd-mod-ucode`) so third-party LuCI apps (Adblock Lean Plus, QoS-Ex, Darkmoon) can run. Core router and Wi-Fi settings stay in MilkFlint4. Preserve the Monokai milk relationship across the UI, Footstrap LuCI, and LCD branding.
+- The React UI is the primary everyday management interface. Full LuCI is an **Advanced** opt-in only, from **LuCI access** under Advanced (`milkflint.luci.access`, default `0`). While that is off, `/cgi-bin/luci/` redirects back to MilkFlint4. Turning it on adds uhttpd `ucode_prefix` `/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc` (`uhttpd-mod-ucode`) so third-party LuCI apps (Adblock Lean Plus, QoS-Ex, Darkmoon) can run. Core router and Wi-Fi settings stay in MilkFlint4. Preserve the Monokai milk relationship across the UI, Footstrap LuCI, and LCD branding.
 - UI theme values belong in the shared theme system under `milkflint/ui/src/theme`; feature pages should follow the existing feature, API, rpcd ACL, UCI, and shared-component patterns.
 
 ## Hardware and compatibility
@@ -67,10 +67,10 @@ Skills: `firmware-release`, `ui-check`, `openwrt-research`. Command: `/milkflint
 - MilkFlint4 stays on OpenWrt main / kernel 6.18 / GL-BE14000.
 - Theme source of truth: `milkflint/ui/src/theme/themes/monokai-milk.ts` and `DEFAULT_THEME_ID` in `themes/index.ts`.
 
-## Current UI direction (2.2.5)
+## Current UI direction (2.2.6)
 
-- Version is **2.2.5**. Images are GL-BE14000 only. USB sharing can turn on DLNA. The VPN item is WireGuard and shows a pre-shared key. banIP can allow only selected countries inbound. The Internet page names the ports. SFP+ stays LAN.
-- Router users stay in MilkFlint's Monokai milk UI for core settings. **ACCESS Luci** is the Advanced opt-in and the sidebar item directly below **Firewall**. It is the only user-facing LuCI exit, and it is off until toggled on. Use it for third-party LuCI packages (Adblock Lean Plus, QoS-Ex, Darkmoon). Do not add other `/cgi-bin/luci` links.
+- Version is **2.2.6**. Images are GL-BE14000 only. USB sharing can turn on DLNA. The VPN item is WireGuard and shows a pre-shared key. banIP can allow only selected countries inbound, and can take those lists from MaxMind. A country block includes WireGuard unless the switch is on. Device control can set a daily traffic-minute budget. The Internet page can move the internet role to any Flint 4 socket. Case port 02 is WAN/LAN 1, and Linux calls it wan. The MaxMind license key is on banIP.
+- Router users stay in MilkFlint's Monokai milk UI for core settings. **LuCI access** is under Advanced. It is the only user-facing LuCI exit, and it is off until toggled on. Use it for third-party LuCI packages (Adblock Lean Plus, QoS-Ex, Darkmoon). Do not add other `/cgi-bin/luci` links.
 - Burrow, Dynamic DNS, firewall, Firewall Log, backup restore, and Wi-Fi settings are native MilkFlint pages. Burrow settings go through Burrow's ubus API, not direct writes to `/etc/config/burrow`, network, firewall, or DHCP.
 - Firewall Log stays off until that page saves it on. Wi-Fi stays off on a clean install until the user turns the bands on. That save brings 2.4, 5, and 6 GHz up without a reboot.
 - Keep settings from 2.0.0 through 2.2.4. From stock, official OpenWrt, or 1.x, leave Keep settings off.

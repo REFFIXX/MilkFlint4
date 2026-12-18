@@ -162,7 +162,8 @@ return {
 					today: today(),
 					seen: seen(),
 					clock: clock(),
-					adguard: adguard()
+					adguard: adguard(),
+					minutes: dc.load_usage().minutes
 				};
 			}
 		},

@@ -38,10 +38,12 @@ import {
 } from './api';
 import {
   atText,
+  budgetToday,
   type Clock,
   deviceRules,
   type ExtraChoice,
   extraUntil,
+  localParts,
   morningAfter,
   NO_OVERRIDES,
   type PauseChoice,
@@ -229,6 +231,8 @@ export function DeviceControlPage(): ReactElement {
                   always: own?.always === true,
                   safeSearch: e.person.safeSearch,
                   guest: e.person.guest,
+                  monThu: e.person.monThu,
+                  friSun: e.person.friSun,
                 };
                 save(
                   personChanges(e.person.id, form, {
@@ -524,6 +528,8 @@ function Body({
             const mac = st.mac ?? e.macs[0] ?? '';
             const older = blockedByOlder(mac, rules, overrides, clock);
             const safe = e.person?.safeSearch === true ? safeText(status) : undefined;
+            const cap = e.person === undefined ? 0 : budgetToday(e.person, localParts(clock.now, clock.offset).day);
+            const budget = e.person === undefined || cap <= 0 ? undefined : { used: status?.minutes?.[e.person.id] ?? 0, cap };
             return (
               <div key={e.key} id={`dc-${e.key}`} className="min-w-0 scroll-mt-20">
                 <PersonCard
@@ -534,6 +540,7 @@ function Body({
                   devices={deviceMap}
                   seen={status?.seen ?? {}}
                   usage={usageOf(e)}
+                  budget={budget}
                   me={me}
                   safeSearch={safe}
                   extraOk={
@@ -617,8 +624,9 @@ function ClockAlert({ text }: { text: string }): ReactElement {
 function OutOfScope(): ReactElement {
   return (
     <p className="max-w-prose text-xs text-muted-foreground">
-      Device control works on this router’s networks only: it can’t reach mobile data, and it has no daily screen-time limits or
-      limits for single apps. Devices stay on your network while their internet is off.
+      Device control works on this router’s networks only. Mobile data is outside the router. A daily minute budget counts traffic
+      the router sees, and software flow offload can miss some of it. There is no per-app limit. Devices stay on your network
+      while their internet is off.
     </p>
   );
 }

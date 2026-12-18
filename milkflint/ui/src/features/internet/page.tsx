@@ -28,7 +28,7 @@ import { withSqmSync } from '../sqm/sync';
 import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
-import { clientIdForm, type InternetForm, sqmQueueTo, toChanges, validate, wanLink, wanPort } from './model';
+import { clientIdForm, type InternetForm, portRoleChanges, sqmQueueTo, toChanges, validate, wanLink, wanPort } from './model';
 import { InternetPorts } from './ports-card';
 
 async function loadInternet(): Promise<InternetForm> {
@@ -96,7 +96,17 @@ function loadConnection() {
 }
 
 /** The connection now, live from the WAN port: online or not, its address, how long, its DNS servers, the speed the port agreed. */
-function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement {
+function InternetAnswer({
+  proto,
+  busy,
+  sqmOn,
+  onUsePort,
+}: {
+  proto: string | undefined;
+  busy: boolean;
+  sqmOn: boolean;
+  onUsePort: (device: string) => Promise<void>;
+}): ReactElement {
   const { data, error } = usePoll(loadConnection, 5000);
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
   const link = wanLink(wan, data?.devices ?? {});
@@ -191,7 +201,7 @@ function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement 
           </span>
         </AnswerCell>
       </Answer>
-      <InternetPorts devices={data?.devices} interfaces={data?.interfaces} />
+      <InternetPorts devices={data?.devices} interfaces={data?.interfaces} busy={busy} sqmOn={sqmOn} onUsePort={onUsePort} />
     </>
   );
 }
@@ -231,7 +241,17 @@ export function InternetPage(): ReactElement {
       <PageHeader title="Internet" description="How the router connects to your internet provider." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
-        <InternetAnswer proto={data?.proto} />
+        <InternetAnswer
+          proto={data?.proto}
+          busy={state.phase === 'applying'}
+          sqmOn={bool(data?.sqmQueue, 'enabled')}
+          onUsePort={async (device) => {
+            const sections = await getConfig('network');
+            const result = portRoleChanges(sections, device);
+            if (!result.ok) throw new Error(result.error);
+            if (result.changes.length > 0) await apply(result.changes);
+          }}
+        />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || form === undefined ? (

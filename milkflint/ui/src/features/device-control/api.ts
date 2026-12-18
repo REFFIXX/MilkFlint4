@@ -43,6 +43,8 @@ const statusSchema = z.object({
     uptime: z.number(),
   }),
   adguard: z.object({ installed: z.boolean(), enabled: z.boolean(), state: z.string().nullable() }),
+  /** person id → traffic minutes counted today; absent on an older status */
+  minutes: z.record(z.string(), z.number()).optional(),
 });
 export type DcStatus = z.output<typeof statusSchema>;
 

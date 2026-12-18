@@ -68,6 +68,8 @@ const form = (over: Partial<PersonForm> = {}): PersonForm => ({
   always: false,
   safeSearch: false,
   guest: false,
+  monThu: 0,
+  friSun: 0,
   ...over,
 });
 
@@ -475,4 +477,19 @@ test('times in words', () => {
   );
   assert.equal(scheduleSummary([], true), 'Always off');
   assert.equal(scheduleSummary([], false), 'No set times');
+});
+
+test('a daily minute budget is saved on the person and read back', () => {
+  const s = save({ firewall: zones, milkflint: [] }, SAM, form({ monThu: 90, friSun: 180, windows: [], always: false }));
+  const [p] = parsePeople(s.milkflint);
+  if (p === undefined) throw new Error('person missing');
+  assert.equal(p.monThu, 90);
+  assert.equal(p.friSun, 180);
+  const again = personChanges(SAM, form({ monThu: 90, friSun: 180, windows: [], always: false }), {
+    cfg: parseFirewall(s.firewall),
+    firewall: s.firewall,
+    milkflint: s.milkflint,
+    deviceName: () => undefined,
+  });
+  assert.deepEqual(again, []);
 });

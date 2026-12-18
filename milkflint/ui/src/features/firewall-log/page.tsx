@@ -33,8 +33,8 @@ import {
   loadLogStatus,
   syncLog,
   toChanges,
-  updateGeo,
 } from './api';
+import { abuseUrl, flagSrc } from './place';
 
 const verdicts = [
   { value: 'blocked', label: 'Blocked' },
@@ -67,33 +67,63 @@ function place(row: FirewallLogRow): string {
   return row.country_code;
 }
 
+function CountryMark({ row }: { row: FirewallLogRow }): ReactElement {
+  const code = row.country_code.trim().toLowerCase();
+  const src = flagSrc(code);
+  const label = place(row);
+  return (
+    <span className="inline-flex items-center gap-2">
+      {src !== undefined ? (
+        <img src={src} alt="" width={20} height={15} className="h-[15px] w-5 shrink-0 rounded-[2px] object-cover" />
+      ) : code !== '' ? (
+        <span className="inline-flex h-[15px] min-w-5 items-center justify-center rounded-[2px] bg-muted px-1 text-xs leading-none font-medium uppercase">
+          {code}
+        </span>
+      ) : null}
+      <span>{label === '' ? '–' : label}</span>
+    </span>
+  );
+}
+
+function AbuseLink({ ip }: { ip: string }): ReactElement {
+  const url = abuseUrl(ip);
+  if (url === undefined) return <span className="text-muted-foreground">–</span>;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="text-sm underline-offset-4 hover:underline"
+      title="Opening this shares the address with AbuseIPDB."
+    >
+      Look up
+    </a>
+  );
+}
+
 function RowCells({ row }: { row: FirewallLogRow }): ReactElement {
   return (
     <>
       <TableCell className="pl-5 whitespace-nowrap tabular">{row.time === '' ? 'Recent' : row.time}</TableCell>
       <TableCell>{verdictLabel[row.verdict]}</TableCell>
       <TableCell className="font-mono text-xs">{row.source === '' ? '–' : row.source}</TableCell>
-      <TableCell className="text-muted-foreground">{place(row) === '' ? '–' : place(row)}</TableCell>
+      <TableCell className="text-muted-foreground">
+        <CountryMark row={row} />
+      </TableCell>
       <TableCell className="tabular">{row.port === 0 ? '–' : String(row.port)}</TableCell>
       <TableCell>{row.protocol === '' ? '–' : row.protocol}</TableCell>
+      <TableCell className="pr-5">
+        <AbuseLink ip={row.source} />
+      </TableCell>
     </>
   );
 }
 
-function Events({
-  enabled,
-  status,
-  onUpdateGeo,
-}: {
-  enabled: boolean;
-  status: FirewallLogStatus | undefined;
-  onUpdateGeo: () => Promise<void>;
-}): ReactElement {
+function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStatus | undefined }): ReactElement {
   const [verdict, setVerdict] = useState<EventQuery['verdict']>('blocked');
   const [protocol, setProtocol] = useState<EventQuery['protocol']>('all');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [geoBusy, setGeoBusy] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -175,30 +205,18 @@ function Events({
             }}
           />
         </div>
-        {status !== undefined && !status.geoip && (
+        {status !== undefined && (
           <Note tone="info" icon={<GlobeIcon />}>
-            Country stays blank until this router downloads a local country database. The download is the only thing that leaves
-            the router for this page.
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              disabled={geoBusy || status.update_state === 'running'}
-              onClick={() => {
-                setGeoBusy(true);
-                void onUpdateGeo().finally(() => {
-                  setGeoBusy(false);
-                });
-              }}
-            >
-              Download country data
-            </Button>
-            {status.update_message !== '' && <p className="mt-2 text-xs text-muted-foreground">{status.update_message}</p>}
+            {status.geoip
+              ? 'Country names come from the database on this router.'
+              : 'Country stays blank until a country database is downloaded.'}{' '}
+            A new copy is downloaded from banIP, under Countries. Opening a lookup shares that one address with AbuseIPDB. Nothing
+            is sent until you press Look up.
           </Note>
         )}
         {status?.geo_stale === true && (
           <Note tone="info" icon={<InfoIcon />}>
-            The country database is more than 45 days old. Download it again when you can.
+            The country database is more than 45 days old. Download it again from banIP, under Countries.
           </Note>
         )}
       </CardContent>
@@ -228,6 +246,7 @@ function Events({
                   <TableHead>Country</TableHead>
                   <TableHead>Port</TableHead>
                   <TableHead>Protocol</TableHead>
+                  <TableHead className="pr-5">AbuseIPDB</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -245,9 +264,11 @@ function Events({
                 <span className="text-sm font-medium">{verdictLabel[row.verdict]}</span>
                 <span className="font-mono text-xs break-all">{row.source === '' ? 'Unknown source' : row.source}</span>
                 <span className="text-xs text-muted-foreground">
+                  <CountryMark row={row} />
+                  {' · '}
                   {row.protocol === '' ? '–' : row.protocol} port {row.port === 0 ? '–' : String(row.port)}
-                  {place(row) === '' ? '' : ` · ${place(row)}`}
                 </span>
+                <AbuseLink ip={row.source} />
               </li>
             ))}
           </ul>
@@ -385,14 +406,7 @@ export function FirewallLogPage(): ReactElement {
                   </MoreSettings>
                 </CardContent>
               </Card>
-              <Events
-                enabled={data.enabled}
-                status={status.data}
-                onUpdateGeo={async () => {
-                  await updateGeo();
-                  refreshStatus();
-                }}
-              />
+              <Events enabled={data.enabled} status={status.data} />
             </>
           )
         )}

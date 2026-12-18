@@ -36,6 +36,7 @@ import { cn, errorMessage } from '@/lib/utils';
 import { type BanipConfig, type BanipStatus, enableBanip, type Feed, saveOptions } from './api';
 import { CATEGORIES, type Category, infoOf, PRESETS, type PresetId, type Risk } from './feeds';
 import { FeedSheet } from './feed-sheet';
+import { MaxMindKey } from './maxmind-key';
 import {
   countryAllowCodes,
   countryAllowText,
@@ -522,14 +523,22 @@ function Countries({
   setOpts,
   mode,
   allow,
+  source,
+  through,
   setGeo,
+  setSource,
+  setThrough,
 }: {
   c: BanipConfig;
   opts: Options;
   setOpts: (o: Options) => void;
   mode: 'block' | 'allow';
   allow: string;
+  source: 'ipdeny' | 'maxmind';
+  through: boolean;
   setGeo: (next: { mode: 'block' | 'allow'; allow: string }) => void;
+  setSource: (source: 'ipdeny' | 'maxmind') => void;
+  setThrough: (on: boolean) => void;
 }): ReactElement {
   const [q, setQ] = useState('');
   const chosen = list(opts, 'ban_country');
@@ -577,8 +586,8 @@ function Countries({
         title="Countries"
         description={
           mode === 'allow'
-            ? 'Allow only these keeps new connections from the internet when the address is in a country you pick. The LAN stays open, and so does traffic your devices start. Lists are ipdeny.com’s, not a VPN app’s exit claim.'
-            : 'Blocks by IP registry lists (ipdeny.com), not by where a VPN app claims to exit. Coming in covers the router and port forwards; Out stops your devices reaching those addresses.'
+            ? 'Allow only these keeps new connections from the internet when the address is in a country you pick. The LAN stays open, and so does traffic your devices start.'
+            : 'Coming in covers the router and port forwards, including WireGuard, unless you let that port through. Out stops your devices reaching those addresses when the lists are ipdeny’s.'
         }
         action={
           <Segmented
@@ -595,7 +604,26 @@ function Countries({
         }
       />
       <CardContent className="flex flex-col gap-4">
-        {mode === 'block' && countryFeed !== undefined && (
+        <Segmented
+          label="Country lists"
+          value={source}
+          options={[
+            { value: 'ipdeny', label: 'ipdeny' },
+            { value: 'maxmind', label: 'MaxMind' },
+          ]}
+          onChange={setSource}
+        />
+        <MaxMindKey source={source} />
+        {mode === 'block' && (
+          <Field
+            id="banip-wg-through"
+            label="Let WireGuard through country blocks"
+            hint="Off means a phone in a blocked country cannot open the tunnel. On accepts WireGuard’s UDP port from every country. Allow only these never opens that port."
+          >
+            <Switch id="banip-wg-through" checked={through} onCheckedChange={setThrough} />
+          </Field>
+        )}
+        {mode === 'block' && source === 'ipdeny' && countryFeed !== undefined && (
           <Segmented
             label="Countries: direction"
             value={feedDirection('country', countryFeed, opts)}
@@ -613,10 +641,12 @@ function Countries({
           </Note>
         )}
         {mode === 'block' && blocked.size > 0 && (
-          <Note tone="info" icon={<InfoIcon />} title="VPN exits often look “wrong”">
-            A commercial VPN set to Africa (or anywhere) usually still uses an address registered in another region. Port forwards
-            are blocked when the source address is on these lists — paste that exit IP into Lookup at the top of this page to see
-            if banIP would drop it.
+          <Note tone="info" icon={<InfoIcon />} title="A blocked country includes WireGuard">
+            {through
+              ? 'WireGuard’s UDP port is still accepted from every country, including the ones blocked here.'
+              : 'A phone in a blocked country cannot open the WireGuard tunnel. Turn the switch above on if it should.'}{' '}
+            A commercial VPN’s exit address is whatever the registry says, which is often a different country from the one the app
+            shows.
           </Note>
         )}
         {blocked.size > 0 && (
@@ -1025,7 +1055,7 @@ export function ProtectionTab({
       setDraft((d) => ({
         ...d,
         options: withPreset(d.options, p),
-        milkflint: { ...d.milkflint, country_mode: 'block' },
+        milkflint: { ...d.milkflint, country_mode: 'block', country_source: 'ipdeny' },
       }));
   };
   const setGeo = (next: { mode: 'block' | 'allow'; allow: string }): void => {
@@ -1105,7 +1135,24 @@ export function ProtectionTab({
           setOpts={setOpts}
           mode={draft.milkflint['country_mode'] === 'allow' ? 'allow' : 'block'}
           allow={draft.milkflint['country_allow'] ?? ''}
+          source={draft.milkflint['country_source'] === 'maxmind' ? 'maxmind' : 'ipdeny'}
+          through={draft.milkflint['wg_through'] === '1'}
           setGeo={setGeo}
+          setSource={(source) => {
+            const feeds = list(draft.options, 'ban_feed').filter((f) => f !== 'country');
+            const keepCountry =
+              source === 'ipdeny' &&
+              draft.milkflint['country_mode'] !== 'allow' &&
+              (list(draft.options, 'ban_country').length > 0 || list(draft.options, 'ban_region').length > 0);
+            setDraft((d) => ({
+              ...d,
+              options: { ...d.options, ban_feed: keepCountry ? [...feeds, 'country'] : feeds },
+              milkflint: { ...d.milkflint, country_source: source },
+            }));
+          }}
+          setThrough={(on) => {
+            setDraft((d) => ({ ...d, milkflint: { ...d.milkflint, wg_through: on ? '1' : '0' } }));
+          }}
         />
         <div className="flex flex-col gap-4">
           <Asns c={c} opts={draft.options} setOpts={setOpts} />

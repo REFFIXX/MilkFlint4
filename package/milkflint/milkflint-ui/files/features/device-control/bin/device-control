@@ -121,6 +121,10 @@ function tick() {
 	const st = dc.load_state(now);
 	if (st.changed)
 		dc.save_state(st);
+	// a daily minute budget samples about once a minute; otherwise the wait
+	// stays on the next schedule edge. A new pause is in `st` before the
+	// scan below, so those connections end on this tick.
+	const limited = dc.sample_budgets(st, now, off);
 	const rules = dc.device_rules();
 	const macs = {};
 	for (let r in rules)
@@ -148,7 +152,9 @@ function tick() {
 	// the next edge, or the top of the hour (for summer time), whichever comes first
 	const l = dc.local(now, off);
 	const hour = l.midnight + (int(l.sec / HOUR) + 1) * HOUR;
-	const next = min(dc.next_edge(rules, st, now, off), hour);
+	let next = min(dc.next_edge(rules, st, now, off), hour);
+	if (limited)
+		next = min(next, time() + 60);
 	timer.set(max(200, (next - time()) * 1000 + 150));
 }
 

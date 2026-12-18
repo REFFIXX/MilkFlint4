@@ -51,7 +51,7 @@ export function LuciAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="ACCESS Luci" description="Full native LuCI, for third-party packages. Off until you turn it on." />
+      <PageHeader title="LuCI access" description="Full native LuCI, for third-party packages. Off until you turn it on." />
       <div className="flex flex-col gap-4">
         {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
         {error !== undefined && data === undefined ? (
@@ -64,7 +64,7 @@ export function LuciAccessPage(): ReactElement {
               <CardContent className="flex flex-col gap-4">
                 <Field
                   id="luci-access"
-                  label="Allow LuCI"
+                  label="LuCI access"
                   {...explain(
                     'While this is off, /cgi-bin/luci/ comes back to MilkFlint4. Turn it on only for third-party LuCI apps such as Adblock Lean Plus, QoS-Ex and Darkmoon. The web server restarts. Keep core router and Wi-Fi settings in MilkFlint4 so the two interfaces do not overwrite each other.',
                     ['milkflint.luci.access', 'uhttpd.main.ucode_prefix'],

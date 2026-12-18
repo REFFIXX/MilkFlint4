@@ -16,6 +16,7 @@ import { href } from '@/lib/router';
 import { useRouterMode } from '@/lib/router-mode';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { DeviceSheet } from './device-sheet';
+import { ImportDialog } from './import-dialog';
 import { DevicesList } from './devices-list';
 import { type DeviceCounts, deviceCounts, matches } from './model';
 import { useClients } from './use-clients';
@@ -89,14 +90,23 @@ export function ClientsPage(): ReactElement {
                 (same idea as Home); wired devices show link speed when the radio isn’t involved.
               </Note>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                <h2 className="text-base font-semibold">
-                  Devices{' '}
-                  <span className="text-sm font-normal text-muted-foreground tabular">
-                    {query.trim() === ''
-                      ? `· ${String(data.devices.length)}`
-                      : `· ${String(shown.length)} of ${String(data.devices.length)}`}
-                  </span>
-                </h2>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-base font-semibold">
+                    Devices{' '}
+                    <span className="text-sm font-normal text-muted-foreground tabular">
+                      {query.trim() === ''
+                        ? `· ${String(data.devices.length)}`
+                        : `· ${String(shown.length)} of ${String(data.devices.length)}`}
+                    </span>
+                  </h2>
+                  <ImportDialog
+                    devices={data.devices}
+                    routerIp={data.routerIp}
+                    prefix={data.prefix}
+                    busy={state.phase === 'applying'}
+                    onApply={(changes) => apply(changes)}
+                  />
+                </div>
                 <div className="relative w-full sm:w-72">
                   <SearchIcon
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"

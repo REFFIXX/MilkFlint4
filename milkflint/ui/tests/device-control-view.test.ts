@@ -40,6 +40,8 @@ const form: PersonForm = {
   always: false,
   safeSearch: false,
   guest: false,
+  monThu: 0,
+  friSun: 0,
 };
 
 /** Sam set up as the page saves him, beside an older Block a device rule for the TV. */
@@ -92,7 +94,7 @@ test('the Firewall page’s answer counts the devices any rule keeps off the int
 test('cards: one per person, and one for a device only an older rule covers', () => {
   const h = household();
   const cfg = parseFirewall(h.firewall, h.milkflint);
-  const people = [{ id: SAM, name: 'Sam', devices: [IPAD], safeSearch: false, guest: false }];
+  const people = [{ id: SAM, name: 'Sam', devices: [IPAD], safeSearch: false, guest: false, monThu: 0, friSun: 0 }];
   const names = new Map([[TV, 'Living room TV']]);
   const list = entries(cfg, h.firewall, people, (m) => names.get(m));
   assert.deepEqual(

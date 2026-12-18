@@ -4,12 +4,11 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'luci-access',
-  title: 'ACCESS Luci',
+  title: 'LuCI access',
   description: 'Open the full LuCI interface for third-party packages. Off until you turn it on.',
   icon: AppWindowIcon,
-  group: 'security',
-  // Immediately after Firewall (order 10) in the sidebar.
-  order: 15,
+  group: 'advanced',
+  order: 30,
   page: lazyPage(
     () => import('./page'),
     (m) => m.LuciAccessPage,

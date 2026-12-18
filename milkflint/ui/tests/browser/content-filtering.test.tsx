@@ -10,7 +10,9 @@ import { ContentFilteringPage } from '@/features/content-filtering/page';
 const baseData: Api.ContentFilteringData = {
   global: { ...DEFAULT_GLOBAL_CONFIG },
   profiles: new Map([['devctl_ab12', { ...defaultProfileConfig('devctl_ab12'), enabled: true, preset: 'family' }]]),
-  people: [{ id: 'devctl_ab12', name: 'Sam', devices: ['11:22:33:44:55:66'], safeSearch: true, guest: false }],
+  people: [
+    { id: 'devctl_ab12', name: 'Sam', devices: ['11:22:33:44:55:66'], safeSearch: true, guest: false, monThu: 0, friSun: 0 },
+  ],
   milkflint: [{ '.type': 'person', '.name': 'devctl_ab12', name: 'Sam', device: ['11:22:33:44:55:66'], safesearch: '1' }],
   ready: { installed: true, enabled: true, state: 'active', answered: true, intercept: true },
   statsToday: { queries: 1240, blocked: 87 },

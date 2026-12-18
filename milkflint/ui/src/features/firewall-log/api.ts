@@ -19,6 +19,8 @@ const statusSchema = z.object({
   geo_stale: z.boolean(),
   update_state: z.string(),
   update_message: z.string(),
+  has_key: z.boolean(),
+  zones: z.boolean(),
 });
 
 export type FirewallLogStatus = z.output<typeof statusSchema>;
@@ -74,6 +76,13 @@ export function syncLog(): Promise<void> {
 
 export function updateGeo(): Promise<void> {
   return exec('milkflint.firewalllog', 'geoip');
+}
+
+/** Save a MaxMind license key on the router, or clear it when `key` is empty. The key is not returned. */
+export function setMaxMindKey(key: string): Promise<boolean> {
+  return call('milkflint.firewalllog', 'set_key', { key }, z.object({ ok: z.boolean(), error: z.string().optional() })).then(
+    (result) => result.ok,
+  );
 }
 
 export function toChanges(f: FirewallLogSettings): Change[] {

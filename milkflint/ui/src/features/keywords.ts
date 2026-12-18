@@ -6,7 +6,8 @@ import type { FeatureId } from './ids';
 
 export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   dashboard: 'overview status dashboard home',
-  internet: 'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy sfp port lan',
+  internet:
+    'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy sfp port lan move wan port wan/lan1 case motorcomm',
   dns: 'resolver nameserver doh dot quad9 cloudflare pi-hole encrypted',
   mode: 'access point ap bridge router mode',
   wifi: 'wireless ssid password network name channel band 2.4 5 ghz radio country transmit power dfs',
@@ -15,8 +16,9 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'wifi-health': 'wifi health signal weak clients snr roaming steering disconnects link quality mesh radios',
   mesh: 'mesh 802.11s mesh11sd backhaul portal peer access point',
   'wifi-scan': 'scan neighbours nearby interference channel survey radar dfs weather',
-  clients: 'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place',
-  'device-control': 'parental controls kids children family bedtime schedule pause internet block screen time safesearch youtube',
+  clients: 'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place import reservations',
+  'device-control':
+    'parental controls kids children family bedtime schedule pause internet block screen time minutes budget safesearch youtube',
   lan: 'lan dhcp range subnet router address ip leases connections conntrack slaac',
   ipv6: 'ipv6 slaac dhcpv6 prefix delegation ula',
   'network-devices': 'interfaces devices mac address macaddr clone override mtu vlan 802.1q bridge ports stp promisc',
@@ -32,12 +34,12 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
   firewall: 'rules ports zones nat block forward allow drop reject preview exposure',
-  'firewall-log': 'firewall log dropped blocked probes wan watch geoip country',
-  'luci-access': 'luci cgi third-party adblock lean darkmoon',
+  'firewall-log': 'firewall log dropped blocked probes wan watch geoip country flag abuseipdb',
+  'luci-access': 'luci access cgi third-party adblock lean darkmoon advanced',
   'content-filtering':
     'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',
   adguardhome: 'ads adblock filtering dns blocklist trackers',
-  banip: 'blocklist ban ip country asn threats allow only inbound',
+  banip: 'blocklist ban ip country asn threats allow only inbound maxmind license key wireguard',
   upnp: 'upnp nat-pmp pcp ipv6 pinholes ports games console',
   'port-forwards': 'port forward nat dmz open ports games console camera server',
   'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',

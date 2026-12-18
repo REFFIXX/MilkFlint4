@@ -26,6 +26,7 @@ import {
   newPersonId,
   oldMeaningDiffers,
   type Person,
+  minuteCap,
   personChanges,
   type PersonForm,
   PRESETS,
@@ -72,6 +73,9 @@ interface Form {
   windows: Window[];
   safeSearch: boolean;
   guest: boolean;
+  /** blank is no daily limit */
+  monThu: string;
+  friSun: string;
   /** older rules taken over: deleted on save */
   takeOver: string[];
   manual: string;
@@ -88,6 +92,8 @@ function initialForm(entry: Entry | undefined, kind: 'person' | 'device', blocki
       windows: own?.windows.map((w) => ({ ...w, days: [...w.days] })) ?? [],
       safeSearch: p.safeSearch,
       guest: p.guest,
+      monThu: p.monThu > 0 ? String(p.monThu) : '',
+      friSun: p.friSun > 0 ? String(p.friSun) : '',
       takeOver: [],
       manual: '',
     };
@@ -106,6 +112,8 @@ function initialForm(entry: Entry | undefined, kind: 'person' | 'device', blocki
       windows,
       safeSearch: false,
       guest: false,
+      monThu: '',
+      friSun: '',
       takeOver: entry.older.map((r) => r.section),
       manual: '',
     };
@@ -118,9 +126,19 @@ function initialForm(entry: Entry | undefined, kind: 'person' | 'device', blocki
     windows: [],
     safeSearch: false,
     guest: false,
+    monThu: '',
+    friSun: '',
     takeOver: [],
     manual: '',
   };
+}
+
+function minuteError(raw: string): string | undefined {
+  const t = raw.trim();
+  if (t === '' || t === '0') return undefined;
+  if (!/^\d{1,4}$/.test(t) || Number(t) < 1 || Number(t) > 1440)
+    return 'A number of minutes up to 1440, or blank for no daily limit.';
+  return undefined;
 }
 
 function ago(s: number | undefined): string | undefined {
@@ -316,7 +334,9 @@ export function PersonSheet({
   const devicesError = f.devices.length === 0 ? 'Pick at least one device.' : undefined;
   const timesError =
     f.when === 'times' && f.windows.length === 0 ? 'Add a time, or choose Always or Only when paused.' : undefined;
-  const blocked = nameError ?? devicesError ?? timesError ?? windowErrors.find((e) => e !== undefined);
+  const monError = minuteError(f.monThu);
+  const friError = minuteError(f.friSun);
+  const blocked = nameError ?? devicesError ?? timesError ?? monError ?? friError ?? windowErrors.find((e) => e !== undefined);
 
   const personForm: PersonForm = {
     name: single ? undefined : f.name.trim(),
@@ -325,6 +345,8 @@ export function PersonSheet({
     always: f.when === 'always',
     safeSearch: f.safeSearch,
     guest: f.guest && f.when === 'times',
+    monThu: minuteCap(f.monThu.trim()),
+    friSun: minuteCap(f.friSun.trim()),
   };
   const preview = formSpans(personForm.windows, personForm.always);
 
@@ -583,6 +605,36 @@ export function PersonSheet({
               })}
             </div>
           )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <DialogField id={`${id}-mon`} label="Monday to Thursday, minutes" error={monError}>
+            <Input
+              id={`${id}-mon`}
+              inputMode="numeric"
+              value={f.monThu}
+              placeholder="No daily limit"
+              onChange={(event) => {
+                setF((x) => ({ ...x, monThu: event.target.value }));
+              }}
+            />
+          </DialogField>
+          <DialogField id={`${id}-fri`} label="Friday to Sunday, minutes" error={friError}>
+            <Input
+              id={`${id}-fri`}
+              inputMode="numeric"
+              value={f.friSun}
+              placeholder="No daily limit"
+              onChange={(event) => {
+                setF((x) => ({ ...x, friSun: event.target.value }));
+              }}
+            />
+          </DialogField>
+          <p className="text-xs text-muted-foreground">
+            Blank is no daily limit. One minute counts when their devices move at least 128 KiB in about a minute, shared across
+            those devices. Software flow offload can miss some traffic. There is no per-app limit, and mobile data is outside the
+            router. At the limit, their internet stays off until midnight.
+          </p>
         </div>
 
         {data.guestZones.length > 0 && f.when === 'times' && (

@@ -71,6 +71,7 @@ export function PersonCard({
   devices,
   seen,
   usage,
+  budget,
   me,
   safeSearch,
   extraOk,
@@ -91,6 +92,8 @@ export function PersonCard({
   seen: Readonly<Record<string, number>>;
   /** bytes today, received + sent; undefined: not counted */
   usage: number | undefined;
+  /** traffic minutes counted today, when a daily cap is set */
+  budget: { used: number; cap: number } | undefined;
   /** this device's MAC */
   me: string | undefined;
   /** SafeSearch in words, when it's on for them */
@@ -219,6 +222,8 @@ export function PersonCard({
           </Note>
         )}
         <p className="text-muted-foreground">
+          {budget === undefined ? '' : `${String(budget.used)} of ${String(budget.cap)} minutes today`}
+          {budget !== undefined && usage !== undefined ? ' · ' : ''}
           {usage === undefined ? '' : `${formatBytes(usage)} today`}
           {usage !== undefined && safeSearch !== undefined ? ' · ' : ''}
           {safeSearch !== undefined && (

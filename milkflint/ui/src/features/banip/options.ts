@@ -153,6 +153,8 @@ export const MILKFLINT = {
   preset: { type: 'enum', default: 'off', values: ['off', 'recommended', 'strict', 'custom'] },
   country_mode: { type: 'enum', default: 'block', values: ['block', 'allow'] },
   country_allow: { type: 'string', default: '', pattern: '^$|^[a-z]{2}( [a-z]{2})*$' },
+  country_source: { type: 'enum', default: 'ipdeny', values: ['ipdeny', 'maxmind'] },
+  wg_through: { type: 'enum', default: '0', values: ['0', '1'] },
 } as const;
 
 /** An option's value as the page holds it: a string, a list, or null (unset: banIP's default). */

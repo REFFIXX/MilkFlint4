@@ -133,6 +133,22 @@ export interface Person {
   safeSearch: boolean;
   /** also stop Guest Wi-Fi's internet during their windows */
   guest: boolean;
+  /** Traffic minutes, Monday–Thursday. 0 is no daily limit. */
+  monThu: number;
+  /** Traffic minutes, Friday–Sunday. 0 is no daily limit. */
+  friSun: number;
+}
+
+/** A saved minute cap: blank or 0 is unlimited, and anything else above 1440 is ignored. */
+export function minuteCap(raw: string | undefined): number {
+  if (raw === undefined || !/^\d{1,4}$/.test(raw)) return 0;
+  const n = Number(raw);
+  return n >= 1 && n <= 1440 ? n : 0;
+}
+
+/** The cap for a local weekday (0 Monday … 6 Sunday). */
+export function budgetToday(person: Pick<Person, 'monThu' | 'friSun'>, day: number): number {
+  return day >= 4 ? person.friSun : person.monThu;
 }
 
 /** A name with its spaces trimmed; undefined when there's none. */
@@ -150,6 +166,8 @@ export function parsePeople(milkflint: readonly Section[]): Person[] {
       devices: [...new Set(list(s, 'device').map((m) => m.toLowerCase()))],
       safeSearch: bool(s, 'safesearch'),
       guest: bool(s, 'guest'),
+      monThu: minuteCap(str(s, 'mon_thu')),
+      friSun: minuteCap(str(s, 'fri_sun')),
     }));
 }
 
@@ -444,6 +462,8 @@ export interface PersonForm {
   always: boolean;
   safeSearch: boolean;
   guest: boolean;
+  monThu: number;
+  friSun: number;
 }
 
 export interface SaveContext {
@@ -517,12 +537,22 @@ export function personChanges(id: string, form: PersonForm | undefined, ctx: Sav
   const wanted: Wanted[] = [];
   if (form !== undefined) {
     const devices = [...new Set(form.devices.map((m) => m.toLowerCase()))];
-    const person: Person = { id, name: blankless(form.name), devices, safeSearch: form.safeSearch, guest: form.guest };
+    const person: Person = {
+      id,
+      name: blankless(form.name),
+      devices,
+      safeSearch: form.safeSearch,
+      guest: form.guest,
+      monThu: form.monThu,
+      friSun: form.friSun,
+    };
     const values: Values = {
       name: person.name,
       device: devices,
       safesearch: form.safeSearch ? '1' : undefined,
       guest: form.guest ? '1' : undefined,
+      mon_thu: form.monThu > 0 ? String(form.monThu) : undefined,
+      fri_sun: form.friSun > 0 ? String(form.friSun) : undefined,
     };
     wanted.push({ config: 'milkflint', type: 'person', name: id, values });
     const who = whoName(person, ctx.deviceName);

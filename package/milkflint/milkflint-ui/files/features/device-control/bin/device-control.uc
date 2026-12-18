@@ -16,6 +16,10 @@ import { readfile, writefile, open, rename, mkdir, popen } from 'fs';
 import { cursor } from 'uci';
 
 export const STATE = '/etc/milkflint/device-control.json';
+// daily traffic minutes, separate from pause state so a bad write cannot clear pauses
+export const USAGE = '/etc/milkflint/device-control-usage.json';
+// one counted minute: this many new bytes, received plus sent, in one sample
+export const ACTIVITY = 131072;
 export const RUN = '/var/run/milkflint';
 // the time zone's offset fw4 last loaded its ruleset with (nft turns a rule's
 // local times into UTC as it loads them)
@@ -375,3 +379,112 @@ export function totals() {
 	}
 	return out;
 };
+
+function minute_cap(v) {
+	if (type(v) != 'string' || match(v, /^[0-9]+$/) == null)
+		return 0;
+	const n = int(v);
+	return (n >= 1 && n <= 1440) ? n : 0;
+}
+
+function day_stamp(now, off) {
+	const tm = gmtime(now + off);
+	return sprintf('%04d-%02d-%02d', tm.year, tm.mon, tm.mday);
+}
+
+export function load_usage() {
+	const raw = read_json(USAGE);
+	if (type(raw) != 'object')
+		return { day: '', bytes: {}, minutes: {} };
+	return {
+		day: type(raw.day) == 'string' ? raw.day : '',
+		bytes: type(raw.bytes) == 'object' ? raw.bytes : {},
+		minutes: type(raw.minutes) == 'object' ? raw.minutes : {}
+	};
+}
+
+export function save_usage(u) {
+	mkdir('/etc/milkflint');
+	return write_atomic(USAGE, sprintf('%J\n', { day: u.day, bytes: u.bytes, minutes: u.minutes }), 0o600);
+}
+
+// Count one shared minute when a person's devices move ACTIVITY bytes since
+// the last sample, then pause them until local midnight once they reach the
+// day's cap. Monday is local().day 0. Monday–Thursday use mon_thu; Friday–
+// Sunday use fri_sun. Empty or 0 is unlimited. Returns whether any person
+// has a cap, so the service can sample about once a minute.
+// A first sample only records the baseline. A counter that goes backwards
+// starts again. Extra time and a pause-until-resume are left alone.
+export function sample_budgets(st, now, off) {
+	let limited = false;
+	const people = [];
+	cursor().foreach('milkflint', 'person', (s) => {
+		const mon = minute_cap(s.mon_thu);
+		const fri = minute_cap(s.fri_sun);
+		if (mon > 0 || fri > 0)
+			limited = true;
+		const macs = {};
+		for (let m in as_list(s.device)) {
+			m = lc(m);
+			if (is_mac(m))
+				macs[m] = true;
+		}
+		if (length(keys(macs)))
+			push(people, { id: s['.name'], macs, mon, fri });
+	});
+	if (!limited)
+		return false;
+	const t = totals();
+	if (t == null)
+		return true;
+	const l = local(now, off);
+	const day = day_stamp(now, off);
+	let usage = load_usage();
+	if (usage.day != day)
+		usage = { day, bytes: {}, minutes: {} };
+	const nowb = {};
+	for (let mac, pair in t)
+		nowb[mac] = (+pair[0] || 0) + (+pair[1] || 0);
+	let changed = false;
+	const until = l.midnight + 86400;
+	for (let person in people) {
+		const cap = l.day >= 4 ? person.fri : person.mon;
+		let active = false;
+		for (let mac in person.macs) {
+			if (!(mac in nowb))
+				continue;
+			if (!(mac in usage.bytes)) {
+				usage.bytes[mac] = nowb[mac];
+				continue;
+			}
+			const delta = nowb[mac] - (+usage.bytes[mac] || 0);
+			usage.bytes[mac] = nowb[mac];
+			if (delta >= ACTIVITY)
+				active = true;
+		}
+		if (cap <= 0)
+			continue;
+		const used = +(usage.minutes[person.id] || 0);
+		if (active)
+			usage.minutes[person.id] = used + 1;
+		if (+(usage.minutes[person.id] || 0) < cap)
+			continue;
+		for (let mac in person.macs) {
+			const extra = st.extra[mac];
+			if (extra != null && extra > now)
+				continue;
+			const p = st.paused[mac];
+			if (p == 0 || (p != null && p >= until))
+				continue;
+			st.paused[mac] = until;
+			changed = true;
+		}
+	}
+	save_usage(usage);
+	if (changed) {
+		save_state(st);
+		if (sets_ready())
+			fill(st, now);
+	}
+	return true;
+}

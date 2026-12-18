@@ -4,7 +4,7 @@
 // and calls sync.
 'use strict';
 
-import { access, popen, readfile } from 'fs';
+import { access, open, popen, readfile, unlink, mkdir } from 'fs';
 import { cursor } from 'uci';
 
 function sh(cmd) {
@@ -126,6 +126,20 @@ function geo_for(sources) {
 	return { map: geo, found: found };
 }
 
+const KEY = '/etc/milkflint/maxmind.key';
+
+function key_ok(value) {
+	return type(value) == 'string' && length(value) > 0 && length(value) <= 80 && match(value, /^[A-Za-z0-9_]+$/) != null;
+}
+
+function has_key() {
+	return access(KEY, 'r') == true;
+}
+
+function zones_ready() {
+	return access('/usr/share/GeoIP/zones/.ready', 'r') == true;
+}
+
 return {
 	'milkflint.firewalllog': {
 		status: {
@@ -153,7 +167,9 @@ return {
 					geo_reason: type(g.reason) == 'string' ? g.reason : '',
 					geo_stale: g.stale == true,
 					update_state: type(u.state) == 'string' ? u.state : 'idle',
-					update_message: type(u.message) == 'string' ? u.message : ''
+					update_message: type(u.message) == 'string' ? u.message : '',
+					has_key: has_key(),
+					zones: zones_ready()
 				};
 			}
 		},
@@ -222,10 +238,37 @@ return {
 		},
 		geoip: {
 			call: function() {
-				if (access('/usr/bin/flint4-geoip-update', 'x') != true)
+				let bin = '/usr/bin/flint4-geoip-update';
+				if (has_key() && access('/usr/libexec/milkflint/maxmind-geo', 'x') == true)
+					bin = '/usr/libexec/milkflint/maxmind-geo';
+				if (access(bin, 'x') != true)
 					return { started: false };
-				system('mkdir -p /tmp/log-viewer && nohup /usr/bin/flint4-geoip-update >/tmp/log-viewer/geoip-update.out 2>&1 &');
+				system('mkdir -p /tmp/log-viewer && nohup ' + bin + ' >/tmp/log-viewer/geoip-update.out 2>&1 &');
 				return { started: true };
+			}
+		},
+		// { key }: store it, or delete the file when key is empty. The key
+		// is never returned. A bad key leaves the saved one as it was.
+		set_key: {
+			call: function(req) {
+				const raw = req.args?.key;
+				if (type(raw) != 'string')
+					return { ok: false, error: 'key' };
+				const key = trim(raw);
+				mkdir('/etc/milkflint');
+				if (key == '') {
+					if (has_key())
+						unlink(KEY);
+					return { ok: true };
+				}
+				if (!key_ok(key))
+					return { ok: false, error: 'key' };
+				const f = open(KEY, 'w', 0o600);
+				if (!f)
+					return { ok: false, error: 'write' };
+				f.write(key + '\n');
+				f.close();
+				return { ok: true };
 			}
 		}
 	}

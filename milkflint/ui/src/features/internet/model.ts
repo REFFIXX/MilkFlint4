@@ -2,8 +2,8 @@
 // interface, the provider's VLAN as an 802.1q device, wan6 under PPPoE, and
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
-import { type Change, type Section, str } from '@/lib/api/uci';
-import { linkSpeed, speedText } from '../dashboard/ports';
+import { type Change, list, type Section, str } from '@/lib/api/uci';
+import { BOARD_RATED, linkSpeed, speedText } from '../dashboard/ports';
 import { isPppoeDevice, pppoeDevice, queueMove } from '../sqm/model';
 import { type ClientIdMode, fromStored, toStored } from './client-id';
 
@@ -307,4 +307,49 @@ export function sqmQueueTo(f: InternetForm, before: InternetForm): string | unde
   if (f.proto !== 'pppoe') return isPppoeDevice(on) ? f.port : undefined;
   const wasDevice = before.vlan === '' ? before.port : `${before.port}.${before.vlan}`;
   return on === before.port || on === wasDevice ? pppoeDevice('wan') : undefined;
+}
+
+export type PortRoleResult = { ok: true; changes: Change[] } | { ok: false; error: string };
+
+/**
+ * Make `nextPort` the internet port and put the previous physical port into
+ * the LAN bridge. VLAN stays: `wan.100` becomes `lan3.100`. wan6 on `@wan`
+ * is left alone; a wan6 that named the old port follows the new one.
+ * Smart Queue is not rewritten here.
+ */
+export function portRoleChanges(sections: readonly Section[], nextPort: string): PortRoleResult {
+  if (BOARD_RATED[nextPort] === undefined) return { ok: false, error: 'That port is not on this board.' };
+  const wan = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
+  if (wan === undefined) return { ok: false, error: 'The WAN interface is missing.' };
+  const currentDevice = str(wan, 'device') ?? 'wan';
+  const current = wanPort([...sections], currentDevice);
+  if (current.port === nextPort) return { ok: true, changes: [] };
+  const bridge = sections.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
+  if (bridge === undefined) return { ok: false, error: 'The LAN bridge is missing, so this port was left as it is.' };
+  const ports = list(bridge, 'ports').filter((port) => port !== nextPort);
+  if (current.port !== '' && !ports.includes(current.port)) ports.push(current.port);
+  const nextDevice = current.vlan === '' ? nextPort : `${nextPort}.${current.vlan}`;
+  const changes: Change[] = [
+    { op: 'set', config: 'network', section: bridge['.name'], values: { ports } },
+    { op: 'set', config: 'network', section: 'wan', values: { device: nextDevice } },
+  ];
+  if (current.vlan !== '' && current.vlanSection !== undefined) {
+    changes.push({
+      op: 'set',
+      config: 'network',
+      section: current.vlanSection,
+      values: { type: '8021q', ifname: nextPort, vid: current.vlan, name: nextDevice },
+    });
+  }
+  const wan6 = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan6');
+  const wan6Device = str(wan6, 'device');
+  if (
+    wan6 !== undefined &&
+    wan6Device !== undefined &&
+    wan6Device !== '@wan' &&
+    (wan6Device === currentDevice || wan6Device === current.port)
+  ) {
+    changes.push({ op: 'set', config: 'network', section: 'wan6', values: { device: nextDevice } });
+  }
+  return { ok: true, changes };
 }

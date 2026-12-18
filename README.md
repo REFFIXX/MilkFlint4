@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.5** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.5 adds DLNA on USB sharing, names the VPN server WireGuard and shows its pre-shared key, lets banIP allow only selected countries inbound, and lists every port on the Internet page. 2.2.4 patched three mt7996 bugs, updated dnsproxy, sqm-scripts, and Burrow, and added Firewall Log. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.6** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.6 adds a daily traffic budget on Device control, country flags and an AbuseIPDB lookup on Firewall Log, MaxMind country lists for banIP, a WireGuard switch on country blocks, DHCP reservation import, and a choice of which socket is the internet port. 2.2.5 adds DLNA on USB sharing, names the VPN server WireGuard and shows its pre-shared key, lets banIP allow only selected countries inbound, and lists every port on the Internet page. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.2.6
+
+Device control can limit a person’s devices to a shared number of traffic minutes. Firewall Log shows country flags and an AbuseIPDB lookup. banIP can take country lists from a MaxMind license key, and a country block includes WireGuard unless you let it through. All devices can import DHCP reservations from a GL.iNet dhcp file. Any Flint 4 socket can be the internet port. LuCI access sits under Advanced. **Keep settings from 2.0.0 through 2.2.5.** See [`docs/RELEASE-2.2.6.md`](docs/RELEASE-2.2.6.md).
+
 ### 2.2.5
 
 USB sharing can start MiniDLNA for TVs, off until that switch is on. The VPN menu item is WireGuard, with a pre-shared key you can see and edit. banIP can allow only selected countries inbound, and Off still disables it. The Internet page names the 10G copper WAN, the SFP+ LAN port, the 2.5G ports, and the 1G ports. **Keep settings from 2.0.0 through 2.2.4.** See [`docs/RELEASE-2.2.5.md`](docs/RELEASE-2.2.5.md).
@@ -174,7 +178,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.5** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.4**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.6** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.5**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

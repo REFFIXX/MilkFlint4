@@ -36,6 +36,11 @@ define Package/curl
   DEPENDS:=+libcurl
 endef
 
+# GeoLite2 Country CSV is a zip. The feed package has no init script.
+define Package/unzip
+  DEPENDS:=
+endef
+
 define Package/tailscale
   DEPENDS:=+ca-bundle +kmod-tun
 endef

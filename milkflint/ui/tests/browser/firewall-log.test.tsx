@@ -24,6 +24,8 @@ const status: FirewallLogStatus = {
   geo_stale: false,
   update_state: 'idle',
   update_message: '',
+  has_key: false,
+  zones: false,
 };
 
 const row: FirewallLogRow = {
@@ -80,7 +82,7 @@ test('Firewall Log shows a dropped connection and saves the switch', async () =>
 
   await expect.element(screen.getByRole('heading', { name: 'Firewall Log' })).toBeVisible();
   await expect.element(screen.getByText('203.0.113.8').first()).toBeVisible();
-  await expect.element(screen.getByText('Download country data')).toBeVisible();
+  await expect.element(screen.getByText(/downloaded from banIP, under Countries/)).toBeVisible();
 
   await screen.getByRole('switch', { name: 'Log dropped connections' }).click();
   await expect.element(screen.getByRole('button', { name: /Save & apply/ })).toBeVisible();

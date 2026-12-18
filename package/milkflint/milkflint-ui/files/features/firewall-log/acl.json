@@ -6,7 +6,7 @@
 			"uci": [ "infra-port-watch" ]
 		},
 		"write": {
-			"ubus": { "milkflint.firewalllog": [ "sync", "geoip" ] },
+			"ubus": { "milkflint.firewalllog": [ "sync", "geoip", "set_key" ] },
 			"uci": [ "infra-port-watch" ]
 		}
 	}

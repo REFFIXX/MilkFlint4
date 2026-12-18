@@ -1,0 +1,152 @@
+#!/bin/sh
+# Official GeoLite2 download for the Firewall Log country column and for
+# banIP when country lists are set to MaxMind.
+#
+# The license key is read from /etc/milkflint/maxmind.key (mode 0600). It is
+# written into a curl config in a private temp directory and removed with
+# that directory. It is not printed, and it is not placed on curl's command
+# line.
+#
+# Country and ASN databases land in /usr/share/GeoIP. Country CSV blocks are
+# joined to ISO codes and written as one prefix per line:
+#   /usr/share/GeoIP/zones/<cc>.ipv4
+#   /usr/share/GeoIP/zones/<cc>.ipv6
+# A missing key, a refused download, or a bad archive installs nothing.
+
+set -u
+
+KEYFILE=/etc/milkflint/maxmind.key
+DIR=/usr/share/GeoIP
+ZONES=$DIR/zones
+STATUS=/tmp/log-viewer/geoip-update.status
+
+say() {
+	mkdir -p /tmp/log-viewer
+	printf '{"state":"%s","message":"%s"}\n' "$1" "$2" > "$STATUS"
+}
+
+fail() {
+	say failed "$1"
+	exit 1
+}
+
+if [ ! -r "$KEYFILE" ]; then
+	fail "Save a MaxMind license key on the Firewall Log page first."
+fi
+
+key=$(sed -n '1s/[[:space:]]//gp' "$KEYFILE")
+case "$key" in
+	''|*[!A-Za-z0-9_]*)
+		fail "The saved MaxMind license key is not valid."
+		;;
+esac
+if [ "${#key}" -gt 80 ]; then
+	fail "The saved MaxMind license key is not valid."
+fi
+
+WORK=$(mktemp -d /tmp/maxmind-geo.XXXXXX) || fail "Could not start the download."
+trap 'rm -rf "$WORK"' EXIT INT TERM
+umask 077
+
+say running "Downloading GeoLite2 from MaxMind."
+
+fetch() {
+	edition=$1
+	suffix=$2
+	dest=$3
+	cat > "$WORK/curl.cfg" <<EOF
+silent
+show-error
+fail
+location
+max-time = 180
+retry = 2
+output = "$dest"
+url = "https://download.maxmind.com/app/geoip_download?edition_id=${edition}&license_key=${key}&suffix=${suffix}"
+EOF
+	curl --config "$WORK/curl.cfg"
+	status=$?
+	rm -f "$WORK/curl.cfg"
+	return "$status"
+}
+
+extract_mmdb() {
+	archive=$1
+	name=$2
+	member=$(tar -tzf "$archive" 2>/dev/null | grep "/${name}$" | head -n 1) || return 1
+	[ -n "$member" ] || return 1
+	tar -xOzf "$archive" "$member" > "$WORK/$name" 2>/dev/null || return 1
+	[ -s "$WORK/$name" ]
+}
+
+if ! fetch GeoLite2-Country tar.gz "$WORK/country.tar.gz"; then
+	fail "MaxMind refused the country database. Check the license key."
+fi
+if ! fetch GeoLite2-ASN tar.gz "$WORK/asn.tar.gz"; then
+	fail "MaxMind refused the ASN database. Nothing was installed."
+fi
+if ! extract_mmdb "$WORK/country.tar.gz" GeoLite2-Country.mmdb; then
+	fail "The country download was not a GeoLite2 database. Nothing was installed."
+fi
+if ! extract_mmdb "$WORK/asn.tar.gz" GeoLite2-ASN.mmdb; then
+	fail "The ASN download was not a GeoLite2 database. Nothing was installed."
+fi
+if command -v mmdblookup >/dev/null 2>&1; then
+	if ! mmdblookup --file "$WORK/GeoLite2-Country.mmdb" --ip 8.8.8.8 country iso_code >/dev/null 2>&1; then
+		fail "The country database did not answer a lookup. Nothing was installed."
+	fi
+fi
+
+mkdir -p "$DIR"
+mv "$WORK/GeoLite2-Country.mmdb" "$DIR/GeoLite2-Country.mmdb"
+mv "$WORK/GeoLite2-ASN.mmdb" "$DIR/GeoLite2-ASN.mmdb"
+chmod 0644 "$DIR/GeoLite2-Country.mmdb" "$DIR/GeoLite2-ASN.mmdb"
+
+zones_built=0
+if ! command -v unzip >/dev/null 2>&1; then
+	say done "Country and ASN databases are installed. unzip is missing, so banIP zone files were not built."
+	exit 0
+fi
+
+if fetch GeoLite2-Country-CSV zip "$WORK/country.zip" && unzip -q -o "$WORK/country.zip" -d "$WORK/csv"; then
+	loc=$(find "$WORK/csv" -name 'GeoLite2-Country-Locations-en.csv' | head -n 1)
+	v4=$(find "$WORK/csv" -name 'GeoLite2-Country-Blocks-IPv4.csv' | head -n 1)
+	v6=$(find "$WORK/csv" -name 'GeoLite2-Country-Blocks-IPv6.csv' | head -n 1)
+	if [ -n "$loc" ] && [ -n "$v4" ]; then
+		mkdir -p "$WORK/zones"
+		# Locations: geoname_id, locale, continent code, continent name, country ISO.
+		# Blocks: network, geoname_id, registered-country geoname_id, ...
+		# An empty geoname_id uses the registered country. Empty ISO codes are skipped.
+		awk -F, -v out="$WORK/zones" '
+			FNR == 1 { next }
+			NR == FNR {
+				if ($1 ~ /^[0-9]+$/ && $5 ~ /^[A-Za-z][A-Za-z]$/) iso[$1] = tolower($5)
+				next
+			}
+			$1 ~ /^[0-9A-Fa-f:.]+\/[0-9]+$/ {
+				id = $2
+				if (id !~ /^[0-9]+$/) id = $3
+				code = iso[id]
+				if (code == "") next
+				fam = (index($1, ":") > 0) ? "ipv6" : "ipv4"
+				print $1 >> (out "/" code "." fam)
+			}
+		' "$loc" "$v4" ${v6:+"$v6"}
+		mkdir -p "$ZONES"
+		rm -f "$ZONES"/*.ipv4 "$ZONES"/*.ipv6
+		if ls "$WORK/zones"/*.ipv4 >/dev/null 2>&1 || ls "$WORK/zones"/*.ipv6 >/dev/null 2>&1; then
+			cp "$WORK/zones"/*.ipv4 "$ZONES"/ 2>/dev/null || true
+			cp "$WORK/zones"/*.ipv6 "$ZONES"/ 2>/dev/null || true
+			chmod 0644 "$ZONES"/*.ipv4 "$ZONES"/*.ipv6 2>/dev/null || true
+			touch "$ZONES/.ready"
+			zones_built=1
+		fi
+	fi
+fi
+
+if [ "$zones_built" -eq 1 ]; then
+	say done "Country and ASN databases are installed, and banIP zone files were built."
+else
+	say done "Country and ASN databases are installed. banIP zone files were not built."
+fi
+exit 0
