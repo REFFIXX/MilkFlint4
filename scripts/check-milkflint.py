@@ -679,6 +679,17 @@ def check_version() -> None:
         fail(f"{notes.relative_to(ROOT)} is missing the on-router checks: {'; '.join(missing)}")
 
 
+def check_boot_policy_rcd() -> None:
+    text = (ROOT / ".github/workflows/build-firmware.yml").read_text()
+    if "rc.d/*${name}" in text:
+        fail(
+            "the firmware boot-policy check matches rc.d/*${name}, which also "
+            "matches milkflint-adguardhome and milkflint-banip"
+        )
+    if '"$(readlink "$link")" = "../init.d/${name}"' not in text:
+        fail("the firmware boot-policy check must follow S* links to ../init.d/${name}")
+
+
 def check_apk_feeds_and_footstrap() -> None:
     diff = (ROOT / "milkflint" / "diffconfig").read_text()
     if 'CONFIG_FEED_burrow=m' not in diff:
@@ -760,6 +771,7 @@ def main() -> int:
     check_ubus()
     check_sqm_sync()
     check_contracts()
+    check_boot_policy_rcd()
     check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()
     check_image_packages()

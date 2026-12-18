@@ -141,11 +141,17 @@ jobs:
             echo "::error::Proton client version in the image is not linux-vpn-gui@7.0.0"
             exit 1
           fi
+          # Follow the link. A suffix glob (*adguardhome, *banip) also matches
+          # the enabled milkflint-adguardhome and milkflint-banip helpers.
           while read -r name mode; do
-            if [ "$mode" = off ] && compgen -G "${rootfs}/etc/rc.d/*${name}" >/dev/null; then
-              echo "::error::${name} is marked off in milkflint/boot-policy.txt but an rc.d link enables it"
-              exit 1
-            fi
+            [ "$mode" = off ] || continue
+            for link in "${rootfs}/etc/rc.d"/S*; do
+              [ -L "$link" ] || continue
+              if [ "$(readlink "$link")" = "../init.d/${name}" ]; then
+                echo "::error::${name} is marked off in milkflint/boot-policy.txt but ${link##*/} starts it"
+                exit 1
+              fi
+            done
           done < <(grep -E '^[^#].* (on|off)$' milkflint/boot-policy.txt)
           # Verify every wireless ucode script in the built rootfs compiles cleanly
           # against the exact ucode version shipped in this image.
