@@ -278,8 +278,8 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   'remote-access': {
-    title: 'Remote access',
-    description: 'Which of your phones and laptops are connected from away.',
+    title: 'WireGuard',
+    description: 'Which phones and laptops are connected to the WireGuard server.',
     icon: SmartphoneIcon,
     group: 'VPN',
     sizes: [size(1, 1)],

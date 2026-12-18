@@ -603,6 +603,35 @@ export const REGIONS: readonly { id: string; title: string }[] = [
   { id: 'AFRINIC', title: 'Africa' },
 ];
 
+export type CountryMode = 'block' | 'allow';
+
+const COUNTRY_CODE = /^[a-z]{2}$/;
+
+/** Space-separated country codes, lower case, duplicates and anything else dropped. */
+export function countryAllowCodes(text: string): string[] {
+  const out: string[] = [];
+  for (const part of text
+    .trim()
+    .toLowerCase()
+    .split(/[\s,]+/)) {
+    if (!COUNTRY_CODE.test(part) || out.includes(part)) continue;
+    out.push(part);
+  }
+  return out;
+}
+
+/** The allow list as milkflint.banip.country_allow stores it. */
+export function countryAllowText(codes: readonly string[]): string {
+  return countryAllowCodes(codes.join(' ')).join(' ');
+}
+
+/** True when an allow list is in use and the router’s Wi-Fi country is missing from it. */
+export function homeCountryMissing(codes: readonly string[], home: string | null | undefined): boolean {
+  if (codes.length === 0) return false;
+  const h = (home ?? '').trim().toLowerCase();
+  return h === '' || !codes.includes(h);
+}
+
 /** The chosen countries that are where the router is (its Wi-Fi country): blocking them blocks your own internet provider's customers and services. */
 export function countryWarnings(selected: readonly string[], home: string | null | undefined): string[] {
   const h = (home ?? '').toLowerCase();

@@ -248,6 +248,7 @@ export function validate(f: ServerForm, d: ServerData): Errors {
     } else if (ips.has(pip)) e[`${at}-ip`] = 'Another device has this address.';
     if (pip !== undefined) ips.add(pip);
     if (!isKey(p.publicKey)) e[`${at}-key`] = 'Its public key isn’t a WireGuard key.';
+    if (p.presharedKey !== '' && !isKey(p.presharedKey)) e[`${at}-psk`] = 'A WireGuard key, or empty.';
   }
   return e;
 }

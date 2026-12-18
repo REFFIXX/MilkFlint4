@@ -10,11 +10,16 @@
 //   turned off, a running banIP is stopped (its table goes);
 // - the update schedule (milkflint.banip: schedule, time, day) as a marked
 //   block of root's crontab, while banIP is on;
-// - WireGuard's listen ports (Remote access) in ban_allowflag, so devices
-//   away from home connect whatever the lists say: what MilkFlint added is
-//   remembered (milkflint.banip.managed_ports, managed_udp) and taken out
-//   again, the rest is the user's; banIP restarts when they change (its
-//   chains have them);
+// - WireGuard's listen ports in ban_allowflag, so devices away from home
+//   connect whatever the block lists say. Allow-only countries does not
+//   add those ports: a phone in a country that is not allowed stays out.
+//   What MilkFlint added is remembered (milkflint.banip.managed_ports,
+//   managed_udp) and taken out again, the rest is the user's; banIP
+//   restarts when they change (its chains have them);
+// - Allow only these countries as table inet milkflint_geo (input and
+//   forward, priority -90). It drops new inbound packets on the WAN whose
+//   source is not in the selected countries. LAN and outbound stay open.
+//   An empty list, a failed download, or banIP off deletes the table.
 // - the router's inside networks (home, guests, Remote access) in banIP's
 //   allowlist, as marked lines, in the file and the loaded set: banIP's log
 //   monitor then never blocks a device of your own.
@@ -77,7 +82,8 @@ function service() {
 }
 
 function allowflag() {
-	const ports = b.wireguard_ports(c);
+	const allow = (c.get('milkflint', 'banip', 'country_mode') ?? 'block') == 'allow';
+	const ports = allow ? [] : b.wireguard_ports(c);
 	const managed = b.as_list(c.get('milkflint', 'banip', 'managed_ports'));
 	const managed_udp = c.get('milkflint', 'banip', 'managed_udp') == '1';
 	const now = b.as_list(c.get('banip', 'global', 'ban_allowflag'));
@@ -141,11 +147,95 @@ function networks() {
 	b.apply_list('allowlist', before, b.parse_list(text));
 }
 
+function wan_devs() {
+	const names = [];
+	const seen = {};
+	for (let iface in [ 'wan', 'wan6' ]) {
+		const st = b.ubus_call(`network.interface.${iface}`, 'status', {}) ?? {};
+		for (let key in [ 'l3_device', 'device' ]) {
+			const name = st[key];
+			if (type(name) == 'string' && match(name, /^[A-Za-z0-9._-]+$/) && !seen[name]) {
+				seen[name] = true;
+				push(names, name);
+			}
+		}
+	}
+	if (!length(names))
+		push(names, 'wan');
+	return names;
+}
+
+function fetch_zone(url) {
+	const p = popen(`uclient-fetch -q -T 20 -O - '${url}' 2>/dev/null`, 'r');
+	const text = p?.read('all') ?? '';
+	p?.close();
+	return text;
+}
+
+function geo_rules(devs, v4, v6) {
+	let rules = '    ct state established,related accept\n';
+	rules += `    iifname != { ${join(', ', devs)} } accept\n`;
+	if (length(v4)) {
+		rules += '    ip saddr @allow4 accept\n';
+		rules += '    meta nfproto ipv4 drop\n';
+	}
+	if (length(v6)) {
+		rules += '    ip6 saddr @allow6 accept\n';
+		rules += '    meta nfproto ipv6 drop\n';
+	}
+	return rules;
+}
+
+function geo() {
+	system('nft delete table inet milkflint_geo >/dev/null 2>&1 || true');
+	const mode = c.get('milkflint', 'banip', 'country_mode') ?? 'block';
+	const codes = filter(split(c.get('milkflint', 'banip', 'country_allow') ?? '', ' '), (code) => match(code, /^[a-z]{2}$/));
+	if (!wanted || mode != 'allow' || !length(codes))
+		return;
+	const v4 = [];
+	const v6 = [];
+	const seen4 = {};
+	const seen6 = {};
+	for (let code in codes) {
+		for (let line in split(fetch_zone(`https://www.ipdeny.com/ipblocks/data/aggregated/${code}-aggregated.zone`), '\n')) {
+			const prefix = trim(line);
+			if (match(prefix, /^[0-9.]+\/[0-9]{1,2}$/) && !seen4[prefix]) {
+				seen4[prefix] = true;
+				push(v4, prefix);
+			}
+		}
+		for (let line in split(fetch_zone(`https://www.ipdeny.com/ipv6/ipaddresses/aggregated/${code}-aggregated.zone`), '\n')) {
+			const prefix = trim(line);
+			if (match(prefix, /^[0-9A-Fa-f:]+\/[0-9]{1,3}$/) && !seen6[prefix]) {
+				seen6[prefix] = true;
+				push(v6, prefix);
+			}
+		}
+	}
+	if (!length(v4) && !length(v6))
+		return;
+	const devs = wan_devs();
+	let text = 'table inet milkflint_geo {\n';
+	if (length(v4))
+		text += `  set allow4 { type ipv4_addr; flags interval; auto-merge; elements = { ${join(', ', v4)} } }\n`;
+	if (length(v6))
+		text += `  set allow6 { type ipv6_addr; flags interval; auto-merge; elements = { ${join(', ', v6)} } }\n`;
+	const rules = geo_rules(devs, v4, v6);
+	text += `  chain input {\n    type filter hook input priority -90; policy accept;\n${rules}  }\n`;
+	text += `  chain forward {\n    type filter hook forward priority -90; policy accept;\n${rules}  }\n}\n`;
+	const fd = popen('cat > /tmp/milkflint-geo.nft', 'w');
+	fd?.write(text);
+	fd?.close();
+	if (system('nft -f /tmp/milkflint-geo.nft') != 0)
+		system('nft delete table inet milkflint_geo >/dev/null 2>&1 || true');
+}
+
 if (what == 'all') {
 	service();
 	crontab();
 	if (wanted)
 		allowflag();
+	geo();
 }
 if (wanted)
 	networks();

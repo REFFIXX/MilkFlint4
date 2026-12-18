@@ -33,6 +33,7 @@ milkflint-logs on
 milkflint-network-quality on
 milkflint-vpn on
 milkflint-wifi on
+minidlna off
 miniupnpd off
 mwan3 off
 nfsd off

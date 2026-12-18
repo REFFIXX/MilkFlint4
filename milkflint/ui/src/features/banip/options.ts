@@ -151,6 +151,8 @@ export const MILKFLINT = {
   time: { type: 'string', default: '04:00', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
   day: { type: 'int', default: '0', min: 0, max: 6 },
   preset: { type: 'enum', default: 'off', values: ['off', 'recommended', 'strict', 'custom'] },
+  country_mode: { type: 'enum', default: 'block', values: ['block', 'allow'] },
+  country_allow: { type: 'string', default: '', pattern: '^$|^[a-z]{2}( [a-z]{2})*$' },
 } as const;
 
 /** An option's value as the page holds it: a string, a list, or null (unset: banIP's default). */

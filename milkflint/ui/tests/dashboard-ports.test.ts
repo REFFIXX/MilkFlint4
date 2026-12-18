@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { NetworkDevice, NetworkInterface } from '@/lib/api/network';
-import { fastest, linkSpeed, portLabel, portList, portNetworks, portsOf, speedText } from '@/features/dashboard/ports';
+import { fastest, linkSpeed, portLabel, portList, portNetworks, portsOf, ratedMbit, speedText } from '@/features/dashboard/ports';
 
 const iface = (name: string, device: string, over: Partial<NetworkInterface> = {}): NetworkInterface => ({
   interface: name,
@@ -46,6 +46,16 @@ test('labels: WAN for the internet port, LAN n for lann, else the device', () =>
   assert.equal(portLabel({ role: 'wan', device: 'eth1' }), 'WAN');
   assert.equal(portLabel({ role: 'lan', device: 'lan3' }), 'LAN 3');
   assert.equal(portLabel({ role: 'lan', device: 'eth0' }), 'eth0');
+  assert.equal(portLabel({ role: 'lan', device: 'sfp' }), 'SFP+');
+});
+
+test('a Flint 4 port’s rated speed fills in only when the port advertises none', () => {
+  assert.equal(ratedMbit('lan2', undefined), 2500);
+  assert.equal(ratedMbit('lan2', 1000), 1000);
+  assert.equal(ratedMbit('sfp', undefined), 10000);
+  assert.equal(ratedMbit('wan', undefined), 10000);
+  assert.equal(ratedMbit('lan9', undefined), 1000);
+  assert.equal(ratedMbit('eth1', undefined), undefined);
 });
 
 test('the board’s list, the WAN port first; without it, the switch’s ports and the WAN interface’s', () => {
@@ -102,8 +112,8 @@ test('each port’s state: a link and its speed, and traffic as the household se
       // the WAN port receives what's downloaded; a LAN port sends it on
       ['WAN', true, 1000, false, 2500, 300, 20],
       ['LAN 1', true, 1000, false, 1000, 90, 5],
-      ['LAN 2', false, undefined, false, undefined, undefined, undefined],
-      ['LAN 3', true, 100, true, undefined, undefined, undefined],
+      ['LAN 2', false, undefined, false, 2500, undefined, undefined],
+      ['LAN 3', true, 100, true, 2500, undefined, undefined],
     ],
   );
 });

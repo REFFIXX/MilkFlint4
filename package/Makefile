@@ -151,7 +151,7 @@ define apk_install_rootfs
 	$(CP) $(TARGET_DIR) $(TARGET_DIR_ORIG)
 	# This is the rootfs the image packs when per-device rootfs is off.
 	# include/image.mk repeats the same exclusion for the per-device copy.
-	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
+	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history minidlna miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
 	rm -rf $(ROOTFS_CACHE)
 	mkdir -p $(ROOTFS_CACHE)
 	cp -a $(TARGET_DIR) $(ROOTFS_CACHE)/root
@@ -180,7 +180,7 @@ else
 	$(CP) $(TARGET_DIR) $(TARGET_DIR_ORIG)
 	# This is the rootfs the image packs when per-device rootfs is off.
 	# include/image.mk repeats the same exclusion for the per-device copy.
-	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
+	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history minidlna miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
 endif
 
 $(curdir)/index: FORCE

@@ -11,7 +11,10 @@ import type { BanipStatus, Drop, Meta } from '../src/features/banip/api.ts';
 import { checkFeedForm, definitionOf, type FeedForm } from '../src/features/banip/feed-form.ts';
 import { PRESETS } from '../src/features/banip/feeds.ts';
 import {
+  countryAllowCodes,
+  countryAllowText,
   countryWarnings,
+  homeCountryMissing,
   daySeries,
   describeDrop,
   describeState,
@@ -362,6 +365,13 @@ test('countries, the day of drops, the schedule', () => {
   assert.deepEqual(countryWarnings(['ru', 'gb'], 'GB'), ['gb']);
   assert.deepEqual(countryWarnings(['ru'], 'gb'), []);
   assert.deepEqual(countryWarnings(['ru'], null), []);
+  assert.deepEqual(countryAllowCodes(' DK, dk GB nope '), ['dk', 'gb']);
+  assert.equal(countryAllowText(['DK', 'gb', 'nope']), 'dk gb');
+  assert.equal(countryAllowText([]), '');
+  assert.equal(homeCountryMissing(['dk'], 'gb'), true);
+  assert.equal(homeCountryMissing(['dk'], ''), true);
+  assert.equal(homeCountryMissing(['gb'], 'GB'), false);
+  assert.equal(homeCountryMissing([], 'gb'), false);
   const d = daySeries([1, 2, 3]);
   assert.equal(d.length, 288);
   assert.deepEqual(d.slice(-3), [1, 2, 3]);

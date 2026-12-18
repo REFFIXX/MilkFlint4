@@ -141,7 +141,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_allowflag',
           label: 'Always let through',
-          hint: 'Protocols and ports coming in that no list blocks, e.g. “tcp 22 443”. MilkFlint adds Remote access’s WireGuard port itself.',
+          hint: 'Protocols and ports coming in that no list blocks, e.g. “tcp 22 443”. MilkFlint adds WireGuard’s UDP port, except while Countries is set to Allow only these.',
           placeholder: 'tcp udp 443',
         },
         {
@@ -1006,8 +1006,9 @@ export function AdvancedSheet({
                   ))}
                   {t.id === 'firewall' && (c.managed?.wireguard.length ?? 0) > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Always let through by MilkFlint: UDP {c.managed?.wireguard.join(', ')} (WireGuard: Remote access), so
-                      devices away from home connect whatever the lists say.
+                      {c.milkflint?.['country_mode'] === 'allow'
+                        ? 'Allow only these countries does not open WireGuard’s port. A phone in a country that is not on the list cannot connect.'
+                        : `Always let through by MilkFlint: UDP ${c.managed?.wireguard.join(', ') ?? ''} (WireGuard), so devices away from home connect whatever the lists say.`}
                     </p>
                   )}
                   {t.id === 'downloads' && <CustomFile c={c} onChanged={onChanged} />}

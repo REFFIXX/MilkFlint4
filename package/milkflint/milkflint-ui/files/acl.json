@@ -19,7 +19,7 @@
 				"luci": [ "getTimezones", "getUnixtime", "getBuiltinEthernetPorts" ],
 				"session": [ "destroy" ]
 			},
-			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "samba4", "fstab", "infra-port-watch" ],
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "samba4", "fstab", "infra-port-watch", "minidlna" ],
 			"cgi-io": [ "backup" ]
 		},
 		"write": {
@@ -28,13 +28,13 @@
 				"milkflint.luci": [ "enable", "disable" ],
 				"milkflint.sqm": [ "sync" ],
 				"milkflint.tuning": [ "apply" ],
-				"milkflint.usb": [ "set_enabled", "mount", "save_share" ],
+				"milkflint.usb": [ "set_enabled", "mount", "save_share", "set_dlna" ],
 				"uci": [ "set", "add", "delete", "rename", "order", "revert", "apply", "confirm", "rollback" ],
 				"system": [ "reboot" ],
 				"burrow": [ "apply_start", "disconnect", "rotate_now", "key_renew" ],
 				"luci": [ "setPassword", "setLocaltime" ]
 			},
-			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "ddns", "samba4", "fstab", "infra-port-watch" ]
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "sqm", "milkflint", "dnsproxy", "upnpd", "nlbwmon", "usteer", "mesh11sd", "ddns", "samba4", "fstab", "infra-port-watch", "minidlna" ]
 		}
 	}
 }

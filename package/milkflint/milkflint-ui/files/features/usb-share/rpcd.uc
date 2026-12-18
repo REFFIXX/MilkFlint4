@@ -1,6 +1,6 @@
-// USB disks and Samba shares. Off until milkflint.usb.sharing is 1.
-// NFS follows the same switch: the package is installed, exports match
-// the Samba paths, and the daemon stays disabled while sharing is off.
+// USB disks, Samba shares, and MiniDLNA. Samba and NFS stay off until
+// milkflint.usb.sharing is 1. MiniDLNA stays off until milkflint.usb.dlna
+// is 1 and there is a folder under /mnt/. The two switches are independent.
 'use strict';
 
 import { cursor } from 'uci';
@@ -96,11 +96,66 @@ function safe_dev(name) {
 	return match(name, /^sd[a-z]+[0-9]*$/);
 }
 
+function dlna_on() {
+	return cursor().get('milkflint', 'usb', 'dlna') == '1';
+}
+
+function safe_media(path) {
+	return substr(path, 0, 5) == '/mnt/' && index(path, '..') < 0 && index(path, "'") < 0;
+}
+
+function media_dirs() {
+	const out = [];
+	const seen = {};
+	cursor().foreach('samba4', 'sambashare', function(s) {
+		const path = s.path ?? '';
+		if (!safe_media(path) || seen[path])
+			return;
+		seen[path] = true;
+		push(out, path);
+	});
+	if (length(out))
+		return out;
+	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
+		const path = split(line, ' ')[1] ?? '';
+		if (!safe_media(path) || seen[path])
+			continue;
+		seen[path] = true;
+		push(out, path);
+	}
+	return out;
+}
+
+function apply_dlna() {
+	system('uci -q set minidlna.config=minidlna');
+	const dirs = media_dirs();
+	if (!dlna_on() || !length(dirs)) {
+		system("uci -q set minidlna.config.enabled='0'");
+		system('uci -q commit minidlna');
+		system('/etc/init.d/minidlna stop >/dev/null 2>&1');
+		system('/etc/init.d/minidlna disable >/dev/null 2>&1');
+		return false;
+	}
+	system("uci -q set minidlna.config.enabled='1'");
+	system("uci -q set minidlna.config.user='root'");
+	system("uci -q set minidlna.config.friendly_name='MilkFlint'");
+	system("uci -q set minidlna.config.interface='br-lan'");
+	system("uci -q set minidlna.config.port='8200'");
+	system("uci -q set minidlna.config.inotify='1'");
+	system('uci -q delete minidlna.config.media_dir');
+	for (let dir in dirs)
+		system(`uci -q add_list minidlna.config.media_dir='${dir}'`);
+	system('uci -q commit minidlna');
+	system('/etc/init.d/minidlna enable >/dev/null 2>&1');
+	system('/etc/init.d/minidlna restart >/dev/null 2>&1');
+	return true;
+}
+
 return {
 	'milkflint.usb': {
 		status: {
 			call: function() {
-				return { enabled: enabled(), disks: disks(), shares: shares() };
+				return { enabled: enabled(), dlna: dlna_on(), folders: length(media_dirs()) > 0, disks: disks(), shares: shares() };
 			}
 		},
 		set_enabled: {
@@ -126,6 +181,7 @@ return {
 				} else {
 					system(`umount '${point}' >/dev/null 2>&1`);
 				}
+				apply_dlna();
 				return { ok: true, mount: mount_of(dev) };
 			}
 		},
@@ -156,7 +212,18 @@ return {
 				system('uci -q commit samba4');
 				if (enabled())
 					service(true);
+				apply_dlna();
 				return { ok: true, shares: shares() };
+			}
+		},
+		set_dlna: {
+			args: { enabled: false },
+			call: function(req) {
+				system('uci -q set milkflint.usb=usb');
+				system(`uci -q set milkflint.usb.dlna='${req.args.enabled ? '1' : '0'}'`);
+				system('uci -q commit milkflint');
+				const running = apply_dlna();
+				return { dlna: dlna_on(), ready: running };
 			}
 		}
 	}

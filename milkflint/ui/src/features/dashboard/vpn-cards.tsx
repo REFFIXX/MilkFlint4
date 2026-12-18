@@ -130,20 +130,18 @@ const readPeerNames = sharedCall(peerNames);
 export function RemoteAccessCard(): ReactElement {
   const { iface, now, ready, failed } = useTunnel(SERVER);
   const { data: names } = useLoad(readPeerNames);
-  const link = <WidgetLink href={href('remote-access')}>Remote access</WidgetLink>;
+  const link = <WidgetLink href={href('remote-access')}>WireGuard</WidgetLink>;
   if (!ready) {
     return (
       <Widget aside={failed ? link : undefined}>
-        <OffNote action={null}>
-          {failed ? 'The router didn’t say how Remote access is.' : 'Reading Remote access’s state…'}
-        </OffNote>
+        <OffNote action={null}>{failed ? 'The router didn’t say how WireGuard is.' : 'Reading WireGuard’s state…'}</OffNote>
       </Widget>
     );
   }
   if (iface === undefined) {
     return (
       <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('remote-access')}>Set up Remote access</WidgetLink>}>
+        <OffNote action={<WidgetLink href={href('remote-access')}>Set up WireGuard</WidgetLink>}>
           Reach your home network from your phone or laptop, wherever you are.
         </OffNote>
       </Widget>

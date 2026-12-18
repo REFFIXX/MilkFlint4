@@ -74,7 +74,7 @@ function peerState(
   now: number,
   running: boolean,
 ): { tone: Tone; text: string; from?: string } {
-  if (!running) return { tone: 'off', text: 'Remote access is off' };
+  if (!running) return { tone: 'off', text: 'WireGuard is off' };
   if (!peer.enabled || status === undefined) return { tone: 'paused', text: 'Paused' };
   if (status.latest_handshake === 0) return { tone: 'never', text: 'Never connected yet' };
   const from = status.endpoint === null ? undefined : status.endpoint.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
@@ -323,7 +323,7 @@ function DeviceSheet({
       ) : (
         <Note tone="info" icon={<QrCodeIcon />}>
           {!saved.enabled && saved.peers.some((p) => p.section === peer.section)
-            ? 'Its QR code and config file show here while Remote access is on.'
+            ? 'Its QR code and config file show here while WireGuard is on.'
             : 'Save first: its QR code and config file show here once the settings are saved.'}
         </Note>
       )}
@@ -410,6 +410,25 @@ function DeviceSheet({
                 }}
               />
             )}
+          </Field>
+          <Field
+            id={`${at}-psk`}
+            label="Pre-shared key"
+            hint="Optional. Leave it empty for no pre-shared key. The QR code and config file use whatever is here, including a key you paste in."
+            error={errors[`${at}-psk`]}
+          >
+            <Input
+              id={`${at}-psk`}
+              value={peer.presharedKey}
+              placeholder="None"
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={errors[`${at}-psk`] !== undefined}
+              className="font-mono"
+              onChange={(e) => {
+                onChange({ ...peer, presharedKey: e.target.value.trim() });
+              }}
+            />
           </Field>
           {errors[`${at}-key`] !== undefined && (
             <p className="py-3 text-xs font-medium text-destructive">{errors[`${at}-key`]}</p>
@@ -555,7 +574,7 @@ function Answer({
             onCheckedChange={(v) => {
               onToggle(v);
             }}
-            aria-label="Remote access on"
+            aria-label="WireGuard on"
           />
         </div>
         <p className="max-w-prose text-sm text-muted-foreground">
@@ -692,8 +711,8 @@ export function RemoteAccessPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Remote access"
-        description="Reach home from anywhere: phones and laptops connect to this router with WireGuard."
+        title="WireGuard"
+        description="A WireGuard server on this router. Phones and laptops connect with the WireGuard app. This is not OpenVPN."
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />

@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.4** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.4 patches three mt7996 bugs on the October Wi-Fi driver, updates dnsproxy, sqm-scripts, and Burrow, adds Firewall Log under Security, and leaves extra features off on a clean flash. 2.2.3 comments the missing Burrow package index out of `apk`, removes the LuCI theme page that crashed, and lets a VPN tunnel connect before it has a key. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.5** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.5 adds DLNA on USB sharing, names the VPN server WireGuard and shows its pre-shared key, lets banIP allow only selected countries inbound, and lists every port on the Internet page. 2.2.4 patched three mt7996 bugs, updated dnsproxy, sqm-scripts, and Burrow, and added Firewall Log. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.2.5
+
+USB sharing can start MiniDLNA for TVs, off until that switch is on. The VPN menu item is WireGuard, with a pre-shared key you can see and edit. banIP can allow only selected countries inbound, and Off still disables it. The Internet page names the 10G copper WAN, the SFP+ LAN port, the 2.5G ports, and the 1G ports. **Keep settings from 2.0.0 through 2.2.4.** See [`docs/RELEASE-2.2.5.md`](docs/RELEASE-2.2.5.md).
+
 ### 2.2.4
 
 Patches three mt7996 bugs on the October driver, updates dnsproxy to 0.87.1, takes the sqm-scripts startup-failure fix, and moves Burrow to 0.3.2. Security gains Firewall Log, off until that page turns it on. Images are GL-BE14000 only. A clean flash is a basic router: Wi-Fi stays off until you turn it on, and that save brings 2.4, 5, and 6 GHz up without a reboot. Extra services stay off until their page turns them on. **Keep settings from 2.0.0 through 2.2.3.** See [`docs/RELEASE-2.2.4.md`](docs/RELEASE-2.2.4.md).
@@ -170,7 +174,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.4** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.3**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.5** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.4**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

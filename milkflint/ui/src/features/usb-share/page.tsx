@@ -32,6 +32,8 @@ const diskSchema = z.object({
 
 const statusSchema = z.object({
   enabled: z.boolean(),
+  dlna: z.boolean(),
+  folders: z.boolean(),
   disks: z.array(diskSchema),
   shares: z.array(shareSchema),
 });
@@ -68,7 +70,7 @@ export function UsbSharePage(): ReactElement {
     <>
       <PageHeader
         title="USB sharing"
-        description="Disks on either USB port, and a folder the LAN can open. Off until you turn sharing on."
+        description="Disks on either USB port. Computers use Samba. TVs use DLNA. Each stays off until you turn it on."
       />
       <div className="flex flex-col gap-4">
         {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
@@ -97,6 +99,33 @@ export function UsbSharePage(): ReactElement {
                     }}
                   />
                 </Field>
+                <Field
+                  id="usb-dlna"
+                  label="DLNA for TVs"
+                  {...explain(
+                    'Starts MiniDLNA so a TV, including a Tizen TV with a community media app, can browse the USB folders. Computers keep using Samba above. Off until you turn this on. It needs a folder under /mnt/, from a share or a mounted disk. With no folder it stays stopped, so it does not advertise an empty library. The name TVs see is MilkFlint.',
+                    ['milkflint.usb.dlna'],
+                  )}
+                >
+                  <Switch
+                    id="usb-dlna"
+                    checked={data.dlna}
+                    disabled={busy}
+                    onCheckedChange={(v) => {
+                      void run(() =>
+                        call('milkflint.usb', 'set_dlna', { enabled: v }, z.object({ dlna: z.boolean(), ready: z.boolean() })),
+                      );
+                    }}
+                  />
+                </Field>
+                {data.dlna && !data.folders && (
+                  <p className="text-sm text-warning">
+                    DLNA is on, but there is no folder under /mnt/ yet. Mount a disk or add a share, then it starts.
+                  </p>
+                )}
+                {data.dlna && data.folders && (
+                  <p className="text-sm text-muted-foreground">TVs on the LAN can browse those folders as MilkFlint.</p>
+                )}
               </CardContent>
             </Card>
             <Card>

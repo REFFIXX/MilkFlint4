@@ -4,7 +4,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.2.4**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.2.5**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
 - Release notes: `docs/RELEASE-*.md`. GitHub release publishes from that workflow after a successful world build.
 - Pull-request gate (`.github/workflows/check.yml`, also on push to `main`): `python3 scripts/check-milkflint.py` and `cd milkflint/ui && pnpm check`. The script checks UI ubus calls against rpcd methods and ACLs, fs imports, mkdir parents, and that a page which writes an `sqm` queue calls `syncSmartQueue` / `afterSqm`.
 - UI gate locally: from the repo root, `python3 scripts/check-milkflint.py`, then `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
@@ -67,11 +67,11 @@ Skills: `firmware-release`, `ui-check`, `openwrt-research`. Command: `/milkflint
 - MilkFlint4 stays on OpenWrt main / kernel 6.18 / GL-BE14000.
 - Theme source of truth: `milkflint/ui/src/theme/themes/monokai-milk.ts` and `DEFAULT_THEME_ID` in `themes/index.ts`.
 
-## Current UI direction (2.2.4)
+## Current UI direction (2.2.5)
 
-- Version is **2.2.4**. Images are GL-BE14000 only.
+- Version is **2.2.5**. Images are GL-BE14000 only. USB sharing can turn on DLNA. The VPN item is WireGuard and shows a pre-shared key. banIP can allow only selected countries inbound. The Internet page names the ports. SFP+ stays LAN.
 - Router users stay in MilkFlint's Monokai milk UI for core settings. **ACCESS Luci** is the Advanced opt-in and the sidebar item directly below **Firewall**. It is the only user-facing LuCI exit, and it is off until toggled on. Use it for third-party LuCI packages (Adblock Lean Plus, QoS-Ex, Darkmoon). Do not add other `/cgi-bin/luci` links.
 - Burrow, Dynamic DNS, firewall, Firewall Log, backup restore, and Wi-Fi settings are native MilkFlint pages. Burrow settings go through Burrow's ubus API, not direct writes to `/etc/config/burrow`, network, firewall, or DHCP.
 - Firewall Log stays off until that page saves it on. Wi-Fi stays off on a clean install until the user turns the bands on. That save brings 2.4, 5, and 6 GHz up without a reboot.
-- Keep settings from 2.0.0 through 2.2.3. From stock, official OpenWrt, or 1.x, leave Keep settings off.
+- Keep settings from 2.0.0 through 2.2.4. From stock, official OpenWrt, or 1.x, leave Keep settings off.
 - `features/ssh` contains panels used by Router Access and is not a standalone feature page. Search the UI source for `/cgi-bin/luci` before claiming no user-facing LuCI exit remains.

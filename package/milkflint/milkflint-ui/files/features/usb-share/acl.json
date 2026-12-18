@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.usb": [ "set_enabled", "mount", "save_share" ]
+				"milkflint.usb": [ "set_enabled", "mount", "save_share", "set_dlna" ]
 			}
 		}
 	}

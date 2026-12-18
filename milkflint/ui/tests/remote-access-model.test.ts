@@ -299,6 +299,15 @@ test('a device’s config: everything through home, or only home’s networks', 
   // nothing to make one from
   assert.equal(peerConfig(peer({ privateKey: '' }), form(), data(), true), undefined);
   assert.equal(peerConfig(p, form(), data(form(), { publicKey: undefined }), true), undefined);
+  const withPsk = peerConfig(peer({ presharedKey: KEY }), form(), data(), true) ?? '';
+  assert.match(withPsk, new RegExp(`PresharedKey = ${KEY}`));
+  assert.doesNotMatch(peerConfig(peer({ presharedKey: '' }), form(), data(), true) ?? '', /PresharedKey/);
+  assert.equal(
+    validate(form({ peers: [peer({ presharedKey: 'nope' })] }), data())['peer-wg_in_device1-psk'],
+    'A WireGuard key, or empty.',
+  );
+  assert.equal(validate(form({ peers: [peer({ presharedKey: '' })] }), data())['peer-wg_in_device1-psk'], undefined);
+  assert.equal(validate(form({ peers: [peer({ presharedKey: KEY })] }), data())['peer-wg_in_device1-psk'], undefined);
   assert.equal(
     peerConfig(p, form(), data(form(), { wan: { ipv4: undefined, ipv6: undefined, gateway: undefined } }), true),
     undefined,

@@ -6,7 +6,7 @@ import type { FeatureId } from './ids';
 
 export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   dashboard: 'overview status dashboard home',
-  internet: 'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy',
+  internet: 'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy sfp port lan',
   dns: 'resolver nameserver doh dot quad9 cloudflare pi-hole encrypted',
   mode: 'access point ap bridge router mode',
   wifi: 'wireless ssid password network name channel band 2.4 5 ghz radio country transmit power dfs',
@@ -21,7 +21,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   ipv6: 'ipv6 slaac dhcpv6 prefix delegation ula',
   'network-devices': 'interfaces devices mac address macaddr clone override mtu vlan 802.1q bridge ports stp promisc',
   'static-routes': 'static routes routing gateway cidr table metric onlink',
-  'remote-access': 'wireguard vpn server phone laptop away from home',
+  'remote-access': 'wireguard vpn server preshared key psk phone laptop away from home',
   'vpn-client': 'wireguard vpn client provider privacy',
   'network-quality': 'ping jitter loss latency monitor quality',
   'network-diagnostics': 'diagnostics ping traceroute nslookup dns lookup route table arp ndp neighbour neighbor wan health',
@@ -37,14 +37,14 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'content-filtering':
     'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',
   adguardhome: 'ads adblock filtering dns blocklist trackers',
-  banip: 'blocklist ban ip country asn threats',
+  banip: 'blocklist ban ip country asn threats allow only inbound',
   upnp: 'upnp nat-pmp pcp ipv6 pinholes ports games console',
   'port-forwards': 'port forward nat dmz open ports games console camera server',
   'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',
   'wifi-driver':
     'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
   tuning: 'flow offload packet steering rps cpu governor performance schedutil',
-  'usb-share': 'usb disk samba nfs smb share mount storage',
+  'usb-share': 'usb disk samba nfs smb share mount storage dlna minidlna tizen tv media',
   'system-overview': 'hardware model firmware memory storage about',
   startup: 'init services init.d rc.local boot enable disable start stop restart reload daemon',
   'admin-password': 'root login password ssh luci https certificate tls ssl router access',

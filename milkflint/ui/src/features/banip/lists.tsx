@@ -526,7 +526,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
             <DialogTitle>Block everything but the allowlist?</DialogTitle>
             <DialogDescription>
               Every device loses the internet except the addresses in your allowlist (and its lists from the internet), both ways.
-              The router itself, its pages and Remote access keep working.
+              The router itself, its pages and WireGuard keep working.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

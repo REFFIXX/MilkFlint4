@@ -411,7 +411,7 @@ endif
 	# OpenWrt enables every init script here. These stay off on a clean
 	# flash. Each page turns its own service on. Keep the list identical
 	# in package/Makefile and milkflint/boot-policy.txt (`off`).
-	$(call prepare_rootfs,$(mkfs_cur_target_dir),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
+	$(call prepare_rootfs,$(mkfs_cur_target_dir),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history minidlna miniupnpd mwan3 nfsd samba4 sqm tailscale wsdd2)
 
 $(KDIR)/root.%: kernel_prepare
 	$(call Image/mkfs/$(word 1,$(target_params)),$(target_params))

@@ -29,6 +29,7 @@ import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { clientIdForm, type InternetForm, sqmQueueTo, toChanges, validate, wanLink, wanPort } from './model';
+import { InternetPorts } from './ports-card';
 
 async function loadInternet(): Promise<InternetForm> {
   const [sections, sqm] = await Promise.all([getConfig('network'), getConfig('sqm').catch(() => undefined)]);
@@ -134,61 +135,64 @@ function InternetAnswer({ proto }: { proto: string | undefined }): ReactElement 
           : 'Check the WAN cable, and the connection settings below.'));
 
   return (
-    <Answer columns={5} label="The connection now">
-      <AnswerCell title="Connection" value={state}>
-        <span className={cn(reason !== undefined && 'text-foreground')}>{stateText}</span>
-      </AnswerCell>
-      <AnswerCell title="Address" value={<Figure>{address ?? '—'}</Figure>}>
-        <span className="flex flex-col gap-0.5">
-          {address === undefined ? (
-            <span>No IPv4 address from your provider yet.</span>
-          ) : (
-            <span>Gateway {gateway === undefined ? '—' : <Mono>{gateway}</Mono>}</span>
-          )}
-          {v6.address !== undefined && (
-            <span>
-              IPv6 <Mono>{v6.address}</Mono>
-            </span>
-          )}
-          {v6.range !== undefined && (
-            <span>
-              IPv6 range <Mono>{v6.range}</Mono>
-            </span>
-          )}
-          {v6.address === undefined && v6.range === undefined && address !== undefined && <span>IPv6 none</span>}
-        </span>
-      </AnswerCell>
-      <AnswerCell
-        title="Connected for"
-        value={<Figure>{up && wan.uptime !== undefined ? formatDuration(wan.uptime) : '—'}</Figure>}
-      >
-        {up ? 'Since the connection last came up.' : 'Not connected now.'}
-      </AnswerCell>
-      <AnswerCell
-        title="DNS servers"
-        value={<Figure>{dns.length === 0 ? '—' : `${String(dns.length)} ${dns.length === 1 ? 'server' : 'servers'}`}</Figure>}
-        action={<GoLink href={href('dns')}>DNS settings</GoLink>}
-      >
-        <span className="flex flex-col gap-0.5">
-          {dns.length > 0 && <Mono>{dns.join(', ')}</Mono>}
-          <span>
-            {proto === 'static'
-              ? 'Your provider’s, as set below.'
-              : 'Your provider’s. The router uses them unless the DNS page chooses others.'}
+    <>
+      <Answer columns={5} label="The connection now">
+        <AnswerCell title="Connection" value={state}>
+          <span className={cn(reason !== undefined && 'text-foreground')}>{stateText}</span>
+        </AnswerCell>
+        <AnswerCell title="Address" value={<Figure>{address ?? '—'}</Figure>}>
+          <span className="flex flex-col gap-0.5">
+            {address === undefined ? (
+              <span>No IPv4 address from your provider yet.</span>
+            ) : (
+              <span>Gateway {gateway === undefined ? '—' : <Mono>{gateway}</Mono>}</span>
+            )}
+            {v6.address !== undefined && (
+              <span>
+                IPv6 <Mono>{v6.address}</Mono>
+              </span>
+            )}
+            {v6.range !== undefined && (
+              <span>
+                IPv6 range <Mono>{v6.range}</Mono>
+              </span>
+            )}
+            {v6.address === undefined && v6.range === undefined && address !== undefined && <span>IPv6 none</span>}
           </span>
-        </span>
-      </AnswerCell>
-      <AnswerCell title="WAN port" value={<Figure>{reading || link.speed === undefined ? '—' : link.speed}</Figure>}>
-        <span className={cn('flex flex-col gap-0.5', link.wedged && 'text-foreground')}>
-          {link.duplex !== undefined && <span>{link.duplex}.</span>}
-          <span>
-            {link.wedged
-              ? 'No speed from the WAN port. A hard wedge of the 10G WAN chip still needs a power cycle.'
-              : 'A hard wedge of the 10G WAN chip still needs a power cycle.'}
+        </AnswerCell>
+        <AnswerCell
+          title="Connected for"
+          value={<Figure>{up && wan.uptime !== undefined ? formatDuration(wan.uptime) : '—'}</Figure>}
+        >
+          {up ? 'Since the connection last came up.' : 'Not connected now.'}
+        </AnswerCell>
+        <AnswerCell
+          title="DNS servers"
+          value={<Figure>{dns.length === 0 ? '—' : `${String(dns.length)} ${dns.length === 1 ? 'server' : 'servers'}`}</Figure>}
+          action={<GoLink href={href('dns')}>DNS settings</GoLink>}
+        >
+          <span className="flex flex-col gap-0.5">
+            {dns.length > 0 && <Mono>{dns.join(', ')}</Mono>}
+            <span>
+              {proto === 'static'
+                ? 'Your provider’s, as set below.'
+                : 'Your provider’s. The router uses them unless the DNS page chooses others.'}
+            </span>
           </span>
-        </span>
-      </AnswerCell>
-    </Answer>
+        </AnswerCell>
+        <AnswerCell title="WAN port" value={<Figure>{reading || link.speed === undefined ? '—' : link.speed}</Figure>}>
+          <span className={cn('flex flex-col gap-0.5', link.wedged && 'text-foreground')}>
+            {link.duplex !== undefined && <span>{link.duplex}.</span>}
+            <span>
+              {link.wedged
+                ? 'No speed from the WAN port. A hard wedge of the 10G WAN chip still needs a power cycle.'
+                : 'A hard wedge of the 10G WAN chip still needs a power cycle.'}
+            </span>
+          </span>
+        </AnswerCell>
+      </Answer>
+      <InternetPorts devices={data?.devices} interfaces={data?.interfaces} />
+    </>
   );
 }
 

@@ -37,7 +37,10 @@ import { type BanipConfig, type BanipStatus, enableBanip, type Feed, saveOptions
 import { CATEGORIES, type Category, infoOf, PRESETS, type PresetId, type Risk } from './feeds';
 import { FeedSheet } from './feed-sheet';
 import {
+  countryAllowCodes,
+  countryAllowText,
   countryWarnings,
+  homeCountryMissing,
   type Direction,
   estimate,
   feedDirection,
@@ -513,7 +516,21 @@ function Catalogue({
   );
 }
 
-function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o: Options) => void }): ReactElement {
+function Countries({
+  c,
+  opts,
+  setOpts,
+  mode,
+  allow,
+  setGeo,
+}: {
+  c: BanipConfig;
+  opts: Options;
+  setOpts: (o: Options) => void;
+  mode: 'block' | 'allow';
+  allow: string;
+  setGeo: (next: { mode: 'block' | 'allow'; allow: string }) => void;
+}): ReactElement {
   const [q, setQ] = useState('');
   const chosen = list(opts, 'ban_country');
   const regions = list(opts, 'ban_region');
@@ -521,8 +538,26 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
   const countryFeed = (c.catalogue ?? []).find((f) => f.name === 'country');
   const query = q.trim().toLowerCase();
   const byCode = new Map((c.countries ?? []).map((x) => [x.code, x]));
-  const blocked = new Set([...chosen, ...(c.countries ?? []).filter((x) => regions.includes(x.region)).map((x) => x.code)]);
-  const warn = countryWarnings([...blocked], c.wifi_country);
+  const allowCodes = countryAllowCodes(allow);
+  const regionMembers = (id: string): string[] => (c.countries ?? []).filter((x) => x.region === id).map((x) => x.code);
+  const allowWholes =
+    mode === 'allow'
+      ? REGIONS.filter((r) => {
+          const members = regionMembers(r.id);
+          return members.length > 0 && members.every((code) => allowCodes.includes(code));
+        }).map((r) => r.id)
+      : [];
+  const shownCodes =
+    mode === 'allow' ? allowCodes.filter((code) => !allowWholes.includes(byCode.get(code)?.region ?? '')) : chosen;
+  const blocked = new Set(
+    mode === 'allow'
+      ? allowCodes
+      : [...chosen, ...(c.countries ?? []).filter((x) => regions.includes(x.region)).map((x) => x.code)],
+  );
+  const warn = mode === 'block' ? countryWarnings([...blocked], c.wifi_country) : [];
+  const home = (c.wifi_country ?? '').trim().toLowerCase();
+  const homeMissing = mode === 'allow' && homeCountryMissing(allowCodes, c.wifi_country);
+  const verb = mode === 'allow' ? 'allowing' : 'blocking';
   const set = (codes: readonly string[], regs: readonly string[]): void => {
     const any = codes.length > 0 || regs.length > 0;
     setOpts({
@@ -532,28 +567,52 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
       ban_feed: any ? [...feeds.filter((f) => f !== 'country'), 'country'] : feeds.filter((f) => f !== 'country'),
     });
   };
+  const setAllow = (codes: readonly string[]): void => {
+    setGeo({ mode: 'allow', allow: countryAllowText(codes) });
+  };
   return (
     <Card>
       <CardHeading
         icon={GlobeIcon}
         title="Countries"
-        description="Blocks by IP registry lists (ipdeny.com), not by where a VPN app claims to exit. Coming in covers the router and port forwards; Out stops your devices reaching those addresses."
+        description={
+          mode === 'allow'
+            ? 'Allow only these keeps new connections from the internet when the address is in a country you pick. The LAN stays open, and so does traffic your devices start. Lists are ipdeny.com’s, not a VPN app’s exit claim.'
+            : 'Blocks by IP registry lists (ipdeny.com), not by where a VPN app claims to exit. Coming in covers the router and port forwards; Out stops your devices reaching those addresses.'
+        }
         action={
-          countryFeed !== undefined && (
-            <Segmented
-              label="Countries: direction"
-              value={feedDirection('country', countryFeed, opts)}
-              options={DIRECTIONS}
-              disabled={blocked.size === 0}
-              onChange={(d) => {
-                setOpts(withDirection(opts, 'country', d, countryFeed));
-              }}
-            />
-          )
+          <Segmented
+            label="Countries: block or allow"
+            value={mode}
+            options={[
+              { value: 'block', label: 'Block these' },
+              { value: 'allow', label: 'Allow only these' },
+            ]}
+            onChange={(next) => {
+              setGeo({ mode: next, allow });
+            }}
+          />
         }
       />
       <CardContent className="flex flex-col gap-4">
-        {blocked.size > 0 && (
+        {mode === 'block' && countryFeed !== undefined && (
+          <Segmented
+            label="Countries: direction"
+            value={feedDirection('country', countryFeed, opts)}
+            options={DIRECTIONS}
+            disabled={blocked.size === 0}
+            onChange={(d) => {
+              setOpts(withDirection(opts, 'country', d, countryFeed));
+            }}
+          />
+        )}
+        {mode === 'allow' && (
+          <Note tone="info" icon={<InfoIcon />} title="Inbound only">
+            An empty list installs nothing, so you are not locked out. A WireGuard phone in a country that is not on the list will
+            not connect. This mode does not leave WireGuard’s port open for the whole internet.
+          </Note>
+        )}
+        {mode === 'block' && blocked.size > 0 && (
           <Note tone="info" icon={<InfoIcon />} title="VPN exits often look “wrong”">
             A commercial VPN set to Africa (or anywhere) usually still uses an address registered in another region. Port forwards
             are blocked when the source address is on these lists — paste that exit IP into Lookup at the top of this page to see
@@ -562,14 +621,19 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
         )}
         {blocked.size > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {[...regions].map((r) => (
+            {(mode === 'allow' ? allowWholes : [...regions]).map((r) => (
               <Badge key={r} variant="secondary" className="gap-1 pr-1">
                 {REGIONS.find((x) => x.id === r)?.title ?? r}
                 <button
                   type="button"
-                  aria-label={`Stop blocking ${r}`}
+                  aria-label={`Stop ${verb} ${r}`}
                   className="-mr-0.5 flex size-6 items-center justify-center rounded-full hover:bg-foreground/10"
                   onClick={() => {
+                    if (mode === 'allow') {
+                      const members = (c.countries ?? []).filter((x) => x.region === r).map((x) => x.code);
+                      setAllow(allowCodes.filter((code) => !members.includes(code)));
+                      return;
+                    }
                     set(
                       chosen,
                       regions.filter((x) => x !== r),
@@ -580,14 +644,18 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
                 </button>
               </Badge>
             ))}
-            {chosen.map((code) => (
+            {shownCodes.map((code) => (
               <Badge key={code} variant="secondary" className="gap-1 pr-1">
                 {byCode.get(code)?.name ?? code}
                 <button
                   type="button"
-                  aria-label={`Stop blocking ${byCode.get(code)?.name ?? code}`}
+                  aria-label={`Stop ${verb} ${byCode.get(code)?.name ?? code}`}
                   className="-mr-0.5 flex size-6 items-center justify-center rounded-full hover:bg-foreground/10"
                   onClick={() => {
+                    if (mode === 'allow') {
+                      setAllow(allowCodes.filter((x) => x !== code));
+                      return;
+                    }
                     set(
                       chosen.filter((x) => x !== code),
                       regions,
@@ -599,6 +667,14 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
               </Badge>
             ))}
           </div>
+        )}
+        {homeMissing && (
+          <p className="flex items-start gap-2 text-sm text-warning">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+            {home === ''
+              ? 'This router has no Wi-Fi country saved, so this page cannot check that your own country is allowed.'
+              : `${byCode.get(home)?.name ?? home} is where this router is (its Wi-Fi country) and it is not on the allow list. New connections from that country are dropped.`}
+          </p>
         )}
         {warn.length > 0 && (
           <p className="flex items-start gap-2 text-sm text-warning">
@@ -622,7 +698,11 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
               (x) => x.region === r.id && (query === '' || x.name.toLowerCase().includes(query) || x.code === query),
             );
             if (members.length === 0) return null;
-            const whole = regions.includes(r.id);
+            const allInRegion = regionMembers(r.id);
+            const whole =
+              mode === 'allow'
+                ? allInRegion.length > 0 && allInRegion.every((code) => blocked.has(code))
+                : regions.includes(r.id);
             return (
               <li key={r.id}>
                 <details className="group" open={query !== ''}>
@@ -634,7 +714,9 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
                     <span className="min-w-0 flex-1 font-medium">{r.title}</span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular">
                       {whole
-                        ? 'all blocked'
+                        ? mode === 'allow'
+                          ? 'all allowed'
+                          : 'all blocked'
                         : `${String(members.filter((x) => blocked.has(x.code)).length)} of ${String(members.length)}`}
                     </span>
                   </summary>
@@ -644,6 +726,14 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
                         checked={whole}
                         aria-label={`The whole region: ${r.title}`}
                         onCheckedChange={(v) => {
+                          if (mode === 'allow') {
+                            setAllow(
+                              v
+                                ? [...new Set([...allowCodes, ...allInRegion])]
+                                : allowCodes.filter((code) => !allInRegion.includes(code)),
+                            );
+                            return;
+                          }
                           set(chosen, v ? [...regions, r.id] : regions.filter((x) => x !== r.id));
                         }}
                       />
@@ -659,6 +749,10 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
                             aria-pressed={on}
                             disabled={whole}
                             onClick={() => {
+                              if (mode === 'allow') {
+                                setAllow(on ? allowCodes.filter((y) => y !== x.code) : [...allowCodes, x.code]);
+                                return;
+                              }
                               set(on ? chosen.filter((y) => y !== x.code) : [...chosen, x.code], regions);
                             }}
                             className={cn(
@@ -680,16 +774,18 @@ function Countries({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpt
             );
           })}
         </ul>
-        <div className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
-          <Switch
-            checked={effective(opts, 'ban_countrysplit') === '1'}
-            aria-label="A set per country"
-            onCheckedChange={(v) => {
-              setOpts({ ...opts, ban_countrysplit: v ? '1' : '0' });
-            }}
-          />
-          A set per country (each counted on its own in Activity)
-        </div>
+        {mode === 'block' && (
+          <div className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
+            <Switch
+              checked={effective(opts, 'ban_countrysplit') === '1'}
+              aria-label="A set per country"
+              onCheckedChange={(v) => {
+                setOpts({ ...opts, ban_countrysplit: v ? '1' : '0' });
+              }}
+            />
+            A set per country (each counted on its own in Activity)
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -925,7 +1021,25 @@ export function ProtectionTab({
   };
   const choosePreset = (p: PresetId): void => {
     setPicked(p);
-    if (p !== 'off' && p !== 'custom') setDraft((d) => ({ ...d, options: withPreset(d.options, p) }));
+    if (p === 'recommended' || p === 'strict')
+      setDraft((d) => ({
+        ...d,
+        options: withPreset(d.options, p),
+        milkflint: { ...d.milkflint, country_mode: 'block' },
+      }));
+  };
+  const setGeo = (next: { mode: 'block' | 'allow'; allow: string }): void => {
+    const feeds = list(draft.options, 'ban_feed').filter((f) => f !== 'country');
+    let options = draft.options;
+    if (next.mode === 'allow') options = { ...options, ban_feed: feeds, ban_region: [] };
+    else if (list(options, 'ban_country').length > 0 || list(options, 'ban_region').length > 0)
+      options = { ...options, ban_feed: [...feeds, 'country'] };
+    setDraft((d) => ({
+      ...d,
+      options,
+      milkflint: { ...d.milkflint, country_mode: next.mode, country_allow: next.allow },
+    }));
+    if (picked !== undefined && picked !== 'off') setPicked(presetOf({ ...(c.options ?? {}), ...options }, true));
   };
   const save = (): void => {
     setState({ phase: 'applying' });
@@ -985,7 +1099,14 @@ export function ProtectionTab({
         }}
       />
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Countries c={c} opts={draft.options} setOpts={setOpts} />
+        <Countries
+          c={c}
+          opts={draft.options}
+          setOpts={setOpts}
+          mode={draft.milkflint['country_mode'] === 'allow' ? 'allow' : 'block'}
+          allow={draft.milkflint['country_allow'] ?? ''}
+          setGeo={setGeo}
+        />
         <div className="flex flex-col gap-4">
           <Asns c={c} opts={draft.options} setOpts={setOpts} />
           <Updates

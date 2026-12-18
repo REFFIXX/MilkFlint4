@@ -46,9 +46,43 @@ export function speedText(mbit: number): string {
   return mbit >= 1000 ? `${String(mbit / 1000)} Gbit/s` : `${String(mbit)} Mbit/s`;
 }
 
-/** "WAN" for the internet port, "LAN 1" for lan1, else the device's own name. */
+/** Rated speed of a GL-BE14000 port when the driver does not advertise one, Mbit/s. */
+export const BOARD_RATED: Record<string, number> = {
+  wan: 10000,
+  sfp: 10000,
+  lan2: 2500,
+  lan3: 2500,
+  lan4: 2500,
+  lan5: 2500,
+  lan6: 1000,
+  lan7: 1000,
+  lan8: 1000,
+  lan9: 1000,
+};
+
+/** The board's ports when the router does not return its own list. SFP+ is LAN. */
+export const FLINT4_PORTS: readonly BuiltinPort[] = [
+  { role: 'wan', device: 'wan' },
+  { role: 'lan', device: 'sfp' },
+  { role: 'lan', device: 'lan2' },
+  { role: 'lan', device: 'lan3' },
+  { role: 'lan', device: 'lan4' },
+  { role: 'lan', device: 'lan5' },
+  { role: 'lan', device: 'lan6' },
+  { role: 'lan', device: 'lan7' },
+  { role: 'lan', device: 'lan8' },
+  { role: 'lan', device: 'lan9' },
+];
+
+/** Advertised speed wins. The board table fills in only when the port says nothing. */
+export function ratedMbit(device: string, advertised: number | undefined): number | undefined {
+  return advertised ?? BOARD_RATED[device];
+}
+
+/** "WAN" for the internet port, "SFP+" for the cage, "LAN 2" for lan2, else the device's own name. */
 export function portLabel(p: BuiltinPort): string {
   if (p.role === 'wan') return 'WAN';
+  if (p.device === 'sfp') return 'SFP+';
   const lan = /^lan(\d+)$/.exec(p.device);
   return lan === null ? p.device : `LAN ${lan[1] ?? ''}`;
 }
@@ -117,7 +151,7 @@ export function portsOf(
       link,
       mbit: speed?.mbit,
       half: speed?.half ?? false,
-      maxMbit: fastest(d?.['link-supported']),
+      maxMbit: ratedMbit(p.device, fastest(d?.['link-supported'])),
       networks: portNetworks(p.device, interfaces, devices),
       // the WAN port receives what the household downloads; a LAN port sends it to the devices
       down: rate(p.device, wan ? 'rx' : 'tx'),

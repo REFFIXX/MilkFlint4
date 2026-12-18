@@ -542,7 +542,7 @@ function Answer({
           <p className="min-w-0 text-sm text-muted-foreground">
             Its lists and rules are set there:{' '}
             <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from your home network
-            {around?.remoteAdmin === true ? ' and Remote access' : ''}.{' '}
+            {around?.remoteAdmin === true ? ' and WireGuard' : ''}.{' '}
             {routerLogin ? (
               <>
                 {offHost === undefined ? (
@@ -734,7 +734,7 @@ export function AdGuardHomePage(): ReactElement {
         {!ap && on && around?.ownServer === true && (
           <Problem title="Your devices use another DNS server">
             The DNS page tells your home network’s devices to ask another server on your network directly, so AdGuard Home on the
-            router doesn’t filter their lookups (only the guest networks’ and Remote access’s).{' '}
+            router doesn’t filter their lookups (only the guest networks’ and WireGuard’s).{' '}
             <a href={href('dns')} className={link}>
               DNS page
             </a>
@@ -796,7 +796,7 @@ export function AdGuardHomePage(): ReactElement {
               </div>
             )}
             <p className="max-w-4xl text-xs text-muted-foreground">
-              Remote access’s devices reach its web interface only when Remote access lets them open the router’s pages. The guest
+              WireGuard’s devices reach its web interface only when WireGuard lets them open the router’s pages. The guest
               networks and the internet never do.
             </p>
           </CardContent>

@@ -742,7 +742,7 @@ export function DnsPage(): ReactElement {
                         {aghOn && (
                           <Note tone="warning" icon={warn}>
                             AdGuard Home on the router doesn’t filter your home network’s devices then: they ask your server
-                            directly. Only the guest networks’ and Remote access’s lookups go through it.
+                            directly. Only the guest networks’ and WireGuard’s lookups go through it.
                           </Note>
                         )}
                         {form.mode === 'static' && loops(form.devices, planned.dnsmasq) && (

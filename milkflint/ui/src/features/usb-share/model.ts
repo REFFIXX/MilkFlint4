@@ -18,6 +18,14 @@ export function shareError(share: UsbShare): string | undefined {
   return undefined;
 }
 
+/** Folders MiniDLNA should publish: Samba paths under /mnt/ when any are valid, otherwise mounted paths under /mnt/. */
+export function dlnaDirs(shares: readonly { path: string }[], mounts: readonly string[]): string[] {
+  const ok = (path: string): boolean => path.startsWith('/mnt/') && !path.includes('..') && !path.includes("'");
+  const fromShares = [...new Set(shares.map((share) => share.path).filter(ok))];
+  if (fromShares.length > 0) return fromShares;
+  return [...new Set(mounts.filter(ok))];
+}
+
 /** OpenWrt samba4 options for one share. */
 export function sambaValues(share: UsbShare): Record<string, string> {
   return {

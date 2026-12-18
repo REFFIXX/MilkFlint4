@@ -172,3 +172,12 @@ define Package/luci-app-log-viewer/install
 	$(INSTALL_BIN) ./root/etc/init.d/infra-port-watch $(1)/etc/init.d/infra-port-watch
 	$(INSTALL_BIN) ./root/etc/init.d/log-viewer-history $(1)/etc/init.d/log-viewer-history
 endef
+
+# DLNA for TVs. The daemon stays off until USB sharing turns it on.
+define Package/minidlna
+  DEPENDS:=+libpthread +libexif +libjpeg +libsqlite3 +libffmpeg +libid3tag +libflac +libvorbis
+endef
+
+define Package/minidlna/install
+	$(INSTALL_BIN) ./files/minidlna.init $(1)/etc/init.d/minidlna
+endef
