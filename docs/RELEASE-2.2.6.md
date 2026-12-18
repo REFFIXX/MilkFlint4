@@ -1,11 +1,9 @@
 # MilkFlint4 2.2.6
 
-2.2.6 is the release for the things people asked for after 2.2.5.
-
 - A daily traffic budget for each person
 - Country flags in Firewall Log, and a link to look an address up
 - banIP can use a MaxMind account you already pay for
-- A country block covers WireGuard, unless you open a switch and let it through
+- A country block covers WireGuard
 - Import a stack of DHCP reservations instead of typing them
 - Any socket on the Flint 4 can be the internet port, with the same numbers as the case
 - LuCI access has moved to Advanced
@@ -85,7 +83,7 @@ After this flash, the next banIP sync takes those ports off the allow list.
 
 ## Bring your DHCP reservations with you
 
-On All devices you can import a dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name. About eighty reservations is a normal reason to use this.
+On All devices you can import a dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name
 
 The preview tells you what will happen:
 
