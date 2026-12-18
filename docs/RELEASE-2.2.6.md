@@ -101,9 +101,9 @@ If what you exported is a backup archive, open it on your computer and choose `e
 
 ## The ten sockets, numbered like the case
 
-The case, the GL.iNet screen, and this Internet page all use the same numbers, 01 to 10. Look at the metal, then look at the page. The hole you mean is the number you see.
+The case, the GL.iNet screen, and this Internet page all use the same numbers, 01 to 10. Look at the router case, then look at the page.
 
-- Port 02 is the 10G copper socket. The case prints WAN/LAN 1
+- Port 02 is the 10G copper socket. The router case prints WAN/LAN 1
 - Linux calls that same socket `wan`
 - It is the internet port on a fresh boot
 - You can hand that job to any other socket
