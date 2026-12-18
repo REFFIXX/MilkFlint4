@@ -145,15 +145,19 @@ LuCI’s switch page only draws the Motorcomm chip, the left column.
 - The four 1G sockets show up as their own devices, often named LAN 5 through LAN 8
 - Port 02 is the one missing from that page, because it has its own PHY
 
-To move the internet cable, open the socket and choose **Use as internet**.
+To move the internet cable, open that port in the UI and choose **Use as internet**.
 
-- That socket leaves the LAN bridge
-- The socket that was the internet port joins the LAN bridge, so it is still there for a computer
-- A provider VLAN comes with the role. If port 04 takes over, `wan.100` becomes `lan3.100`
-- If the browser you are using is plugged into that socket, move the cable first. The confirm box says so
-- If Smart Queue is on, open Speed and save once, so the queue follows the new port. This page leaves the queue alone
-- If the 10G copper port wedges hard, power-cycle the router. That is still true whichever job that port has
-- The internet port you already have stays where it is until you pick a different socket
+- The port you pick becomes the internet port
+- The old internet port becomes a normal LAN port, so you can still plug a computer into it
+- If this page is open through the port you are about to change, move that cable first
+- If Smart Queue is on, open Speed and save once so the queue follows the new port
+- If the 10G copper port locks up, power-cycle the router
+- Nothing changes until you pick a port
+
+If your provider gave you a VLAN, it follows the internet cable. The number after the dot is the VLAN. The name before the dot is the port.
+
+- VLAN 100 on the default port, port 02, is called `wan.100`
+- The same VLAN on case port 04, printed LAN 3, is called `lan3.100`
 
 ## Wi-Fi roaming
 
