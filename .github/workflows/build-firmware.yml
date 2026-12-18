@@ -97,6 +97,17 @@ jobs:
           mkdir -p feeds/packages/net/sqm-scripts/patches
           cp package/milkflint/patches/feeds-packages/sqm-scripts/*.patch \
             feeds/packages/net/sqm-scripts/patches/
+          # luci-app-log-viewer is a package Makefile at the feed root. The
+          # feed scan only accepts a Makefile inside a package directory, and
+          # a root Makefile aborts the logviewer index, so defconfig drops it.
+          pkg=feeds/logviewer/luci-app-log-viewer
+          mkdir -p "$pkg"
+          find feeds/logviewer -mindepth 1 -maxdepth 1 \
+            ! -name luci-app-log-viewer ! -name packaging \
+            -exec mv {} "$pkg/" \;
+          rm -rf feeds/logviewer.tmp
+          ./scripts/feeds update -i logviewer
+          grep -q 'Package: luci-app-log-viewer' feeds/logviewer.index
           ./scripts/feeds install -a
 
       - name: Configure (GL-BE14000)

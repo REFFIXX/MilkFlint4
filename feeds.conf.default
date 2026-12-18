@@ -10,5 +10,7 @@ src-git video https://github.com/openwrt/video.git
 src-git burrow https://github.com/Aladex/burrow.git^01156582bc4d0c0403e6925c5fec81271ec90ab3
 # Firewall log (luci-app-log-viewer) and its libmaxminddb. Compiled into the
 # image. downloads.openwrt.org has no index for this feed; diffconfig comments
-# it out of apk with CONFIG_FEED_logviewer=m.
+# it out of apk with CONFIG_FEED_logviewer=m. The package Makefile is at the
+# repository root, so the firmware workflow moves it into a subdirectory
+# before the feed is indexed.
 src-git logviewer https://github.com/REFFIXX/luci-app-log.git^19c6e87aab00dbc367b68b5a09d721dcf09e5a1a
