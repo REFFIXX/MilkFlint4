@@ -13,5 +13,5 @@ alwaysApply: true
 - Do not invent BrowserStack flows for the on-router LAN UI; use local Vitest browser tests and the mock OpenWrt sim when present.
 - **Monokai milk everywhere** (React + LuCI Footstrap + LCD). Do not change the shipped default theme.
 - New LCD work → sidebar **LCD Setup** feature: status **slideshow**, **ON/OFF/Idle** scheduling, and **help tips** on the page.
-- Keep sysupgrades **config-safe**; migrate UCI carefully. Prefer sensible feature ports from OddBlueDog `milkflint-0.91a`.
+- Keep sysupgrades **config-safe**; migrate UCI carefully. Plan features for GL-BE14000 only.
 - UX bar: polish + motion — smooth and delightful, not bare-minimum.

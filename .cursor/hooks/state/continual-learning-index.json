@@ -6,7 +6,7 @@
     {
       "kind": "user_feedback",
       "id": "2026-11-28-lcd-monokai-ux",
-      "summary": "LCD Setup (slideshow + ON/OFF/Idle), Monokai everywhere, help tips, config-safe flash, OddBlueDog 0.91a plans, AMAZE polish bar",
+      "summary": "LCD Setup (slideshow + ON/OFF/Idle), Monokai everywhere, help tips, config-safe flash, GL-BE14000 only, AMAZE polish bar",
       "encodedIn": [
         "AGENTS.md#Learned User Preferences",
         "AGENTS.md#Learned Workspace Facts",

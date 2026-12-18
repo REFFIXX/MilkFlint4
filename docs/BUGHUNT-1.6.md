@@ -1,6 +1,6 @@
 # MilkFlint4 1.6 — firmware / UI mega bug hunt
 
-Living checklist while shipping LCD Setup + 0.91a ports. Update as items clear.
+Living checklist while shipping LCD Setup. Update as items clear.
 
 ## UI gate
 
@@ -40,8 +40,7 @@ Living checklist while shipping LCD Setup + 0.91a ports. Update as items clear.
 
 ## Kernel audit (no blind paste)
 
-- [x] Follow `docs/AUDIT-1.6-mt76-cake-091a.md`
-- [x] Explicit no-ship for Flint-2-only hunks in RELEASE notes
+- [x] mt76, hostapd, and CAKE hunks from another board were not pasted into this 6.18 tree
 
 ## Release
 

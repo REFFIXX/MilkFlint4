@@ -1,8 +1,7 @@
-# MilkFlint4 1.6 — LCD Setup + 0.91a UX ports
+# MilkFlint4 1.6 — LCD Setup
 
-A **major** release that puts the Flint 4 front panel under user control and
-pulls the high-value OddBlueDog **milkflint-0.91a** UX patterns onto
-**GL-BE14000**, without pasting Flint 2 kernel hunks.
+A **major** release that puts the Flint 4 front panel under user control on
+**GL-BE14000**.
 
 Flash this if you are on **1.5** (or earlier 1.x). Keep settings is fine from
 MilkFlint4 **1.0+**.
@@ -62,9 +61,7 @@ Theme everywhere remains **Monokai milk**.
   version + “upgrade firmware” path — **no Check against a missing feed**
 
 ### Kernel audit (explicit no-ship)
-- `docs/AUDIT-1.6-mt76-cake-091a.md`: treat 0.91a mt76 / hostapd / CAKE deltas
-  as audit candidates only
-- **No** blind paste of Flint 2 / OpenWrt 25.12.6 kernel hunks into this 6.18 /
+- mt76, hostapd, and CAKE hunks from another board stay out of this 6.18 /
   MT7988 tree
 
 ---

@@ -68,7 +68,7 @@ These are concrete items in this repository, not marketing claims:
 | HTTPS | Certificate management through uhttpd; redirect/listen via UCI | `…/features/https/rpcd.uc` |
 | Admin password state | UI can detect unset root password (OpenWrt factory default) and push the user to set one | `…/features/admin-password/rpcd.uc` |
 
-Kernel audit for mt76/CAKE cherry-picks from other MilkFlint lines is documented separately (`docs/AUDIT-1.6-mt76-cake-091a.md`): those hunks are **not** blindly pasted into this 6.18 / MT7988 tree.
+mt76 and CAKE hunks from another board are not pasted into this 6.18 / MT7988 tree.
 
 ---
 

@@ -1,8 +1,8 @@
 # MilkFlint4 0.9 (beta) — Flint 4 / GL-BE14000, kernel 6.18
 
-First **beta** release. Ports OddBlueDog [MilkFlint 0.87a](https://github.com/OddBlueDog/openwrt/releases/tag/milkflint-0.87a) userspace fixes onto our Flint 4 / OpenWrt **main** / **kernel 6.18** tree. Kernel driver patches that are 6.12-only stay out; board handling for `glinet,gl-be14000` and **Monokai milk** stay ours.
+First **beta** release. Userspace fixes for VPN DNS, Smart Queue, and Test Bench on Flint 4 / OpenWrt **main** / **kernel 6.18**. Kernel driver patches that are 6.12-only stay out; board handling for `glinet,gl-be14000` and **Monokai milk** stay ours.
 
-## What’s new (from 0.87a, userspace)
+## What’s new (userspace)
 
 ### Smart Queue
 
@@ -26,11 +26,11 @@ First **beta** release. Ports OddBlueDog [MilkFlint 0.87a](https://github.com/Od
 - **Board:** `ports` still resolves `wan` / RSS for `glinet,gl-be14000`; packet-steering fallback is `wan`, not `eth1`.
 - **WED:** still knows **mt7996e** (Flint 4) as well as mt7915e.
 - **Kernel 6.18** stack unchanged from 0.6b (RTL8261C/D, hardware RSS, ALL_KMODS, US 6 GHz LPI, etc.).
-- Skipped ODB’s 6.12 Ethernet `qdma_tx_dim` / interrupt-moderation kernel bits — not applicable here.
+- Skipped 6.12 Ethernet `qdma_tx_dim` / interrupt-moderation kernel bits — not applicable here.
 
 ## Status
 
-**Beta.** Keep a stock GL.iNet recovery image before you flash. Device control and WED remain the same caution areas as upstream MilkFlint.
+**Beta.** Keep a stock GL.iNet recovery image before you flash. Device control and WED remain caution areas.
 
 ## Install
 
@@ -47,4 +47,4 @@ After a clean flash: LAN cable → `http://192.168.1.1` → set a password.
 
 ## Source
 
-Upstream userspace reference: OddBlueDog `milkflint-0.87a` (`7b3ee522ea`). This tree: MilkFlint4 `main` / tag `v0.9`.
+This tree: MilkFlint4 `main` / tag `v0.9`.

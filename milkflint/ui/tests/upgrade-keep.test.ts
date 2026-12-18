@@ -4,27 +4,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { erasedText, imageKind, keepChoice } from '../src/features/upgrade/keep.ts';
 
-const MILKFLINT = 'milkflint-0.81a-mediatek-filogic-glinet_gl-mt6000-squashfs-sysupgrade.bin';
+const MILKFLINT = 'milkflint4-2.0.0-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin';
 const MILKFLINT4 = 'milkflint4-1.14.1-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin';
-const OPENWRT = 'openwrt-25.12.0-mediatek-filogic-glinet_gl-mt6000-squashfs-sysupgrade.bin';
-const OPENWRT_BE14000 = 'openwrt-25.12.0-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin';
-const SNAPSHOT = 'openwrt-mediatek-filogic-glinet_gl-mt6000-squashfs-sysupgrade.bin';
-const GLINET = 'openwrt-mt6000-4.7.4-0925-1727266862.bin';
-const GLINET_BE14000 = 'openwrt-be14000-4.7.0-0925-1727266862.bin';
+const OPENWRT = 'openwrt-25.12.0-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin';
+const SNAPSHOT = 'openwrt-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin';
+const GLINET = 'openwrt-be14000-4.7.0-0925-1727266862.bin';
 
 test('the image is told by its name', () => {
   assert.equal(imageKind(MILKFLINT), 'milkflint');
   assert.equal(imageKind(MILKFLINT4), 'milkflint');
-  assert.equal(imageKind('MilkFlint-0.9a-sysupgrade.bin'), 'milkflint');
+  assert.equal(imageKind('MilkFlint-2.0.0-sysupgrade.bin'), 'milkflint');
   assert.equal(imageKind(OPENWRT), 'openwrt');
-  assert.equal(imageKind(OPENWRT_BE14000), 'openwrt');
   assert.equal(imageKind(SNAPSHOT), 'openwrt');
   assert.equal(imageKind(GLINET), 'glinet');
-  assert.equal(imageKind(GLINET_BE14000), 'glinet');
-  assert.equal(imageKind('gl-mt6000-4.6.8.bin'), 'glinet');
   assert.equal(imageKind('gl-be14000-4.7.0.bin'), 'glinet');
   assert.equal(imageKind('firmware.bin'), 'unknown');
-  assert.equal(imageKind('immortalwrt-24.10.0-mediatek-filogic-glinet_gl-mt6000-squashfs-sysupgrade.bin'), 'unknown');
+  assert.equal(imageKind('immortalwrt-24.10.0-mediatek-filogic-glinet_gl-be14000-squashfs-sysupgrade.bin'), 'unknown');
 });
 
 test('MilkFlint to a MilkFlint image keeps the settings', () => {

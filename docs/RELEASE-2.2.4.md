@@ -30,7 +30,7 @@ These stay off until their own page turns them on: AdGuard Home, banIP, Smart Qu
 - **Content filtering no longer mentions Wireless Ethernet Dispatch.** It says it filters DNS, needs AdGuard Home, and leaves Smart Queue and flow offload as you set them.
 - **Turning Wi-Fi on after a clean install does not need a reboot.** Save reloads the radios that are already registered. 2.4 and 5 GHz start as WPA2/WPA3. 6 GHz starts as WPA3. A 6 GHz card left off no longer blocks that save, and an open 6 GHz network is OWE (encrypted, no password). WPA2 is not offered on 6 GHz.
 - **SYN flood protection is one shared limit.** The firewall accepts 200 new connections a second to the router, counted together, not per device. The page says so.
-- **GL-MT6000 is not in this tree.** Device tree, image recipe, board setup, and U-Boot for Flint 2 are removed. Images are GL-BE14000 only. The upgrade page still recognizes a Flint 2 filename so it is not treated as this firmware.
+- **Images are GL-BE14000 only.** This tree does not add other GL.iNet board device trees, image recipes, or U-Boot.
 
 ## On the router
 

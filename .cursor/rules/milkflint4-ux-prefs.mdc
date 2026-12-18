@@ -11,4 +11,4 @@ alwaysApply: true
 - **LCD features:** Support custom device-status **slideshow** and panel **ON / OFF / Idle** scheduling (beyond always-on splash).
 - **Help tips:** Hardware UX pages (LCD Setup and similar) must ship field/page help tips (`explain` / hints) so controls are self-explanatory.
 - **Config-safe upgrades:** Prefer keep-settings sysupgrades; add careful UCI/config migration when changing defaults. Do not break existing configs that already flash cleanly.
-- **Upstream pull:** When planning features, prefer sensible ports from OddBlueDog `milkflint-0.91a` over inventing parallel flows.
+- **This board:** Plan features for GL-BE14000. Do not import another board's packet steering, WED, CAKE, GRO, or IRQ maps.
