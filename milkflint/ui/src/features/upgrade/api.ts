@@ -17,8 +17,27 @@ export function uploadImage(file: File, onProgress: (fraction: number) => void):
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Upload failed (${String(xhr.status)}).`));
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(`Upload failed (${String(xhr.status)}).`));
+        return;
+      }
+      if (xhr.responseText.trim() !== '') {
+        try {
+          const reply: unknown = JSON.parse(xhr.responseText);
+          if (typeof reply === 'object' && reply !== null && 'failure' in reply) {
+            const message =
+              'message' in reply && typeof reply.message === 'string'
+                ? reply.message
+                : 'The router rejected the firmware upload.';
+            reject(new Error(message));
+            return;
+          }
+        } catch {
+          reject(new Error('The router returned an invalid response to the firmware upload.'));
+          return;
+        }
+      }
+      resolve();
     };
     xhr.onerror = () => {
       reject(new Error('Upload failed: the router stopped responding.'));

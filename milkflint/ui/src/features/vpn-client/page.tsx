@@ -586,9 +586,12 @@ export function VpnClientPage(): ReactElement {
   const [renameValue, setRenameValue] = useState('');
   const renew = useRef(false);
   const restartBanip = useRef(false);
+  const [profileError, setProfileError] = useState<string>();
+  const profilesFailed = useRef(false);
   const onApplied = useCallback(() => {
     setEdit(undefined);
-    setProfilesEdit(undefined);
+    if (!profilesFailed.current) setProfilesEdit(undefined);
+    profilesFailed.current = false;
     setImported(undefined);
     // a new server, keys or port on a tunnel that was already up
     const refresh = () => {
@@ -690,6 +693,7 @@ export function VpnClientPage(): ReactElement {
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
+        {profileError !== undefined && <ApplyStatus state={{ phase: 'failed', message: profileError }} />}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined || form === undefined || saved === undefined || conn === undefined ? (
@@ -1157,18 +1161,24 @@ export function VpnClientPage(): ReactElement {
           renew.current =
             form.enabled && changes.some((c) => c.config === 'network' && 'section' in c && c.section === data.peerSection);
           void (async () => {
+            let profilesSaved = true;
             try {
               await saveProfiles(synced);
               setProfilesEdit(synced);
-            } catch {
-              // apply still runs; profiles stay dirty for another try
+              setProfileError(undefined);
+            } catch (err) {
+              profilesSaved = false;
+              profilesFailed.current = true;
+              setProfileError(err instanceof Error ? err.message : 'Could not save VPN profiles.');
             }
-            void apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
+            const ok = await apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
+            if (ok && profilesSaved) setProfilesEdit(undefined);
           })();
         }}
         onRevert={() => {
           setEdit(undefined);
           setProfilesEdit(undefined);
+          setProfileError(undefined);
           setImported(undefined);
         }}
       />

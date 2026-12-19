@@ -73,6 +73,7 @@ async function loadInternet(): Promise<InternetForm> {
     dhcpHostname: str(wan, 'hostname') ?? '',
     devSection: baseDev?.['.name'],
     legacyWanMac: devMac === undefined && wanMac !== undefined,
+    legacyWanMtu: str(activeDev, 'mtu') === undefined && str(wan, 'mtu') !== undefined,
     sqmQueue: internetQueue(sqm),
   };
 }
@@ -115,7 +116,7 @@ function InternetAnswer({
   proto: string | undefined;
   busy: boolean;
   sqmOn: boolean;
-  onUsePort: (device: string) => Promise<void>;
+  onUsePort: (device: string) => Promise<boolean>;
 }): ReactElement {
   const { data, error, refresh } = usePoll(loadConnection, 5000);
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
@@ -217,8 +218,9 @@ function InternetAnswer({
         busy={busy}
         sqmOn={sqmOn}
         onUsePort={async (device) => {
-          await onUsePort(device);
-          refresh();
+          const ok = await onUsePort(device);
+          if (ok) refresh();
+          return ok;
         }}
       />
     </>
@@ -276,7 +278,8 @@ export function InternetPage(): ReactElement {
             if (!result.ok) throw new Error(result.error);
             const follow = sqmFollowPort(sections, internetQueue(sqm), device);
             const changes = follow === undefined ? result.changes : [...result.changes, follow];
-            if (changes.length > 0) await apply(changes, withSqmSync(changes));
+            if (changes.length > 0) return apply(changes, withSqmSync(changes));
+            return true;
           }}
         />
         {error !== undefined && data === undefined ? (

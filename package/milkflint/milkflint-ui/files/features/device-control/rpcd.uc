@@ -152,9 +152,12 @@ return {
 			call: function() {
 				const now = time();
 				const st = dc.load_state(now);
+				const off = dc.offset(now);
+				const usage = dc.load_usage();
+				const minutes = (usage.day == dc.day_stamp(now, off)) ? usage.minutes : {};
 				return {
 					now,
-					offset: dc.offset(now),
+					offset: off,
 					paused: as_map(st.paused),
 					extra: as_map(st.extra),
 					// fw4's sets are there (someone's set up and the firewall is loaded)
@@ -163,7 +166,7 @@ return {
 					seen: seen(),
 					clock: clock(),
 					adguard: adguard(),
-					minutes: dc.load_usage().minutes
+					minutes
 				};
 			}
 		},

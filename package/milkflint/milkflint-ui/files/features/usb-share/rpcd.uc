@@ -4,7 +4,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { lsdir, popen, readfile } from 'fs';
+import { lsdir, popen, readfile, readlink } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -22,7 +22,7 @@ function disks() {
 	for (let name in lsdir('/sys/block') ?? []) {
 		if (!match(name, /^sd[a-z]+$/))
 			continue;
-		if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1')
+		if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
 			continue;
 		const size = +trim(readfile(`/sys/block/${name}/size`) ?? '0') * 512;
 		const parts = [];
@@ -85,7 +85,8 @@ function write_exports() {
 		if (substr(path, 0, 5) != '/mnt/')
 			return;
 		const mode = s.read_only == 'no' ? 'rw' : 'ro';
-		text += `${path} *(${mode},sync,no_subtree_check,insecure)\n`;
+		const quoted = (index(path, ' ') >= 0 || index(path, '\t') >= 0) ? `"${path}"` : path;
+		text += `${quoted} *(${mode},sync,no_subtree_check,insecure)\n`;
 	});
 	const fd = popen('cat > /etc/exports', 'w');
 	fd?.write(text);
@@ -173,12 +174,13 @@ return {
 			call: function(req) {
 				const dev = req.args.dev;
 				if (!safe_dev(dev))
-					return { ok: false };
+					return { ok: false, mount: '' };
 				const point = '/mnt/' + dev;
 				if (req.args.on) {
 					system(`mkdir -p '${point}'`);
 					system(`mount /dev/${dev} '${point}' >/dev/null 2>&1`);
 				} else {
+					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
 					system(`umount '${point}' >/dev/null 2>&1`);
 				}
 				apply_dlna();

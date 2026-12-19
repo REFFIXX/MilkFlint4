@@ -49,16 +49,20 @@ interface Ipv6Form {
 
 interface Ipv6Data {
   form: Ipv6Form;
+  wanPppoe: boolean;
   wan6Exists: boolean;
   dhcpWan6Exists: boolean;
 }
 
 async function loadIpv6(): Promise<Ipv6Data> {
   const [network, dhcp] = await Promise.all([getConfig('network'), getConfig('dhcp')]);
+  const wan = network.find((s) => s['.name'] === 'wan');
   const wan6 = network.find((s) => s['.name'] === 'wan6');
   const globals = network.find((s) => s['.type'] === 'globals');
   const lan = dhcp.find((s) => s['.type'] === 'dhcp' && str(s, 'interface') === 'lan');
-  const mode: Mode = wan6 === undefined || bool(wan6, 'disabled') ? 'off' : str(lan, 'ra') === 'relay' ? 'relay' : 'native';
+  const pppoeOff = str(wan, 'proto') === 'pppoe' && str(wan, 'ipv6') === '0';
+  const mode: Mode =
+    wan6 === undefined || bool(wan6, 'disabled') || pppoeOff ? 'off' : str(lan, 'ra') === 'relay' ? 'relay' : 'native';
   const slaac = bool(lan, 'ra_slaac', true);
   const dhcpv6 = (str(lan, 'dhcpv6') ?? 'server') === 'server';
   return {
@@ -67,6 +71,7 @@ async function loadIpv6(): Promise<Ipv6Data> {
       addressing: slaac && dhcpv6 ? 'both' : slaac ? 'slaac' : 'dhcpv6',
       ula: str(globals, 'ula_prefix') ?? '',
     },
+    wanPppoe: str(wan, 'proto') === 'pppoe',
     wan6Exists: wan6 !== undefined,
     dhcpWan6Exists: dhcp.some((s) => s['.name'] === 'wan6'),
   };
@@ -80,6 +85,9 @@ function toChanges(f: Ipv6Form, data: Ipv6Data): Change[] {
       ? { op: 'set', config: 'network', section: 'wan6', values: wan6 }
       : { op: 'add', config: 'network', type: 'interface', name: 'wan6', values: { ...wan6, device: '@wan', proto: 'dhcpv6' } },
   );
+  if (data.wanPppoe) {
+    changes.push({ op: 'set', config: 'network', section: 'wan', values: { ipv6: f.mode === 'off' ? '0' : '1' } });
+  }
   if (f.ula !== '') changes.push({ op: 'set', config: 'network', section: 'globals', values: { ula_prefix: f.ula } });
   else if (data.form.ula !== '') changes.push({ op: 'unset', config: 'network', section: 'globals', options: ['ula_prefix'] });
 
@@ -139,7 +147,7 @@ function Addr({ value, className }: { value: string | undefined; className?: str
 /** IPv6 now: the internet side (wan6, live every 10 s), the prefixes, and what devices get as saved. */
 function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
   const { data: ifaces, error } = usePoll(getInterfaces, 10_000);
-  const wan6 = ifaces?.find((i) => i.interface === 'wan6');
+  const wan6 = ifaces?.find((i) => i.interface === 'wan6') ?? ifaces?.find((i) => i.interface === 'wan_6');
   const lan = ifaces?.find((i) => i.interface === 'lan');
   const addr = fmt(wan6?.['ipv6-address']?.[0]);
   const prefix = fmt(wan6?.['ipv6-prefix']?.[0]);

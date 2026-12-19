@@ -214,6 +214,14 @@ function geo_codes(mode, source) {
 		if (match(code, /^[a-z]{2}$/))
 			push(out, code);
 	}
+	const regions = b.as_list(c.get('banip', 'global', 'ban_region'));
+	if (length(regions))
+		for (let x in b.countries())
+			if (index(regions, x.region) >= 0) {
+				const code = lc(x.code ?? '');
+				if (match(code, /^[a-z]{2}$/))
+					push(out, code);
+			}
 	return uniq(out);
 }
 
@@ -254,19 +262,23 @@ function geo() {
 		text += `  set ${set4} { type ipv4_addr; flags interval; auto-merge; elements = { ${join(', ', v4)} } }\n`;
 	if (length(v6))
 		text += `  set ${set6} { type ipv6_addr; flags interval; auto-merge; elements = { ${join(', ', v6)} } }\n`;
-	let rules;
+	let input_rules;
+	let forward_rules;
 	if (mode == 'block') {
-		rules = '    ct state established,related accept\n';
-		rules += `    iifname != { ${join(', ', devs)} } accept\n`;
-		if (length(v4))
-			rules += `    ip saddr @${set4} drop\n`;
-		if (length(v6))
-			rules += `    ip6 saddr @${set6} drop\n`;
+		const through = c.get('milkflint', 'banip', 'wg_through') == '1';
+		const wg_ports = through ? b.wireguard_ports(c) : [];
+		const base = '    ct state established,related accept\n' + `    iifname != { ${join(', ', devs)} } accept\n`;
+		const wg_rule = length(wg_ports) ? `    udp dport { ${join(', ', wg_ports)} } accept\n` : '';
+		const drops = (length(v4) ? `    ip saddr @${set4} drop\n` : '') + (length(v6) ? `    ip6 saddr @${set6} drop\n` : '');
+		input_rules = base + wg_rule + drops;
+		forward_rules = base + drops;
 	}
-	else
-		rules = geo_rules(devs, v4, v6);
-	text += `  chain input {\n    type filter hook input priority -90; policy accept;\n${rules}  }\n`;
-	text += `  chain forward {\n    type filter hook forward priority -90; policy accept;\n${rules}  }\n}\n`;
+	else {
+		input_rules = geo_rules(devs, v4, v6);
+		forward_rules = input_rules;
+	}
+	text += `  chain input {\n    type filter hook input priority -90; policy accept;\n${input_rules}  }\n`;
+	text += `  chain forward {\n    type filter hook forward priority -90; policy accept;\n${forward_rules}  }\n}\n`;
 	const fd = popen('cat > /tmp/milkflint-geo.nft', 'w');
 	fd?.write(text);
 	fd?.close();

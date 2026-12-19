@@ -72,4 +72,9 @@ test('validateRoute and routeToChanges support adding, editing, toggling, and de
   );
 
   assert.deepEqual(deleteRouteChanges('r1'), [{ op: 'delete', config: 'network', section: 'r1' }]);
+
+  const cidrWithMask = newRouteDraft('ipv4', 'lan');
+  cidrWithMask.target = '10.20.0.0/16';
+  cidrWithMask.netmask = '255.255.0.0';
+  assert.ok(validateRoute(cidrWithMask).netmask !== undefined);
 });

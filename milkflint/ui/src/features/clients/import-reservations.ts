@@ -33,8 +33,25 @@ export interface ParsedReservations {
 
 const ARCHIVE = 'This looks like a backup archive. Open it and choose etc/config/dhcp.';
 
+function stripComment(value: string): string {
+  let quote: string | undefined;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (quote !== undefined) {
+      if (ch === quote) quote = undefined;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '#') return value.slice(0, i).trim();
+  }
+  return value.trim();
+}
+
 function unquote(value: string): string {
-  const text = value.trim();
+  const text = stripComment(value);
   if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith('"') && text.endsWith('"'))) return text.slice(1, -1);
   return text;
 }
@@ -131,12 +148,14 @@ export function planImport(
 ): ImportRow[] {
   const byMac = new Map(existing.map((row) => [row.mac.toLowerCase(), row]));
   const byIp = new Map(existing.flatMap((row) => (row.ip === undefined || row.ip === '' ? [] : [[row.ip, row] as const])));
+  const claimedInFile = new Map<string, string>();
   const knowLan = ipToInt(routerIp) !== undefined && prefix >= 1 && prefix <= 30;
   return deduped(hosts).map((host) => {
     const outside = knowLan && !inSubnet(host.ip, routerIp, prefix);
     const sameMac = byMac.get(host.mac);
     if (sameMac !== undefined) {
       const same = (sameMac.ip ?? '') === host.ip && sameMac.name === host.name;
+      claimedInFile.set(host.ip, host.mac);
       return {
         kind: same ? 'same' : 'conflict',
         mac: host.mac,
@@ -149,6 +168,10 @@ export function planImport(
     const taken = byIp.get(host.ip);
     if (taken !== undefined && taken.mac.toLowerCase() !== host.mac)
       return { kind: 'address', mac: host.mac, ip: host.ip, name: host.name, outside, section: taken.section };
+    const prior = claimedInFile.get(host.ip);
+    if (prior !== undefined && prior !== host.mac)
+      return { kind: 'address', mac: host.mac, ip: host.ip, name: host.name, outside };
+    claimedInFile.set(host.ip, host.mac);
     return { kind: 'new', mac: host.mac, ip: host.ip, name: host.name, outside };
   });
 }

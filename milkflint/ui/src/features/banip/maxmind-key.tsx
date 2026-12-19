@@ -67,6 +67,9 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
                 setNote(licenseKey.trim() === '' ? 'The key was removed.' : 'The key is saved on the router.');
                 geo.reload();
               })
+              .catch(() => {
+                setNote('The key could not be saved.');
+              })
               .finally(() => {
                 setBusy(false);
               });
@@ -87,6 +90,9 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
               .then(() => {
                 setNote('The download has started.');
                 geo.reload();
+              })
+              .catch(() => {
+                setNote('The download could not be started.');
               })
               .finally(() => {
                 setBusy(false);

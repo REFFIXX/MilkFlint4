@@ -23,7 +23,7 @@ export function InternetPorts({
   interfaces: readonly NetworkInterface[] | undefined;
   busy: boolean;
   sqmOn: boolean;
-  onUsePort: (device: string) => Promise<void>;
+  onUsePort: (device: string) => Promise<boolean>;
 }): ReactElement {
   const builtin = useLoad(() => getBuiltinPorts().catch(() => [...FLINT4_PORTS]));
   const board = builtin.data !== undefined && builtin.data.length > 0 ? builtin.data : FLINT4_PORTS;
@@ -156,8 +156,9 @@ export function InternetPorts({
                 setSaving(true);
                 setError(undefined);
                 void onUsePort(chosen)
-                  .then(() => {
-                    setChosen(undefined);
+                  .then((ok) => {
+                    if (ok) setChosen(undefined);
+                    else setError('The port was not changed. Check the status message above.');
                   })
                   .catch((err: unknown) => {
                     setError(err instanceof Error ? err.message : 'The port was not changed.');

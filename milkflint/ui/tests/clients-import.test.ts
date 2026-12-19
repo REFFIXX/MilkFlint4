@@ -70,3 +70,27 @@ test('preview splits new, same, conflict, and an address already used', () => {
     true,
   );
 });
+
+test('inline comments are stripped and duplicate IPs inside the file are flagged', () => {
+  const parsed = parseReservationText(`
+config host
+\toption name 'cam1' # front door
+\toption ip '192.168.1.40' # static
+\toption mac 'aa:bb:cc:dd:ee:10'
+`);
+  assert.deepEqual(parsed.hosts, [{ mac: 'aa:bb:cc:dd:ee:10', ip: '192.168.1.40', name: 'cam1' }]);
+
+  const planned = planImport(
+    [
+      { mac: 'aa:bb:cc:dd:ee:10', ip: '192.168.1.40', name: 'cam1' },
+      { mac: 'aa:bb:cc:dd:ee:11', ip: '192.168.1.40', name: 'cam2' },
+    ],
+    [],
+    '192.168.1.1',
+    24,
+  );
+  assert.deepEqual(
+    planned.map((row) => row.kind),
+    ['new', 'address'],
+  );
+});

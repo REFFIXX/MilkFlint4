@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+# Re-apply the saved CPU governor on every boot.
+
+START=99
+
+start() {
+	gov="$(uci -q get milkflint.tuning.governor)"
+	[ -n "$gov" ] || return 0
+	for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+		[ -w "$cpu/cpufreq/scaling_governor" ] || continue
+		printf '%s' "$gov" > "$cpu/cpufreq/scaling_governor" 2>/dev/null || true
+	done
+}

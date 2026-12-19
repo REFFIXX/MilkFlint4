@@ -48,7 +48,7 @@ export function ImportDialog({
   routerIp: string;
   prefix: number;
   busy: boolean;
-  onApply: (changes: Change[]) => Promise<void>;
+  onApply: (changes: Change[]) => Promise<boolean>;
 }): ReactElement {
   const fileId = useId();
   const [open, setOpen] = useState(false);
@@ -108,16 +108,22 @@ export function ImportDialog({
                   setError('That file is too large. Choose etc/config/dhcp from the backup.');
                   return;
                 }
-                void file.text().then((text) => {
-                  const parsed = parseReservationText(text);
-                  if (parsed.error !== undefined || parsed.hosts.length === 0) {
+                void file
+                  .text()
+                  .then((text) => {
+                    const parsed = parseReservationText(text);
+                    if (parsed.error !== undefined || parsed.hosts.length === 0) {
+                      setRows(undefined);
+                      setError(parsed.error ?? 'No reservations with a MAC address and an IPv4 address were found.');
+                      return;
+                    }
+                    setError(undefined);
+                    setRows(planImport(parsed.hosts, existingOf(devices), routerIp, prefix));
+                  })
+                  .catch(() => {
                     setRows(undefined);
-                    setError(parsed.error ?? 'No reservations with a MAC address and an IPv4 address were found.');
-                    return;
-                  }
-                  setError(undefined);
-                  setRows(planImport(parsed.hosts, existingOf(devices), routerIp, prefix));
-                });
+                    setError('Could not read that file.');
+                  });
               }}
             />
             {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
@@ -160,7 +166,10 @@ export function ImportDialog({
               disabled={busy || rows === undefined || applying === 0}
               onClick={() => {
                 if (rows === undefined) return;
-                void onApply(importChanges(rows, replace)).then(close);
+                void onApply(importChanges(rows, replace)).then((ok) => {
+                  if (ok) close();
+                  else setError('The reservations were not applied. Check the status message above.');
+                });
               }}
             >
               Import {applying > 0 ? String(applying) : ''}

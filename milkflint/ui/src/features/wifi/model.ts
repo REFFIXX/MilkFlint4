@@ -572,6 +572,12 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
     if (f.muMimo) {
       changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { eht_mu_beamformer: '1' } });
     }
+    changes.push({
+      op: 'set',
+      config: 'milkflint',
+      section: 'wifi',
+      values: { [`muru_${f.band}_mimo_dl`]: f.muMimo ? '1' : '0' },
+    });
   }
   if (f.iface !== undefined) {
     changes.push({

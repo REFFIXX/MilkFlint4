@@ -105,6 +105,9 @@ async function readMwan3Status(): Promise<Mwan3StatusReply | undefined> {
     ) {
       return undefined;
     }
+    if (err instanceof z.ZodError) {
+      return undefined;
+    }
     throw err;
   }
 }

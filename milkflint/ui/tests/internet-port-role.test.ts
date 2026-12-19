@@ -129,3 +129,35 @@ test('a port that is not on this board is refused', () => {
   const result = portRoleChanges(network(), 'lan1');
   assert.equal(result.ok, false);
 });
+
+test('base-port MTU moves even when a provider VLAN is active', () => {
+  const sections = [
+    section('device', 'br_lan', { name: 'br-lan', type: 'bridge', ports: ['lan2', 'lan3'] }),
+    section('device', 'wan_dev', { name: 'wan', mtu: '1508' }),
+    section('device', 'wan_vlan', { type: '8021q', ifname: 'wan', vid: '100', name: 'wan.100' }),
+    section('interface', 'wan', { device: 'wan.100', proto: 'pppoe' }),
+  ];
+  const changes = changesOf(portRoleChanges(sections, 'lan3'));
+  const next = changes.find((change) => change.op === 'add' && change.name === 'lan3_dev');
+  const prev = changes.find((change) => change.op === 'unset' && change.section === 'wan_dev');
+  assert.deepEqual(next?.op === 'add' ? next.values : undefined, { name: 'lan3', mtu: '1508' });
+  assert.deepEqual(prev?.op === 'unset' ? prev.options : undefined, ['mtu']);
+});
+
+test('implicit VLAN creates a device override instead of writing legacy wan.macaddr', () => {
+  const sections = [
+    section('device', 'br_lan', { name: 'br-lan', type: 'bridge', ports: ['lan2', 'lan3'] }),
+    section('interface', 'wan', { device: 'wan.100', proto: 'dhcp' }),
+  ];
+  const changes = changesOf(portRoleChanges(sections, 'lan3', '94:83:C4:00:11:22'));
+  const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
+  const vlan = changes.find((change) => change.op === 'add' && change.name === 'wan_vlan');
+  assert.equal(wan?.op === 'set' ? wan.values['macaddr'] : undefined, undefined);
+  assert.deepEqual(vlan?.op === 'add' ? vlan.values : undefined, {
+    type: '8021q',
+    ifname: 'lan3',
+    vid: '100',
+    name: 'lan3.100',
+    macaddr: '94:83:c4:00:11:22',
+  });
+});

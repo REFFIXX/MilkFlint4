@@ -92,7 +92,7 @@ return {
 				system(`uci -q set firewall.@defaults[0].flow_offloading_hw='${hw}'`);
 				system('uci -q commit firewall');
 				system('/etc/init.d/firewall reload >/dev/null 2>&1');
-				system('uci -q set network.globals=globals');
+				system('uci -q get network.@globals[0] >/dev/null 2>&1 || uci -q set network.globals=globals');
 				system(`uci -q set network.@globals[0].packet_steering='${steer}'`);
 				system('uci -q commit network');
 				system('/etc/init.d/network reload >/dev/null 2>&1 &');

@@ -488,6 +488,7 @@ export function ModePage(): ReactElement {
           if (cancelled) return;
           setLive({ status: s, reachable: true });
           if (!s.switching && s.last?.state !== 'switching') {
+            setProgress({ phase: 'idle' });
             void refreshRouterMode();
             reload();
           }

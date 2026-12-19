@@ -105,7 +105,7 @@ function mesh_summary(bus) {
 			if (type(n) != 'object')
 				continue;
 			push(peers, {
-				id: n.id ?? n.node_id ?? n.mac ?? n.hostname ?? '?',
+				id: sprintf('%s', n.id ?? n.node_id ?? n.mac ?? n.hostname ?? '?'),
 				hostname: n.hostname ?? n.name ?? null,
 				mac: n.mac ?? n.node_mac ?? null,
 				signal: n.signal ?? n.rssi ?? null,

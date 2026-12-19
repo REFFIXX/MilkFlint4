@@ -38,6 +38,8 @@ export interface InternetForm {
   devSection?: string | undefined;
   /** Whether a legacy `network.wan.macaddr` option was present and needs cleanup when changed. */
   legacyWanMac?: boolean | undefined;
+  /** Whether a legacy `network.wan.mtu` option was present and needs cleanup when changed. */
+  legacyWanMtu?: boolean | undefined;
   /** Smart Queue's queue for the internet, as sqm has it (../sqm/model.ts); undefined: none, or no sqm */
   sqmQueue: Section | undefined;
 }
@@ -194,6 +196,9 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
   if (f.legacyWanMac === true && (macChanged || mac !== '')) {
     unset.push('macaddr');
   }
+  if (f.legacyWanMtu === true && (mtuChanged || mtu !== '')) {
+    unset.push('mtu');
+  }
 
   const changes: Change[] = [];
   // The provider's VLAN: an 802.1q device on the WAN port, which wan (and a
@@ -220,6 +225,10 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
           ...(mtu === '' && beforeMtu !== '' ? ['mtu'] : []),
         ];
         if (unsetDev.length > 0) changes.push({ op: 'unset', config: 'network', section: before.vlanSection, options: unsetDev });
+      }
+      // Move a custom MAC off the base port onto the VLAN device so a later Reset clears it completely.
+      if (before.vlan === '' && before.devSection !== undefined && mac !== '' && beforeMac !== '') {
+        changes.push({ op: 'unset', config: 'network', section: before.devSection, options: ['macaddr'] });
       }
     } else if (before.vlanSection !== undefined) {
       changes.push({ op: 'delete', config: 'network', section: before.vlanSection });
@@ -271,7 +280,7 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
         unsetDev.push('macaddr');
       }
       if (mtu !== '') {
-        if (mtuChanged) setDev['mtu'] = mtu;
+        if (mtuChanged || f.legacyWanMtu === true) setDev['mtu'] = mtu;
       } else if (beforeMtu !== '') {
         unsetDev.push('mtu');
       }
@@ -302,11 +311,21 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
  * the port without it. A queue on any other device stays.
  */
 export function sqmQueueTo(f: InternetForm, before: InternetForm): string | undefined {
-  if (before.sqmQueue === undefined || (f.proto === 'pppoe') === (before.proto === 'pppoe')) return undefined;
+  if (before.sqmQueue === undefined) return undefined;
   const on = str(before.sqmQueue, 'interface');
-  if (f.proto !== 'pppoe') return isPppoeDevice(on) ? f.port : undefined;
   const wasDevice = before.vlan === '' ? before.port : `${before.port}.${before.vlan}`;
-  return on === before.port || on === wasDevice ? pppoeDevice('wan') : undefined;
+  const nextDevice = f.vlan === '' ? f.port : `${f.port}.${f.vlan}`;
+  if (f.proto === 'pppoe') {
+    if (before.proto === 'pppoe') return undefined;
+    return on === before.port || on === wasDevice ? pppoeDevice('wan') : undefined;
+  }
+  if (before.proto === 'pppoe') {
+    return isPppoeDevice(on) ? f.port : undefined;
+  }
+  if (before.vlan !== '' && nextDevice !== wasDevice && on === wasDevice) {
+    return nextDevice;
+  }
+  return undefined;
 }
 
 export type PortRoleResult = { ok: true; changes: Change[] } | { ok: false; error: string };
@@ -351,21 +370,23 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
   ) {
     changes.push({ op: 'set', config: 'network', section: 'wan6', values: { device: nextDevice } });
   }
-  // A cloned MAC or a set MTU lives on the internet device. It has to follow
-  // the role, or the provider sees the new port's own address and the old MTU
-  // stays on a port that is now LAN. A VLAN device keeps both: only its port
-  // name changes. Each Flint 4 port has its own hardware MAC, so a factory
-  // address does not follow the role by itself.
-  if (current.vlan === '') {
-    const fromDev = sections.find(
-      (s) => s['.type'] === 'device' && (str(s, 'name') === current.port || str(s, 'name') === currentDevice),
-    );
-    const mac = str(fromDev, 'macaddr');
+  // A cloned MAC or a set MTU on the base port follows the internet role, or
+  // the provider sees the new port's own address and the old MTU stays on a
+  // port that is now LAN. A VLAN device keeps its own values (its port name
+  // changes above), while any base-port override moves onto the new base port.
+  const fromDev = sections.find(
+    (s) =>
+      s['.type'] === 'device' && (str(s, 'name') === current.port || (current.vlan === '' && str(s, 'name') === currentDevice)),
+  );
+  if (fromDev !== undefined) {
+    const mac = current.vlan === '' ? str(fromDev, 'macaddr') : undefined;
     const mtu = str(fromDev, 'mtu');
-    if (fromDev !== undefined && (mac !== undefined || mtu !== undefined)) {
+    const baseMac = current.vlan !== '' ? str(fromDev, 'macaddr') : undefined;
+    if (mac !== undefined || mtu !== undefined || baseMac !== undefined) {
       const nextDev = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === nextPort);
       const values: Record<string, string> = {
         ...(mac === undefined ? {} : { macaddr: mac }),
+        ...(baseMac === undefined ? {} : { macaddr: baseMac }),
         ...(mtu === undefined ? {} : { mtu }),
       };
       changes.push(
@@ -379,7 +400,7 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
             }
           : { op: 'set', config: 'network', section: nextDev['.name'], values },
       );
-      const unset = [...(mac === undefined ? [] : ['macaddr']), ...(mtu === undefined ? [] : ['mtu'])];
+      const unset = [...(mac !== undefined || baseMac !== undefined ? ['macaddr'] : []), ...(mtu === undefined ? [] : ['mtu'])];
       changes.push({ op: 'unset', config: 'network', section: fromDev['.name'], options: unset });
     }
   }
@@ -388,16 +409,26 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
   // internet device. OpenWrt stores that override on the device, which is
   // also where this page reads a custom MAC.
   const vlanDev = current.vlanSection === undefined ? undefined : sections.find((s) => s['.name'] === current.vlanSection);
-  const portDev = sections.find(
-    (s) => s['.type'] === 'device' && (str(s, 'name') === current.port || str(s, 'name') === currentDevice),
-  );
-  const storedMac = str(wan, 'macaddr') ?? str(vlanDev, 'macaddr') ?? str(portDev, 'macaddr');
+  const storedMac = str(wan, 'macaddr') ?? str(vlanDev, 'macaddr') ?? str(fromDev, 'macaddr');
   const mac = storedMac === undefined ? normalizeMac(liveMac ?? '') : undefined;
   if (mac !== undefined && isValidUnicastMac(mac)) {
     if (current.vlan !== '' && current.vlanSection !== undefined) {
       const vlanChange = changes.find((change) => change.op === 'set' && change.section === current.vlanSection);
       if (vlanChange?.op === 'set') vlanChange.values['macaddr'] = mac;
-    } else if (current.vlan === '') {
+    } else if (current.vlan !== '') {
+      const existingVlan = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === nextDevice);
+      if (existingVlan !== undefined) {
+        changes.push({ op: 'set', config: 'network', section: existingVlan['.name'], values: { macaddr: mac } });
+      } else {
+        changes.push({
+          op: 'add',
+          config: 'network',
+          type: 'device',
+          name: 'wan_vlan',
+          values: { type: '8021q', ifname: nextPort, vid: current.vlan, name: nextDevice, macaddr: mac },
+        });
+      }
+    } else {
       const added = changes.find(
         (change) => change.op === 'add' && change.type === 'device' && change.values['name'] === nextPort,
       );
@@ -421,9 +452,6 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
           });
         }
       }
-    } else {
-      const wanChange = changes.find((change) => change.op === 'set' && change.section === 'wan');
-      if (wanChange?.op === 'set') wanChange.values['macaddr'] = mac;
     }
   }
   return { ok: true, changes };

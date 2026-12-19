@@ -133,8 +133,8 @@ if fetch GeoLite2-Country-CSV zip "$WORK/country.zip" && unzip -q -o "$WORK/coun
 			}
 		' "$loc" "$v4" ${v6:+"$v6"}
 		mkdir -p "$ZONES"
-		rm -f "$ZONES"/*.ipv4 "$ZONES"/*.ipv6
 		if ls "$WORK/zones"/*.ipv4 >/dev/null 2>&1 || ls "$WORK/zones"/*.ipv6 >/dev/null 2>&1; then
+			rm -f "$ZONES"/*.ipv4 "$ZONES"/*.ipv6 "$ZONES/.ready"
 			cp "$WORK/zones"/*.ipv4 "$ZONES"/ 2>/dev/null || true
 			cp "$WORK/zones"/*.ipv6 "$ZONES"/ 2>/dev/null || true
 			chmod 0644 "$ZONES"/*.ipv4 "$ZONES"/*.ipv6 2>/dev/null || true
@@ -145,6 +145,9 @@ if fetch GeoLite2-Country-CSV zip "$WORK/country.zip" && unzip -q -o "$WORK/coun
 fi
 
 if [ "$zones_built" -eq 1 ]; then
+	if [ -x /usr/libexec/milkflint/banip-sync ]; then
+		/usr/libexec/milkflint/banip-sync all >/dev/null 2>&1 || true
+	fi
 	say done "Country and ASN databases are installed, and banIP zone files were built."
 else
 	say done "Country and ASN databases are installed. banIP zone files were not built."

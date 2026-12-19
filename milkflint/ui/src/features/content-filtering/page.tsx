@@ -132,6 +132,8 @@ export function ContentFilteringPage(): ReactElement {
         limit: 60,
       });
       setLogItems(items);
+    } catch {
+      // keep previous rows on transient ubus errors
     } finally {
       setLogLoading(false);
     }

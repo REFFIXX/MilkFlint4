@@ -110,7 +110,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 2.2.7
 
-Moving the internet port now carries over cloned MAC, live hardware MAC (so the provider keeps seeing the same address), MTU, and Smart Queue. Home and AP/router mode switching follow the live WAN port instead of the factory `board.json` role. Empty Home layout replies no longer fail validation, and Wi-Fi driver switch labels toggle their switches cleanly. **Keep settings from 2.0.0 through 2.2.6.** See [`docs/RELEASE-2.2.7.md`](docs/RELEASE-2.2.7.md).
+Moving the internet port now carries over cloned/live MAC, MTU (including under VLANs), and Smart Queue. Home and AP/router mode switching follow the live WAN port, with proper SQM and hardware-offload handling. Fixes banIP MaxMind block mode (WireGuard allow-through, regions, auto-sync, key preserved across sysupgrade), AbuseIPDB IPv6 filtering, Device Control daily budget timing and shared-person threshold, CPU governor persistence on boot, DHCP import comments/duplicates, VPN profile error handling, Tailscale login URL fallback, Content Filtering ads list, USB sharing unmount/NFS/SSD handling, and UI edge cases. **Keep settings from 2.0.0 through 2.2.6.** See [`docs/RELEASE-2.2.7.md`](docs/RELEASE-2.2.7.md).
 
 ### 2.2.6
 

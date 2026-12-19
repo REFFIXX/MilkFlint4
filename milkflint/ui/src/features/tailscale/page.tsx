@@ -35,13 +35,16 @@ export function TailscalePage(): ReactElement {
   const { data, error, loading, refresh } = usePoll(loadStatus, 3000);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
-  const login = data === undefined ? undefined : authUrl(data.url);
+  const [loginHint, setLoginHint] = useState<string>();
+  const login = authUrl(data?.url ?? '') ?? authUrl(loginHint ?? '');
 
-  const run = async (fn: () => Promise<unknown>, message: string): Promise<void> => {
+  const run = async (fn: () => Promise<TailscaleStatus>, message: string): Promise<void> => {
     setBusy(true);
     setFailed(undefined);
     try {
-      await fn();
+      const next = await fn();
+      if (next.state === 'connected' || next.state === 'stopped') setLoginHint(undefined);
+      else if (next.url !== '') setLoginHint(next.url);
       refresh();
     } catch (err) {
       setFailed(err instanceof Error ? err.message : message);

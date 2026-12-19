@@ -434,22 +434,34 @@ export function sample_budgets(st, now, off) {
 	});
 	if (!limited)
 		return false;
-	const t = totals();
-	if (t == null)
-		return true;
 	const l = local(now, off);
 	const day = day_stamp(now, off);
 	let usage = load_usage();
-	if (usage.day != day)
-		usage = { day, bytes: {}, minutes: {} };
+	let usage_changed = false;
+	if (usage.day != day) {
+		usage = { day, bytes: {}, minutes: {}, last: now };
+		usage_changed = true;
+	}
+	const t = totals();
+	if (t == null) {
+		if (usage_changed)
+			save_usage(usage);
+		return true;
+	}
 	const nowb = {};
 	for (let mac, pair in t)
 		nowb[mac] = (+pair[0] || 0) + (+pair[1] || 0);
+	const last = +(usage.last || 0);
+	const elapsed = last > 0 ? now - last : 60;
+	if (last > 0 && elapsed < 55)
+		return true;
+	usage.last = now;
+	usage_changed = true;
 	let changed = false;
 	const until = l.midnight + 86400;
 	for (let person in people) {
 		const cap = l.day >= 4 ? person.fri : person.mon;
-		let active = false;
+		let total_delta = 0;
 		for (let mac in person.macs) {
 			if (!(mac in nowb))
 				continue;
@@ -459,13 +471,13 @@ export function sample_budgets(st, now, off) {
 			}
 			const delta = nowb[mac] - (+usage.bytes[mac] || 0);
 			usage.bytes[mac] = nowb[mac];
-			if (delta >= ACTIVITY)
-				active = true;
+			if (delta > 0)
+				total_delta += delta;
 		}
 		if (cap <= 0)
 			continue;
 		const used = +(usage.minutes[person.id] || 0);
-		if (active)
+		if (total_delta >= ACTIVITY)
 			usage.minutes[person.id] = used + 1;
 		if (+(usage.minutes[person.id] || 0) < cap)
 			continue;
@@ -480,7 +492,8 @@ export function sample_budgets(st, now, off) {
 			changed = true;
 		}
 	}
-	save_usage(usage);
+	if (usage_changed)
+		save_usage(usage);
 	if (changed) {
 		save_state(st);
 		if (sets_ready())

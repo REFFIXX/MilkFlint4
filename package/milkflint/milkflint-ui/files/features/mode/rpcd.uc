@@ -29,7 +29,7 @@ function alive(pid) {
 	return type(pid) == 'int' && index(readfile(`/proc/${pid}/cmdline`) ?? '', 'mode-switch') >= 0;
 }
 
-const switching = (s) => s?.state == 'switching' && alive(s.pid);
+const switching = (s) => s?.state == 'switching' && (alive(s.pid) || (s.pid == null && (time() - (s.started ?? 0)) < 10));
 
 const enabled = (svc) => length(glob(`/etc/rc.d/S*${svc}`) ?? []) > 0;
 

@@ -361,10 +361,13 @@ function sync_lists(agh, cfg, api_s) {
 		return { ok: false, active_lists: 0, rules_changed: false, existing_rules: [] };
 
 	const desired = {};
-	if (cfg.enabled)
+	if (cfg.enabled) {
 		for (let id in cfg.lists)
 			if (CURATED_LISTS[id])
 				desired[CURATED_LISTS[id].url] = CURATED_LISTS[id];
+		if (cfg.ads && CURATED_LISTS.ads)
+			desired[CURATED_LISTS.ads.url] = CURATED_LISTS.ads;
+	}
 
 	const current_by_url = {};
 	let active_lists = 0;

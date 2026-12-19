@@ -243,7 +243,7 @@ return {
 					bin = '/usr/libexec/milkflint/maxmind-geo';
 				if (access(bin, 'x') != true)
 					return { started: false };
-				system('mkdir -p /tmp/log-viewer && nohup ' + bin + ' >/tmp/log-viewer/geoip-update.out 2>&1 &');
+				system('mkdir -p /tmp/log-viewer && ' + bin + ' </dev/null >/tmp/log-viewer/geoip-update.out 2>&1 &');
 				return { started: true };
 			}
 		},

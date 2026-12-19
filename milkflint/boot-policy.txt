@@ -31,6 +31,7 @@ milkflint-device-control on
 milkflint-dns on
 milkflint-logs on
 milkflint-network-quality on
+milkflint-tuning on
 milkflint-vpn on
 milkflint-wifi on
 minidlna off

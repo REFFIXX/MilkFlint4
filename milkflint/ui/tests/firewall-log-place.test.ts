@@ -16,5 +16,9 @@ test('the AbuseIPDB link is only for a public address', () => {
   assert.equal(abuseUrl('203.0.113.8'), undefined);
   assert.equal(abuseUrl('fe80::1'), undefined);
   assert.equal(abuseUrl('fd00::1'), undefined);
+  assert.equal(abuseUrl('0:0:0:0:0:0:0:1'), undefined);
+  assert.equal(abuseUrl('0:0:0:0:0:0:0:0'), undefined);
+  assert.equal(abuseUrl('2001:0db8::1'), undefined);
+  assert.equal(isPublicIp('2001:db80::1'), true);
   assert.equal(isPublicIp('2001:4860:4860::8888'), true);
 });

@@ -868,7 +868,9 @@ function milkflintStub(object, method, params = {}) {
         enabled: false,
         mode: 'router',
         options: {},
-        milkflint: { ...(configs.milkflint.banip ?? {}) },
+        milkflint: Object.fromEntries(
+          Object.entries(configs.milkflint.banip ?? {}).filter(([k, v]) => !k.startsWith('.') && typeof v === 'string'),
+        ),
         custom: { state: 'builtin', loads: true, own: [] },
         catalogue: [],
         runtime: null,
@@ -901,6 +903,10 @@ function milkflintStub(object, method, params = {}) {
     }
     case 'milkflint.banip mail_get':
       return { enabled: false };
+    case 'usteer.get_clients':
+      return {};
+    case 'usteer.remote_info':
+      return {};
     case 'milkflint.vpn status':
       return {
         installed: true,

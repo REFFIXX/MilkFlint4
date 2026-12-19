@@ -55,7 +55,7 @@ function peers_from(st) {
 			if (type(n) != 'object')
 				continue;
 			push(out, {
-				id: n.id ?? n.node_id ?? n.mac ?? n.hostname ?? '?',
+				id: sprintf('%s', n.id ?? n.node_id ?? n.mac ?? n.hostname ?? '?'),
 				hostname: n.hostname ?? n.name ?? null,
 				role: n.role ?? n.node_type ?? n.portal_type ?? null,
 				mac: n.mac ?? n.node_mac ?? null,

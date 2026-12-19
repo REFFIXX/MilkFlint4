@@ -568,7 +568,7 @@ function Countries({
   const homeMissing = mode === 'allow' && homeCountryMissing(allowCodes, c.wifi_country);
   const verb = mode === 'allow' ? 'allowing' : 'blocking';
   const set = (codes: readonly string[], regs: readonly string[]): void => {
-    const any = codes.length > 0 || regs.length > 0;
+    const any = source === 'ipdeny' && (codes.length > 0 || regs.length > 0);
     setOpts({
       ...opts,
       ban_country: [...codes],

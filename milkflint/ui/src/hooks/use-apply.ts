@@ -41,14 +41,14 @@ export interface ApplyOptions {
 
 export function useApply(onApplied?: () => void): {
   state: ApplyState;
-  apply: (changes: readonly Change[], options?: ApplyOptions) => Promise<void>;
+  apply: (changes: readonly Change[], options?: ApplyOptions) => Promise<boolean>;
   applyAndMove: (changes: readonly Change[], newUrl: string) => Promise<void>;
   reset: () => void;
 } {
   const [state, setState] = useState<ApplyState>({ phase: 'idle' });
 
   const apply = useCallback(
-    async (changes: readonly Change[], options?: ApplyOptions): Promise<void> => {
+    async (changes: readonly Change[], options?: ApplyOptions): Promise<boolean> => {
       setState({ phase: 'applying' });
       try {
         // a firewall that already fails its check isn't this change's doing: then it's applied like the rest
@@ -57,14 +57,14 @@ export function useApply(onApplied?: () => void): {
         const applied = checkFirewall ? await applyWithRollback(FIREWALL_ROLLBACK_SECONDS) : await applyUnchecked();
         if (!applied) {
           setState({ phase: 'done', nothingChanged: true });
-          return;
+          return true;
         }
         if (checkFirewall) {
           const fault = await firewallFault();
           if (fault !== undefined) {
             await rollback();
             setState({ phase: 'failed', message: `The firewall couldn’t load this (${fault}), so it was undone.` });
-            return;
+            return false;
           }
           await confirm();
         }
@@ -77,13 +77,15 @@ export function useApply(onApplied?: () => void): {
               message: `Saved, but the service did not update: ${errorMessage(err)}`,
             });
             onApplied?.();
-            return;
+            return false;
           }
         }
         setState({ phase: 'done', nothingChanged: false, note: options?.note });
         onApplied?.();
+        return true;
       } catch (err) {
         setState({ phase: 'failed', message: errorMessage(err) });
+        return false;
       }
     },
     [onApplied],

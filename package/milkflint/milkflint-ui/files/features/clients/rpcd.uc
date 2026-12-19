@@ -63,26 +63,35 @@ function sync(req) {
 	if (type(seen) != 'array' || length(seen) > MAX_DEVICES)
 		return { error: 'seen' };
 	const devices = load_store();
+	let dirty = false;
 	for (let mac in seen) {
 		if (!mac_ok(mac))
 			return { error: 'mac' };
 		const key = lc(mac);
 		const held = devices[key];
-		if (held == null)
+		if (held == null) {
 			devices[key] = { first_seen: now, last_seen: now };
-		else
+			dirty = true;
+		}
+		else if (now - held.last_seen >= 60) {
 			devices[key] = { first_seen: held.first_seen, last_seen: now };
+			dirty = true;
+		}
 	}
 	const kept = {};
 	for (let mac in devices) {
 		if (now - devices[mac].last_seen <= RETAIN)
 			kept[mac] = devices[mac];
+		else
+			dirty = true;
 	}
 	if (length(keys(kept)) > MAX_DEVICES)
 		return { error: 'size' };
-	const err = save_store(kept);
-	if (err != null)
-		return err;
+	if (dirty) {
+		const err = save_store(kept);
+		if (err != null)
+			return err;
+	}
 	return { now, retain: RETAIN, devices: list_of(kept) };
 }
 

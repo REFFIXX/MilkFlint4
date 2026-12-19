@@ -34,6 +34,7 @@ define Package/milkflint-ui/conffiles
 /etc/milkflint/device-control.json
 /etc/milkflint/devices.json
 /etc/milkflint/home.json
+/etc/milkflint/maxmind.key
 /etc/milkflint/notifications.json
 /etc/milkflint/themes.json
 /etc/milkflint/vpn-profiles.json

@@ -81,16 +81,37 @@ function publicV4(ip: string): boolean {
   return true;
 }
 
-function publicV6(ip: string): boolean {
+function expandV6(ip: string): number[] | undefined {
   const lower = ip.toLowerCase();
-  if (lower === '::' || lower === '::1') return false;
-  if (!/^[0-9a-f:]+$/.test(lower)) return false;
-  const head = Number.parseInt(lower.split(':')[0] ?? '0', 16);
-  if (!Number.isFinite(head)) return false;
-  if (head >= 0xfe80 && head <= 0xfebf) return false;
-  if ((head & 0xfe00) === 0xfc00) return false;
-  if ((head & 0xff00) === 0xff00) return false;
-  if (lower.startsWith('2001:db8')) return false;
+  if (!/^[0-9a-f:]+$/.test(lower)) return undefined;
+  const halves = lower.split('::');
+  if (halves.length > 2) return undefined;
+  const left = halves[0] === '' ? [] : (halves[0]?.split(':') ?? []);
+  const right = halves.length === 2 && halves[1] !== '' ? (halves[1]?.split(':') ?? []) : [];
+  if (halves.length === 1 && left.length !== 8) return undefined;
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 2 && missing < 1) return undefined;
+  const parts = [...left, ...Array<string>(halves.length === 2 ? missing : 0).fill('0'), ...right];
+  if (parts.length !== 8) return undefined;
+  const out: number[] = [];
+  for (const part of parts) {
+    if (part === '' || part.length > 4) return undefined;
+    const val = Number.parseInt(part, 16);
+    if (!Number.isFinite(val)) return undefined;
+    out.push(val);
+  }
+  return out;
+}
+
+function publicV6(ip: string): boolean {
+  const h = expandV6(ip);
+  if (h === undefined) return false;
+  const [h0 = 0, h1 = 0, h2 = 0, h3 = 0, h4 = 0, h5 = 0, h6 = 0, h7 = 0] = h;
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0 && h6 === 0 && (h7 === 0 || h7 === 1)) return false;
+  if (h0 >= 0xfe80 && h0 <= 0xfebf) return false;
+  if ((h0 & 0xfe00) === 0xfc00) return false;
+  if ((h0 & 0xff00) === 0xff00) return false;
+  if (h0 === 0x2001 && h1 === 0x0db8) return false;
   return true;
 }
 
