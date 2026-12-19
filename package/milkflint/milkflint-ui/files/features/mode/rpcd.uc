@@ -58,7 +58,7 @@ function wan_port(c) {
 	catch (e) {
 		board = {};
 	}
-	const dev = board?.network?.wan?.device ?? c.get('network', 'wan', 'device');
+	const dev = c.get('network', 'wan', 'device') ?? board?.network?.wan?.device;
 	return (type(dev) == 'string' && match(dev, /^[A-Za-z0-9_-]+/)) ? match(dev, /^[A-Za-z0-9_-]+/)[0] : null;
 }
 

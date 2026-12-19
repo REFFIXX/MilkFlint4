@@ -26,6 +26,7 @@ import {
   sizeClass,
   sizeLabel,
 } from '@/features/dashboard/layout';
+import { homeReply } from '@/features/dashboard/api';
 import { definition, GROUPS, parseHome, WIDGET_IDS, widgets } from '@/features/dashboard/widgets';
 import { themes } from '@/theme/themes';
 
@@ -275,6 +276,14 @@ test('every widget: a title, a line, an icon no other has, a group, and sizes it
       WIDGET_IDS.some((id) => definition(id).group === g),
       g,
     );
+});
+
+test('Home layout reply: none saved is {}, and that is not a failed read', () => {
+  assert.equal(homeReply.parse({})?.widgets, undefined);
+  assert.equal(homeReply.parse(undefined), undefined);
+  assert.deepEqual(homeReply.parse({ widgets: [{ id: 'ports', size: { w: 2, h: 1 } }] }), {
+    widgets: [{ id: 'ports', size: { w: 2, h: 1 } }],
+  });
 });
 
 test('a widget with nothing to show on this router: temperatures without sensors', () => {

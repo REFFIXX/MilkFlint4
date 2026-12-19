@@ -127,6 +127,7 @@ const configs = {
     roaming: { '.type': 'roaming', '.name': 'roaming', '.index': 4, apply_all: '1' },
     steering: { '.type': 'steering', '.name': 'steering', '.index': 5, layout: 'auto', rss: '1' },
     wifi: { '.type': 'wifi', '.name': 'wifi', '.index': 6 },
+    banip: { '.type': 'banip', '.name': 'banip', '.index': 7, wg_through: '0', country_mode: 'block', country_source: 'ipdeny' },
   },
   network: {
     loopback: {
@@ -152,14 +153,14 @@ const configs = {
       '.type': 'interface',
       '.name': 'wan',
       '.index': 2,
-      device: 'eth1',
+      device: 'wan',
       proto: 'dhcp',
     },
     wan6: {
       '.type': 'interface',
       '.name': 'wan6',
       '.index': 3,
-      device: 'eth1',
+      device: 'wan',
       proto: 'dhcpv6',
     },
     cfg_dev_lan: {
@@ -168,13 +169,13 @@ const configs = {
       '.index': 4,
       name: 'br-lan',
       type: 'bridge',
-      ports: ['lan1', 'lan2', 'lan3', 'lan4', 'lan5'],
+      ports: ['lan2', 'lan3', 'lan4', 'lan5', 'lan6', 'lan7', 'lan8', 'lan9', 'sfp'],
     },
-    cfg_dev_wan: {
+    wan_dev: {
       '.type': 'device',
-      '.name': 'cfg_dev_wan',
+      '.name': 'wan_dev',
       '.index': 5,
-      name: 'eth1',
+      name: 'wan',
       mtu: '1500',
     },
     route_corp: {
@@ -204,6 +205,12 @@ const configs = {
       start: '100',
       limit: '150',
       leasetime: '12h',
+    },
+    dnsmasq: {
+      '.type': 'dnsmasq',
+      '.name': 'dnsmasq',
+      '.index': 1,
+      rebind_protection: '1',
     },
   },
   firewall: {
@@ -243,12 +250,12 @@ const configs = {
     lan_wan: { '.type': 'forwarding', '.name': 'lan_wan', '.index': 3, src: 'lan', dest: 'wan' },
   },
   sqm: {
-    eth1: {
+    wan: {
       '.type': 'queue',
-      '.name': 'eth1',
+      '.name': 'wan',
       '.index': 0,
       enabled: '1',
-      interface: 'eth1',
+      interface: 'wan',
       download: '900000',
       upload: '90000',
       qdisc: 'cake',
@@ -292,6 +299,17 @@ const configs = {
   },
   adguardhome: {
     config: { '.type': 'adguardhome', '.name': 'config', '.index': 0, enabled: '0' },
+  },
+  'infra-port-watch': {
+    main: {
+      '.type': 'main',
+      '.name': 'main',
+      '.index': 0,
+      enabled: '0',
+      mode: 'verdict',
+      ipv6: '1',
+      log_other_ports: '0',
+    },
   },
   glinet_panel: {
     panel: {
@@ -377,6 +395,22 @@ let meshRunning = false;
 let homeWidgets = null;
 let themeSettings = { theme: 'monokai-milk', custom: [] };
 let cpuTick = 0;
+let luciOn = false;
+let tailscaleOn = false;
+let usbOn = false;
+let adguardOn = false;
+let lcdMode = 'on';
+let tuningSteering = '1';
+let tuningGovernor = 'schedutil';
+let benchState = null;
+let notifyState = {
+  enabled: false,
+  server: 'https://ntfy.sh',
+  topic: '',
+  token_set: false,
+  new_device: true,
+  interface_down: true,
+};
 
 function ok(data) {
   return [0, data ?? {}];
@@ -450,6 +484,16 @@ function statsPayload() {
 }
 
 function interfaceDump() {
+  const wan = configs.network.wan ?? {};
+  const wan6 = configs.network.wan6 ?? {};
+  const wanDev = typeof wan.device === 'string' ? wan.device : 'wan';
+  const wan6Dev = typeof wan6.device === 'string' ? wan6.device : wanDev;
+  const wanProto = typeof wan.proto === 'string' ? wan.proto : 'dhcp';
+  const wan6Off = wan6.disabled === '1' || wan6.disabled === true;
+  const l3 = wanProto === 'pppoe' ? 'pppoe-wan' : wanDev;
+  const dns = Array.isArray(wan.dns) ? wan.dns : ['1.1.1.1', '9.9.9.9'];
+  const ip = typeof wan.ipaddr === 'string' ? wan.ipaddr : '203.0.113.47';
+  const gw = typeof wan.gateway === 'string' ? wan.gateway : '203.0.113.1';
   return {
     interface: [
       {
@@ -477,48 +521,60 @@ function interfaceDump() {
         interface: 'wan',
         up: true,
         uptime: 3500,
-        proto: 'dhcp',
-        device: 'eth1',
-        l3_device: 'eth1',
-        'ipv4-address': [{ address: '203.0.113.47', mask: 24 }],
-        route: [{ target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' }],
-        'dns-server': ['1.1.1.1', '9.9.9.9'],
+        proto: wanProto,
+        device: wanDev,
+        l3_device: l3,
+        'ipv4-address': [{ address: ip, mask: 24 }],
+        route: [{ target: '0.0.0.0', mask: 0, nexthop: gw }],
+        'dns-server': dns,
       },
       {
         interface: 'wan6',
-        up: true,
-        uptime: 3500,
+        up: !wan6Off,
+        uptime: wan6Off ? 0 : 3500,
         proto: 'dhcpv6',
-        device: 'eth1',
-        l3_device: 'eth1',
-        'ipv6-address': [{ address: '2001:db8:47::2', mask: 64 }],
-        'ipv6-prefix': [{ address: '2001:db8:47::', mask: 56 }],
-        route: [{ target: '::', mask: 0, nexthop: 'fe80::1' }],
-        'dns-server': ['2606:4700:4700::1111'],
+        device: wan6Dev,
+        l3_device: wan6Dev,
+        'ipv6-address': wan6Off ? [] : [{ address: '2001:db8:47::2', mask: 64 }],
+        'ipv6-prefix': wan6Off ? [] : [{ address: '2001:db8:47::', mask: 56 }],
+        route: wan6Off ? [] : [{ target: '::', mask: 0, nexthop: 'fe80::1' }],
+        'dns-server': wan6Off ? [] : ['2606:4700:4700::1111'],
       },
     ],
   };
 }
 
 function deviceStatus() {
+  const ports = configs.network.cfg_dev_lan?.ports;
+  const members = Array.isArray(ports) ? ports : [];
+  const port = (speed, mac, carrier = true) => ({
+    type: 'Network device',
+    up: true,
+    carrier,
+    speed: carrier ? speed : '-1F',
+    macaddr: mac,
+    statistics: { rx_bytes: carrier ? 1e8 : 0, tx_bytes: carrier ? 2e7 : 0 },
+  });
   return {
     lo: { type: 'Network device', up: true, statistics: { rx_bytes: 0, tx_bytes: 0 } },
-    eth0: {
-      type: 'Network device',
-      up: true,
-      carrier: true,
-      speed: '1000F',
-      'link-supported': ['1000baseT-F'],
-      statistics: { rx_bytes: 1e9, tx_bytes: 2e8, rx_packets: 1e6, tx_packets: 5e5 },
-    },
-    eth1: {
+    wan: {
       type: 'Network device',
       up: true,
       carrier: true,
       speed: '10000F',
+      macaddr: '94:83:c4:00:11:22',
       'link-supported': ['1000baseT-F', '2500baseT-F', '10000baseT-F'],
       statistics: { rx_bytes: 8e9, tx_bytes: 1e9, rx_packets: 4e6, tx_packets: 9e5 },
     },
+    sfp: port('10000F', '94:83:c4:00:11:23', false),
+    lan2: port('2500F', '94:83:c4:00:11:24', false),
+    lan3: port('2500F', '94:83:c4:00:11:25', true),
+    lan4: port('2500F', '94:83:c4:00:11:26', false),
+    lan5: port('2500F', '94:83:c4:00:11:27', false),
+    lan6: port('1000F', '94:83:c4:00:11:28', false),
+    lan7: port('1000F', '94:83:c4:00:11:29', false),
+    lan8: port('1000F', '94:83:c4:00:11:2a', false),
+    lan9: port('1000F', '94:83:c4:00:11:2b', false),
     'phy0-ap0': {
       type: 'Network device',
       up: true,
@@ -540,20 +596,9 @@ function deviceStatus() {
     'br-lan': {
       type: 'Bridge',
       up: true,
-      'bridge-members': ['eth0', 'phy0-ap0', 'phy1-ap0', 'phy2-ap0'],
+      'bridge-members': [...members, 'phy0-ap0', 'phy1-ap0', 'phy2-ap0'],
       statistics: { rx_bytes: 3e9, tx_bytes: 6e9 },
     },
-    lan1: {
-      type: 'Network device',
-      devtype: 'dsa',
-      up: true,
-      carrier: true,
-      speed: '1000F',
-      statistics: { rx_bytes: 1e8, tx_bytes: 2e7 },
-    },
-    lan2: { type: 'Network device', devtype: 'dsa', up: true, carrier: false, statistics: { rx_bytes: 0, tx_bytes: 0 } },
-    lan3: { type: 'Network device', devtype: 'dsa', up: true, carrier: false, statistics: { rx_bytes: 0, tx_bytes: 0 } },
-    lan4: { type: 'Network device', devtype: 'dsa', up: true, carrier: false, statistics: { rx_bytes: 0, tx_bytes: 0 } },
   };
 }
 
@@ -796,11 +841,11 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.adguardhome status':
       return {
         installed: true,
-        enabled: false,
-        configured: false,
+        enabled: adguardOn === true,
+        configured: adguardOn === true,
         mode: 'router',
-        running: false,
-        state: 'off',
+        running: adguardOn === true,
+        state: adguardOn === true ? 'active' : 'off',
         version: '0.107.80-r1',
       };
     case 'milkflint.adguardhome insights':
@@ -823,7 +868,7 @@ function milkflintStub(object, method, params = {}) {
         enabled: false,
         mode: 'router',
         options: {},
-        milkflint: {},
+        milkflint: { ...(configs.milkflint.banip ?? {}) },
         custom: { state: 'builtin', loads: true, own: [] },
         catalogue: [],
         runtime: null,
@@ -848,6 +893,12 @@ function milkflintStub(object, method, params = {}) {
       return { lines: [] };
     case 'milkflint.banip feed_test':
       return { ok: true, count: 0 };
+    case 'milkflint.banip set': {
+      const mf = params.milkflint ?? {};
+      configs.milkflint.banip ??= { '.type': 'banip', '.name': 'banip', '.index': 7 };
+      for (const [k, v] of Object.entries(mf)) configs.milkflint.banip[k] = v;
+      return { ok: true };
+    }
     case 'milkflint.banip mail_get':
       return { enabled: false };
     case 'milkflint.vpn status':
@@ -942,44 +993,23 @@ function milkflintStub(object, method, params = {}) {
       };
     }
     case 'milkflint.tuning status':
+    case 'milkflint.tuning apply':
+      if (object === 'milkflint.tuning' && method === 'apply') {
+        tuningSteering = String(params.steering ?? '1');
+        tuningGovernor = String(params.governor ?? 'schedutil');
+      }
       return {
-        radios: [
-          { phy: 'phy0', low: 5000, high: 12000, threshold: 15000 },
-          { phy: 'phy1', low: 5000, high: 12000, threshold: 15000 },
-          { phy: 'phy2', low: 5000, high: 12000, threshold: 15000 },
-        ],
-        steering: {
-          cpus: 4,
-          ethernet: [0],
-          wifi: [1, 2, 3],
-          rps: [0, 1, 2, 3],
-          realtime: false,
-        },
-        gro: [
-          {
-            dev: 'eth1',
-            mode: 'fraglist',
-            auto: 'fraglist',
-            udp: true,
-            max: 65536,
-            whole: true,
-            offload: true,
-            now: { gro: true, list: true, udp: true, max: 65536 },
-          },
-        ],
-        kernel: { hz: 1000, waits: true },
-        knobs: {
-          rx_delay: 0,
-          cake_ecn: 0,
-          cake_l4s: null,
-          cake_loaded: true,
-          wifi_retries: 4,
-          wifi_vo_aggr: false,
-        },
-        wed: { wanted: false, loaded: false, active: false },
+        flow: true,
+        flowHw: true,
+        steering: tuningSteering,
+        governor: tuningGovernor,
+        governors: ['schedutil', 'performance', 'ondemand'],
+        sqmOn: Object.values(configs.sqm ?? {}).some((q) => q.enabled === '1' || q.enabled === true),
       };
     case 'milkflint.wifiscan results':
-      return { scanning: false, radios: {}, results: [] };
+      return { state: 'none', now: NOW(), radios: [], networks: [] };
+    case 'milkflint.wifiscan start':
+      return { started: true };
     case 'milkflint.radarscan status': {
       const now = Math.floor(Date.now() / 1000);
       // Demo last-scan payload: DFS NOP forced a move to channel 36 (forum B5050).
@@ -1030,7 +1060,7 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.radarscan stop':
       return { stopping: true };
     case 'milkflint.radarscan start':
-      return { error: 'busy' };
+      return { started: true };
     case 'milkflint.upnp mappings':
       return {
         mappings: [
@@ -1077,14 +1107,17 @@ function milkflintStub(object, method, params = {}) {
         ],
       };
     case 'milkflint.notifications get':
-      return {
-        enabled: false,
-        server: 'https://ntfy.sh',
-        topic: '',
-        token_set: false,
-        new_device: true,
-        interface_down: true,
+      return { ...notifyState };
+    case 'milkflint.notifications set':
+      notifyState = {
+        enabled: params.enabled === true,
+        server: typeof params.server === 'string' ? params.server : notifyState.server,
+        topic: typeof params.topic === 'string' ? params.topic : notifyState.topic,
+        token_set: params.token_set === true,
+        new_device: params.new_device === true,
+        interface_down: params.interface_down === true,
       };
+      return { saved: true };
     case 'milkflint.diagnostics overview':
       return {
         mode: 'router',
@@ -1092,7 +1125,7 @@ function milkflintStub(object, method, params = {}) {
           iface: 'wan',
           up: true,
           proto: 'dhcp',
-          device: 'eth1',
+          device: 'wan',
           ipv4: '203.0.113.10',
           ipv6: '2001:db8::10',
           gateway4: '203.0.113.1',
@@ -1110,8 +1143,8 @@ function milkflintStub(object, method, params = {}) {
           { ip: 'fd00::50', mac: 'aa:bb:cc:11:22:33', dev: 'br-lan', family: 'ipv6', state: 'STALE' },
         ],
         routes: {
-          ipv4: ['default via 203.0.113.1 dev eth1', '192.168.1.0/24 dev br-lan scope link'],
-          ipv6: ['default via fe80::1 dev eth1 metric 512', 'fd00::/64 dev br-lan metric 1024'],
+          ipv4: ['default via 203.0.113.1 dev wan', '192.168.1.0/24 dev br-lan scope link'],
+          ipv6: ['default via fe80::1 dev wan metric 512', 'fd00::/64 dev br-lan metric 1024'],
         },
       };
     case 'milkflint.diagnostics run':
@@ -1184,10 +1217,24 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.contentfilter refresh_lists':
       return { ok: true, updated: 0 };
     case 'milkflint.bench status':
+      return { now: Date.now(), bench: benchState ?? null };
     case 'milkflint.bench create':
+      benchState = {
+        id: 'bench1',
+        name: String(params.name ?? 'Bench'),
+        opened: Date.now(),
+        closes: Date.now() + 3600_000,
+        token: 'debug-token',
+        code: '123456',
+        code_disabled: false,
+        coordinator: null,
+        members: [],
+        run: null,
+      };
+      return { now: Date.now(), bench: benchState };
     case 'milkflint.bench rotate':
     case 'milkflint.bench coordinate':
-      return { now: Date.now(), bench: null };
+      return { now: Date.now(), bench: benchState ?? null };
     case 'milkflint.bench close':
       return { closed: true };
     case 'milkflint.bench runs':
@@ -1197,7 +1244,10 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.bench run_delete':
       return { deleted: true };
     case 'milkflint.lcd status':
-      return { display_present: true, service_running: true };
+      return { display_present: true, service_running: true, mode: lcdMode ?? 'on' };
+    case 'milkflint.lcd mode':
+      lcdMode = params.action ?? 'on';
+      return { ok: true };
     case 'milkflint.netiface action':
       return { ok: true };
     case 'milkflint.mwan3 service':
@@ -1259,6 +1309,95 @@ function milkflintStub(object, method, params = {}) {
       };
     case 'milkflint signal_process':
       return { ok: true };
+
+    case 'milkflint.sqm sync':
+      return { enabled: Object.values(configs.sqm ?? {}).some((q) => q.enabled === '1' || q.enabled === true) };
+    case 'milkflint.luci status':
+      return { enabled: luciOn === true, prefix: luciOn === true };
+    case 'milkflint.luci enable':
+      luciOn = true;
+      return { enabled: true, prefix: true };
+    case 'milkflint.luci disable':
+      luciOn = false;
+      return { enabled: false, prefix: false };
+    case 'milkflint.tailscale status':
+      return {
+        installed: true,
+        enabled: tailscaleOn === true,
+        running: tailscaleOn === true,
+        state: tailscaleOn === true ? 'login' : 'off',
+        name: '',
+        ip: '',
+        url: tailscaleOn === true ? 'https://login.tailscale.com/a/debug' : '',
+      };
+    case 'milkflint.tailscale set_enabled':
+      tailscaleOn = params.enabled === true;
+      return {
+        installed: true,
+        enabled: tailscaleOn,
+        running: tailscaleOn,
+        state: tailscaleOn ? 'login' : 'off',
+        name: '',
+        ip: '',
+        url: tailscaleOn ? 'https://login.tailscale.com/a/debug' : '',
+      };
+    case 'milkflint.usb status':
+      return {
+        enabled: usbOn === true,
+        dlna: false,
+        folders: true,
+        disks: [],
+        shares: [],
+      };
+    case 'milkflint.usb set_enabled':
+      usbOn = params.enabled === true;
+      return { enabled: usbOn };
+    case 'milkflint.firewalllog status':
+      return {
+        installed: true,
+        rules: true,
+        zone_found: true,
+        port_count: 0,
+        geoip: false,
+        geo_reason: '',
+        geo_stale: false,
+        update_state: 'idle',
+        update_message: '',
+        has_key: false,
+        zones: true,
+      };
+    case 'milkflint.firewalllog events':
+      return { total: 0, rows: [], geoip: false };
+    case 'milkflint.firewalllog sync':
+      return { enabled: true };
+    case 'milkflint.vpn keys':
+      return {
+        private_key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        public_key: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=',
+        preshared_key: 'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=',
+      };
+    case 'milkflint.vpn pubkey':
+      return { public_key: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=' };
+    case 'milkflint.vpn udp_ports':
+      return { ports: [] };
+    case 'milkflint.adguardhome setup':
+    case 'milkflint.adguardhome enable':
+      configs.adguardhome.config.enabled = '1';
+      adguardOn = true;
+      return { ok: true };
+    case 'milkflint.wifi radar':
+      return {
+        events: [],
+        logging: true,
+        channels: [
+          { mhz: 5500, channel: 100, state: 'usable', for_s: 0, cac_ms: 60000 },
+          { mhz: 5520, channel: 104, state: 'usable', for_s: 0, cac_ms: 60000 },
+          { mhz: 5540, channel: 108, state: 'usable', for_s: 0, cac_ms: 60000 },
+          { mhz: 5560, channel: 112, state: 'usable', for_s: 0, cac_ms: 60000 },
+        ],
+      };
+    case 'milkflint.wifi dfs':
+      return { mhz: [5500, 5520, 5540, 5560] };
     default:
       if (object.startsWith('milkflint')) {
         // Prefer empty success over hard fail for unknown methods.
@@ -1398,11 +1537,16 @@ function handleCall(session, object, method, params = {}) {
   if (object === 'luci' && method === 'getBuiltinEthernetPorts') {
     return ok({
       result: [
-        { role: 'wan', device: 'eth1' },
-        { role: 'lan', device: 'lan1' },
+        { role: 'wan', device: 'wan' },
+        { role: 'lan', device: 'sfp' },
         { role: 'lan', device: 'lan2' },
         { role: 'lan', device: 'lan3' },
         { role: 'lan', device: 'lan4' },
+        { role: 'lan', device: 'lan5' },
+        { role: 'lan', device: 'lan6' },
+        { role: 'lan', device: 'lan7' },
+        { role: 'lan', device: 'lan8' },
+        { role: 'lan', device: 'lan9' },
       ],
     });
   }

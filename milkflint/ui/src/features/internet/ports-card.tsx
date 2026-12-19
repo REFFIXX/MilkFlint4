@@ -1,5 +1,5 @@
 // The Flint 4 ports on the Internet page: role, the speed the board is
-// built for, the link that is up now, and which socket is the internet port.
+// built for, the link that is up now, and which port is the internet port.
 import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -40,16 +40,16 @@ export function InternetPorts({
     <Card>
       <CardHeading
         title="Ports"
-        description="Sockets follow the numbers on the case, 01 to 10. Any of them can be the internet port. Port 02, WAN/LAN 1, starts as the internet port."
+        description="Ports follow the numbers on the case, 01 to 10. Any of them can be the internet port. Port 02, WAN/LAN 1, starts as the internet port."
       />
       <CardContent className="flex flex-col gap-4">
         <Note tone="info" icon={<InfoIcon />} title="Two switches, and the 10G port on its own">
-          Port 02 is the 10G copper socket. The case calls it WAN/LAN 1. Linux calls that same socket wan, so it never shows up as
+          Port 02 is the 10G copper port. The case calls it WAN/LAN 1. Linux calls that same port wan, so it never shows up as
           lan1. It is not on a switch. It has its own PHY.
           <span className="mt-2 block">
             The Motorcomm YT9224 switch carries port 01 (SFP+, 10G) and ports 03–06 (WAN/LAN 2 through LAN 5, 2.5G). LuCI’s switch
-            page draws this chip. The CPU row at 10 Gbit/s full duplex is that chip’s uplink, not a socket on the case. An image
-            that labels those rows LAN 1, LAN 2, LAN 3, LAN 4, and SECONDWAN is naming these same sockets: the four 2.5G ports and
+            page draws this chip. The CPU row at 10 Gbit/s full duplex is that chip’s uplink, not a port on the case. An image
+            that labels those rows LAN 1, LAN 2, LAN 3, LAN 4, and SECONDWAN is naming these same ports: the four 2.5G ports and
             the SFP+.
           </span>
           <span className="mt-2 block">
@@ -62,7 +62,7 @@ export function InternetPorts({
           <ul className="flex flex-col divide-y border-y">
             <li className="hidden py-2 text-xs text-muted-foreground sm:grid sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_auto] sm:gap-3">
               <span>Port</span>
-              <span>Socket</span>
+              <span>Name</span>
               <span>Role</span>
               <span>Rated</span>
               <span>Link</span>
@@ -131,10 +131,10 @@ export function InternetPorts({
           <DialogHeader>
             <DialogTitle>{label} becomes the internet port</DialogTitle>
             <DialogDescription>
-              Linux calls this socket {chosen ?? label}. The port that is the internet port now joins the LAN bridge. A provider
+              Linux calls this port {chosen ?? label}. The port that is the internet port now joins the LAN bridge. A provider
               VLAN stays on the new port. If this browser is using {label}, move the cable first or this page drops.
-              {sqmOn ? ' Smart Queue is on. Open Speed and save so the queue follows the new port.' : ''} A hard wedge of the 10G
-              copper port still needs a power cycle, whichever role that port has.
+              {sqmOn ? ' Smart Queue moves with the internet port.' : ''} A hard wedge of the 10G copper port still needs a power
+              cycle, whichever role that port has.
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}

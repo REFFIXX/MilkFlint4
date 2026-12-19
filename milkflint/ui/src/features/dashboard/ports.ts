@@ -165,6 +165,15 @@ export function portList(
       ...switchPorts.map((device) => ({ role: 'lan', device })),
     ];
   }
+  // board.json keeps the factory roles. The internet port is whichever
+  // device wan uses now, including after that role has moved.
+  const live = wan?.device?.split('.')[0];
+  if (live !== undefined && list.some((p) => p.device === live)) {
+    list = list.map((p) => ({
+      device: p.device,
+      role: p.device === live ? 'wan' : p.role === 'wan' ? 'lan' : p.role,
+    }));
+  }
   return [...list.filter((p) => p.role === 'wan'), ...list.filter((p) => p.role !== 'wan')];
 }
 

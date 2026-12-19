@@ -30,7 +30,7 @@ export function getSensorHistory(): Promise<SensorHistory> {
 // Home's layout, the same for every device. The reply is data from outside:
 // the page reads it only through parseLayout (layout.ts), never as it is.
 // With none saved the router answers {}, which reaches the page as no data at all.
-const homeReply = z.object({ widgets: z.unknown() }).nullish();
+export const homeReply = z.object({ widgets: z.unknown().optional() }).nullish();
 
 /** The layout the user saved, as the router keeps it; undefined while Home follows the theme's. */
 export async function getHomeLayout(): Promise<unknown> {

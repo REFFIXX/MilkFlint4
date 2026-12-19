@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getDevices, getInterfaces, ipv4, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
+import { getDevices, getInterfaces, ipv4, type NetworkDevice, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
 import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -28,7 +28,17 @@ import { withSqmSync } from '../sqm/sync';
 import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
-import { clientIdForm, type InternetForm, portRoleChanges, sqmQueueTo, toChanges, validate, wanLink, wanPort } from './model';
+import {
+  clientIdForm,
+  type InternetForm,
+  portRoleChanges,
+  sqmFollowPort,
+  sqmQueueTo,
+  toChanges,
+  validate,
+  wanLink,
+  wanPort,
+} from './model';
 import { InternetPorts } from './ports-card';
 
 async function loadInternet(): Promise<InternetForm> {
@@ -107,7 +117,7 @@ function InternetAnswer({
   sqmOn: boolean;
   onUsePort: (device: string) => Promise<void>;
 }): ReactElement {
-  const { data, error } = usePoll(loadConnection, 5000);
+  const { data, error, refresh } = usePoll(loadConnection, 5000);
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
   const link = wanLink(wan, data?.devices ?? {});
   // pppd keeps looking for a server without reporting anything, and a stop
@@ -201,7 +211,16 @@ function InternetAnswer({
           </span>
         </AnswerCell>
       </Answer>
-      <InternetPorts devices={data?.devices} interfaces={data?.interfaces} busy={busy} sqmOn={sqmOn} onUsePort={onUsePort} />
+      <InternetPorts
+        devices={data?.devices}
+        interfaces={data?.interfaces}
+        busy={busy}
+        sqmOn={sqmOn}
+        onUsePort={async (device) => {
+          await onUsePort(device);
+          refresh();
+        }}
+      />
     </>
   );
 }
@@ -246,10 +265,18 @@ export function InternetPage(): ReactElement {
           busy={state.phase === 'applying'}
           sqmOn={bool(data?.sqmQueue, 'enabled')}
           onUsePort={async (device) => {
-            const sections = await getConfig('network');
-            const result = portRoleChanges(sections, device);
+            const [sections, sqm, devices] = await Promise.all([
+              getConfig('network'),
+              getConfig('sqm').catch(() => undefined),
+              getDevices().catch((): Record<string, NetworkDevice> => ({})),
+            ]);
+            const wan = sections.find((s) => s['.name'] === 'wan');
+            const current = wanPort(sections, str(wan, 'device') ?? 'wan');
+            const result = portRoleChanges(sections, device, devices[current.port]?.macaddr);
             if (!result.ok) throw new Error(result.error);
-            if (result.changes.length > 0) await apply(result.changes);
+            const follow = sqmFollowPort(sections, internetQueue(sqm), device);
+            const changes = follow === undefined ? result.changes : [...result.changes, follow];
+            if (changes.length > 0) await apply(changes, withSqmSync(changes));
           }}
         />
         {error !== undefined && data === undefined ? (

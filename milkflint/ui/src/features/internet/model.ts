@@ -317,7 +317,7 @@ export type PortRoleResult = { ok: true; changes: Change[] } | { ok: false; erro
  * is left alone; a wan6 that named the old port follows the new one.
  * Smart Queue is not rewritten here.
  */
-export function portRoleChanges(sections: readonly Section[], nextPort: string): PortRoleResult {
+export function portRoleChanges(sections: readonly Section[], nextPort: string, liveMac?: string): PortRoleResult {
   if (BOARD_RATED[nextPort] === undefined) return { ok: false, error: 'That port is not on this board.' };
   const wan = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
   if (wan === undefined) return { ok: false, error: 'The WAN interface is missing.' };
@@ -351,5 +351,100 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string):
   ) {
     changes.push({ op: 'set', config: 'network', section: 'wan6', values: { device: nextDevice } });
   }
+  // A cloned MAC or a set MTU lives on the internet device. It has to follow
+  // the role, or the provider sees the new port's own address and the old MTU
+  // stays on a port that is now LAN. A VLAN device keeps both: only its port
+  // name changes. Each Flint 4 port has its own hardware MAC, so a factory
+  // address does not follow the role by itself.
+  if (current.vlan === '') {
+    const fromDev = sections.find(
+      (s) => s['.type'] === 'device' && (str(s, 'name') === current.port || str(s, 'name') === currentDevice),
+    );
+    const mac = str(fromDev, 'macaddr');
+    const mtu = str(fromDev, 'mtu');
+    if (fromDev !== undefined && (mac !== undefined || mtu !== undefined)) {
+      const nextDev = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === nextPort);
+      const values: Record<string, string> = {
+        ...(mac === undefined ? {} : { macaddr: mac }),
+        ...(mtu === undefined ? {} : { mtu }),
+      };
+      changes.push(
+        nextDev === undefined
+          ? {
+              op: 'add',
+              config: 'network',
+              type: 'device',
+              name: `${nextPort.replace(/[^a-zA-Z0-9_]/g, '_')}_dev`,
+              values: { name: nextPort, ...values },
+            }
+          : { op: 'set', config: 'network', section: nextDev['.name'], values },
+      );
+      const unset = [...(mac === undefined ? [] : ['macaddr']), ...(mtu === undefined ? [] : ['mtu'])];
+      changes.push({ op: 'unset', config: 'network', section: fromDev['.name'], options: unset });
+    }
+  }
+  // Fresh boards give each port its own hardware MAC. The provider often
+  // still expects the address it already saw, so keep that MAC on the
+  // internet device. OpenWrt stores that override on the device, which is
+  // also where this page reads a custom MAC.
+  const vlanDev = current.vlanSection === undefined ? undefined : sections.find((s) => s['.name'] === current.vlanSection);
+  const portDev = sections.find(
+    (s) => s['.type'] === 'device' && (str(s, 'name') === current.port || str(s, 'name') === currentDevice),
+  );
+  const storedMac = str(wan, 'macaddr') ?? str(vlanDev, 'macaddr') ?? str(portDev, 'macaddr');
+  const mac = storedMac === undefined ? normalizeMac(liveMac ?? '') : undefined;
+  if (mac !== undefined && isValidUnicastMac(mac)) {
+    if (current.vlan !== '' && current.vlanSection !== undefined) {
+      const vlanChange = changes.find((change) => change.op === 'set' && change.section === current.vlanSection);
+      if (vlanChange?.op === 'set') vlanChange.values['macaddr'] = mac;
+    } else if (current.vlan === '') {
+      const added = changes.find(
+        (change) => change.op === 'add' && change.type === 'device' && change.values['name'] === nextPort,
+      );
+      if (added?.op === 'add') added.values['macaddr'] = mac;
+      else {
+        const nextDev = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === nextPort);
+        const pending =
+          nextDev === undefined
+            ? undefined
+            : changes.find((change) => change.op === 'set' && change.section === nextDev['.name']);
+        if (pending?.op === 'set') pending.values['macaddr'] = mac;
+        else if (nextDev !== undefined) {
+          changes.push({ op: 'set', config: 'network', section: nextDev['.name'], values: { macaddr: mac } });
+        } else {
+          changes.push({
+            op: 'add',
+            config: 'network',
+            type: 'device',
+            name: `${nextPort.replace(/[^a-zA-Z0-9_]/g, '_')}_dev`,
+            values: { name: nextPort, macaddr: mac },
+          });
+        }
+      }
+    } else {
+      const wanChange = changes.find((change) => change.op === 'set' && change.section === 'wan');
+      if (wanChange?.op === 'set') wanChange.values['macaddr'] = mac;
+    }
+  }
   return { ok: true, changes };
+}
+
+/**
+ * Smart Queue follows the internet port when the queue is on the old WAN
+ * device. A PPPoE queue stays on the session. A queue on any other device stays.
+ */
+export function sqmFollowPort(sections: readonly Section[], queue: Section | undefined, nextPort: string): Change | undefined {
+  if (queue === undefined) return undefined;
+  const on = str(queue, 'interface');
+  if (on === undefined || isPppoeDevice(on)) return undefined;
+  const wan = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
+  if (wan === undefined) return undefined;
+  const currentDevice = str(wan, 'device') ?? 'wan';
+  const current = wanPort([...sections], currentDevice);
+  if (current.port === nextPort) return undefined;
+  const vlanDevice = current.vlan === '' ? current.port : `${current.port}.${current.vlan}`;
+  const nextDevice = current.vlan === '' ? nextPort : `${nextPort}.${current.vlan}`;
+  const to = on === current.port ? nextPort : on === currentDevice || on === vlanDevice ? nextDevice : undefined;
+  if (to === undefined || to === on) return undefined;
+  return { op: 'set', config: 'sqm', section: queue['.name'], values: queueMove(queue, to) };
 }

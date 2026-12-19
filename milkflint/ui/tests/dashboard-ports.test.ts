@@ -102,6 +102,20 @@ test('the board’s list, the WAN port first; without it, the switch’s ports a
   assert.deepEqual(portList([], devices, undefined).length, 4);
 });
 
+test('the live internet port wins over the factory role in the board list', () => {
+  const board = [
+    { role: 'wan', device: 'wan' },
+    { role: 'lan', device: 'lan3' },
+    { role: 'lan', device: 'sfp' },
+  ];
+  const moved = portList(board, devices, iface('wan', 'lan3.100'));
+  assert.deepEqual(moved, [
+    { role: 'wan', device: 'lan3' },
+    { role: 'lan', device: 'wan' },
+    { role: 'lan', device: 'sfp' },
+  ]);
+});
+
 test('the networks a port carries: on it, on a VLAN of it, or through a bridge', () => {
   assert.deepEqual(portNetworks('eth1', interfaces, devices), ['Internet']);
   assert.deepEqual(portNetworks('lan1', interfaces, devices), ['LAN']);
