@@ -4,7 +4,7 @@
 // beamforming its access points run with.
 'use strict';
 
-import { lsdir, open, popen, readfile } from 'fs';
+import { lsdir, open, popen, readfile, realpath } from 'fs';
 import { cursor } from 'uci';
 
 // Linux's regulatory database (wireless-regdb, the rules the kernel
@@ -73,12 +73,106 @@ function regdb_rules(alpha2) {
 	return null;
 }
 
-// A radio (phy), or the radio behind a Wi-Fi interface; null if neither.
+// Match a UCI wifi-device's path (e.g. "platform/soc/18000000.wifi") to its
+// /sys/class/ieee80211/phyN name when option phy isn't set explicitly.
+function phy_from_path(dev_path) {
+	if (type(dev_path) != 'string' || !length(dev_path))
+		return null;
+	const parts = split(dev_path, '/');
+	const tail = parts[length(parts) - 1];
+	if (!length(tail))
+		return null;
+	for (let p in lsdir('/sys/class/ieee80211') ?? []) {
+		if (!match(p, /^phy[0-9]+$/))
+			continue;
+		const resolved = realpath(`/sys/class/ieee80211/${p}/device`) ?? '';
+		if (resolved == '' )
+			continue;
+		const rp = split(resolved, '/');
+		if (rp[length(rp) - 1] == tail || index(resolved, dev_path) >= 0)
+			return p;
+	}
+	return null;
+}
+
+// Resolve a device string — a UCI wifi-device name ("radio1"), multi-radio
+// phy ("phy0.1"), AP interface ("phy0.1-ap0" or custom ifname), or bare phy
+// ("phy0") — into { phy, radio }, where radio is the multi-radio index string
+// ("0", "1", "2") or null when unknown / single-radio.
+function resolve_radio(dev) {
+	// 1. Bare multi-radio phy name (e.g. "phy0.1")
+	let m = match(dev, /^(phy[0-9]+)\.([0-9]+)$/);
+	if (m && readfile(`/sys/class/ieee80211/${m[1]}/name`) != null)
+		return { phy: m[1], radio: m[2] };
+
+	// 2. Bare phy name (e.g. "phy0")
+	if (readfile(`/sys/class/ieee80211/${dev}/name`) != null)
+		return match(dev, /^[A-Za-z0-9_.-]+$/) ? { phy: dev, radio: null } : null;
+
+	// 3. Live netdev (e.g. "phy0.1-ap0" or a custom AP ifname)
+	const net_phy = trim(readfile(`/sys/class/net/${dev}/phy80211/name`) ?? '');
+	if (length(net_phy) && match(net_phy, /^[A-Za-z0-9_.-]+$/)) {
+		m = match(dev, /^phy[0-9]+\.([0-9]+)-/);
+		if (m)
+			return { phy: net_phy, radio: m[1] };
+		let uci_radio = null;
+		cursor().foreach('wireless', 'wifi-iface', function(s) {
+			if (uci_radio == null && s.ifname == dev && type(s.device) == 'string') {
+				const r = cursor().get('wireless', s.device, 'radio');
+				if (type(r) == 'string' && match(r, /^[0-9]+$/))
+					uci_radio = r;
+			}
+		});
+		return { phy: net_phy, radio: uci_radio };
+	}
+
+	// 4. UCI wifi-device section name (e.g. "radio0", "radio1", "radio2")
+	const sec = cursor().get_all('wireless', dev);
+	if (sec && sec['.type'] == 'wifi-device') {
+		const radio = (type(sec.radio) == 'string' && match(sec.radio, /^[0-9]+$/)) ? sec.radio : null;
+		let phy = null;
+		if (type(sec.phy) == 'string' && match(sec.phy, /^[A-Za-z0-9_.-]+$/) && readfile(`/sys/class/ieee80211/${sec.phy}/name`) != null)
+			phy = sec.phy;
+		else
+			phy = phy_from_path(sec.path);
+		if (phy != null)
+			return { phy, radio };
+	}
+
+	return null;
+}
+
+// A radio (phy), or the radio behind a Wi-Fi interface or UCI radio section; null if none.
 function phy_of(dev) {
-	const phy = readfile(`/sys/class/ieee80211/${dev}/name`) != null
-		? dev
-		: trim(readfile(`/sys/class/net/${dev}/phy80211/name`) ?? '');
-	return match(phy, /^[A-Za-z0-9_.-]+$/) ? phy : null;
+	return resolve_radio(dev)?.phy ?? null;
+}
+
+// hostapd's control socket presence and config file for a resolved { phy, radio }.
+// Multi-radio phys (like MT7996 on GL-BE14000) use /var/run/hostapd/phy0.<n>-*
+// sockets and /var/run/hostapd-phy0.<n>.conf; single-radio phys omit ".<n>".
+function hostapd_state(target) {
+	const phy = target.phy, radio = target.radio;
+	const sockets = lsdir('/var/run/hostapd') ?? [];
+	if (radio != null) {
+		const prefix = `${phy}.${radio}-`;
+		const running = length(filter(sockets, (s) => index(s, prefix) == 0)) > 0;
+		const conf = running ? readfile(`/var/run/hostapd-${phy}.${radio}.conf`) : null;
+		return { running, conf };
+	}
+	const prefix = `${phy}-`;
+	const running = length(filter(sockets, (s) => index(s, prefix) == 0)) > 0;
+	if (running)
+		return { running: true, conf: readfile(`/var/run/hostapd-${phy}.conf`) };
+	// Multi-radio phy queried without a radio index: match any active radio socket.
+	const dot_prefix = `${phy}.`;
+	for (let s in sockets) {
+		if (index(s, dot_prefix) != 0)
+			continue;
+		const m = match(substr(s, length(dot_prefix)), /^([0-9]+)-/);
+		if (m)
+			return { running: true, conf: readfile(`/var/run/hostapd-${phy}.${m[1]}.conf`) };
+	}
+	return { running: false, conf: null };
 }
 
 // Spatial reuse on a phy now: the driver's mode (auto, fixed, off; null with a
@@ -86,9 +180,11 @@ function phy_of(dev) {
 // point of this phy is up, what its beacons tell devices: he_spr_sr_control (1:
 // no parametrized reuse, 2: no reuse by threshold, 4: this offset is given),
 // and the offset from -82 dBm (null: none).
-function spatial_reuse(phy) {
-	const running = length(filter(lsdir('/var/run/hostapd') ?? [], (s) => index(s, `${phy}-`) == 0)) > 0;
-	const conf = running ? (readfile(`/var/run/hostapd-${phy}.conf`) ?? '') : '';
+function spatial_reuse(target) {
+	const phy = target.phy;
+	const st = hostapd_state(target);
+	const running = st.running;
+	const conf = st.conf ?? '';
 	const num = (name) => {
 		const m = match(conf, regexp(`(^|\n)${name}=([0-9]+)`));
 		return m ? +m[2] : null;
@@ -104,8 +200,9 @@ function spatial_reuse(phy) {
 
 // Multi-user (OFDMA / MU-MIMO) flags on a radio now, from the driver's debugfs
 // file. supported is false with a driver that has no such setting.
-function muru(phy) {
-	const running = length(filter(lsdir('/var/run/hostapd') ?? [], (s) => index(s, `${phy}-`) == 0)) > 0;
+function muru(target) {
+	const phy = target.phy;
+	const running = hostapd_state(target).running;
 	const text = readfile(`/sys/kernel/debug/ieee80211/${phy}/mt76/muru`);
 	if (text == null)
 		return { running, supported: false, ofdma_dl: null, ofdma_ul: null, mimo_dl: null, mimo_ul: null };
@@ -123,9 +220,11 @@ function muru(phy) {
 // driver holds through a restart: don't poll this fast), and which connected
 // devices say they can ask (mac80211's copy of their capabilities: no firmware
 // involved). supported is false with a driver that has none of this.
-function twt(phy) {
-	const running = length(filter(lsdir('/var/run/hostapd') ?? [], (s) => index(s, `${phy}-`) == 0)) > 0;
-	const conf = running ? (readfile(`/var/run/hostapd-${phy}.conf`) ?? '') : '';
+function twt(target) {
+	const phy = target.phy;
+	const st = hostapd_state(target);
+	const running = st.running;
+	const conf = st.conf ?? '';
 	const base = `/sys/kernel/debug/ieee80211/${phy}`;
 	const offered = running && !!match(conf, /(^|\n)ieee80211ax=1/) && !match(conf, /(^|\n)he_twt_responder=0/);
 	const policy_text = readfile(`${base}/mt76/twt_policy`);
@@ -166,13 +265,14 @@ function twt(phy) {
 	return { running, offered, supported: true, policy, counters, agreements, capable, stations };
 }
 
-// hostapd's config for a phy (/var/run/hostapd-<phy>.conf, which wifi-scripts
-// write with only what the radio supports and the settings allow; files of
-// earlier phys stay behind after a driver reload, so only while an access
-// point of this phy is up: its control socket). VHT (Wi-Fi 5) only on 5 GHz.
-function beamforming(phy) {
-	const running = length(filter(lsdir('/var/run/hostapd') ?? [], (s) => index(s, `${phy}-`) == 0)) > 0;
-	const conf = running ? readfile(`/var/run/hostapd-${phy}.conf`) : null;
+// hostapd's config for a radio (/var/run/hostapd-<phy>.<radio>.conf on
+// multi-radio phys like MT7996, else /var/run/hostapd-<phy>.conf, which
+// wifi-scripts write with only what the radio supports and the settings allow;
+// files of earlier phys stay behind after a driver reload, so only while an
+// access point of this radio is up: its control socket). VHT (Wi-Fi 5) only on 5 GHz.
+function beamforming(target) {
+	const st = hostapd_state(target);
+	const conf = st.running ? st.conf : null;
 	if (conf == null)
 		return { running: false, vht: null, he: null };
 	const opt = {};
@@ -319,52 +419,52 @@ return {
 			}
 		},
 		// the beamforming the radio's access points run with, from hostapd's
-		// config for it (by phy or interface); running: false while none is up
+		// config for it (by radio, phy, phy.N, or interface); running: false while none is up
 		beamforming: {
 			args: { device: 'device' },
 			call: function(req) {
 				const dev = req.args.device;
 				if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.-]+$/))
 					return { error: 'invalid device' };
-				const phy = phy_of(dev);
-				return phy == null ? { running: false, vht: null, he: null } : beamforming(phy);
+				const target = resolve_radio(dev);
+				return target == null ? { running: false, vht: null, he: null } : beamforming(target);
 			}
 		},
-		// spatial reuse on the radio now (by phy or interface)
+		// spatial reuse on the radio now (by radio, phy, phy.N, or interface)
 		spatial_reuse: {
 			args: { device: 'device' },
 			call: function(req) {
 				const dev = req.args.device;
 				if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.-]+$/))
 					return { error: 'invalid device' };
-				const phy = phy_of(dev);
-				return phy == null ? { running: false, mode: null, control: null, offset: null } : spatial_reuse(phy);
+				const target = resolve_radio(dev);
+				return target == null ? { running: false, mode: null, control: null, offset: null } : spatial_reuse(target);
 			}
 		},
-		// multi-user (OFDMA / MU-MIMO) flags on the radio now (by phy or interface)
+		// multi-user (OFDMA / MU-MIMO) flags on the radio now (by radio, phy, phy.N, or interface)
 		muru: {
 			args: { device: 'device' },
 			call: function(req) {
 				const dev = req.args.device;
 				if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.-]+$/))
 					return { error: 'invalid device' };
-				const phy = phy_of(dev);
-				return phy == null
+				const target = resolve_radio(dev);
+				return target == null
 					? { running: false, supported: false, ofdma_dl: null, ofdma_ul: null, mimo_dl: null, mimo_ul: null }
-					: muru(phy);
+					: muru(target);
 			}
 		},
-		// Target Wake Time on the radio now (by phy or interface)
+		// Target Wake Time on the radio now (by radio, phy, phy.N, or interface)
 		twt: {
 			args: { device: 'device' },
 			call: function(req) {
 				const dev = req.args.device;
 				if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.-]+$/))
 					return { error: 'invalid device' };
-				const phy = phy_of(dev);
-				return phy == null
+				const target = resolve_radio(dev);
+				return target == null
 					? { running: false, offered: false, supported: false, policy: null, counters: null, agreements: [], capable: [], stations: 0 }
-					: twt(phy);
+					: twt(target);
 			}
 		},
 		// ends a device's agreements and tells it: one flow, or all of them

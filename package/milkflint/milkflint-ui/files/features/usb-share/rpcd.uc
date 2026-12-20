@@ -4,14 +4,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { lsdir, popen, readfile, readlink } from 'fs';
-
-function sh(cmd) {
-	const p = popen(cmd, 'r');
-	const v = trim(p?.read('all') ?? '');
-	p?.close();
-	return v;
-}
+import { lsdir, readfile, readlink, writefile } from 'fs';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -78,19 +71,28 @@ function service(on) {
 	}
 }
 
+function safe_path(path) {
+	return type(path) == 'string' &&
+		substr(path, 0, 5) == '/mnt/' &&
+		index(path, '..') < 0 &&
+		index(path, "'") < 0 &&
+		index(path, '"') < 0 &&
+		index(path, '\n') < 0 &&
+		index(path, '\r') < 0 &&
+		index(path, '\0') < 0;
+}
+
 function write_exports() {
 	let text = '# MilkFlint USB shares. Rewritten when sharing is saved.\n';
 	cursor().foreach('samba4', 'sambashare', function(s) {
 		const path = s.path ?? '';
-		if (substr(path, 0, 5) != '/mnt/')
+		if (!safe_path(path))
 			return;
 		const mode = s.read_only == 'no' ? 'rw' : 'ro';
 		const quoted = (index(path, ' ') >= 0 || index(path, '\t') >= 0) ? `"${path}"` : path;
 		text += `${quoted} *(${mode},sync,no_subtree_check,insecure)\n`;
 	});
-	const fd = popen('cat > /etc/exports', 'w');
-	fd?.write(text);
-	fd?.close();
+	writefile('/etc/exports', text);
 }
 
 function safe_dev(name) {
@@ -102,7 +104,7 @@ function dlna_on() {
 }
 
 function safe_media(path) {
-	return substr(path, 0, 5) == '/mnt/' && index(path, '..') < 0 && index(path, "'") < 0;
+	return safe_path(path);
 }
 
 function media_dirs() {
@@ -128,25 +130,24 @@ function media_dirs() {
 }
 
 function apply_dlna() {
-	system('uci -q set minidlna.config=minidlna');
+	const c = cursor();
+	c.set('minidlna', 'config', 'minidlna');
 	const dirs = media_dirs();
 	if (!dlna_on() || !length(dirs)) {
-		system("uci -q set minidlna.config.enabled='0'");
-		system('uci -q commit minidlna');
+		c.set('minidlna', 'config', 'enabled', '0');
+		c.commit('minidlna');
 		system('/etc/init.d/minidlna stop >/dev/null 2>&1');
 		system('/etc/init.d/minidlna disable >/dev/null 2>&1');
 		return false;
 	}
-	system("uci -q set minidlna.config.enabled='1'");
-	system("uci -q set minidlna.config.user='root'");
-	system("uci -q set minidlna.config.friendly_name='MilkFlint'");
-	system("uci -q set minidlna.config.interface='br-lan'");
-	system("uci -q set minidlna.config.port='8200'");
-	system("uci -q set minidlna.config.inotify='1'");
-	system('uci -q delete minidlna.config.media_dir');
-	for (let dir in dirs)
-		system(`uci -q add_list minidlna.config.media_dir='${dir}'`);
-	system('uci -q commit minidlna');
+	c.set('minidlna', 'config', 'enabled', '1');
+	c.set('minidlna', 'config', 'user', 'root');
+	c.set('minidlna', 'config', 'friendly_name', 'MilkFlint');
+	c.set('minidlna', 'config', 'interface', 'br-lan');
+	c.set('minidlna', 'config', 'port', '8200');
+	c.set('minidlna', 'config', 'inotify', '1');
+	c.set('minidlna', 'config', 'media_dir', dirs);
+	c.commit('minidlna');
 	system('/etc/init.d/minidlna enable >/dev/null 2>&1');
 	system('/etc/init.d/minidlna restart >/dev/null 2>&1');
 	return true;
@@ -162,9 +163,10 @@ return {
 		set_enabled: {
 			args: { enabled: false },
 			call: function(req) {
-				system('uci -q set milkflint.usb=usb');
-				system(`uci -q set milkflint.usb.sharing='${req.args.enabled ? '1' : '0'}'`);
-				system('uci -q commit milkflint');
+				const c = cursor();
+				c.set('milkflint', 'usb', 'usb');
+				c.set('milkflint', 'usb', 'sharing', req.args.enabled ? '1' : '0');
+				c.commit('milkflint');
 				service(req.args.enabled);
 				return { enabled: enabled() };
 			}
@@ -192,26 +194,27 @@ return {
 			call: function(req) {
 				const name = req.args.name;
 				const path = req.args.path;
+				const c = cursor();
 				if (req.args.remove) {
 					if (match(req.args.section, /^[A-Za-z0-9_]+$/))
-						system(`uci -q delete samba4.${req.args.section}`);
+						c.delete('samba4', req.args.section);
 				} else {
-					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || substr(path, 0, 5) != '/mnt/' || index(path, '..') >= 0 || index(path, "'") >= 0)
+					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
 						return { ok: false };
 					let section = req.args.section;
 					if (!match(section, /^[A-Za-z0-9_]+$/))
-						section = trim(sh('uci add samba4 sambashare'));
-					if (!match(section, /^[A-Za-z0-9_]+$/))
+						section = c.add('samba4', 'sambashare');
+					if (!section || !match(section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
-					system(`uci -q set samba4.${section}=sambashare`);
-					system(`uci -q set samba4.${section}.name='${name}'`);
-					system(`uci -q set samba4.${section}.path='${path}'`);
-					system(`uci -q set samba4.${section}.read_only='${req.args.readOnly ? 'yes' : 'no'}'`);
-					system(`uci -q set samba4.${section}.guest_ok='${req.args.guest ? 'yes' : 'no'}'`);
-					system(`uci -q set samba4.${section}.create_mask='0664'`);
-					system(`uci -q set samba4.${section}.dir_mask='0775'`);
+					c.set('samba4', section, 'sambashare');
+					c.set('samba4', section, 'name', name);
+					c.set('samba4', section, 'path', path);
+					c.set('samba4', section, 'read_only', req.args.readOnly ? 'yes' : 'no');
+					c.set('samba4', section, 'guest_ok', req.args.guest ? 'yes' : 'no');
+					c.set('samba4', section, 'create_mask', '0664');
+					c.set('samba4', section, 'dir_mask', '0775');
 				}
-				system('uci -q commit samba4');
+				c.commit('samba4');
 				if (enabled())
 					service(true);
 				apply_dlna();
@@ -221,9 +224,10 @@ return {
 		set_dlna: {
 			args: { enabled: false },
 			call: function(req) {
-				system('uci -q set milkflint.usb=usb');
-				system(`uci -q set milkflint.usb.dlna='${req.args.enabled ? '1' : '0'}'`);
-				system('uci -q commit milkflint');
+				const c = cursor();
+				c.set('milkflint', 'usb', 'usb');
+				c.set('milkflint', 'usb', 'dlna', req.args.enabled ? '1' : '0');
+				c.commit('milkflint');
 				const running = apply_dlna();
 				return { dlna: dlna_on(), ready: running };
 			}

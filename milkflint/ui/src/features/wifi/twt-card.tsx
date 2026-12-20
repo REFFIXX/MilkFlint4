@@ -27,7 +27,9 @@ async function load(): Promise<Loaded> {
     Object.entries(status)
       .filter(([, r]) => r.disabled !== true)
       .map(async ([radio, r]): Promise<Band> => {
-        const device = r.iwinfo?.phy;
+        // Pass the UCI radio name so multi-radio phys (like MT7996's phy0)
+        // resolve their own hostapd-phy0.<n>.conf instead of sharing phy0.
+        const device = r.iwinfo?.phy === undefined ? undefined : radio;
         return {
           radio,
           band: r.config?.band ?? '',

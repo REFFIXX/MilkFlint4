@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.8** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), and surfaces Proton's `LoginFailedReason` on sign-in errors. 2.2.7 carries MAC, MTU, and Smart Queue over when you move the internet port, follows the live WAN port in Home and mode switching, and fixes banIP MaxMind, Device Control, Tuning, Wi-Fi, VPN, and UI bugs. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.8** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), surfaces Proton's `LoginFailedReason` on sign-in errors, fixes the stale `@milkflint` `apk` feed warning (#58), fixes multi-radio Beamforming/TWT/Spatial Reuse/MU status on `phy0` (#57), and applies static-review security hardening (#56). 2.2.7 carries MAC, MTU, and Smart Queue over when you move the internet port, follows the live WAN port in Home and mode switching, and fixes banIP MaxMind, Device Control, Tuning, Wi-Fi, VPN, and UI bugs. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -98,7 +98,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Burrow VPN</b></td>
-    <td><code>burrow</code> (upstream <code>v0.3.2</code>, pin <code>01156582</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
+    <td><code>burrow</code> (upstream <code>v0.4.0</code> + Proton fix, pin <code>9a76828</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
@@ -110,7 +110,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 2.2.8
 
-Stops disconnected Wi-Fi devices from showing as `Wired · LAN` while their stale ARP entry ages out by checking bridge FDB port membership. Preserves Network Quality and Data Usage history across reboots and sysupgrades (with periodic flash checkpoints and 1 h `nlbwmon` commits). Bumps Burrow to `v0.4.0` + upstream Proton fix (`9a76828`) and surfaces Proton's `LoginFailedReason` on `Code 8002` sign-in errors. **Keep settings from 2.0.0 through 2.2.7.** See [`docs/RELEASE-2.2.8.md`](docs/RELEASE-2.2.8.md).
+Stops disconnected Wi-Fi devices from showing as `Wired · LAN` while their stale ARP entry ages out by checking bridge FDB port membership. Preserves Network Quality and Data Usage history across reboots and sysupgrades (with periodic flash checkpoints and 1 h `nlbwmon` commits). Bumps Burrow to `v0.4.0` + upstream Proton fix (`9a76828`) and surfaces Proton's `LoginFailedReason` on `Code 8002` sign-in errors. Removes the stale 1.x `@milkflint` `apk` feed entry and `adguardhome@milkflint` world tag (#58), fixes multi-radio Beamforming/Spatial Reuse/MU/TWT reporting on GL-BE14000 `phy0` (#57), and applies security hardening to VPN profiles, USB sharing, and `milkflint-bcrypt` (#56). **Keep settings from 2.0.0 through 2.2.7.** See [`docs/RELEASE-2.2.8.md`](docs/RELEASE-2.2.8.md).
 
 ### 2.2.7
 

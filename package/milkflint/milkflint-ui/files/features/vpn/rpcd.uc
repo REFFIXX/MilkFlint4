@@ -1,11 +1,12 @@
 // rpcd plugin for the VPN pages (Remote access, VPN client): WireGuard's
 // live state, new keys, the public key of a private one, the UDP ports
 // in use, and named VPN-client profiles. Keys only travel through pipes,
-// never on a command line, and the state it returns has no private or
-// preshared keys. ubus object "milkflint.vpn".
+// never on a command line. `status` never returns private or preshared keys;
+// `profiles` and `set_profiles` return the stored client profiles (including
+// their keys) for the authenticated admin UI. ubus object "milkflint.vpn".
 'use strict';
 
-import { access, popen, readfile, writefile, rename, mkdir, unlink } from 'fs';
+import { access, chmod, popen, readfile, writefile, rename, mkdir, unlink } from 'fs';
 import { cursor } from 'uci';
 
 const WG = '/usr/bin/wg';
@@ -161,9 +162,16 @@ function save_profiles(active, profiles) {
 	const text = sprintf('%J', { active, profiles });
 	if (length(text) > MAX_BYTES)
 		return { error: 'size' };
-	mkdir(DIR);
-	if (!writefile(`${PROFILES}.tmp`, text) || !rename(`${PROFILES}.tmp`, PROFILES))
+	mkdir(DIR, 0o700);
+	chmod(DIR, 0o700);
+	const tmp = `${PROFILES}.tmp`;
+	if (!writefile(tmp, text))
 		return { error: 'write' };
+	chmod(tmp, 0o600);
+	if (!rename(tmp, PROFILES)) {
+		unlink(tmp);
+		return { error: 'write' };
+	}
 	return null;
 }
 
