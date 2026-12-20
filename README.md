@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.7** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.7 carries MAC, MTU, and Smart Queue over when you move the internet port, follows the live WAN port in Home and mode switching, fixes empty Home layout replies, and fixes Wi-Fi driver switch label clicks. 2.2.6 adds a daily traffic budget on Device control, country flags and an AbuseIPDB lookup on Firewall Log, MaxMind country lists for banIP, a WireGuard switch on country blocks, DHCP reservation import, and a choice of which socket is the internet port. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 2.2.8** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), and surfaces Proton's `LoginFailedReason` on sign-in errors. 2.2.7 carries MAC, MTU, and Smart Queue over when you move the internet port, follows the live WAN port in Home and mode switching, and fixes banIP MaxMind, Device Control, Tuning, Wi-Fi, VPN, and UI bugs. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -108,6 +108,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 2.2.8
+
+Stops disconnected Wi-Fi devices from showing as `Wired · LAN` while their stale ARP entry ages out by checking bridge FDB port membership. Preserves Network Quality and Data Usage history across reboots and sysupgrades (with periodic flash checkpoints and 1 h `nlbwmon` commits). Bumps Burrow to `v0.4.0` + upstream Proton fix (`9a76828`) and surfaces Proton's `LoginFailedReason` on `Code 8002` sign-in errors. **Keep settings from 2.0.0 through 2.2.7.** See [`docs/RELEASE-2.2.8.md`](docs/RELEASE-2.2.8.md).
+
 ### 2.2.7
 
 Moving the internet port now carries over cloned/live MAC, MTU (including under VLANs), and Smart Queue. Home and AP/router mode switching follow the live WAN port, with proper SQM and hardware-offload handling. Fixes banIP MaxMind block mode (WireGuard allow-through, regions, auto-sync, key preserved across sysupgrade), AbuseIPDB IPv6 filtering, Device Control daily budget timing and shared-person threshold, CPU governor persistence on boot, DHCP import comments/duplicates, VPN profile error handling, Tailscale login URL fallback, Content Filtering ads list, USB sharing unmount/NFS/SSD handling, and UI edge cases. **Keep settings from 2.0.0 through 2.2.6.** See [`docs/RELEASE-2.2.7.md`](docs/RELEASE-2.2.7.md).
@@ -182,7 +186,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.7** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.6**, keep settings is OK.
+**Keep settings: OFF** when flashing **2.2.8** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.7**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

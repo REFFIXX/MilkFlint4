@@ -11,7 +11,9 @@ import { readfile, writefile, rename, mkdir, popen, unlink, access } from 'fs';
 
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/usage-history.json';
+const SAVED_STATE = '/etc/milkflint/usage-history.json';
 const INTERVAL = 300;	// 5 minutes
+const SAVE_EVERY = 1800;	// 30 minutes between flash checkpoints
 const KEEP = 24 * 3600;
 
 function history_on() {
@@ -60,7 +62,8 @@ function snapshot() {
 
 function load_samples() {
 	try {
-		const prev = json(readfile(STATE) ?? 'null');
+		const raw = readfile(STATE) ?? readfile(SAVED_STATE) ?? 'null';
+		const prev = json(raw);
 		if (type(prev?.samples) == 'array')
 			return prev.samples;
 	}
@@ -70,10 +73,16 @@ function load_samples() {
 	return [];
 }
 
-function save(samples) {
+function save(samples, persist) {
 	mkdir(DIR);
-	writefile(STATE + '.tmp', sprintf('%J', { interval: INTERVAL, samples }));
+	const payload = sprintf('%J', { interval: INTERVAL, samples });
+	writefile(STATE + '.tmp', payload);
 	rename(STATE + '.tmp', STATE);
+	if (persist) {
+		mkdir('/etc/milkflint');
+		writefile(SAVED_STATE + '.tmp', payload);
+		rename(SAVED_STATE + '.tmp', SAVED_STATE);
+	}
 }
 
 function prune(samples, now) {
@@ -83,21 +92,27 @@ function prune(samples, now) {
 
 if (!history_on()) {
 	unlink(STATE);
+	unlink(SAVED_STATE);
 	exit(0);
 }
 
 let samples = prune(load_samples(), time());
+let saved_at = time();
 
 while (true) {
 	if (!history_on()) {
 		unlink(STATE);
+		unlink(SAVED_STATE);
 		exit(0);
 	}
 	const started = now_ms();
 	const t = time();
 	push(samples, { t, d: snapshot() });
 	samples = prune(samples, t);
-	save(samples);
+	const persist = (t - saved_at >= SAVE_EVERY || t < saved_at);
+	save(samples, persist);
+	if (persist)
+		saved_at = t;
 
 	const wait = INTERVAL * 1000 - (now_ms() - started);
 	if (wait > 0)

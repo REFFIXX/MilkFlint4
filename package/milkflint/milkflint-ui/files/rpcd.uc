@@ -3,7 +3,7 @@
 // `ethtool -x`; it never changes anything. ubus object "milkflint".
 'use strict';
 
-import { readfile, lsdir, popen, realpath } from 'fs';
+import { access, readfile, lsdir, popen, realpath } from 'fs';
 
 let rtnl = null;
 try {
@@ -510,15 +510,60 @@ function signal_process(req) {
 }
 
 const methods = {
-	// IPv4 neighbours with the kernel's reachability state (NUD_*).
-	// The UI treats REACHABLE, STALE, DELAY, PROBE and PERMANENT as online.
+	// IPv4 neighbours with the kernel's reachability state (NUD_*), plus the
+	// bridge member port from AF_BRIDGE FDB when the neighbour sits on a
+	// bridge. That lets the UI avoid reporting a disconnected Wi-Fi device
+	// as "Wired" while its stale br-lan ARP entry waits to age out.
 	neighbors: {
 		call: function() {
 			const out = [];
-			for (let n in (rtnl ? rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_INET }) : null) ?? []) {
+			if (!rtnl)
+				return { neighbors: out };
+			const fdb = {};
+			const port_wireless = {};
+			const is_wireless = (dev) => {
+				if (dev in port_wireless)
+					return port_wireless[dev];
+				const w = (access(`/sys/class/net/${dev}/wireless`) == true || access(`/sys/class/net/${dev}/phy80211`) == true);
+				port_wireless[dev] = w;
+				return w;
+			};
+			const is_bridge = (dev) => access(`/sys/class/net/${dev}/bridge`) == true;
+			const master_of = (dev) => {
+				const p = realpath(`/sys/class/net/${dev}/master`);
+				if (!p)
+					return null;
+				const parts = split(p, '/');
+				return parts[length(parts) - 1] ?? null;
+			};
+			for (let e in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE }) ?? []) {
+				if (!e.lladdr || !e.dev || e.lladdr == '00:00:00:00:00:00')
+					continue;
+				// NUD_PERMANENT (0x80) entries are the router's own bridge/port MACs.
+				if (((e.state ?? 0) & 0x80) != 0)
+					continue;
+				if (is_bridge(e.dev))
+					continue;
+				const br = master_of(e.dev);
+				if (!br)
+					continue;
+				fdb[br] ??= {};
+				fdb[br][lc(e.lladdr)] = e.dev;
+			}
+			for (let n in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_INET }) ?? []) {
 				if (n.dev == 'lo' || !n.lladdr || n.lladdr == '00:00:00:00:00:00')
 					continue;
-				push(out, { ip: n.dst, mac: n.lladdr, dev: n.dev, state: n.state });
+				const row = { ip: n.dst, mac: n.lladdr, dev: n.dev, state: n.state };
+				const table = fdb[n.dev];
+				if (table != null) {
+					row.bridge = true;
+					const port = table[lc(n.lladdr)];
+					if (port != null) {
+						row.port = port;
+						row.wireless = is_wireless(port);
+					}
+				}
+				push(out, row);
 			}
 			return { neighbors: out };
 		}

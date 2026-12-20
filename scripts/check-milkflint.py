@@ -703,9 +703,12 @@ def check_apk_feeds_and_footstrap() -> None:
         fail("milkflint-ui still installs fs-axes.js, which calls prefs.listAxis and breaks the LuCI Footstrap page")
     if "appearance.js" not in postinst or "luci-theme-footstrap.json" not in postinst:
         fail("milkflint-ui postinst must replace the Footstrap appearance page and drop its menu entry")
-    proton = (ROOT / "package/milkflint/patches/feeds-burrow/110-proton-app-version.patch").read_text()
-    if "linux-vpn-gui@7.0.0" not in proton:
-        fail("Burrow Proton patch must stamp linux-vpn-gui@7.0.0")
+    feeds = (ROOT / "feeds.conf.default").read_text()
+    if "Aladex/burrow.git^01156582" in feeds:
+        fail("Burrow feed must be pinned at 9a76828 (v0.4.0 + linux-vpn-gui@7.0.0) or newer")
+    proton_patch = ROOT / "package/milkflint/patches/feeds-burrow/110-proton-error-details.patch"
+    if not proton_patch.is_file() or "LoginFailedReason" not in proton_patch.read_text():
+        fail("Burrow Proton patch must surface Details.LoginFailedReason on login failures")
 
 
 def check_ap_bssid_phy() -> None:

@@ -115,7 +115,15 @@ export function ipv4(iface: NetworkInterface | undefined): string | undefined {
   return a === undefined ? undefined : `${a.address}/${String(a.mask)}`;
 }
 
-const neighborSchema = z.object({ ip: z.string(), mac: z.string(), dev: z.string(), state: z.number() });
+const neighborSchema = z.object({
+  ip: z.string(),
+  mac: z.string(),
+  dev: z.string(),
+  state: z.number(),
+  port: z.string().optional(),
+  wireless: z.boolean().optional(),
+  bridge: z.boolean().optional(),
+});
 export type Neighbor = z.output<typeof neighborSchema>;
 
 /** IPv4 neighbours from the kernel, with their reachability state. */
@@ -134,6 +142,20 @@ const NUD_PERMANENT = 0x80;
 
 export function isReachable(n: Neighbor): boolean {
   return (n.state & (NUD_REACHABLE | NUD_STALE | NUD_DELAY | NUD_PROBE | NUD_PERMANENT)) !== 0;
+}
+
+/**
+ * Whether a kernel neighbour should count as an online wired device.
+ * A disconnected Wi-Fi client can leave a stale ARP entry on br-lan for
+ * minutes after leaving hostapd: if the bridge FDB still points at a wireless
+ * port, or has already flushed that MAC from a populated bridge, don't report
+ * it as wired.
+ */
+export function isWiredReachable(n: Neighbor): boolean {
+  if (!isReachable(n)) return false;
+  if (n.wireless === true) return false;
+  if (n.bridge === true && n.port === undefined) return false;
+  return true;
 }
 
 /** The internet-facing interfaces. Every other interface with an address is a local network. */

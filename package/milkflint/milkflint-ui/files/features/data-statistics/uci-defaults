@@ -30,5 +30,8 @@ fi
 if [ "$(uci -q get "$s.database_directory")" = "/var/lib/nlbwmon" ]; then
 	uci set "$s.database_directory=/etc/nlbwmon"
 fi
+if [ "$(uci -q get "$s.commit_interval")" = "24h" ] || [ -z "$(uci -q get "$s.commit_interval")" ]; then
+	uci set "$s.commit_interval=1h"
+fi
 uci commit nlbwmon
 exit 0

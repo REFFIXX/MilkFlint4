@@ -11,7 +11,7 @@ import {
   hintName,
   inAnySubnet,
   ipToInt,
-  isReachable,
+  isWiredReachable,
   isUplinkInterface,
   type Ipv4Subnet,
   localIpv4Subnets,
@@ -138,7 +138,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     if (own.has(n.ip) || !inAnySubnet(n.ip, nets)) continue;
     const d = get(n.mac);
     d.ip = n.ip;
-    if (isReachable(n)) d.online = true;
+    if (isWiredReachable(n)) d.online = true;
   }
   for (const [mac, h] of Object.entries(hints)) {
     const d = devices.get(macKey(mac));

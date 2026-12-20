@@ -412,7 +412,7 @@ export function BurrowVpnPage(): ReactElement {
                         <Field
                           id={`burrow-proton-user-${account.id}`}
                           label="Proton username"
-                          hint="The password is processed in this browser to create Proton’s SRP proof. MilkFlint sends the proof to Burrow; your password is never sent to the router."
+                          hint="Use your main Proton account login (not OpenVPN/IKEv2 service credentials). The password is processed in this browser to create Proton’s SRP proof and is never sent to the router."
                         >
                           <Input
                             id={`burrow-proton-user-${account.id}`}

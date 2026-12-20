@@ -33,6 +33,8 @@ catch (e) {
 
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/netquality.json';
+const SAVED_STATE = '/etc/milkflint/netquality.json';
+const SAVE_EVERY = 900;		// s between flash checkpoints of the 1 h live buffer
 const HISTORY = '/root/milkflint-netquality';	// <YYYY-MM-DD>.jsonl, UTC days
 const ROUTE_EVERY = 60;		// s between route pings
 const RESOLVE_EVERY = 3600;	// s before a route's address is looked up again
@@ -297,10 +299,14 @@ let minute = null, minute_rounds = [];	// the rounds of the minute so far
 // since the gateway changed; kept when this starts again)
 let gw_addr = null, gw_answers = false;
 let route_at = 0;	// when the routes were last pinged
+let saved_at = time();	// when the live buffer was last copied to flash
 try {
-	const prev = json(readfile(STATE) ?? 'null');
-	if (type(prev?.samples) == 'array')
-		samples = prev.samples;
+	const raw = readfile(STATE) ?? readfile(SAVED_STATE) ?? 'null';
+	const prev = json(raw);
+	if (type(prev?.samples) == 'array') {
+		const cutoff = time() - 3600;
+		samples = filter(prev.samples, (x) => (x?.t ?? 0) >= cutoff);
+	}
 	if (prev?.targets?.gateway != null && prev?.gateway_answers == true) {
 		gw_addr = prev.targets.gateway;
 		gw_answers = true;
@@ -353,7 +359,7 @@ while (true) {
 	if (length(samples) > keep)
 		samples = slice(samples, length(samples) - keep);
 
-	writefile(STATE + '.tmp', sprintf('%J', {
+	const payload = sprintf('%J', {
 		interval: s.interval,
 		targets: {
 			gateway: gw, internet: s.ping_target, dns_server: dns_ts[0].addr ?? dns_ts[0].host, dns_domain: s.dns_domain,
@@ -363,8 +369,15 @@ while (true) {
 		resolver: resolv ? 'resolv' : 'nslookup',
 		gateway_answers: (gw != null) ? gw_answers : null,
 		samples
-	}));
+	});
+	writefile(STATE + '.tmp', payload);
 	rename(STATE + '.tmp', STATE);
+	if (sample.t - saved_at >= SAVE_EVERY || sample.t < saved_at) {
+		mkdir('/etc/milkflint');
+		writefile(SAVED_STATE + '.tmp', payload);
+		rename(SAVED_STATE + '.tmp', SAVED_STATE);
+		saved_at = sample.t;
+	}
 
 	const wait = s.interval * 1000 - (now_ms() - started);
 	if (wait > 0)
