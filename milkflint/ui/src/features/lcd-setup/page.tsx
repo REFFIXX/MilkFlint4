@@ -105,7 +105,7 @@ export function LcdSetupPage(): ReactElement {
               </Alert>
             ) : (
               <Card>
-                <CardContent className="pt-5">
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
                   <CardHeading
                     title="Front panel"
                     status={
@@ -114,6 +114,51 @@ export function LcdSetupPage(): ReactElement {
                         : 'Display connected · controller stopped'
                     }
                   />
+                  {/* Compact live preview of the Flint 4 touchscreen using theme tokens */}
+                  <div
+                    role="img"
+                    aria-label="Touchscreen preview"
+                    className="flex h-20 w-40 flex-col justify-between overflow-hidden rounded-lg border-2 border-primary/50 bg-background p-2.5 text-foreground shadow-xs transition-opacity"
+                    style={{
+                      opacity:
+                        shownPower(data.liveStatus.mode, data.liveStatus.service_running) === 'off'
+                          ? 0.2
+                          : shownPower(data.liveStatus.mode, data.liveStatus.service_running) === 'idle' &&
+                              form.idleMode === 'blank'
+                            ? 0.2
+                            : Math.max(0.45, Math.min(1, form.brightness / 100)),
+                    }}
+                  >
+                    <div className="flex items-center justify-between text-xs font-medium tracking-wide text-primary">
+                      <span>MF4</span>
+                      <span className="text-success">
+                        {shownPower(data.liveStatus.mode, data.liveStatus.service_running).toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="font-mono text-xs font-semibold tabular">
+                      {shownPower(data.liveStatus.mode, data.liveStatus.service_running) === 'off'
+                        ? 'PANEL OFF'
+                        : shownPower(data.liveStatus.mode, data.liveStatus.service_running) === 'idle'
+                          ? form.idleMode === 'blank'
+                            ? 'PANEL DARK'
+                            : 'CLOCK'
+                          : `${String(form.brightness)}% · ${form.slideshow ? `${String(form.dwell)}s` : 'STATIC'}`}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {form.pages.length > 0
+                        ? form.pages.map((id) => <span key={id} className="size-1.5 rounded-full bg-warning" />)
+                        : PANEL_PAGES.map((p) => (
+                            <span
+                              key={p.id}
+                              className={
+                                pageOn(form, p.id)
+                                  ? 'size-1.5 rounded-full bg-warning'
+                                  : 'size-1 rounded-full bg-muted-foreground/30'
+                              }
+                            />
+                          ))}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             )}

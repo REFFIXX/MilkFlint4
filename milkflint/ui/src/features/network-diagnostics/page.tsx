@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   ArrowRightLeftIcon,
+  DownloadIcon,
   LoaderCircleIcon,
   PlayIcon,
   RefreshCwIcon,
@@ -10,7 +11,7 @@ import {
   TriangleAlertIcon,
   WaypointsIcon,
 } from 'lucide-react';
-import { type ReactElement, type SubmitEvent, useMemo, useState } from 'react';
+import { type ReactElement, type SubmitEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
@@ -21,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -28,7 +30,16 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useLoad } from '@/hooks/use-load';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
-import { type DiagnosticRunResult, type DiagnosticsOverview, loadDiagnosticsOverview, runDiagnostic } from './api';
+import {
+  type DiagnosticRunResult,
+  type DiagnosticsOverview,
+  bouncePhyPort,
+  loadDiagnosticsBundle,
+  loadDiagnosticsOverview,
+  loadPhyHealth,
+  type PhyPort,
+  runDiagnostic,
+} from './api';
 import {
   type AddressFamily,
   type DiagnosticTool,
@@ -56,10 +67,11 @@ const TOOLS: readonly { id: DiagnosticTool; title: string; icon: typeof Activity
   },
 ];
 
-type DiagTab = 'tools' | 'neighbors' | 'routes';
+type DiagTab = 'tools' | 'phy' | 'neighbors' | 'routes';
 
 const TABS: readonly { id: DiagTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
+  { id: 'phy', label: '10G WAN & PHY' },
   { id: 'neighbors', label: 'Neighbour table' },
   { id: 'routes', label: 'Routing table' },
 ];
@@ -71,10 +83,12 @@ function msLabel(ms: number | null | undefined): string {
 
 function HealthStrip({
   overview,
+  error,
   refreshing,
   onRefresh,
 }: {
   overview: DiagnosticsOverview | undefined;
+  error: unknown;
   refreshing: boolean;
   onRefresh: () => void;
 }): ReactElement {
@@ -83,13 +97,16 @@ function HealthStrip({
   const inet = overview?.checks.internet;
   const dns = overview?.checks.dns;
   const isAp = overview?.mode === 'ap';
+  const failed = error !== undefined && overview === undefined;
 
   return (
     <Answer columns={4} label="WAN and DNS health">
       <AnswerCell
         title={isAp ? 'Uplink (AP mode)' : 'WAN link'}
         value={
-          overview === undefined ? (
+          failed ? (
+            <Badge variant="destructive">Error</Badge>
+          ) : overview === undefined ? (
             <span className="text-sm text-muted-foreground">Checking…</span>
           ) : wan?.up === true ? (
             <Badge variant="success">Up</Badge>
@@ -99,7 +116,9 @@ function HealthStrip({
         }
         action={<GoLink href={href(isAp ? 'mode' : 'internet')}>{isAp ? 'Operating mode' : 'Internet settings'}</GoLink>}
       >
-        {overview === undefined ? (
+        {failed ? (
+          'Could not read interface status.'
+        ) : overview === undefined ? (
           'Checking interface state…'
         ) : (
           <span className="flex flex-col gap-0.5">
@@ -120,7 +139,9 @@ function HealthStrip({
       <AnswerCell
         title="Gateway"
         value={
-          overview === undefined ? (
+          failed ? (
+            <Badge variant="secondary">Unavailable</Badge>
+          ) : overview === undefined ? (
             <span className="text-sm text-muted-foreground">Checking…</span>
           ) : gw === null || gw === undefined ? (
             <Badge variant="secondary">None</Badge>
@@ -131,7 +152,9 @@ function HealthStrip({
           )
         }
       >
-        {gw === null || gw === undefined ? (
+        {failed ? (
+          'Health check failed.'
+        ) : gw === null || gw === undefined ? (
           'No default IPv4 gateway found.'
         ) : (
           <span>
@@ -144,7 +167,9 @@ function HealthStrip({
       <AnswerCell
         title="Internet (1.1.1.1)"
         value={
-          overview === undefined ? (
+          failed ? (
+            <Badge variant="secondary">Unavailable</Badge>
+          ) : overview === undefined ? (
             <span className="text-sm text-muted-foreground">Checking…</span>
           ) : inet?.ok === true ? (
             <Badge variant="success">{msLabel(inet.rtt_ms)}</Badge>
@@ -159,13 +184,21 @@ function HealthStrip({
           </Button>
         }
       >
-        {overview === undefined ? 'Sending probe…' : inet?.ok === true ? 'ICMP echo reply received.' : 'No reply from 1.1.1.1.'}
+        {failed
+          ? 'Health check failed.'
+          : overview === undefined
+            ? 'Sending probe…'
+            : inet?.ok === true
+              ? 'ICMP echo reply received.'
+              : 'No reply from 1.1.1.1.'}
       </AnswerCell>
 
       <AnswerCell
         title="DNS resolution"
         value={
-          overview === undefined ? (
+          failed ? (
+            <Badge variant="secondary">Unavailable</Badge>
+          ) : overview === undefined ? (
             <span className="text-sm text-muted-foreground">Checking…</span>
           ) : dns?.ok === true ? (
             <Badge variant="success">{msLabel(dns.rtt_ms)}</Badge>
@@ -175,7 +208,9 @@ function HealthStrip({
         }
         action={<GoLink href={href('dns')}>DNS settings</GoLink>}
       >
-        {overview === undefined ? (
+        {failed ? (
+          'Health check failed.'
+        ) : overview === undefined ? (
           'Resolving test domain…'
         ) : dns?.ok === true ? (
           <span className="flex flex-col gap-0.5">
@@ -493,15 +528,247 @@ function RoutesTab({
   );
 }
 
+function speedLabel(mbps: number | null): string {
+  if (mbps === null || mbps <= 0) return '—';
+  return mbps >= 1000 ? `${String(mbps / 1000)} Gbit/s` : `${String(mbps)} Mbit/s`;
+}
+
+function PhyTab({
+  ports,
+  loading,
+  error,
+  onRefresh,
+}: {
+  ports: PhyPort[] | undefined;
+  loading: boolean;
+  error: unknown;
+  onRefresh: () => void;
+}): ReactElement {
+  const [bouncing, setBouncing] = useState<string>();
+  const [confirmPort, setConfirmPort] = useState<string>();
+  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function doBounce(name: string): Promise<void> {
+    setBouncing(name);
+    setNotice(undefined);
+    try {
+      const r = await bouncePhyPort(name);
+      if (r.ok) {
+        setNotice({
+          ok: true,
+          text: `Restarted link on ${name}. Wait a few seconds and refresh. If a 10G RTL8261C link stays wedged, a full power cycle may be needed.`,
+        });
+        if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(onRefresh, 3000);
+      } else {
+        setNotice({ ok: false, text: r.error ?? `Could not bounce ${name}.` });
+      }
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : `Could not bounce ${name}.` });
+    } finally {
+      setBouncing(undefined);
+    }
+  }
+
+  if (error !== undefined && ports === undefined) return <LoadError error={error} retry={onRefresh} />;
+  if (loading && ports === undefined) return <FormSkeleton />;
+  const rows = ports ?? [];
+  return (
+    <>
+      <Card className="pb-0">
+        <CardHeading
+          title="Ethernet & 10G WAN PHY health"
+          description="Live link speed, duplex, carrier flaps, hardware error counters, and gentle link bounce (RTL8261C 10G WAN)."
+          action={
+            <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
+              <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
+            </Button>
+          }
+        />
+        {notice !== undefined && (
+          <div className="px-6 pb-4">
+            <Alert variant={notice.ok ? 'info' : 'destructive'}>
+              <AlertDescription>{notice.text}</AlertDescription>
+            </Alert>
+          </div>
+        )}
+        <div className="border-t">
+          {rows.length === 0 ? (
+            <p className="px-6 py-5 text-sm text-muted-foreground">No Ethernet ports reported.</p>
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-6">Port</TableHead>
+                      <TableHead>Link</TableHead>
+                      <TableHead>Speed</TableHead>
+                      <TableHead>Flaps</TableHead>
+                      <TableHead>RX/TX errors</TableHead>
+                      <TableHead>CRC / Drops</TableHead>
+                      <TableHead className="pr-6 text-right">Recovery</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((p) => {
+                      const badErrors = p.rx_errors + p.tx_errors + p.rx_crc_errors > 0;
+                      const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                      return (
+                        <TableRow key={p.name}>
+                          <TableCell className="pl-6 font-mono text-xs font-medium">{p.name}</TableCell>
+                          <TableCell>
+                            <Badge variant={p.link ? 'success' : 'secondary'}>{p.link ? 'Up' : 'Down'}</Badge>
+                          </TableCell>
+                          <TableCell className="text-xs tabular">
+                            {p.link ? `${speedLabel(p.speed_mbps)}${p.duplex !== null ? ` · ${p.duplex}` : ''}` : '—'}
+                          </TableCell>
+                          <TableCell className="text-xs tabular">{p.carrier_changes}</TableCell>
+                          <TableCell className={cn('text-xs tabular', badErrors && 'font-medium text-warning')}>
+                            {p.rx_errors} / {p.tx_errors}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground tabular">
+                            {p.rx_crc_errors} CRC · {p.rx_dropped + p.tx_dropped} drop
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            {canBounce ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={bouncing !== undefined}
+                                onClick={() => {
+                                  setConfirmPort(p.name);
+                                }}
+                              >
+                                {bouncing === p.name ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
+                                Bounce link
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">Conduit</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <ul className="divide-y lg:hidden">
+                {rows.map((p) => {
+                  const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                  return (
+                    <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-medium">{p.name}</span>
+                          <Badge variant={p.link ? 'success' : 'secondary'}>{p.link ? 'Up' : 'Down'}</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground tabular">
+                          {p.link ? `${speedLabel(p.speed_mbps)}${p.duplex !== null ? ` · ${p.duplex}` : ''}` : 'No link'} ·{' '}
+                          {p.carrier_changes} flaps · {p.rx_errors}/{p.tx_errors} err · {p.rx_crc_errors} CRC
+                        </p>
+                      </div>
+                      {canBounce && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={bouncing !== undefined}
+                          onClick={() => {
+                            setConfirmPort(p.name);
+                          }}
+                        >
+                          {bouncing === p.name ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
+                          Bounce
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      </Card>
+
+      <Dialog
+        open={confirmPort !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setConfirmPort(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Bounce link on {confirmPort}?</DialogTitle>
+            <DialogDescription>
+              This briefly drops and re-enables <code className="font-mono">{confirmPort}</code> (about 1–2 seconds). If you are
+              connected through this port, your session will reconnect automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmPort(undefined);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                const name = confirmPort;
+                setConfirmPort(undefined);
+                if (name !== undefined) void doBounce(name);
+              }}
+            >
+              Bounce link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function NetworkDiagnosticsPage(): ReactElement {
   const overview = useLoad(loadDiagnosticsOverview);
+  const phy = useLoad(loadPhyHealth);
   const [tab, setTab] = useState<DiagTab>('tools');
   const [target, setTarget] = useState('1.1.1.1');
   const [tool, setTool] = useState<DiagnosticTool>('ping');
   const [family, setFamily] = useState<AddressFamily>('auto');
   const [result, setResult] = useState<DiagnosticRunResult | undefined>();
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [bundleError, setBundleError] = useState('');
   const [error, setError] = useState('');
+
+  async function downloadBundle(): Promise<void> {
+    setExporting(true);
+    setBundleError('');
+    try {
+      const bundle = await loadDiagnosticsBundle(true);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `milkflint4-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
+    } catch (e) {
+      setBundleError(e instanceof Error ? e.message : 'Could not build diagnostics report.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const targetError = validateTarget(target, family);
 
@@ -554,11 +821,31 @@ export function NetworkDiagnosticsPage(): ReactElement {
     <>
       <PageHeader
         title="Network diagnostics"
-        description="Test reachability, latency, DNS resolution, kernel routes, and nearby neighbours."
+        description="Test reachability, latency, DNS resolution, 10G WAN PHY counters, routes, and nearby neighbours."
+        actions={
+          <Button
+            variant="outline"
+            disabled={exporting}
+            onClick={() => {
+              void downloadBundle();
+            }}
+          >
+            {exporting ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
+            Download redacted report
+          </Button>
+        }
       />
       <div className="flex flex-col gap-4">
+        {bundleError !== '' && (
+          <Alert variant="destructive" role="alert">
+            <TriangleAlertIcon />
+            <AlertTitle>Report export failed</AlertTitle>
+            <AlertDescription>{bundleError}</AlertDescription>
+          </Alert>
+        )}
         <HealthStrip
           overview={overview.data}
+          error={overview.error}
           refreshing={overview.loading}
           onRefresh={() => {
             overview.reload();
@@ -750,6 +1037,17 @@ export function NetworkDiagnosticsPage(): ReactElement {
               </CardContent>
             </Card>
           </div>
+        </TabPanel>
+
+        <TabPanel prefix="diag" id="phy" value={tab}>
+          <PhyTab
+            ports={phy.data}
+            loading={phy.loading}
+            error={phy.error}
+            onRefresh={() => {
+              phy.reload();
+            }}
+          />
         </TabPanel>
 
         <TabPanel prefix="diag" id="neighbors" value={tab}>

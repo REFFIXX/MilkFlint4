@@ -5,6 +5,7 @@
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -427,8 +428,11 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-target"
                 label="Internet target"
-                hint="Pinged every round."
-                why="An IP address avoids timing a DNS lookup as well as the ping. Saved as milkflint.netquality.ping_target."
+                {...explain(
+                  'Pinged every round. An IP address avoids timing a DNS lookup as well as the ping.',
+                  ['milkflint.netquality.ping_target'],
+                  { recommended: '1.1.1.1 or 9.9.9.9' },
+                )}
               >
                 <Select
                   value={form.pingTarget}
@@ -465,8 +469,11 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-dns"
                 label="DNS test domain"
-                hint="Looked up at each DNS server your devices’ lookups go to."
-                why="The DNS page’s servers, your internet provider’s when DNS is Automatic, or a DNS program on the router set up outside MilkFlint (ctrld, AdGuard Home, Unbound…). Saved as milkflint.netquality.dns_domain."
+                {...explain(
+                  'Looked up at each DNS server your devices’ lookups go to. Works with MilkFlint’s DNS page, your ISP’s servers, or AdGuard Home / Unbound.',
+                  ['milkflint.netquality.dns_domain'],
+                  { recommended: 'Leave at default' },
+                )}
                 error={errors.dnsDomain}
               >
                 <Input
@@ -482,8 +489,11 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-dns-server"
                 label="DNS server to test"
-                hint="Leave empty to test the servers your devices’ lookups go to."
-                why="For a setup the router can’t follow by itself. An IPv4 address, with #port when it isn’t 53: 127.0.0.1#5354 for a program on the router. Saved as milkflint.netquality.dns_server."
+                {...explain(
+                  'Leave empty to test the servers your devices’ lookups go to. Use an IPv4 address (with #port when not 53, e.g. 127.0.0.1#5354) for custom local resolvers.',
+                  ['milkflint.netquality.dns_server'],
+                  { recommended: 'Leave empty (Automatic)' },
+                )}
                 error={errors.dnsServer}
               >
                 <Input
@@ -500,8 +510,11 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-interval"
                 label="Measure every"
-                hint="How often a round of measurements runs."
-                why="Saved as milkflint.netquality.interval."
+                {...explain(
+                  'How often a round of measurements runs. Shorter intervals catch brief spikes; longer ones use slightly less CPU.',
+                  ['milkflint.netquality.interval'],
+                  { recommended: '5 or 10 seconds' },
+                )}
               >
                 <Select
                   value={form.interval}
@@ -527,8 +540,11 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-routes"
                 label="Compare routes"
-                hint="Once a minute, one ping each to test servers in London, Frankfurt and New Jersey."
-                why="Vultr’s, made for latency tests. They’re not part of the score. Saved as milkflint.netquality.routes."
+                {...explain(
+                  'Once a minute, sends one ping each to test servers in London, Frankfurt, and New Jersey. They are not counted in your quality score.',
+                  ['milkflint.netquality.routes'],
+                  { recommended: 'On for spotting ISP peering shifts' },
+                )}
               >
                 <Switch
                   id="nq-routes"

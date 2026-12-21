@@ -35,7 +35,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',
   firewall: 'rules ports zones nat block forward allow drop reject preview exposure',
   'firewall-log': 'firewall log dropped blocked probes wan watch geoip country flag abuseipdb',
-  'luci-access': 'luci access cgi third-party adblock lean darkmoon advanced',
+  packages: 'software packages apk opkg install remove search update pinned locked kmod',
+  'luci-access': 'luci access cgi third-party adblock lean darkmoon advanced launcher timer',
   'content-filtering':
     'content filter filtering parental controls categories adult gambling malware social media games youtube tiktok roblox safesearch blocklist allowlist doh dot bypass',
   adguardhome: 'ads adblock filtering dns blocklist trackers',

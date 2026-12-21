@@ -23,6 +23,7 @@ export const sections: readonly Section[] = [
   { page: 'logs', id: 'debug', title: 'Debug log', keywords: 'debug counters snapshot dropout' },
   { page: 'logs', id: 'dns', title: 'DNS log', keywords: 'dns slow lookups queries' },
   { page: 'logs', id: 'banip', title: 'banIP log', keywords: 'banip blocked blocks' },
+  { page: 'logs', id: 'firewall', title: 'Firewall log tab', keywords: 'firewall dropped probes blocked wan' },
   { page: 'logs', id: 'crash', title: 'Crash reports', keywords: 'crash crashes oops panic kfence memory errors' },
   // banIP's tabs (banip/page.tsx)
   { page: 'banip', id: 'lists', title: 'Your lists', keywords: 'allowlist blocklist allow block own addresses' },

@@ -4,7 +4,7 @@ OpenWrt firmware for **GL-BE14000 (Flint 4)** · kernel **6.18** · React shell 
 
 ## Must-know
 
-- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **2.2.8**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
+- Version: `milkflint/diffconfig` → `CONFIG_VERSION_NUMBER` (currently **3.0.0**). Tags: `v*`. Firmware CI: tag push or `workflow_dispatch` only (not every `main` push). A dispatch with input `publish` set creates that version tag and the GitHub release after the build succeeds.
 - Release notes: `docs/RELEASE-*.md`. GitHub release publishes from that workflow after a successful world build.
 - Pull-request gate (`.github/workflows/check.yml`, also on push to `main`): `python3 scripts/check-milkflint.py` and `cd milkflint/ui && pnpm check`. The script checks UI ubus calls against rpcd methods and ACLs, fs imports, mkdir parents, and that a page which writes an `sqm` queue calls `syncSmartQueue` / `afterSqm`.
 - UI gate locally: from the repo root, `python3 scripts/check-milkflint.py`, then `cd milkflint/ui && pnpm check` (needs Node ^24.11, pnpm, Playwright Chromium).
@@ -67,11 +67,26 @@ Skills: `firmware-release`, `ui-check`, `openwrt-research`. Command: `/milkflint
 - MilkFlint4 stays on OpenWrt main / kernel 6.18 / GL-BE14000.
 - Theme source of truth: `milkflint/ui/src/theme/themes/monokai-milk.ts` and `DEFAULT_THEME_ID` in `themes/index.ts`.
 
-## Current UI direction (2.2.8)
+## Domain ownership & change checklist
 
-- Version is **2.2.8**. Images are GL-BE14000 only. Neighbor reachability checks bridge FDB (`AF_BRIDGE`) so disconnected Wi-Fi clients do not show as `Wired · LAN`. Network Quality and Data Usage history persist across reboots and upgrades (`keep.d/milkflint`). Burrow is pinned to `9a76828` (`v0.4.0` + upstream Proton `linux-vpn-gui@7.0.0`) with `110-proton-error-details.patch`. Moving the internet port carries over cloned/live MAC, MTU, and Smart Queue; Home and mode switching follow the live WAN device. USB sharing can turn on DLNA. The VPN item is WireGuard and shows a pre-shared key. banIP can allow only selected countries inbound, and can take those lists from MaxMind. A country block includes WireGuard unless the switch is on. Device control can set a daily traffic-minute budget. The Internet page can move the internet role to any Flint 4 port. Case port 02 is WAN/LAN 1, and Linux calls it wan. The MaxMind license key is on banIP.
-- Router users stay in MilkFlint's Monokai milk UI for core settings. **LuCI access** is under Advanced. It is the only user-facing LuCI exit, and it is off until toggled on. Use it for third-party LuCI packages (Adblock Lean Plus, QoS-Ex, Darkmoon). Do not add other `/cgi-bin/luci` links.
-- Burrow, Dynamic DNS, firewall, Firewall Log, backup restore, and Wi-Fi settings are native MilkFlint pages. Burrow settings go through Burrow's ubus API, not direct writes to `/etc/config/burrow`, network, firewall, or DHCP.
-- Firewall Log stays off until that page saves it on. Wi-Fi stays off on a clean install until the user turns the bands on. That save brings 2.4, 5, and 6 GHz up without a reboot.
-- Keep settings from 2.0.0 through 2.2.4. From stock, official OpenWrt, or 1.x, leave Keep settings off.
+Shared UCI configs are mutated by multiple features. Before changing one, check every feature in that domain so edits stay coordinated:
+
+| Domain | Features | Shared contract / invariant |
+| --- | --- | --- |
+| **WAN & switching** | `internet`, `mode`, `lan`, `ipv6`, `static-routes`, `mwan3`, `network-devices`, `sqm` | Any page writing `sqm` must call `syncSmartQueue` / `afterSqm`. Move-port & mode-switch follow the live WAN device. |
+| **Wi-Fi radio stack** | `wifi`, `wifi-driver`, `wifi-guest`, `wifi-roaming`, `mesh`, `wifi-health`, `wifi-scan`, `radar-scan` | MT7996 shares `phy0` across 2.4/5/6 GHz. Always resolve via `resolve_radio()` / `hostapd_state()` in `features/wifi/rpcd.uc` — never hardcode `hostapd-${phy}.conf`. |
+| **DNS & filtering** | `dns`, `adguardhome`, `content-filtering`, `banip`, `firewall-log`, `device-control` | AdGuard Home ships in-image (`PACKAGE_FEED_READY = false`); do not add stale `milkflint-packages.pages.dev` repos or `adguardhome@milkflint` world tags. |
+| **VPN & remote** | `burrow-vpn`, `vpn-client`, `remote-access`, `tailscale`, `dynamic-dns`, `ssh` | Burrow settings go through Burrow's ubus API. Secrets under `/etc/milkflint/` use `0o700` dir / `0o600` file mode. |
+| **Platform & security** | `packages`, `apk-pins`, `upgrade`, `backup-reset`, `logs`, `schedules`, `usb-share`, `lcd-setup`, `luci-access` | History files persisted across reboots must be listed in `keep.d/milkflint`. Only `luci-access` may contain `/cgi-bin/luci` links. |
+
+## Current UI direction (3.0.0)
+
+- Version is **3.0.0** (in development on `main`; **v2.2.8** tag remains pinned to `c5fa17b6df`). Images are GL-BE14000 only.
+- Static guardrails in `scripts/check-milkflint.py` enforce multi-radio hostapd lookup, no stale `@milkflint` feed while `PACKAGE_FEED_READY = false`, `rpcd.uc` security hygiene (`writefile` / `0o600` secrets), and `keep.d/milkflint` persistence entries. `scripts/release-prep.py` checks version/release-notes/README alignment.
+- `explain()` supports an optional `recommended` cue rendered inside **Why?** so defaults stay scannable without cluttering rows.
+- **LuCI access** under Advanced remains off by default and is the only `/cgi-bin/luci` exit. When enabled, it adds an auto-discovered **Installed LuCI Apps** launcher (from `/usr/share/luci/menu.d/*.json`) and an optional auto-off maintenance timer (`milkflint.luci.until`).
+- **Software & Packages** (`features/packages`) provides safe native `apk` search/install/remove with MilkFlint-pinned core packages locked and snapshot `kmod-*` packages blocked.
+- **Network diagnostics** includes a **10G WAN / PHY health** tab (`ethtool` counters + gentle bounce) and a **Redacted diagnostics bundle** export (strips keys/passwords and optionally MAC/IPs).
+- **Home** surfaces a non-intrusive **Setup Wizard** (when password/Wi-Fi are still fresh) and a **Health & Conflicts** card for cross-feature mismatches.
+- Keep settings from 2.0.0 through 2.2.8. From stock, official OpenWrt, or 1.x, leave Keep settings off.
 - `features/ssh` contains panels used by Router Access and is not a standalone feature page. Search the UI source for `/cgi-bin/luci` before claiming no user-facing LuCI exit remains.

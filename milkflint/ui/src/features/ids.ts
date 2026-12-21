@@ -33,6 +33,7 @@ export const featureIds = [
   'tuning',
   'firewall',
   'firewall-log',
+  'packages',
   'luci-access',
   'port-forwards',
   'dynamic-dns',

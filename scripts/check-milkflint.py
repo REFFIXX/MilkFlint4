@@ -767,6 +767,89 @@ def check_contracts() -> None:
             fail(f"{rel}: missing {', '.join(missing)}")
 
 
+def check_multi_radio_hostapd() -> None:
+    """MT7996 shares phy0 across all three bands; never hardcode hostapd-${phy}.conf."""
+    base = ROOT / "package/milkflint/milkflint-ui/files/features"
+    for path in sorted(base.rglob("*.uc")):
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(errors="replace")
+        for m in re.finditer(r"/var/run/hostapd-\$\{phy\}\.conf", text):
+            # Only wifi/rpcd.uc's hostapd_state() fallback may read single-radio path.
+            if rel != "package/milkflint/milkflint-ui/files/features/wifi/rpcd.uc":
+                fail(f"{rel}: direct /var/run/hostapd-${{phy}}.conf breaks multi-radio phys; use hostapd_state()")
+                break
+        if rel != "package/milkflint/milkflint-ui/files/features/wifi/rpcd.uc" and "index(s, `${phy}-`)" in text:
+            fail(f"{rel}: direct `${{phy}}-` socket match breaks multi-radio phys; use hostapd_state()")
+
+
+def check_no_stale_milkflint_feed() -> None:
+    """While PACKAGE_FEED_READY is false, uci-defaults must not add the 1.x pages.dev feed."""
+    apk_ver = (ROOT / "milkflint/ui/src/lib/apk-version.ts").read_text(errors="replace")
+    if "PACKAGE_FEED_READY = false" not in apk_ver:
+        return
+    uci_defaults = ROOT / "package/milkflint/milkflint-ui/files/features/adguardhome/uci-defaults"
+    text = uci_defaults.read_text(errors="replace")
+    if "site=https://milkflint-packages.pages.dev" in text or "s/^adguardhome\\(><.*\\)\\{0,1\\}$/adguardhome@milkflint/" in text:
+        fail(
+            "features/adguardhome/uci-defaults must not configure milkflint-packages.pages.dev "
+            "or tag adguardhome@milkflint while PACKAGE_FEED_READY is false"
+        )
+
+
+def check_security_hygiene() -> None:
+    """Catch shell-pipe file writes and missing secret file modes in rpcd plugins."""
+    base = ROOT / "package/milkflint/milkflint-ui/files/features"
+    for path in sorted(base.rglob("rpcd.uc")):
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(errors="replace")
+        if re.search(r"popen\(\s*['\"]cat\s*>", text):
+            fail(f"{rel}: use writefile() instead of popen('cat > ...')")
+    vpn = (base / "vpn/rpcd.uc").read_text(errors="replace")
+    if "0o700" not in vpn or "0o600" not in vpn:
+        fail("features/vpn/rpcd.uc must enforce 0o700 on /etc/milkflint and 0o600 on vpn-profiles.json")
+
+
+def check_persistence_keepd() -> None:
+    """Critical history stores must remain listed in keep.d/milkflint across sysupgrades."""
+    keepd = (ROOT / "package/milkflint/milkflint-ui/files/keep.d/milkflint").read_text(errors="replace")
+    for entry in (
+        "/srv/adguardhome",
+        "/etc/nlbwmon",
+        "/etc/milkflint/usage-history.json",
+        "/root/milkflint-netquality",
+        "/etc/milkflint/netquality.json",
+        "/root/milkflint-logs",
+        "/root/milkflint-wifi",
+        "/etc/milkflint/device-control-usage.json",
+    ):
+        if entry not in keepd:
+            fail(f"keep.d/milkflint is missing persistence entry: {entry}")
+
+
+def check_luci_exits() -> None:
+    """Only luci-access may ship user-facing /cgi-bin/luci links."""
+    ui_root = ROOT / "milkflint/ui/src"
+    for path in sorted(ui_root.rglob("*.ts*")):
+        rel = path.relative_to(ROOT).as_posix()
+        if "/features/luci-access/" in rel:
+            continue
+        text = path.read_text(errors="replace")
+        if "/cgi-bin/luci" in text:
+            fail(f"{rel}: only features/luci-access may contain /cgi-bin/luci links")
+
+
+def check_flash_wear() -> None:
+    """Prevent accidental aggressive flash checkpointing in background daemons."""
+    for rel in (
+        "package/milkflint/milkflint-ui/files/features/data-statistics/bin/usage-history",
+        "package/milkflint/milkflint-ui/files/features/network-quality/bin/netquality",
+    ):
+        text = (ROOT / rel).read_text(errors="replace")
+        m = re.search(r"const\s+SAVE_EVERY\s*=\s*(\d+)", text)
+        if m is None or int(m.group(1)) < 300:
+            fail(f"{rel}: SAVE_EVERY must be defined and >= 300 seconds to protect flash wear")
+
+
 def main() -> int:
     check_version()
     check_fs_imports()
@@ -777,6 +860,12 @@ def main() -> int:
     check_boot_policy_rcd()
     check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()
+    check_multi_radio_hostapd()
+    check_no_stale_milkflint_feed()
+    check_security_hygiene()
+    check_persistence_keepd()
+    check_luci_exits()
+    check_flash_wear()
     check_image_packages()
     if errors:
         print(f"check-milkflint: {len(errors)} problem(s)")

@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 2.2.8** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), surfaces Proton's `LoginFailedReason` on sign-in errors, fixes the stale `@milkflint` `apk` feed warning (#58), fixes multi-radio Beamforming/TWT/Spatial Reuse/MU status on `phy0` (#57), and applies static-review security hardening (#56). 2.2.7 carries MAC, MTU, and Smart Queue over when you move the internet port, follows the live WAN port in Home and mode switching, and fixes banIP MaxMind, Device Control, Tuning, Wi-Fi, VPN, and UI bugs. The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 3.0.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 3.0.0 adds structural guardrails, upgraded **Why?** helpers with recommended defaults, an auto-discovered **LuCI App Launcher** with maintenance auto-off timer, native **Software & Packages** (`apk`) management, **10G WAN / PHY diagnostics**, a **First-Boot Setup Wizard**, a **Cross-Feature Health & Conflict Detector**, and a **Redacted Diagnostics Bundle**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), surfaces Proton's `LoginFailedReason` on sign-in errors, fixes the stale `@milkflint` `apk` feed warning (#58), fixes multi-radio Beamforming/TWT/Spatial Reuse/MU status on `phy0` (#57), and applies static-review security hardening (#56). The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
 
 > [!IMPORTANT]
 > **Clean install required — do NOT keep settings.**
@@ -107,6 +107,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 3.0.0
+
+Adds the Domain Ownership Matrix in `AGENTS.md`, static guardrails in `scripts/check-milkflint.py`, `scripts/release-prep.py`, and CI `ucode -c` compile checking. Upgrades **Why?** helpers (`explain()`) with `recommended` cues, turns **LuCI access** into an auto-discovered third-party **App Launcher** with a background 1 h / 24 h auto-off timer, and ships native **Software & Packages** (`apk` with pinned/runtime locks, `--` option safety, and snapshot `kmod-*` guard), **10G WAN / PHY diagnostics & gentle bounce**, **Logs → Firewall** tab, **First-Boot Setup Checklist**, **Cross-Feature Health & Conflict Detector**, **Redacted Diagnostics Bundle** (IPv4/IPv6/MAC masked), SQM 90% presets, LCD live preview, expanded `keep.d` log/radar persistence, and upstream `mtk_eth_soc` RX DMA backport (`8bd78f48`). **Keep settings from 2.0.0 through 2.2.8.** See [`docs/RELEASE-3.0.0.md`](docs/RELEASE-3.0.0.md).
 
 ### 2.2.8
 

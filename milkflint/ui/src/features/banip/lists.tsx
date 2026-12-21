@@ -18,6 +18,7 @@ import {
 import { type ChangeEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { FormSkeleton } from '@/components/page-states';
 import { Button } from '@/components/ui/button';
@@ -397,7 +398,11 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           <Field
             id="banip-autoallow"
             label="Keep it up to date"
-            hint="Adds your internet connection’s own addresses, and the addresses of the domain names in it, at each update."
+            {...explain(
+              'Adds your internet connection’s own addresses and resolved allowlist domains at each update so you do not accidentally lock yourself out.',
+              ['banip.global.ban_autoallowlist'],
+              { recommended: 'On' },
+            )}
           >
             <Switch
               id="banip-autoallow"
@@ -410,7 +415,11 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           <Field
             id="banip-uplink"
             label="Your internet connection"
-            hint="So nothing on your provider’s side of the line is blocked. The whole subnet is banIP’s default."
+            {...explain(
+              'Prevents blocking your ISP gateway or uplink subnet. Selecting Its whole subnet is banIP’s safest default.',
+              ['banip.global.ban_autoallowuplink'],
+              { recommended: 'Its whole subnet' },
+            )}
           >
             <Select
               value={effective(o, 'ban_autoallowuplink') as string}
@@ -476,7 +485,11 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           <Field
             id="banip-only"
             label="Allowlist only"
-            hint="Blocks the whole internet except what the allowlist holds, both ways. For a device or network that should reach a few places only."
+            {...explain(
+              'Blocks the entire internet except entries on your allowlist, both ways. Only turn this on for a tightly locked-down router or device set.',
+              ['banip.global.ban_allowlistonly'],
+              { recommended: 'Off for normal home networks' },
+            )}
           >
             <Switch
               id="banip-only"

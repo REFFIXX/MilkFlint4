@@ -7,6 +7,7 @@
 import { CheckCircle2Icon, CloudUploadIcon, FileIcon, LoaderCircleIcon, TriangleAlertIcon, XCircleIcon } from 'lucide-react';
 import { type ChangeEvent, type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
@@ -370,7 +371,11 @@ export function UpgradePage(): ReactElement {
                     <Field
                       id="up-force"
                       label="Install anyway"
-                      hint="Only if you know this image is right; a wrong image can stop the router from starting."
+                      {...explain(
+                        'Only if you know this image is right for GL-BE14000; flashing the wrong image can stop the router from starting.',
+                        [],
+                        { recommended: 'Off' },
+                      )}
                     >
                       <Switch id="up-force" checked={force} onCheckedChange={setForce} />
                     </Field>

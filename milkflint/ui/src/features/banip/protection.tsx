@@ -21,6 +21,7 @@ import {
 import { type ReactElement, useEffect, useId, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { Note } from '@/components/note';
 import { SaveBar } from '@/components/save-bar';
@@ -618,7 +619,11 @@ function Countries({
           <Field
             id="banip-wg-through"
             label="Let WireGuard through country blocks"
-            hint="Off means a phone in a blocked country cannot open the tunnel. On accepts WireGuard’s UDP port from every country. Allow only these never opens that port."
+            {...explain(
+              'Controls whether WireGuard’s UDP port stays reachable when blocking countries. Off means a phone traveling in a blocked country cannot open the tunnel; on accepts WireGuard’s port from every country (Allow only these mode never opens it).',
+              ['milkflint.banip.wg_through'],
+              { recommended: 'On if you travel abroad with WireGuard' },
+            )}
           >
             <Switch id="banip-wg-through" checked={through} onCheckedChange={setThrough} />
           </Field>

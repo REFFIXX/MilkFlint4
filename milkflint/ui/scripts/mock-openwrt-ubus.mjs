@@ -396,6 +396,7 @@ let homeWidgets = null;
 let themeSettings = { theme: 'monokai-milk', custom: [] };
 let cpuTick = 0;
 let luciOn = false;
+let luciUntil = null;
 let tailscaleOn = false;
 let usbOn = false;
 let adguardOn = false;
@@ -1153,6 +1154,61 @@ function milkflintStub(object, method, params = {}) {
           ipv6: ['default via fe80::1 dev wan metric 512', 'fd00::/64 dev br-lan metric 1024'],
         },
       };
+    case 'milkflint.diagnostics phy_health':
+      return {
+        ports: [
+          {
+            name: 'wan',
+            link: true,
+            speed_mbps: 10000,
+            duplex: 'full',
+            autoneg: true,
+            carrier_changes: 2,
+            rx_errors: 0,
+            tx_errors: 0,
+            rx_dropped: 0,
+            tx_dropped: 0,
+            rx_crc_errors: 0,
+          },
+          {
+            name: 'lan1',
+            link: true,
+            speed_mbps: 2500,
+            duplex: 'full',
+            autoneg: true,
+            carrier_changes: 1,
+            rx_errors: 0,
+            tx_errors: 0,
+            rx_dropped: 0,
+            tx_dropped: 0,
+            rx_crc_errors: 0,
+          },
+        ],
+      };
+    case 'milkflint.diagnostics bundle':
+      return {
+        generated_at: Math.floor(Date.now() / 1000),
+        redacted: params.mask_network !== false,
+        board: { model: 'GL.iNet GL-BE14000', kernel: '6.18.66', release: { version: '3.0.0' } },
+        system: { uptime: 86400, load: [1000, 900, 800], memory: {} },
+        mode: 'router',
+        wan: {
+          iface: 'wan',
+          up: true,
+          proto: 'dhcp',
+          device: 'wan',
+          uptime: 86400,
+          ipv4: '<ipv4>',
+          ipv6: '<ipv6>',
+          gateway4: '<ipv4>',
+        },
+        phy_ports: [],
+        features: { luci_access: false, adguardhome: false, banip: false, upnp: false, sqm_enabled: false },
+        wifi_bands: [],
+        kernel_highlights: [],
+      };
+    case 'milkflint.diagnostics bounce_port':
+      return { ok: true, name: String(params.name ?? 'wan') };
     case 'milkflint.diagnostics run':
       return {
         tool: String(params.tool ?? 'ping'),
@@ -1310,7 +1366,7 @@ function milkflintStub(object, method, params = {}) {
         packages: [
           { name: 'base-files', version: '1664-r33311', description: 'Base filesystem for OpenWrt', size: 124928 },
           { name: 'milkflint-ui', version: '1.10.2-3', description: 'MilkFlint web interface', size: 524288 },
-          { name: 'milkflint4-lcd-splash', version: '1.1.0-1', description: 'Front panel LCD service', size: 49152 },
+          { name: 'milkflint4-lcd-control', version: '1.0.0-1', description: 'Front panel LCD service', size: 49152 },
         ],
       };
     case 'milkflint signal_process':
@@ -1318,14 +1374,90 @@ function milkflintStub(object, method, params = {}) {
 
     case 'milkflint.sqm sync':
       return { enabled: Object.values(configs.sqm ?? {}).some((q) => q.enabled === '1' || q.enabled === true) };
+    case 'milkflint.packages list':
+      return {
+        packages: [
+          {
+            name: 'base-files',
+            version: '1720-r1',
+            description: 'Base filesystem for OpenWrt',
+            size: 124928,
+            pinned: true,
+            locked: true,
+            is_kmod: false,
+          },
+          {
+            name: 'milkflint-ui',
+            version: '1.0.0-4',
+            description: 'MilkFlint web interface',
+            size: 524288,
+            pinned: false,
+            locked: true,
+            is_kmod: false,
+          },
+          {
+            name: 'tcpdump',
+            version: '4.99.5-r1',
+            description: 'Network packet capture tool',
+            size: 327680,
+            pinned: false,
+            locked: false,
+            is_kmod: false,
+          },
+        ],
+      };
+    case 'milkflint.packages search':
+      return {
+        results: [
+          {
+            name: 'htop',
+            version: '3.4.0-r1',
+            description: 'Interactive process viewer',
+            installed: false,
+            locked: false,
+            is_kmod: false,
+          },
+          {
+            name: 'kmod-example',
+            version: '6.18.0-r1',
+            description: 'Example kernel module',
+            installed: false,
+            locked: true,
+            is_kmod: true,
+          },
+        ],
+      };
+    case 'milkflint.packages update':
+      return { ok: true, output: 'OK: 6120 distinct packages available' };
+    case 'milkflint.packages install':
+    case 'milkflint.packages remove':
+      return { ok: true, output: 'OK: 128 MiB in 241 packages' };
     case 'milkflint.luci status':
-      return { enabled: luciOn === true, prefix: luciOn === true };
+      return { enabled: luciOn === true, prefix: luciOn === true, until: luciOn === true ? luciUntil : null };
     case 'milkflint.luci enable':
       luciOn = true;
-      return { enabled: true, prefix: true };
+      luciUntil = params.minutes > 0 ? Math.floor(Date.now() / 1000) + params.minutes * 60 : null;
+      return {
+        enabled: true,
+        prefix: true,
+        until: luciUntil,
+      };
     case 'milkflint.luci disable':
       luciOn = false;
-      return { enabled: false, prefix: false };
+      luciUntil = null;
+      return { enabled: false, prefix: false, until: null };
+    case 'milkflint.luci apps':
+      return {
+        apps: [
+          {
+            id: 'luci-app-adblock-lean',
+            title: 'Adblock Lean Plus',
+            path: 'admin/services/adblock-lean',
+            file: 'luci-app-adblock-lean.json',
+          },
+          { id: 'luci-app-qos-ex', title: 'QoS-Ex', path: 'admin/network/qos-ex', file: 'luci-app-qos-ex.json' },
+        ],
+      };
     case 'milkflint.tailscale status':
       return {
         installed: true,

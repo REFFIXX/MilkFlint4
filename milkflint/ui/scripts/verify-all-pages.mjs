@@ -45,6 +45,8 @@ const featureIds = [
   'adguardhome',
   'banip',
   'upnp',
+  'packages',
+  'luci-access',
   'system-overview',
   'startup',
   'admin-password',

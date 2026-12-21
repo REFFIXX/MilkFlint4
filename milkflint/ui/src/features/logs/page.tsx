@@ -4,6 +4,7 @@
 // memory error checker are switches on that card.
 import {
   BugOffIcon,
+  ChevronRightIcon,
   DownloadIcon,
   PauseIcon,
   PlayIcon,
@@ -18,18 +19,23 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { Note } from '@/components/note';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadError } from '@/components/page-states';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { usePoll } from '@/hooks/use-poll';
 import { formatBytes } from '@/lib/format';
-import { tabFrom, tabHref, useSubPath } from '@/lib/router';
+import { href, tabFrom, tabHref, useSubPath } from '@/lib/router';
+import { loadLogEvents, loadLogSettings, loadLogStatus } from '../firewall-log/api';
 import { getLogStatus, type LogKind, type LogStatus, readLog } from './api';
 import { LogSettingsCard } from './settings';
 
-const kinds: { id: LogKind; label: string; title: string }[] = [
+type LogTab = LogKind | 'firewall';
+
+const kinds: { id: LogTab; label: string; title: string }[] = [
   { id: 'system', label: 'System', title: 'System log' },
   { id: 'kernel', label: 'Kernel', title: 'Kernel log' },
   { id: 'wifi', label: 'Wi-Fi', title: 'Wi-Fi log' },
@@ -37,6 +43,7 @@ const kinds: { id: LogKind; label: string; title: string }[] = [
   { id: 'debug', label: 'Debug', title: 'Debug log' },
   { id: 'dns', label: 'DNS', title: 'DNS log' },
   { id: 'banip', label: 'banIP', title: 'banIP log' },
+  { id: 'firewall', label: 'Firewall', title: 'Firewall dropped connections' },
   { id: 'crash', label: 'Crashes', title: 'Crash reports' },
 ];
 
@@ -143,10 +150,118 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
   return null;
 }
 
+function FirewallEventsTab(): ReactElement {
+  const { data, error, refresh } = usePoll(async () => {
+    const [status, settings, events] = await Promise.all([
+      loadLogStatus().catch(() => undefined),
+      loadLogSettings().catch(() => null),
+      loadLogEvents({ verdict: 'all', protocol: 'all', search: '' }),
+    ]);
+    return { status, settings, events };
+  }, 10_000);
+  const rows = data?.events.rows ?? [];
+  const uninstalled = data?.status?.installed === false;
+  const disabled = data?.settings !== null && data?.settings !== undefined && !data.settings.enabled;
+  return (
+    <CardContent className="flex flex-col gap-4 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Firewall dropped connections</h2>
+          <p className="text-sm text-muted-foreground">
+            Quick view of recent WAN probes. Open the full Firewall Log page for GeoIP flags, filters, and MaxMind settings.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <a href={href('firewall-log')}>
+            Open Firewall Log <ChevronRightIcon />
+          </a>
+        </Button>
+      </div>
+      {error !== undefined && data === undefined ? (
+        <LoadError error={error} retry={refresh} />
+      ) : data === undefined ? (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Loading recent firewall events…
+        </div>
+      ) : uninstalled ? (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Firewall Log package is not installed in this image.
+        </div>
+      ) : disabled ? (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Firewall Log is currently off. Turn it on from the Firewall Log page to start recording inbound probes.
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          No firewall events logged yet.
+        </div>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto rounded-lg border lg:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Time</TableHead>
+                  <TableHead>Verdict</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Port / Proto</TableHead>
+                  <TableHead className="pr-4">Country</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.slice(0, 50).map((row, idx) => (
+                  <TableRow key={`${row.time}-${row.source}-${String(row.port)}-${String(idx)}`}>
+                    <TableCell className="pl-4 font-mono text-xs whitespace-nowrap text-muted-foreground tabular">
+                      {row.time}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={row.verdict === 'blocked' ? 'destructive' : row.verdict === 'allowed' ? 'success' : 'secondary'}
+                      >
+                        {row.verdict}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{row.source}</TableCell>
+                    <TableCell className="font-mono text-xs tabular">
+                      {row.port} / {row.protocol}
+                    </TableCell>
+                    <TableCell className="pr-4 text-xs text-muted-foreground">
+                      {row.country !== '' ? row.country : row.country_code !== '' ? row.country_code : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="divide-y rounded-lg border lg:hidden">
+            {rows.slice(0, 50).map((row, idx) => (
+              <li key={`${row.time}-${row.source}-${String(row.port)}-${String(idx)}`} className="flex flex-col gap-1 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs">{row.source}</span>
+                  <Badge
+                    variant={row.verdict === 'blocked' ? 'destructive' : row.verdict === 'allowed' ? 'success' : 'secondary'}
+                  >
+                    {row.verdict}
+                  </Badge>
+                </div>
+                <span className="font-mono text-xs text-muted-foreground tabular">
+                  {row.time} · {row.port}/{row.protocol}
+                  {row.country !== '' ? ` · ${row.country}` : row.country_code !== '' ? ` · ${row.country_code}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </CardContent>
+  );
+}
+
 export function LogsPage(): ReactElement {
   // the log shown is in the address (#/logs/radar), so a link or the menu's search opens its tab
-  const kind = tabFrom(useSubPath(), kinds, 'system');
-  const setKind = (k: LogKind): void => {
+  const tab = tabFrom(useSubPath(), kinds, 'system');
+  const kind: LogKind = tab === 'firewall' ? 'system' : tab;
+  const setKind = (k: LogTab): void => {
     window.location.hash = tabHref('logs', k, 'system');
   };
   const [lines, setLines] = useState('500');
@@ -154,7 +269,11 @@ export function LogsPage(): ReactElement {
   const [follow, setFollow] = useState(true);
   const box = useRef<HTMLPreElement>(null);
 
-  const { data, error, refresh } = usePoll(() => readLog(kind, Number(lines)), follow ? 5000 : 3_600_000, `${kind}:${lines}`);
+  const { data, error, refresh } = usePoll(
+    () => (tab === 'firewall' ? Promise.resolve({ lines: [], truncated: false }) : readLog(kind, Number(lines))),
+    tab === 'firewall' ? 3_600_000 : follow ? 5000 : 3_600_000,
+    `${tab}:${lines}`,
+  );
   const { data: status, refresh: refreshStatus } = usePoll(getLogStatus, 15_000);
   const parsedLines = useMemo(
     () =>
@@ -185,7 +304,9 @@ export function LogsPage(): ReactElement {
     a.href = url;
     a.download = `${kind}-log-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.txt`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
   };
 
   const where = source(kind, status);
@@ -194,7 +315,7 @@ export function LogsPage(): ReactElement {
     refreshStatus();
     refresh();
   }, [refreshStatus, refresh]);
-  const title = kinds.find((k) => k.id === kind)?.title ?? 'Log';
+  const title = kinds.find((k) => k.id === tab)?.title ?? 'Log';
 
   return (
     <>
@@ -205,7 +326,7 @@ export function LogsPage(): ReactElement {
             <Tabs
               label="Log"
               prefix="logs"
-              value={kind}
+              value={tab}
               onChange={setKind}
               items={kinds.map((k) => ({
                 id: k.id,
@@ -224,81 +345,87 @@ export function LogsPage(): ReactElement {
               }))}
             />
           </div>
-          <TabPanel prefix="logs" id={kind} value={kind}>
-            <CardContent className="flex flex-col gap-4 pt-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 className="text-base font-semibold">{title}</h2>
-                <p className="text-sm text-muted-foreground tabular">
-                  {data === undefined
-                    ? 'Loading…'
-                    : `${String(shown.length)} of ${String(data.lines.length)} lines${data.truncated === true ? ', the newest that fit in one reply' : ''}${where === '' ? '' : `, ${where}`}`}
-                </p>
-              </div>
-              <OffNote kind={kind} status={status} empty={data?.lines.length === 0} />
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-0 flex-1 basis-56">
-                  <SearchIcon
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <Input
-                    aria-label="Filter lines"
-                    placeholder={placeholders[kind]}
-                    className="pl-9"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                    }}
-                  />
+          {tab === 'firewall' ? (
+            <TabPanel prefix="logs" id="firewall" value={tab}>
+              <FirewallEventsTab />
+            </TabPanel>
+          ) : (
+            <TabPanel prefix="logs" id={kind} value={kind}>
+              <CardContent className="flex flex-col gap-4 pt-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2 className="text-base font-semibold">{title}</h2>
+                  <p className="text-sm text-muted-foreground tabular">
+                    {data === undefined
+                      ? 'Loading…'
+                      : `${String(shown.length)} of ${String(data.lines.length)} lines${data.truncated === true ? ', the newest that fit in one reply' : ''}${where === '' ? '' : `, ${where}`}`}
+                  </p>
                 </div>
-                <Select value={lines} onValueChange={setLines}>
-                  <SelectTrigger className="w-40" aria-label="Lines">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {['200', '500', '2000', '5000'].map((n) => (
-                      <SelectItem key={n} value={n}>
-                        Last {n} lines
-                      </SelectItem>
+                <OffNote kind={kind} status={status} empty={data?.lines.length === 0} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-0 flex-1 basis-56">
+                    <SearchIcon
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden
+                    />
+                    <Input
+                      aria-label="Filter lines"
+                      placeholder={placeholders[kind]}
+                      className="pl-9"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <Select value={lines} onValueChange={setLines}>
+                    <SelectTrigger className="w-40" aria-label="Lines">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {['200', '500', '2000', '5000'].map((n) => (
+                        <SelectItem key={n} value={n}>
+                          Last {n} lines
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    aria-pressed={!follow}
+                    onClick={() => {
+                      setFollow((f) => !f);
+                    }}
+                  >
+                    {follow ? <PauseIcon /> : <PlayIcon />}
+                    {follow ? 'Pause' : 'Follow'}
+                  </Button>
+                  <Button variant="outline" onClick={download} disabled={data === undefined}>
+                    <DownloadIcon /> Download
+                  </Button>
+                </div>
+                {error !== undefined && data === undefined ? (
+                  <LoadError error={error} retry={refresh} />
+                ) : (
+                  <pre
+                    ref={box}
+                    aria-label={`${title}, ${String(shown.length)} lines`}
+                    className="h-[60vh] overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed"
+                  >
+                    {shown.map((item, i) => (
+                      <div key={i} className={item.cls}>
+                        {item.text}
+                      </div>
                     ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  aria-pressed={!follow}
-                  onClick={() => {
-                    setFollow((f) => !f);
-                  }}
-                >
-                  {follow ? <PauseIcon /> : <PlayIcon />}
-                  {follow ? 'Pause' : 'Follow'}
-                </Button>
-                <Button variant="outline" onClick={download} disabled={data === undefined}>
-                  <DownloadIcon /> Download
-                </Button>
-              </div>
-              {error !== undefined && data === undefined ? (
-                <LoadError error={error} retry={refresh} />
-              ) : (
-                <pre
-                  ref={box}
-                  aria-label={`${title}, ${String(shown.length)} lines`}
-                  className="h-[60vh] overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed"
-                >
-                  {shown.map((item, i) => (
-                    <div key={i} className={item.cls}>
-                      {item.text}
-                    </div>
-                  ))}
-                  {data !== undefined && shown.length === 0 && (
-                    <div className="text-muted-foreground">
-                      {data.lines.length === 0 ? 'Nothing logged yet.' : 'No lines match the filter.'}
-                    </div>
-                  )}
-                </pre>
-              )}
-            </CardContent>
-          </TabPanel>
+                    {data !== undefined && shown.length === 0 && (
+                      <div className="text-muted-foreground">
+                        {data.lines.length === 0 ? 'Nothing logged yet.' : 'No lines match the filter.'}
+                      </div>
+                    )}
+                  </pre>
+                )}
+              </CardContent>
+            </TabPanel>
+          )}
         </Card>
         <LogSettingsCard onApplied={onApplied} />
       </div>

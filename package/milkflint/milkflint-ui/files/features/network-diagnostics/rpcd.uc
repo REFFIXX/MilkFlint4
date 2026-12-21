@@ -2,7 +2,7 @@
 // WAN/DNS health probes, active routes, and IPv4/IPv6 neighbour table.
 'use strict';
 
-import { popen, readfile } from 'fs';
+import { lsdir, popen, readfile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -364,7 +364,7 @@ function read_routes(flag) {
 	return lines;
 }
 
-function overview() {
+function read_wan_summary() {
 	const bus = connect();
 	const dump = bus?.call('network.interface', 'dump', {});
 	bus?.disconnect();
@@ -393,6 +393,7 @@ function overview() {
 	const wan_ipv6 = wan6?.['ipv6-address']?.[0]?.address ?? wan6?.['ipv6-prefix']?.[0]?.address ?? null;
 
 	return {
+		ifaces,
 		mode,
 		wan: {
 			iface: primary_name,
@@ -404,10 +405,18 @@ function overview() {
 			gateway4: gw4,
 			gateway6: gw6,
 			uptime: wan?.uptime ?? null
-		},
-		dns_servers: read_dns_servers(ifaces),
+		}
+	};
+}
+
+function overview() {
+	const sum = read_wan_summary();
+	return {
+		mode: sum.mode,
+		wan: sum.wan,
+		dns_servers: read_dns_servers(sum.ifaces),
 		checks: {
-			gateway: quick_ping(gw4, false),
+			gateway: quick_ping(sum.wan.gateway4, false),
 			internet: quick_ping('1.1.1.1', false),
 			dns: quick_dns('openwrt.org')
 		},
@@ -416,6 +425,129 @@ function overview() {
 			ipv4: read_routes('-4'),
 			ipv6: read_routes('-6')
 		}
+	};
+}
+
+function read_stat(dev, name) {
+	const v = trim(readfile(`/sys/class/net/${dev}/statistics/${name}`) ?? '');
+	return match(v, /^[0-9]+$/) ? +v : 0;
+}
+
+function read_phy_ports() {
+	const out = [];
+	const candidates = [];
+	for (let dev in sort(lsdir('/sys/class/net') ?? [])) {
+		if (match(dev, /^(wan|lan[0-9]+|eth[0-9]+)$/))
+			push(candidates, dev);
+	}
+	for (let dev in candidates) {
+		const carrier_v = trim(readfile(`/sys/class/net/${dev}/carrier`) ?? '');
+		const carrier = carrier_v == '1';
+		const speed_v = trim(readfile(`/sys/class/net/${dev}/speed`) ?? '');
+		const speed = (carrier && match(speed_v, /^[0-9]+$/)) ? +speed_v : null;
+		const duplex_v = trim(readfile(`/sys/class/net/${dev}/duplex`) ?? '');
+		const duplex = carrier && length(duplex_v) ? duplex_v : null;
+		const changes_v = trim(readfile(`/sys/class/net/${dev}/carrier_changes`) ?? '');
+		const carrier_changes = match(changes_v, /^[0-9]+$/) ? +changes_v : 0;
+		const et = run_bounded(`ethtool ${quote(dev)} 2>/dev/null`, 2);
+		let autoneg = null;
+		for (let line in split(et.output ?? '', '\n')) {
+			const m = match(trim(line), /^Auto-negotiation:\s*(on|off)$/i);
+			if (m)
+				autoneg = lc(m[1]) == 'on';
+		}
+		push(out, {
+			name: dev,
+			link: carrier,
+			speed_mbps: speed,
+			duplex,
+			autoneg,
+			carrier_changes,
+			rx_errors: read_stat(dev, 'rx_errors'),
+			tx_errors: read_stat(dev, 'tx_errors'),
+			rx_dropped: read_stat(dev, 'rx_dropped'),
+			tx_dropped: read_stat(dev, 'tx_dropped'),
+			rx_crc_errors: read_stat(dev, 'rx_crc_errors')
+		});
+	}
+	return out;
+}
+
+function mask_text(s) {
+	if (type(s) != 'string')
+		return s;
+	let out = replace(s, /[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/g, '<ipv4>');
+	out = replace(out, /([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/g, '<mac>');
+	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}\b/g, '<ipv6>');
+	out = replace(out, /::[0-9A-Fa-f:]{1,30}/g, '<ipv6>');
+	return out;
+}
+
+function build_bundle(mask_network) {
+	const ov = read_wan_summary();
+	const c = cursor();
+	const bus = connect();
+	const board = bus?.call('system', 'board', {}) ?? {};
+	const sysinfo = bus?.call('system', 'info', {}) ?? {};
+	bus?.disconnect();
+	const dmesg = run_bounded('dmesg 2>/dev/null | grep -iE "warn|error|fail|mt7996|rtl826|link" | tail -n 60', 3);
+	const wifi_bands = [];
+	c.foreach('wireless', 'wifi-device', function(s) {
+		push(wifi_bands, {
+			name: s['.name'],
+			band: s.band ?? '',
+			channel: s.channel ?? '',
+			htmode: s.htmode ?? '',
+			disabled: s.disabled == '1'
+		});
+	});
+	let sqm_enabled = false;
+	c.foreach('sqm', 'queue', function(q) {
+		if (q.enabled == '1')
+			sqm_enabled = true;
+	});
+	const raw_logs = split(trim(dmesg.output ?? ''), '\n');
+	const logs = [];
+	for (let line in raw_logs) {
+		if (line == '')
+			continue;
+		push(logs, mask_network ? mask_text(line) : line);
+	}
+	const wan_out = {
+		iface: ov.wan.iface,
+		up: ov.wan.up,
+		proto: ov.wan.proto,
+		device: ov.wan.device,
+		uptime: ov.wan.uptime,
+		ipv4: mask_network ? (ov.wan.ipv4 ? '<ipv4>' : null) : ov.wan.ipv4,
+		ipv6: mask_network ? (ov.wan.ipv6 ? '<ipv6>' : null) : ov.wan.ipv6,
+		gateway4: mask_network ? (ov.wan.gateway4 ? '<ipv4>' : null) : ov.wan.gateway4,
+	};
+	return {
+		generated_at: time(),
+		redacted: mask_network == true,
+		board: {
+			model: board.model ?? 'GL-BE14000',
+			kernel: board.kernel ?? '',
+			release: board.release ?? {}
+		},
+		system: {
+			uptime: sysinfo.uptime ?? 0,
+			load: sysinfo.load ?? [],
+			memory: sysinfo.memory ?? {}
+		},
+		mode: ov.mode,
+		wan: wan_out,
+		phy_ports: read_phy_ports(),
+		features: {
+			luci_access: c.get('milkflint', 'luci', 'access') == '1',
+			adguardhome: c.get('adguardhome', 'config', 'enabled') == '1',
+			banip: c.get('banip', 'global', 'ban_enabled') == '1',
+			upnp: c.get('upnpd', 'config', 'enabled') == '1',
+			sqm_enabled
+		},
+		wifi_bands,
+		kernel_highlights: logs
 	};
 }
 
@@ -430,6 +562,30 @@ return {
 		overview: {
 			call: function() {
 				return overview();
+			}
+		},
+		phy_health: {
+			call: function() {
+				return { ports: read_phy_ports() };
+			}
+		},
+		bundle: {
+			args: { mask_network: true },
+			call: function(req) {
+				return build_bundle(req.args.mask_network != false);
+			}
+		},
+		bounce_port: {
+			args: { name: '' },
+			call: function(req) {
+				const name = req.args.name;
+				if (type(name) != 'string' || !match(name, /^(wan|lan[0-9]+)$/))
+					return { ok: false, error: 'Invalid Ethernet port name (wan or lan port only).' };
+				if (readfile(`/sys/class/net/${name}/carrier`) == null && readfile(`/sys/class/net/${name}/operstate`) == null)
+					return { ok: false, error: 'Port does not exist on this router.' };
+				// Reply before bouncing the link so the HTTP request completes cleanly.
+				system(`(sleep 1; ip link set ${quote(name)} down; sleep 1; ip link set ${quote(name)} up) >/dev/null 2>&1 &`);
+				return { ok: true, name };
 			}
 		}
 	}

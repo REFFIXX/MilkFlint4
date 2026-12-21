@@ -2,7 +2,7 @@
 	"milkflint-luci-access": {
 		"description": "MilkFlint web interface: opt-in native LuCI",
 		"read": {
-			"ubus": { "milkflint.luci": [ "status" ] },
+			"ubus": { "milkflint.luci": [ "status", "apps" ] },
 			"uci": [ "uhttpd", "milkflint" ]
 		},
 		"write": {

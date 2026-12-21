@@ -83,6 +83,34 @@ export interface DiagnosticsOverview extends Omit<z.output<typeof overviewSchema
   neighbors: NeighborRow[];
 }
 
+export const phyPortSchema = z.object({
+  name: z.string(),
+  link: z.boolean(),
+  speed_mbps: z.number().nullable(),
+  duplex: z.string().nullable(),
+  autoneg: z.boolean().nullable(),
+  carrier_changes: z.number().default(0),
+  rx_errors: z.number().default(0),
+  tx_errors: z.number().default(0),
+  rx_dropped: z.number().default(0),
+  tx_dropped: z.number().default(0),
+  rx_crc_errors: z.number().default(0),
+});
+
+export type PhyPort = z.output<typeof phyPortSchema>;
+
+export async function loadPhyHealth(): Promise<PhyPort[]> {
+  return call('milkflint.diagnostics', 'phy_health', {}, z.object({ ports: z.array(phyPortSchema) })).then((r) => r.ports);
+}
+
+export async function loadDiagnosticsBundle(maskNetwork: boolean): Promise<Record<string, unknown>> {
+  return call('milkflint.diagnostics', 'bundle', { mask_network: maskNetwork }, z.record(z.string(), z.unknown()));
+}
+
+export async function bouncePhyPort(name: string): Promise<{ ok: boolean; error?: string | undefined }> {
+  return call('milkflint.diagnostics', 'bounce_port', { name }, z.object({ ok: z.boolean(), error: z.string().optional() }));
+}
+
 export async function runDiagnostic(tool: DiagnosticTool, target: string, family: AddressFamily): Promise<DiagnosticRunResult> {
   return call('milkflint.diagnostics', 'run', { tool, target: target.trim(), family }, runReplySchema);
 }

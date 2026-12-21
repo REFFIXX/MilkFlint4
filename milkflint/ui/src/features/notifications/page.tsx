@@ -1,6 +1,7 @@
 import { BellRingIcon, CheckCircle2Icon, CircleAlertIcon, SendIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
@@ -117,7 +118,11 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-enabled"
             label="Send event notifications"
-            hint="When off, no event messages are sent. The connection can still be tested."
+            {...explain(
+              'Sends router alerts to your ntfy topic when enabled. When off, no event messages are sent, though Send test still works.',
+              ['milkflint.notifications.enabled'],
+              { recommended: 'Off until Send test succeeds' },
+            )}
           >
             <Switch
               id="notifications-enabled"
@@ -130,7 +135,11 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-server"
             label="ntfy server URL"
-            hint="Use https://ntfy.sh or the base URL of your self hosted ntfy server. Do not include the topic here."
+            {...explain(
+              'Base URL of your ntfy server, without the topic path. Use https://ntfy.sh or your own self-hosted HTTPS server.',
+              ['milkflint.notifications.server'],
+              { recommended: 'https://ntfy.sh or your self-hosted HTTPS URL' },
+            )}
           >
             <Input
               id="notifications-server"
@@ -145,7 +154,11 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-topic"
             label="Topic"
-            hint="Choose a private, hard to guess topic name. Anyone who knows a public ntfy topic can subscribe to it."
+            {...explain(
+              'Choose a private, hard-to-guess topic name. Anyone who knows a public ntfy topic name can subscribe to its messages.',
+              ['milkflint.notifications.topic'],
+              { recommended: 'Random 16+ character string' },
+            )}
           >
             <Input
               id="notifications-topic"
@@ -202,7 +215,11 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-new-device"
             label="A device gets a new DHCP lease"
-            hint="Sends its hostname, local IP address, and MAC address to your ntfy server. Lease renewals are not sent."
+            {...explain(
+              'Alerts when a device connects for the first time. Sends its hostname, local IP, and MAC address; routine lease renewals are skipped.',
+              ['milkflint.notifications.new_device'],
+              { recommended: 'On for home security awareness' },
+            )}
           >
             <Switch
               id="notifications-new-device"
@@ -215,7 +232,11 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-interface-down"
             label="A network interface goes down"
-            hint="Sends the interface name. Planned restarts can also generate this event."
+            {...explain(
+              'Alerts when a WAN or LAN interface drops. Planned reloads and config applies can also briefly trigger this event.',
+              ['milkflint.notifications.interface_down'],
+              { recommended: 'On if troubleshooting line drops' },
+            )}
           >
             <Switch
               id="notifications-interface-down"

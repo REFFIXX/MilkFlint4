@@ -6,6 +6,7 @@
 import { InfoIcon, LoaderCircleIcon, LockIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { CardHeading, InfoRow } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { Note } from '@/components/note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -48,14 +49,11 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
           <Field
             id="https-redirect"
             label="Always use HTTPS"
-            hint="Opening the router’s HTTP address sends you on to HTTPS."
-            why={
-              <>
-                Off, HTTP keeps working beside HTTPS. On, every request to the HTTP address is answered with a redirect to HTTPS,
-                so nothing you type here crosses the network unencrypted. It uses uhttpd’s{' '}
-                <span className="font-mono">redirect_https</span> option.
-              </>
-            }
+            {...explain(
+              'Opening the router’s HTTP address sends you on to HTTPS. Off, HTTP keeps working beside HTTPS; on, every request is redirected so nothing crosses the network unencrypted.',
+              ['uhttpd.main.redirect_https'],
+              { recommended: 'On' },
+            )}
           >
             <Switch
               id="https-redirect"

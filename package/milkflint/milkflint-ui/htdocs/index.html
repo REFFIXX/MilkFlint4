@@ -5,7 +5,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#2d2a2e" />
     <link rel="icon" href="/milkflint/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/milkflint/favicon.svg" />
     <title>Router</title>
     <script>
       // Apply the router's theme (as this browser last saw it) and this
@@ -78,6 +80,8 @@
         document.head.appendChild(boot);
         var meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', dark ? 'dark' : 'light dark');
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', dark ? '#2d2a2e' : '#faf8f6');
       })();
     </script>
     

@@ -7,3 +7,9 @@
 # Network Quality daily history and last-hour live snapshot.
 /root/milkflint-netquality
 /etc/milkflint/netquality.json
+# Persistent System/Kernel/Wi-Fi/Debug/DNS/banIP logs (when persist=1).
+/root/milkflint-logs
+# Wi-Fi DFS radar event log.
+/root/milkflint-wifi
+# Device Control daily traffic-minute usage tracker.
+/etc/milkflint/device-control-usage.json

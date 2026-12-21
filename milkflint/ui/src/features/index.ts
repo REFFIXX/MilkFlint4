@@ -31,6 +31,7 @@ import { feature as networkDiagnostics } from './network-diagnostics/feature';
 import { feature as networkDevices } from './network-devices/feature';
 import { feature as staticRoutes } from './static-routes/feature';
 import { feature as notifications } from './notifications/feature';
+import { feature as packages } from './packages/feature';
 import { feature as radarScan } from './radar-scan/feature';
 import { feature as portForwards } from './port-forwards/feature';
 import { feature as remoteAccess } from './remote-access/feature';
@@ -89,6 +90,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   tuning,
   firewall,
   'firewall-log': firewallLog,
+  packages,
   'luci-access': luciAccess,
   'port-forwards': portForwards,
   'dynamic-dns': dynamicDns,

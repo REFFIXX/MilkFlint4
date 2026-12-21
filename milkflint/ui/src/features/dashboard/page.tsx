@@ -31,6 +31,8 @@ import { useTheme } from '@/lib/theme';
 import { cn, errorMessage } from '@/lib/utils';
 import { AdGuardHomeNote } from '../adguardhome/dashboard-note';
 import { BanipNote } from '../banip/dashboard-note';
+import { FirstBootWizard, HealthConflictsNote } from './health-conflicts';
+import { loadHomeHealthState } from './home-health';
 import { type Live, useLive } from '../network-quality/live';
 import { zoneChosen } from '../time/zone';
 import { AddWidgetSheet } from './add-widget-sheet';
@@ -140,6 +142,7 @@ interface Draft {
 
 export function DashboardPage(): ReactElement {
   const { data, error, loading, refresh } = useDashboard();
+  const { data: health } = useLoad(loadHomeHealthState);
   const live = useLive(QUALITY_POLL_MS);
   const { theme } = useTheme();
   const onRequest = useOnRequest();
@@ -305,6 +308,8 @@ export function DashboardPage(): ReactElement {
             </Alert>
           )}
           <div className="flex flex-col gap-2 empty:hidden">
+            <FirstBootWizard health={health} wanUp={data?.wan?.up === true} />
+            <HealthConflictsNote health={health} />
             <SetupNote />
             <AdGuardHomeNote />
             <BanipNote />

@@ -60,31 +60,73 @@ function Speed({
   set: Set;
 }): ReactElement {
   const way = id === 'downloadMbit' ? 'download' : 'upload';
+  const numVal = Number(value);
+  const multiGig = Number.isFinite(numVal) && numVal > 1500;
   return (
     <Field
       id={id}
       label={label}
       error={error}
+      status={
+        multiGig ? (
+          <span className="mt-1 block text-warning">
+            Above ~1.5 Gbit/s, software CAKE can become CPU-bound on MT7988A — test latency and throughput under load.
+          </span>
+        ) : undefined
+      }
       {...explain(
-        `About 85–95% of what a speed test shows with Smart Queue off. Too high and the modem’s buffer fills first (latency spikes); too low and you leave speed on the table. 0 leaves this direction unshaped: a download of 0 shapes only the upload, for a line whose provider already shapes the download. Recommended: measure once with SQM off, then enter ~90% here. Sets sqm’s ${way} rate (kbit/s).`,
+        `About 85–95% of what a speed test shows with Smart Queue off. Too high and the modem’s buffer fills first (latency spikes); too low and you leave speed on the table. 0 leaves this direction unshaped: a download of 0 shapes only the upload, for a line whose provider already shapes the download. Sets sqm’s ${way} rate (kbit/s).`,
         [`sqm.@queue.${way}`],
+        { recommended: 'Measure once with SQM off, then enter ~90%' },
       )}
     >
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          inputMode="decimal"
-          className="tabular"
-          value={value}
-          aria-invalid={error !== undefined}
-          aria-describedby={`${id}-unit${error === undefined ? '' : ` ${id}-error`}`}
-          onChange={(e) => {
-            set(id, e.target.value.trim());
-          }}
-        />
-        <span id={`${id}-unit`} className="shrink-0 text-sm text-muted-foreground">
-          Mbit/s
-        </span>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <Input
+            id={id}
+            inputMode="decimal"
+            className="tabular"
+            value={value}
+            aria-invalid={error !== undefined}
+            aria-describedby={`${id}-unit${error === undefined ? '' : ` ${id}-error`}`}
+            onChange={(e) => {
+              set(id, e.target.value.trim());
+            }}
+          />
+          <span id={`${id}-unit`} className="shrink-0 text-sm text-muted-foreground">
+            Mbit/s
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[500, 1000, 1500].map((raw) => {
+            const shaped = Math.round(raw * 0.9);
+            return (
+              <button
+                key={raw}
+                type="button"
+                aria-label={`Set ${way} speed to ${String(shaped)} Mbit/s (90% of ${String(raw)})`}
+                onClick={() => {
+                  set(id, String(shaped));
+                }}
+                className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground tabular transition-colors hover:border-primary/50 hover:text-foreground"
+              >
+                {raw}→{shaped}
+              </button>
+            );
+          })}
+          {Number.isFinite(numVal) && numVal >= 10 && (
+            <button
+              type="button"
+              aria-label={`Reduce ${way} speed by 10% to ${String(Math.max(1, Math.round(numVal * 0.9)))} Mbit/s`}
+              onClick={() => {
+                set(id, String(Math.max(1, Math.round(numVal * 0.9))));
+              }}
+              className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground tabular transition-colors hover:border-primary/50 hover:text-foreground"
+            >
+              −10%
+            </button>
+          )}
+        </div>
       </div>
     </Field>
   );

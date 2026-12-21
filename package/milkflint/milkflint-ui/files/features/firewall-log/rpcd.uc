@@ -4,7 +4,7 @@
 // and calls sync.
 'use strict';
 
-import { access, open, popen, readfile, unlink, mkdir } from 'fs';
+import { access, chmod, open, popen, readfile, unlink, mkdir } from 'fs';
 import { cursor } from 'uci';
 
 function sh(cmd) {
@@ -255,7 +255,8 @@ return {
 				if (type(raw) != 'string')
 					return { ok: false, error: 'key' };
 				const key = trim(raw);
-				mkdir('/etc/milkflint');
+				mkdir('/etc/milkflint', 0o700);
+				chmod('/etc/milkflint', 0o700);
 				if (key == '') {
 					if (has_key())
 						unlink(KEY);
@@ -268,6 +269,7 @@ return {
 					return { ok: false, error: 'write' };
 				f.write(key + '\n');
 				f.close();
+				chmod(KEY, 0o600);
 				return { ok: true };
 			}
 		}

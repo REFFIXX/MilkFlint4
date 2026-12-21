@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
@@ -606,7 +607,11 @@ export function BurrowVpnPage(): ReactElement {
                         <Field
                           id={`burrow-networks-${tunnel.instance}`}
                           label="Routed networks"
-                          hint="Comma-separated OpenWrt network names sent through this tunnel. Leave empty to use Burrow defaults."
+                          {...explain(
+                            'Comma-separated OpenWrt network names sent through this tunnel. Leave empty to use Burrow’s defaults.',
+                            ['burrow.instance.source_networks'],
+                            { recommended: 'Leave empty unless split-tunneling specific VLANs' },
+                          )}
                         >
                           <Input
                             id={`burrow-networks-${tunnel.instance}`}
@@ -627,7 +632,11 @@ export function BurrowVpnPage(): ReactElement {
                         <Field
                           id={`burrow-locations-${tunnel.instance}`}
                           label="Exit locations"
-                          hint="Comma-separated country or city codes. Leave empty to allow any location."
+                          {...explain(
+                            'Comma-separated country or city codes for the VPN exit server. Leave empty to let Burrow pick any location.',
+                            ['burrow.instance.locations'],
+                            { recommended: 'Pick a nearby country for lowest latency' },
+                          )}
                         >
                           <Input
                             id={`burrow-locations-${tunnel.instance}`}

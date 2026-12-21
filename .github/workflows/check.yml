@@ -25,8 +25,66 @@ jobs:
       - name: UI calls, rpcd, ACLs, imports, queues
         run: |
           python3 scripts/check-milkflint.py
+          python3 scripts/release-prep.py --self-test
+          python3 scripts/release-prep.py --check
           python3 scripts/require-green-check.py --self-test
           python3 scripts/upstream-watch.py --self-test
+
+      - name: Compile-check router ucode plugins and scripts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libjson-c-dev gcc pkg-config >/dev/null
+          UC_VER="$(sed -n 's/^PKG_SOURCE_VERSION:=\(.*\)$/\1/p' package/utils/ucode/Makefile)"
+          test -n "$UC_VER"
+          git clone --quiet https://github.com/ucode-lang/ucode.git /tmp/ucode-src
+          git -C /tmp/ucode-src checkout --quiet "$UC_VER"
+          cmake -S /tmp/ucode-src -B /tmp/ucode-build -G Ninja \
+            -DBUILD_TESTS=OFF -DFORCE_SYSTEM_JSON=ON >/dev/null
+          cmake --build /tmp/ucode-build --target ucode >/dev/null
+          UC="/tmp/ucode-build/ucode"
+          TMP="$(mktemp -d)"
+          mkdir -p "$TMP/rpcd" "$TMP/libexec" "$TMP/cgi" "$TMP/stubs"
+          for m in fs uci ubus resolv rtnl nl80211 socket math struct uloop log debug digest io zlib; do
+            touch "$TMP/stubs/$m.so"
+          done
+          cp package/milkflint/milkflint-ui/files/rpcd.uc "$TMP/rpcd/milkflint.uc"
+          for f in package/milkflint/milkflint-ui/files/features/*/rpcd.uc; do
+            [ -f "$f" ] || continue
+            id="$(basename "$(dirname "$f")")"
+            cp "$f" "$TMP/rpcd/milkflint-$id.uc"
+          done
+          for f in package/milkflint/milkflint-ui/files/features/*/bin/*; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              *.uc) cp "$f" "$TMP/libexec/" ;;
+              *) head -n 1 "$f" | grep -q "ucode" && cp "$f" "$TMP/libexec/" || true ;;
+            esac
+          done
+          for f in package/milkflint/milkflint-ui/files/features/*/cgi; do
+            [ -f "$f" ] || continue
+            head -n 1 "$f" | grep -q "ucode" || continue
+            id="$(basename "$(dirname "$f")")"
+            cp "$f" "$TMP/cgi/milkflint-$id"
+          done
+          for f in "$TMP"/rpcd/* "$TMP"/libexec/* "$TMP"/cgi/*; do
+            [ -f "$f" ] || continue
+            sed -i "s|/usr/libexec/milkflint/|$TMP/libexec/|g" "$f"
+          done
+          fail=0
+          count=0
+          for f in "$TMP"/rpcd/* "$TMP"/libexec/* "$TMP"/cgi/*; do
+            [ -f "$f" ] || continue
+            count=$((count + 1))
+            if grep -qE '^[[:space:]]*export[[:space:]]' "$f"; then
+              printf 'import * as _m from "%s";\n' "$f" > "$TMP/_mod.uc"
+              "$UC" -L "$TMP/stubs" -c -o /dev/null "$TMP/_mod.uc" || { echo "::error::ucode module check failed: $f"; fail=1; }
+            else
+              "$UC" -L "$TMP/stubs" -c -o /dev/null "$f" || { echo "::error::ucode check failed: $f"; fail=1; }
+            fi
+          done
+          rm -rf "$TMP" /tmp/ucode-src /tmp/ucode-build
+          echo "ucode -c checked $count files"
+          [ "$fail" = 0 ]
 
   ui:
     name: UI

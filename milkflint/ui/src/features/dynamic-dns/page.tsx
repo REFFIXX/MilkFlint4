@@ -3,6 +3,7 @@ import { type ReactElement, useCallback, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
@@ -162,7 +163,7 @@ export function DynamicDnsPage(): ReactElement {
   const { state, apply } = useApply(applied);
   const form = edit ?? blank;
   const existing = editingExisting;
-  const duplicate = data?.some((s) => value(s, '.name') === form.name) ?? false;
+  const duplicate = data?.some((s) => value(s, '.name') === form.name.trim()) ?? false;
   const issue = edit === undefined ? undefined : valid(form, existing, duplicate);
   const set = <K extends keyof ServiceForm>(key: K, v: ServiceForm[K]): void => {
     setEdit((current) => ({ ...(current ?? blank), [key]: v }));
@@ -441,7 +442,11 @@ export function DynamicDnsPage(): ReactElement {
                 <Field
                   id="ddns-detection"
                   label="Address detection"
-                  hint="Use the router interface directly, or ask an HTTPS service what public address it sees."
+                  {...explain(
+                    'Use the router interface directly when you have a public WAN IP, or ask an HTTPS service what address it sees behind carrier-grade NAT.',
+                    ['ddns.@service.ip_source'],
+                    { recommended: 'Router interface (when WAN has a public IP)' },
+                  )}
                 >
                   <Select
                     value={form.detect}
@@ -461,7 +466,11 @@ export function DynamicDnsPage(): ReactElement {
                 <Field
                   id="ddns-check"
                   label="Check interval"
-                  hint="How often to check whether the public address changed. At least five minutes."
+                  {...explain(
+                    'How often to check whether the public address changed. Lower intervals react faster; providers may rate-limit very frequent checks (minimum 5 minutes).',
+                    ['ddns.@service.check_interval'],
+                    { recommended: '10 minutes' },
+                  )}
                 >
                   <Input
                     id="ddns-check"
@@ -475,7 +484,11 @@ export function DynamicDnsPage(): ReactElement {
                 <Field
                   id="ddns-force"
                   label="Refresh interval"
-                  hint="Send a refresh even when the address has not changed, so the provider does not expire the record."
+                  {...explain(
+                    'Sends a periodic refresh even when the IP has not changed so free DDNS providers do not expire your hostname.',
+                    ['ddns.@service.force_interval'],
+                    { recommended: '72 hours' },
+                  )}
                 >
                   <Input
                     id="ddns-force"
