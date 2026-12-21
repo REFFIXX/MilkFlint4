@@ -35,10 +35,20 @@ return {
 			}
 		},
 		test: {
-			call: function() {
-				const c = notify.load();
-				if (!notify.valid(c) || !c.topic)
-					return { error: 'Save a valid server URL and topic first.' };
+			args: { server: '', topic: '', token: '', token_set: false },
+			call: function(req) {
+				const a = req?.args ?? {}, c = notify.load();
+				if (type(a.server) == 'string' && trim(a.server) != '')
+					c.server = trim(a.server);
+				if (type(a.topic) == 'string' && trim(a.topic) != '')
+					c.topic = trim(a.topic);
+				if (a.token_set == true) {
+					if (type(a.token) != 'string' || match(a.token, /[\r\n]/))
+						return { error: 'Access token contains an invalid line break.' };
+					c.token = a.token;
+				}
+				if (!notify.valid(c) || !match(c.topic, /^[A-Za-z0-9_-]{1,128}$/))
+					return { error: 'Enter a valid server URL and topic first.' };
 				return notify.publish(c, 'MilkFlint notification test', 'Your ntfy connection is working.')
 					? { sent: true } : { error: 'ntfy could not be reached. Check the URL, topic, token, and router DNS.' };
 			}

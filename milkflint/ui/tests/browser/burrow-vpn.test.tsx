@@ -10,6 +10,7 @@ const router = vi.hoisted(() => ({
   settings: [] as unknown[],
   connects: 0,
   failNextSave: false,
+  failNextConnect: false,
 }));
 
 vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
@@ -84,6 +85,10 @@ vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
     },
     connectBurrowInstance: () => {
       router.connects++;
+      if (router.failNextConnect) {
+        router.failNextConnect = false;
+        return Promise.reject(new Error('provider endpoint unreachable'));
+      }
       return Promise.resolve();
     },
   };
@@ -93,6 +98,7 @@ beforeEach(() => {
   router.settings = [];
   router.connects = 0;
   router.failNextSave = false;
+  router.failNextConnect = false;
 });
 
 afterEach(async () => {
@@ -134,4 +140,15 @@ test('comma-separated fields preserve trailing commas while typing and surface s
   router.failNextSave = true;
   await screen.getByRole('button', { name: 'Save tunnel settings' }).click();
   await expect.element(screen.getByText('invalid value for Burrow setting: mtu')).toBeVisible();
+});
+
+test('drafts clear once settings save even if reconnecting fails', async () => {
+  const screen = await drawPage();
+  await screen.getByLabelText('Fixed exit server ID').fill('SE#9');
+  router.failNextConnect = true;
+  await screen.getByRole('button', { name: 'Save tunnel settings' }).click();
+  await expect
+    .element(screen.getByText('Tunnel settings were saved, but reconnecting failed: provider endpoint unreachable'))
+    .toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
 });

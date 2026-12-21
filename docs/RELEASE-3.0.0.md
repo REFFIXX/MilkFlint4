@@ -39,9 +39,11 @@ The Wi-Fi driver, switches, Wireless Ethernet Dispatch, and board firmware are t
 ## Persistence, Security & Upstream Kernel Fix
 
 - **Expanded sysupgrade persistence:** Added `/root/milkflint-logs`, `/root/milkflint-wifi`, and `/etc/milkflint/device-control-usage.json` to `keep.d/milkflint`, documented in `docs/FLASH-WEAR.md`
-- **Permission hardening:** `firewall-log/rpcd.uc` now enforces `0700` on `/etc/milkflint` and `0600` on pre-existing `maxmind.key`; `upnp/rpcd.uc` `clear` no longer starts `miniupnpd` when disabled; `dynamic-dns` trims names before duplicate checks; UPnP **Clear all** asks for confirmation and surfaces errors
+- **Permission & state hardening:** `firewall-log/rpcd.uc` enforces `0700` on `/etc/milkflint` and `0600` on pre-existing `maxmind.key`; `upnp/rpcd.uc` `clear` no longer starts `miniupnpd` when disabled; `dynamic-dns` trims names before duplicate checks; UPnP **Clear all** asks for confirmation and surfaces errors; `network-diagnostics/rpcd.uc` `run_bounded()` traps `TERM` to cleanly stop and reap its watchdog `sleep` process
+- **Form, async & draft reliability:** Fixed stale draft closures in `burrow-vpn` (and clear drafts once settings save even if reconnect fails, with a clear message), added stale-response cancellation in `banip` `Lists` and functional state updates in `banip` `Protection`/`AllowOptions`, updated **Notifications → Send test** to test unsaved form edits (with derived `edit` state instead of render-time `setState`), and added strict integer/range validation in **LCD Setup** while letting numeric inputs clear cleanly without snapping to `0`
+- **Core OpenWrt security updates:** Updated `procd` (`e9c33ebe`: fixes `GHSA-prm4-4v9v-r56r` and `GHSA-mj72-jhc6-x82j`), `libiwinfo` (`fddb8642` + refreshed `100-multi_radio.patch`: fixes `GHSA-43f3-wqwg-9588`), and `ustream-ssl` (`56be6cb4`: fixes `GHSA-w2jm-pvcf-5gwp`, with `uclient` `PKG_RELEASE=2` to rebuild). `mt76` remains intentionally held pending GL-BE14000 hardware validation.
 - **Upstream `mtk_eth_soc` backport (`8bd78f48`):** Clean Linux 7.4 backport by Felix Fietkau resetting `dma_addr` for every RX descriptor in `mtk_poll_rx()` (with refreshed offsets across existing `mtk_eth_soc` patches)
-- **Clean mock/assets:** Replaced stale `milkflint4-lcd-splash` mock entry with `milkflint4-lcd-control` and persisted `luciUntil` in mock state
+- **Clean mock/assets:** Replaced stale `milkflint4-lcd-splash` mock entry with `milkflint4-lcd-control`, persisted `luciUntil`, and added `milkflint.notifications test` mock support
 
 ## On the router
 

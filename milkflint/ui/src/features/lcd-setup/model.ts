@@ -151,7 +151,21 @@ function coordinate(value: string, min: number, max: number): boolean {
 
 export function validateLcd(form: LcdForm): string | undefined {
   if (form.pages.length === 0) return 'Keep at least one touchscreen page enabled.';
-  if (form.dwell < 3 || form.dwell > 60) return 'Slideshow pause is 3 to 60 seconds.';
+  if (!Number.isInteger(form.brightness) || form.brightness < 10 || form.brightness > 100) {
+    return 'Brightness must be a whole number from 10 to 100%.';
+  }
+  if (!Number.isInteger(form.autoLock) || form.autoLock < 1 || form.autoLock > 30) {
+    return 'Idle timer must be a whole number from 1 to 30 minutes.';
+  }
+  if (!Number.isInteger(form.dwell) || form.dwell < 3 || form.dwell > 60) {
+    return 'Slideshow pause is 3 to 60 seconds.';
+  }
+  if (!Number.isInteger(form.background) || form.background < 0 || form.background > 8) {
+    return 'Background pattern must be a whole number from 0 to 8.';
+  }
+  if (form.listOpacity !== null && (!Number.isInteger(form.listOpacity) || form.listOpacity < 0 || form.listOpacity > 100)) {
+    return 'List background opacity must be a whole number from 0 to 100%.';
+  }
   if (form.pages.includes('weather')) {
     const latitudeSet = form.latitude.trim() !== '';
     const longitudeSet = form.longitude.trim() !== '';

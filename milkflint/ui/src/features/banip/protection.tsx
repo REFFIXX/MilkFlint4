@@ -1063,18 +1063,21 @@ export function ProtectionTab({
         milkflint: { ...d.milkflint, country_mode: 'block', country_source: 'ipdeny' },
       }));
   };
+  const computeGeoOptions = (options: Options, mode: 'block' | 'allow'): Options => {
+    const feeds = list(options, 'ban_feed').filter((f) => f !== 'country');
+    if (mode === 'allow') return { ...options, ban_feed: feeds, ban_region: [] };
+    if (list(options, 'ban_country').length > 0 || list(options, 'ban_region').length > 0)
+      return { ...options, ban_feed: [...feeds, 'country'] };
+    return options;
+  };
   const setGeo = (next: { mode: 'block' | 'allow'; allow: string }): void => {
-    const feeds = list(draft.options, 'ban_feed').filter((f) => f !== 'country');
-    let options = draft.options;
-    if (next.mode === 'allow') options = { ...options, ban_feed: feeds, ban_region: [] };
-    else if (list(options, 'ban_country').length > 0 || list(options, 'ban_region').length > 0)
-      options = { ...options, ban_feed: [...feeds, 'country'] };
     setDraft((d) => ({
       ...d,
-      options,
+      options: computeGeoOptions(d.options, next.mode),
       milkflint: { ...d.milkflint, country_mode: next.mode, country_allow: next.allow },
     }));
-    if (picked !== undefined && picked !== 'off') setPicked(presetOf({ ...(c.options ?? {}), ...options }, true));
+    if (picked !== undefined && picked !== 'off')
+      setPicked(presetOf({ ...(c.options ?? {}), ...computeGeoOptions(draft.options, next.mode) }, true));
   };
   const save = (): void => {
     setState({ phase: 'applying' });
@@ -1144,16 +1147,18 @@ export function ProtectionTab({
           through={draft.milkflint['wg_through'] === '1'}
           setGeo={setGeo}
           setSource={(source) => {
-            const feeds = list(draft.options, 'ban_feed').filter((f) => f !== 'country');
-            const keepCountry =
-              source === 'ipdeny' &&
-              draft.milkflint['country_mode'] !== 'allow' &&
-              (list(draft.options, 'ban_country').length > 0 || list(draft.options, 'ban_region').length > 0);
-            setDraft((d) => ({
-              ...d,
-              options: { ...d.options, ban_feed: keepCountry ? [...feeds, 'country'] : feeds },
-              milkflint: { ...d.milkflint, country_source: source },
-            }));
+            setDraft((d) => {
+              const feeds = list(d.options, 'ban_feed').filter((f) => f !== 'country');
+              const keepCountry =
+                source === 'ipdeny' &&
+                d.milkflint['country_mode'] !== 'allow' &&
+                (list(d.options, 'ban_country').length > 0 || list(d.options, 'ban_region').length > 0);
+              return {
+                ...d,
+                options: { ...d.options, ban_feed: keepCountry ? [...feeds, 'country'] : feeds },
+                milkflint: { ...d.milkflint, country_source: source },
+              };
+            });
           }}
           setThrough={(on) => {
             setDraft((d) => ({ ...d, milkflint: { ...d.milkflint, wg_through: on ? '1' : '0' } }));

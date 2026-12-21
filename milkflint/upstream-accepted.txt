@@ -14,10 +14,13 @@
 # e6549816; nat46 (GHSA-hrc2-34cc-g8m5) is not installed; ddns-scripts
 # (GHSA-69pg-g68q-w734) builds from the packages feed without bind-host/knot-host/drill.
 # iwinfo (GHSA-43f3-wqwg-9588), procd (GHSA-mj72-jhc6-x82j, GHSA-prm4-4v9v-r56r),
-# and ustream-ssl (GHSA-w2jm-pvcf-5gwp) are core packages noted for the next
-# OpenWrt core bump.
+# and ustream-ssl (GHSA-w2jm-pvcf-5gwp) are taken in 3.0.0 from OpenWrt main
+# (uclient PKG_RELEASE bumped to 2 to rebuild against ustream-ssl).
 
 ubus faa929a7e720815e972768ce1bb04c4e572a1332 taken
+procd e9c33ebee813ec41021537ec912969db541d8665 taken
+iwinfo fddb86425d7ac61b7366a43236647ab7756768cc taken
+ustream-ssl 56be6cb483d6dc241a46a01b477e45af062123dd taken
 uci 74f6277aabffc943d026f406df57c22595134c42 hold
 netifd 9cc9a5aa75fb138de1a4663bf7352d5a51327371 hold
 hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 hold

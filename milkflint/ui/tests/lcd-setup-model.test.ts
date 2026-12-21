@@ -89,6 +89,16 @@ test('validateLcd checks page list, weather coordinates, and 6-digit PIN rules',
   assert.equal(validateLcd({ ...base, pinEnabled: true, pinIsSet: false, pinValue: '123456' }), undefined);
   // Keeping an existing PIN is valid with blank replacement
   assert.equal(validateLcd({ ...base, pinEnabled: true, pinIsSet: true, pinValue: '' }), undefined);
+  assert.ok(validateLcd({ ...base, brightness: 5 }) !== undefined);
+  assert.ok(validateLcd({ ...base, brightness: 120 }) !== undefined);
+  assert.ok(validateLcd({ ...base, brightness: Number.NaN }) !== undefined);
+  assert.ok(validateLcd({ ...base, autoLock: 0 }) !== undefined);
+  assert.ok(validateLcd({ ...base, autoLock: 45 }) !== undefined);
+  assert.ok(validateLcd({ ...base, background: 9 }) !== undefined);
+  assert.ok(validateLcd({ ...base, listOpacity: 101 }) !== undefined);
+  assert.ok(validateLcd({ ...base, listOpacity: -1 }) !== undefined);
+  assert.equal(validateLcd({ ...base, listOpacity: null }), undefined);
+  assert.equal(validateLcd({ ...base, listOpacity: 50 }), undefined);
   assert.ok(validateLcd({ ...base, dwell: 2 }) !== undefined);
   assert.equal(validateLcd({ ...base, slideshow: true, dwell: 8 }), undefined);
 });

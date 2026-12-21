@@ -16,7 +16,7 @@ const router = vi.hoisted(() => ({
     interface_down: true,
   },
   saves: [] as unknown[],
-  tests: 0,
+  tests: [] as unknown[],
 }));
 
 vi.mock('@/features/notifications/api', async (importOriginal) => {
@@ -44,8 +44,8 @@ vi.mock('@/features/notifications/api', async (importOriginal) => {
       };
       return Promise.resolve();
     },
-    sendTestNotification: () => {
-      router.tests++;
+    sendTestNotification: (value?: Api.TestNotificationInput) => {
+      router.tests.push(value ?? {});
       return Promise.resolve();
     },
   };
@@ -61,7 +61,7 @@ beforeEach(() => {
     interface_down: true,
   };
   router.saves = [];
-  router.tests = 0;
+  router.tests = [];
 });
 
 afterEach(async () => {
@@ -102,7 +102,13 @@ test('test notification is available after entering a topic', async () => {
   await screen.getByRole('button', { name: 'Send test' }).click();
 
   await vi.waitFor(() => {
-    expect(router.tests).toBe(1);
+    expect(router.tests).toHaveLength(1);
+  });
+  expect(router.tests[0]).toMatchObject({
+    server: 'https://ntfy.sh',
+    topic: 'private-router-topic',
+    token: '',
+    token_set: false,
   });
   await expect.element(screen.getByText('Test notification sent.')).toBeVisible();
 });

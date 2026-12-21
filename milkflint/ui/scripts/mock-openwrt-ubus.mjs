@@ -1125,6 +1125,13 @@ function milkflintStub(object, method, params = {}) {
         interface_down: params.interface_down === true,
       };
       return { saved: true };
+    case 'milkflint.notifications test': {
+      const server = typeof params.server === 'string' && params.server.trim() !== '' ? params.server.trim() : notifyState.server;
+      const topic = typeof params.topic === 'string' && params.topic.trim() !== '' ? params.topic.trim() : notifyState.topic;
+      if (!/^https?:\/\/.+/.test(server) || !/^[A-Za-z0-9_-]{1,128}$/.test(topic))
+        return { error: 'Enter a valid server URL and topic first.' };
+      return { sent: true };
+    }
     case 'milkflint.diagnostics overview':
       return {
         mode: 'router',

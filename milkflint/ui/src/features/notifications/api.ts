@@ -34,11 +34,18 @@ export function saveNotificationSettings(value: {
   });
 }
 
-export function sendTestNotification(): Promise<void> {
+export interface TestNotificationInput {
+  server: string;
+  topic: string;
+  token: string;
+  token_set: boolean;
+}
+
+export function sendTestNotification(value?: TestNotificationInput): Promise<void> {
   return call(
     'milkflint.notifications',
     'test',
-    {},
+    value === undefined ? {} : { server: value.server, topic: value.topic, token: value.token, token_set: value.token_set },
     z.object({ sent: z.boolean().optional(), error: z.string().optional() }),
   ).then((r) => {
     if (r.error !== undefined) throw new Error(r.error);

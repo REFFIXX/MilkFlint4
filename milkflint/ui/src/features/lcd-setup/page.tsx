@@ -126,7 +126,10 @@ export function LcdSetupPage(): ReactElement {
                           : shownPower(data.liveStatus.mode, data.liveStatus.service_running) === 'idle' &&
                               form.idleMode === 'blank'
                             ? 0.2
-                            : Math.max(0.45, Math.min(1, form.brightness / 100)),
+                            : Math.max(
+                                0.45,
+                                Math.min(1, (Number.isFinite(form.brightness) ? form.brightness : data.form.brightness) / 100),
+                              ),
                     }}
                   >
                     <div className="flex items-center justify-between text-xs font-medium tracking-wide text-primary">
@@ -142,7 +145,7 @@ export function LcdSetupPage(): ReactElement {
                           ? form.idleMode === 'blank'
                             ? 'PANEL DARK'
                             : 'CLOCK'
-                          : `${String(form.brightness)}% · ${form.slideshow ? `${String(form.dwell)}s` : 'STATIC'}`}
+                          : `${Number.isFinite(form.brightness) ? `${String(form.brightness)}%` : '—'} · ${form.slideshow ? `${Number.isFinite(form.dwell) ? String(form.dwell) : '—'}s` : 'STATIC'}`}
                     </div>
                     <div className="flex items-center gap-1">
                       {form.pages.length > 0
@@ -220,9 +223,14 @@ export function LcdSetupPage(): ReactElement {
                       min={10}
                       max={100}
                       className="w-28"
-                      value={form.brightness}
+                      value={Number.isNaN(form.brightness) ? '' : form.brightness}
                       onChange={(event) => {
-                        const value = Number(event.target.value);
+                        const raw = event.target.value;
+                        if (raw === '') {
+                          set('brightness', Number.NaN);
+                          return;
+                        }
+                        const value = Number(raw);
                         if (Number.isFinite(value)) set('brightness', value);
                       }}
                     />
@@ -242,9 +250,14 @@ export function LcdSetupPage(): ReactElement {
                         min={1}
                         max={30}
                         className="w-28"
-                        value={form.autoLock}
+                        value={Number.isNaN(form.autoLock) ? '' : form.autoLock}
                         onChange={(event) => {
-                          const value = Number(event.target.value);
+                          const raw = event.target.value;
+                          if (raw === '') {
+                            set('autoLock', Number.NaN);
+                            return;
+                          }
+                          const value = Number(raw);
                           if (Number.isFinite(value)) set('autoLock', value);
                         }}
                       />
@@ -298,9 +311,14 @@ export function LcdSetupPage(): ReactElement {
                         min={3}
                         max={60}
                         className="w-28"
-                        value={form.dwell}
+                        value={Number.isNaN(form.dwell) ? '' : form.dwell}
                         onChange={(event) => {
-                          const value = Number(event.target.value);
+                          const raw = event.target.value;
+                          if (raw === '') {
+                            set('dwell', Number.NaN);
+                            return;
+                          }
+                          const value = Number(raw);
                           if (Number.isFinite(value)) set('dwell', value);
                         }}
                       />
@@ -320,9 +338,14 @@ export function LcdSetupPage(): ReactElement {
                       min={0}
                       max={8}
                       className="w-28"
-                      value={form.background}
+                      value={Number.isNaN(form.background) ? '' : form.background}
                       onChange={(event) => {
-                        const value = Number(event.target.value);
+                        const raw = event.target.value;
+                        if (raw === '') {
+                          set('background', Number.NaN);
+                          return;
+                        }
+                        const value = Number(raw);
                         if (Number.isFinite(value)) set('background', value);
                       }}
                     />

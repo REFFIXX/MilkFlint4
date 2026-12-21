@@ -37,19 +37,18 @@ function fromSettings(settings: NotificationSettings): Form {
 
 export function NotificationsPage(): ReactElement {
   const loadedSettings = useLoad(getNotificationSettings);
-  const [form, setForm] = useState<Form>(empty);
-  const [synced, setSynced] = useState<NotificationSettings>();
+  const [edit, setEdit] = useState<Form>();
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string }>();
 
-  if (loadedSettings.data !== undefined && loadedSettings.data !== synced) {
-    setSynced(loadedSettings.data);
-    setForm(fromSettings(loadedSettings.data));
-  }
+  const form = edit ?? (loadedSettings.data !== undefined ? fromSettings(loadedSettings.data) : empty);
 
   const update = <K extends keyof Form>(key: K, value: Form[K]): void => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setEdit((current) => ({
+      ...(current ?? (loadedSettings.data !== undefined ? fromSettings(loadedSettings.data) : empty)),
+      [key]: value,
+    }));
     setResult(undefined);
   };
 
@@ -67,8 +66,7 @@ export function NotificationsPage(): ReactElement {
         new_device: form.new_device,
         interface_down: form.interface_down,
       });
-      const saved = await getNotificationSettings();
-      setForm(fromSettings(saved));
+      setEdit(undefined);
       loadedSettings.reload();
       setResult({ ok: true, text: 'Notification settings saved.' });
     } catch (error) {
@@ -82,7 +80,13 @@ export function NotificationsPage(): ReactElement {
     setTesting(true);
     setResult(undefined);
     try {
-      await sendTestNotification();
+      const replaceToken = form.token.trim() !== '' || form.clear_token;
+      await sendTestNotification({
+        server: form.server.trim(),
+        topic: form.topic.trim(),
+        token: form.clear_token ? '' : form.token.trim(),
+        token_set: replaceToken,
+      });
       setResult({ ok: true, text: 'Test notification sent.' });
     } catch (error) {
       setResult({ ok: false, text: errorMessage(error) });
@@ -91,8 +95,9 @@ export function NotificationsPage(): ReactElement {
     }
   };
 
-  if (loadedSettings.loading) return <FormSkeleton />;
-  if (loadedSettings.error !== undefined) return <LoadError error={loadedSettings.error} retry={loadedSettings.reload} />;
+  if (loadedSettings.loading && loadedSettings.data === undefined) return <FormSkeleton />;
+  if (loadedSettings.error !== undefined && loadedSettings.data === undefined)
+    return <LoadError error={loadedSettings.error} retry={loadedSettings.reload} />;
 
   return (
     <div className="flex flex-col gap-5">

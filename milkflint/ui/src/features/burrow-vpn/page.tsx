@@ -147,6 +147,17 @@ export function BurrowVpnPage(): ReactElement {
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
 
+  const updateSettings = (
+    instance: string,
+    fallback: BurrowSettings,
+    patch: (current: BurrowSettings) => BurrowSettings,
+  ): void => {
+    setSettingsDrafts((drafts) => ({
+      ...drafts,
+      [instance]: patch(drafts[instance] ?? fallback),
+    }));
+  };
+
   const run = async (instance: string, action: () => Promise<void>, success: string): Promise<void> => {
     setBusy(instance);
     setMessage(undefined);
@@ -622,9 +633,9 @@ export function BurrowVpnPage(): ReactElement {
                                 ...drafts,
                                 [tunnel.instance]: { ...drafts[tunnel.instance], source_networks: raw },
                               }));
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, source_networks: parseList(raw) },
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                source_networks: parseList(raw),
                               }));
                             }}
                           />
@@ -647,9 +658,9 @@ export function BurrowVpnPage(): ReactElement {
                                 ...drafts,
                                 [tunnel.instance]: { ...drafts[tunnel.instance], locations: raw },
                               }));
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, locations: parseList(raw) },
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                locations: parseList(raw),
                               }));
                             }}
                           />
@@ -668,9 +679,9 @@ export function BurrowVpnPage(): ReactElement {
                                 ...drafts,
                                 [tunnel.instance]: { ...drafts[tunnel.instance], entry_locations: raw },
                               }));
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, entry_locations: parseList(raw) },
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                entry_locations: parseList(raw),
                               }));
                             }}
                           />
@@ -685,10 +696,8 @@ export function BurrowVpnPage(): ReactElement {
                             className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                             value={settings.exit_mode}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, exit_mode: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, exit_mode: value }));
                             }}
                           >
                             <option value="locations">Location list</option>
@@ -705,10 +714,8 @@ export function BurrowVpnPage(): ReactElement {
                               id={`burrow-fixed-server-${tunnel.instance}`}
                               value={settings.fixed_server}
                               onChange={(event) => {
-                                setSettingsDrafts((drafts) => ({
-                                  ...drafts,
-                                  [tunnel.instance]: { ...settings, fixed_server: event.target.value },
-                                }));
+                                const value = event.target.value;
+                                updateSettings(tunnel.instance, settings, (current) => ({ ...current, fixed_server: value }));
                               }}
                             />
                           </Field>
@@ -723,10 +730,8 @@ export function BurrowVpnPage(): ReactElement {
                             className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                             value={settings.entry_mode}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, entry_mode: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, entry_mode: value }));
                             }}
                           >
                             <option value="auto">Automatic</option>
@@ -744,9 +749,10 @@ export function BurrowVpnPage(): ReactElement {
                               id={`burrow-entry-fixed-server-${tunnel.instance}`}
                               value={settings.entry_fixed_server}
                               onChange={(event) => {
-                                setSettingsDrafts((drafts) => ({
-                                  ...drafts,
-                                  [tunnel.instance]: { ...settings, entry_fixed_server: event.target.value },
+                                const value = event.target.value;
+                                updateSettings(tunnel.instance, settings, (current) => ({
+                                  ...current,
+                                  entry_fixed_server: value,
                                 }));
                               }}
                             />
@@ -761,10 +767,8 @@ export function BurrowVpnPage(): ReactElement {
                             id={`burrow-hop-${tunnel.instance}`}
                             value={settings.hop_mode ?? ''}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, hop_mode: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, hop_mode: value }));
                             }}
                           />
                         </Field>
@@ -780,10 +784,8 @@ export function BurrowVpnPage(): ReactElement {
                             max={1500}
                             value={settings.mtu ?? 0}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, mtu: Number(event.target.value) },
-                              }));
+                              const value = Number(event.target.value);
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, mtu: value }));
                             }}
                           />
                         </Field>
@@ -796,10 +798,8 @@ export function BurrowVpnPage(): ReactElement {
                             id={`burrow-dns-${tunnel.instance}`}
                             value={settings.vpn_dns}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, vpn_dns: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, vpn_dns: value }));
                             }}
                           />
                         </Field>
@@ -813,10 +813,8 @@ export function BurrowVpnPage(): ReactElement {
                             className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                             value={settings.ipv6_mode}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, ipv6_mode: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, ipv6_mode: value }));
                             }}
                           >
                             <option value="block">Block on routed networks</option>
@@ -834,10 +832,8 @@ export function BurrowVpnPage(): ReactElement {
                             className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                             value={settings.rotation_mode}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, rotation_mode: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, rotation_mode: value }));
                             }}
                           >
                             <option value="interval">Interval</option>
@@ -856,10 +852,8 @@ export function BurrowVpnPage(): ReactElement {
                             max={44640}
                             value={settings.rotation_interval}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, rotation_interval: Number(event.target.value) },
-                              }));
+                              const value = Number(event.target.value);
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, rotation_interval: value }));
                             }}
                           />
                         </Field>
@@ -873,10 +867,8 @@ export function BurrowVpnPage(): ReactElement {
                             type="time"
                             value={settings.rotation_time}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, rotation_time: event.target.value },
-                              }));
+                              const value = event.target.value;
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, rotation_time: value }));
                             }}
                           />
                         </Field>
@@ -890,12 +882,10 @@ export function BurrowVpnPage(): ReactElement {
                             inputMode="numeric"
                             value={settings.routing_table ?? ''}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  routing_table: event.target.value.length > 0 ? event.target.value : null,
-                                },
+                              const value = event.target.value.length > 0 ? event.target.value : null;
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                routing_table: value,
                               }));
                             }}
                           />
@@ -910,12 +900,10 @@ export function BurrowVpnPage(): ReactElement {
                             maxLength={2}
                             value={settings.country_code ?? ''}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  country_code: event.target.value.length > 0 ? event.target.value : null,
-                                },
+                              const value = event.target.value.length > 0 ? event.target.value : null;
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                country_code: value,
                               }));
                             }}
                           />
@@ -929,12 +917,10 @@ export function BurrowVpnPage(): ReactElement {
                             id={`burrow-city-${tunnel.instance}`}
                             value={settings.city_code ?? ''}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: {
-                                  ...settings,
-                                  city_code: event.target.value.length > 0 ? event.target.value : null,
-                                },
+                              const value = event.target.value.length > 0 ? event.target.value : null;
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                city_code: value,
                               }));
                             }}
                           />
@@ -951,10 +937,8 @@ export function BurrowVpnPage(): ReactElement {
                             max={30}
                             value={settings.verify_timeout}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, verify_timeout: Number(event.target.value) },
-                              }));
+                              const value = Number(event.target.value);
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, verify_timeout: value }));
                             }}
                           />
                         </Field>
@@ -970,10 +954,8 @@ export function BurrowVpnPage(): ReactElement {
                             max={50}
                             value={settings.max_retries}
                             onChange={(event) => {
-                              setSettingsDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...settings, max_retries: Number(event.target.value) },
-                              }));
+                              const value = Number(event.target.value);
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, max_retries: value }));
                             }}
                           />
                         </Field>
@@ -1014,10 +996,8 @@ export function BurrowVpnPage(): ReactElement {
                               type="checkbox"
                               checked={settings[key]}
                               onChange={(event) => {
-                                setSettingsDrafts((drafts) => ({
-                                  ...drafts,
-                                  [tunnel.instance]: { ...settings, [key]: event.target.checked },
-                                }));
+                                const checked = event.target.checked;
+                                updateSettings(tunnel.instance, settings, (current) => ({ ...current, [key]: checked }));
                               }}
                             />
                             <span>
@@ -1049,9 +1029,17 @@ export function BurrowVpnPage(): ReactElement {
                                           : {}),
                                       };
                                 await setBurrowInstanceSettings(tunnel.instance, payload);
-                                if (connected) await connectBurrowInstance(tunnel.instance);
                                 setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                                 setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
+                                if (connected) {
+                                  try {
+                                    await connectBurrowInstance(tunnel.instance);
+                                  } catch (err) {
+                                    throw new Error(`Tunnel settings were saved, but reconnecting failed: ${errorMessage(err)}`, {
+                                      cause: err,
+                                    });
+                                  }
+                                }
                               },
                               'Burrow tunnel settings saved.',
                             )

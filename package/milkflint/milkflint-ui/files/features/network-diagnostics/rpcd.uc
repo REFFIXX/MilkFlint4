@@ -102,7 +102,7 @@ function validate_target(raw) {
 
 function run_bounded(cmd, timeout_s) {
 	const started = now_ms();
-	const wrapped = `( ${cmd} ) & p=$!; ( sleep ${timeout_s}; kill -TERM $p 2>/dev/null; sleep 1; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill $w 2>/dev/null; exit $rc`;
+	const wrapped = `( ${cmd} ) & p=$!; ( s=""; trap 'kill $s 2>/dev/null; wait $s 2>/dev/null; exit 0' TERM; sleep ${timeout_s} & s=$!; wait $s || exit 0; kill -TERM $p 2>/dev/null; sleep 1 & s=$!; wait $s || exit 0; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; wait $w 2>/dev/null; exit $rc`;
 	const fd = popen(wrapped, 'r');
 	if (!fd)
 		return { error: 'Could not start the diagnostic tool.' };
