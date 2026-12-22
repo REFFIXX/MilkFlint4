@@ -215,7 +215,7 @@ export function DashboardPage(): ReactElement {
     const next = addWidget(draft.layout, id, definition(id).sizes[0]);
     added.current = next === draft.layout ? undefined : next[next.length - 1]?.key;
     setDraft({ layout: next, own: true });
-    setSaid(`${definition(id).title} added, at the end.`);
+    setSaid(`${definition(id).title} added.`);
     setAdding(false);
   };
   const openCatalogue = (): void => {
@@ -275,10 +275,10 @@ export function DashboardPage(): ReactElement {
     <>
       <PageHeader
         title="Home"
-        description={data === undefined ? 'Everything at a glance, live.' : undefined}
+        description={undefined}
         status={
           draft !== undefined
-            ? 'Editing. Done saves Home for every device.'
+            ? 'Editing layout · Done saves globally.'
             : data === undefined
               ? undefined
               : [data.board.hostname, data.board.model, firmwareName(data.board.release)].filter(Boolean).join(' · ')
@@ -332,7 +332,7 @@ export function DashboardPage(): ReactElement {
             <Card className="items-center gap-2 px-5 py-10 text-center">
               <LayoutGridIcon className="size-6 text-muted-foreground" aria-hidden="true" />
               <h2 className="font-semibold">Home has no widgets</h2>
-              <p className="max-w-prose text-sm text-muted-foreground">Add the ones you want to see when you open the router.</p>
+              <p className="max-w-prose text-sm text-muted-foreground">Add widgets to customize your dashboard.</p>
               <Button className="mt-2" onClick={openCatalogue}>
                 <PlusIcon /> Add widget
               </Button>

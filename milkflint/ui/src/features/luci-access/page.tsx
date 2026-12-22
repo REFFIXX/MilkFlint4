@@ -244,7 +244,7 @@ export function LuciAccessPage(): ReactElement {
                 title="Installed LuCI apps"
                 description={
                   apps.length === 0
-                    ? 'No third-party LuCI apps detected in /usr/share/luci/menu.d/.'
+                    ? 'No third-party LuCI apps installed.'
                     : on
                       ? 'Jump straight to a third-party app without hunting through LuCI menus.'
                       : 'Turn on LuCI access above to launch these installed third-party apps.'

@@ -241,7 +241,7 @@ function HistoryCard({
     <Card className="gap-0 pb-0">
       <CardHeading
         title="Last 24 hours"
-        description="Per-device usage from 5‑minute samples kept in /tmp and saved across reboots. Turning this off deletes them."
+        description="5-minute per-device samples, preserved across reboots. Disabling clears history."
         action={
           <Segmented<WindowKey>
             label="Window"
@@ -533,12 +533,8 @@ export function DataStatisticsPage(): ReactElement {
                   id="ds-history"
                   label="Last 24 hours"
                   {...explain(
-                    'Keeps a 5‑minute sample of each device’s usage for the last day, so you can see 1 / 4 / 8 / 24 hour windows. Off by default. Samples run in /tmp (RAM) and persist to /etc/milkflint/usage-history.json across reboots and upgrades. Turning this off deletes them.',
+                    'Keeps 5-minute per-device samples for 1–24 h views, preserved across reboots and upgrades. Turning this off clears saved history.',
                     ['milkflint.datastats.history'],
-                    <p>
-                      Needs counting on. The sampler writes <code className="text-xs">/tmp/milkflint/usage-history.json</code> and
-                      snapshots it to <code className="text-xs">/etc/milkflint/usage-history.json</code> across reboots.
-                    </p>,
                   )}
                 >
                   <Switch

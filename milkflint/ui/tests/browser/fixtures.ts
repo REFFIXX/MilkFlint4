@@ -295,5 +295,5 @@ export function live(s: Scenario): Poll<Live> {
     gateway_answers: on,
     samples: [],
   };
-  return { data: { status, samples }, error: undefined, loading: false, refresh: () => undefined };
+  return { data: { status, samples }, error: undefined, loading: false, refreshing: false, refresh: () => undefined };
 }

@@ -280,10 +280,23 @@ def methods_of(value: object, bound: dict[str, dict[str, object]]) -> set[str]:
 
 def rpcd_methods() -> dict[str, set[str]]:
     objects: dict[str, set[str]] = {}
-    for path in PKG.rglob("*.uc"):
+    owners: dict[str, Path] = {}
+    for path in sorted(PKG.rglob("*.uc")):
         text = strip_comments(path.read_text(errors="replace"))
         bound = bindings(text)
-        for match in re.finditer(r"\breturn\s*\{", text):
+        matches = list(re.finditer(r"\breturn\s*\{", text))
+        if path.name == "rpcd.uc" and matches:
+            top, _ = parse_object(text, matches[-1].end() - 1)
+            for key in top:
+                if key != "milkflint" and not key.startswith("milkflint."):
+                    continue
+                if key in owners and owners[key] != path:
+                    fail(
+                        f"duplicate ubus object '{key}' exported by both "
+                        f"{owners[key].relative_to(ROOT)} and {path.relative_to(ROOT)}"
+                    )
+                owners[key] = path
+        for match in matches:
             obj, _ = parse_object(text, match.end() - 1)
             for key, value in obj.items():
                 if key != "milkflint" and not key.startswith("milkflint."):

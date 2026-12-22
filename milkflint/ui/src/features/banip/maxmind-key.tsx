@@ -32,10 +32,10 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
     <div className="flex flex-col gap-3">
       <Note tone="info" icon={<InfoIcon />} title="MaxMind license key">
         {source === 'maxmind'
-          ? 'These lists come from your GeoLite2 country database. Save the license key you already use for geoip-shell and NPMplus, then download. Until that download finishes, no country rule is installed. MaxMind lists are inbound only.'
-          : 'ipdeny needs no account, and it stays the default. Save a key here for when you switch to MaxMind.'}{' '}
-        The same download fills Firewall Log’s country names. The key stays on the router and is not shown back. Leave the field
-        empty and save to remove it.
+          ? 'Uses your MaxMind GeoLite2 country database (inbound only). Save your license key and download to activate country rules.'
+          : 'ipdeny needs no account and remains the default. Save a key here if you switch to MaxMind.'}{' '}
+        Also populates Firewall log country names. Keys stay on the router and are never shown again; save an empty field to
+        clear.
       </Note>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <Field id="banip-maxmind" label="MaxMind license key" className="min-w-0 flex-1">
@@ -102,7 +102,7 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
           Download country data
         </Button>
       </div>
-      {status?.zones === true && <p className="text-xs text-muted-foreground">Country lists from this download are ready.</p>}
+      {status?.zones === true && <p className="text-xs text-muted-foreground">Database ready.</p>}
       {(note !== '' || (status?.update_message ?? '') !== '') && (
         <p className="text-xs text-muted-foreground">{note !== '' ? note : status?.update_message}</p>
       )}

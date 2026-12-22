@@ -186,6 +186,7 @@ const statusBadge: Record<
   stopped: { label: 'Stopped', variant: 'outline' },
   skipped: { label: 'Skipped', variant: 'outline' },
   failed: { label: 'Failed', variant: 'destructive' },
+  lost: { label: 'Interrupted', variant: 'warning' },
 };
 
 function BlockRow({ block, seconds }: { block: ScanBlock; seconds: number }): ReactElement {
@@ -204,7 +205,9 @@ function BlockRow({ block, seconds }: { block: ScanBlock; seconds: number }): Re
             ? 'Not listened to: the scan ended first.'
             : block.status === 'failed'
               ? `The radio couldn’t be tuned there (${block.error ?? 'unknown'}).`
-              : undefined;
+              : block.status === 'lost'
+                ? 'Interrupted before this block finished (Wi-Fi reloaded or restarted).'
+                : undefined;
   return (
     <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">

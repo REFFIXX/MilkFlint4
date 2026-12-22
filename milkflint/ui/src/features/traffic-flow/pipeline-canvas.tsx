@@ -119,7 +119,7 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
       const bandX = compact ? w * 0.61 : w * 0.6;
       const bandR = compact ? 24 : 30;
       const devX = compact ? w * 0.72 : w * 0.74;
-      const devW = Math.max(122, w * 0.25);
+      const devW = Math.max(82, Math.min(w - devX - 8, w * 0.25));
 
       const bandOrder = ['6g', '5g', '2g', 'lan'];
       const bandDevices = new Map<string, typeof s.devices>();
@@ -260,6 +260,10 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.fill();
         ctx.stroke();
 
+        ctx.save();
+        drawRoundRect(devX + 2, dy - cardH / 2 + 2, Math.max(1, devW - 4), Math.max(1, cardH - 4), 8);
+        ctx.clip();
+
         ctx.fillStyle = meta.color;
         ctx.beginPath();
         ctx.arc(devX + 12, dy - 6, 3.2, 0, Math.PI * 2);
@@ -268,7 +272,8 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.textAlign = 'left';
         ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = pal.fg;
-        const label = d.name.length > 18 ? `${d.name.slice(0, 17)}…` : d.name;
+        const maxChars = Math.max(8, Math.floor((devW - 28) / 7));
+        const label = d.name.length > maxChars ? `${d.name.slice(0, maxChars - 1)}…` : d.name;
         ctx.fillText(label, devX + 22, dy - 2);
 
         ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
@@ -276,6 +281,7 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         const totalB = d.rxBytes + d.txBytes;
         const info = `${String(d.flows)} flows · ${totalB > 0 ? formatBytes(totalB) : d.topService.toUpperCase()}`;
         ctx.fillText(info, devX + 22, dy + 12);
+        ctx.restore();
       });
 
       // 4. Internet Globe Node

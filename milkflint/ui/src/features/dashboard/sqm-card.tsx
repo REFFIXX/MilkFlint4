@@ -72,24 +72,15 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
           </>
         }
       >
-        {/* what it does and the three steps to it, in the middle of the height it has */}
-        <div className="flex flex-1 flex-col justify-center gap-2 px-5 text-sm">
-          <p className="text-muted-foreground">
-            Keeps latency low when the line is busy, by shaping traffic just below your line’s speed.
-          </p>
-          {/* the steps go whole, when there isn't room for all three */}
-          <ol data-fit className="flex list-decimal flex-col gap-1 pl-5 marker:text-muted-foreground">
-            <li>Measure your line’s download and upload speeds with Smart Queue off.</li>
-            <li>Enter about 90% of each on the Smart Queue page.</li>
-            <li>Turn it on and save.</li>
-          </ol>
+        <div className="flex flex-1 flex-col justify-center px-5 text-sm">
+          <p className="text-muted-foreground">Traffic shaping is off. CAKE keeps latency low under load.</p>
         </div>
       </Widget>
     );
   }
   return (
     <Widget
-      description="CAKE’s own figures, live"
+      description="CAKE live"
       aside={
         <>
           <StateBadge tone="success">On</StateBadge>

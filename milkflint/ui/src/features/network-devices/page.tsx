@@ -351,8 +351,10 @@ export function NetworkDevicesPage(): ReactElement {
                                     void runIfaceOp(row.name, 'restart');
                                   }}
                                 >
-                                  <RefreshCwIcon className="size-3.5" />
-                                  Restart
+                                  <RefreshCwIcon
+                                    className={actionBusy === `iface:${row.name}:restart` ? 'size-3.5 animate-spin' : 'size-3.5'}
+                                  />
+                                  {actionBusy === `iface:${row.name}:restart` ? 'Restarting…' : 'Restart'}
                                 </Button>
                               )}
                               {row.name !== 'loopback' && (
@@ -369,13 +371,20 @@ export function NetworkDevicesPage(): ReactElement {
                                     }
                                   }}
                                 >
-                                  {row.up ? 'Stop' : 'Start'}
+                                  {actionBusy === `iface:${row.name}:${row.up ? 'down' : 'up'}`
+                                    ? row.up
+                                      ? 'Stopping…'
+                                      : 'Starting…'
+                                    : row.up
+                                      ? 'Stop'
+                                      : 'Start'}
                                 </Button>
                               )}
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
+                                disabled={actionBusy !== undefined}
                                 onClick={() => {
                                   setIfaceDraft(interfaceDraftFromRow(row));
                                 }}

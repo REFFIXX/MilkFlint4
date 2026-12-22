@@ -52,14 +52,12 @@ export function TemperaturesCard({ d }: { d: Dashboard }): ReactElement {
     <Widget
       status={
         sample
-          ? 'Sample readings: the dev VM has no sensors (pnpm dev only)'
+          ? 'Sample readings'
           : recorded
-            ? brief
-              ? shown.description
-              : `${shown.description}: now, and the lowest to highest`
+            ? shown.description
             : history.error !== undefined && history.data === undefined
-              ? 'Now only: this firmware doesn’t record them'
-              : 'Recording: the graphs fill in every 10 s'
+              ? 'Live only'
+              : 'Sampling every 10 s'
       }
       aside={
         <Segmented
@@ -157,8 +155,7 @@ export function TemperaturesCard({ d }: { d: Dashboard }): ReactElement {
         })}
       </ul>
       <p data-fit className="px-5 text-xs text-muted-foreground">
-        Warm from {WARM_C} °C, hot from {HOT_C} °C. The chips start protecting themselves at {CHIP_LIMIT_C} °C: the Wi-Fi slows
-        its sending, and at {CHIP_LIMIT_C + 5} °C the router turns itself off.
+        Warm ≥ {WARM_C} °C · Hot ≥ {HOT_C} °C · Throttle {CHIP_LIMIT_C} °C · Cutoff {CHIP_LIMIT_C + 5} °C
       </p>
     </Widget>
   );

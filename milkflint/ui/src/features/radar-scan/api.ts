@@ -44,7 +44,7 @@ const block = z.object({
   width: z.number(),
   center: z.number(),
   channels: z.array(z.number()),
-  status: z.enum(['waiting', 'listening', 'clear', 'radar', 'stopped', 'skipped', 'failed']),
+  status: z.enum(['waiting', 'listening', 'clear', 'radar', 'stopped', 'skipped', 'failed', 'lost']),
   started: z.number().optional(),
   ended: z.number().optional(),
   elapsed: z.number().optional(),

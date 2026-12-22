@@ -138,7 +138,7 @@ export function FirstBootWizard({
             ) : (
               <KeyRoundIcon className="size-4 shrink-0 text-warning" />
             )}
-            <span>Admin password {passwordSet ? '✓' : ''}</span>
+            <span>Admin password</span>
           </a>
           <a
             href={href('time')}
@@ -155,7 +155,7 @@ export function FirstBootWizard({
               className="flex items-center gap-2 rounded-lg border bg-background/70 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/50"
             >
               <CheckCircle2Icon className={wanUp ? 'size-4 shrink-0 text-success' : 'size-4 shrink-0 text-warning'} />
-              <span>Internet {wanUp ? '✓' : ''}</span>
+              <span>Internet</span>
             </a>
           )}
           <a
@@ -163,7 +163,7 @@ export function FirstBootWizard({
             className="flex items-center gap-2 rounded-lg border border-primary/40 bg-background/90 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
           >
             <WifiIcon className="size-4 shrink-0" />
-            <span>Wi-Fi ({health.countryChosen ? health.wifiCountry : 'choose country'})</span>
+            <span>Wi-Fi{health.countryChosen ? ` · ${health.wifiCountry}` : ' setup'}</span>
           </a>
         </div>
       </CardContent>
@@ -204,7 +204,7 @@ export function HealthNoticesPill({ health }: { health: HomeHealthState | undefi
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>Configuration items to review on their respective pages.</DialogDescription>
+            <DialogDescription>Items needing attention.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2.5">
             {notices.map((item) => {

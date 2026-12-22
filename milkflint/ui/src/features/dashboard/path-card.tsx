@@ -164,10 +164,10 @@ export function PathCard({ d, ap, live }: { d: Dashboard; ap: boolean; live: Pol
 
   return (
     <Widget
-      description="From the internet to your devices, and what the router measures at each step"
+      description="Packet path and measured delays"
       aside={
         flagged.length === 0 ? (
-          <StateBadge tone="success">Nothing busy</StateBadge>
+          <StateBadge tone="success">Healthy</StateBadge>
         ) : (
           <StateBadge tone={flagged.some((s) => s.state === 'down') ? 'destructive' : 'warning'}>
             {flagged.map((s) => `${s.name} ${s.status.toLowerCase()}`).join(', ')}
@@ -184,12 +184,11 @@ export function PathCard({ d, ap, live }: { d: Dashboard; ap: boolean; live: Pol
             : 'flex flex-col gap-4 @xl:flex-row @xl:gap-6',
         )}
       >
-        <Group title="Shared by all traffic" steps={shared} chain full={full} />
-        <Group title="The last hop: each device uses one" steps={last} chain={false} full={full} />
+        <Group title="Shared path" steps={shared} chain full={full} />
+        <Group title="Client access" steps={last} chain={false} full={full} />
       </div>
       <p data-fit className="px-5 text-xs text-muted-foreground">
-        Delays are what the router measures: Network Quality’s pings (typical over the last 5 minutes) and Smart Queue’s own
-        queues. It doesn’t measure the delay inside the router, on the Wi-Fi or on the cables.
+        Pings: 5-min median · Queue: CAKE average (excludes Wi-Fi/LAN hop).
       </p>
     </Widget>
   );

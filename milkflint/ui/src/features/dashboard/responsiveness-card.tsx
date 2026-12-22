@@ -52,7 +52,7 @@ export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { l
             <Skeleton className="h-28 w-full" />
           </div>
         ) : (
-          <OffNote action={link}>Network Quality didn’t answer, so there are no pings to show.</OffNote>
+          <OffNote action={link}>No ping data available.</OffNote>
         )}
       </Widget>
     );
@@ -62,8 +62,8 @@ export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { l
   if (!status.enabled) {
     return (
       <Widget aside={<StateBadge tone="off">Not measured</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('network-quality')}>Turn on Network Quality</WidgetLink>}>
-          Network Quality pings the internet every few seconds to show how quickly it answers.
+        <OffNote action={<WidgetLink href={href('network-quality')}>Enable</WidgetLink>}>
+          Continuous latency monitoring is off.
         </OffNote>
       </Widget>
     );
@@ -136,7 +136,7 @@ export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { l
           </Reading>
           <Reading
             label="Under load"
-            note={delta === undefined ? undefined : `${delta >= 0 ? '+' : '−'}${ms(Math.abs(delta))} on rest`}
+            note={delta === undefined ? undefined : `${delta >= 0 ? '+' : '−'}${ms(Math.abs(delta))} vs idle`}
           >
             {load.paired === 0 ? quietly('Measuring…') : load.underLoad === undefined ? quietly('None seen') : ms(load.underLoad)}
           </Reading>
@@ -176,15 +176,10 @@ export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { l
             className="min-h-24"
           />
           <p data-fit className="text-xs text-muted-foreground">
-            {since === undefined
-              ? 'At rest and under load: measuring while Home is open.'
-              : load.busy === 0
-                ? `No load seen since you opened Home (${hhmm(since)}).`
-                : `At rest and under load: since ${hhmm(since)}, while Home is open; shaded where the line was busy.`}{' '}
-            Typical (the median), slowest 5% (95% of pings were quicker), peak (the single slowest ping), lost, jitter, DNS lookup
-            and gateway: the last hour; the score, as on Network quality: the last 5 minutes.
-            {lost.length > 0 && ' Ticks along the foot are pings that got no answer.'}
-            {cut !== undefined && ` The scale stops at ${String(top)} ms; the highest was ${ms(cut)}.`}
+            Last 1 h · Score: last 5 min
+            {since !== undefined && ` · Load since ${hhmm(since)}`}
+            {lost.length > 0 && ' · Foot ticks: lost pings'}
+            {cut !== undefined && ` · Scale capped at ${String(top)} ms (peak ${ms(cut)})`}
           </p>
         </div>
       </div>

@@ -40,21 +40,12 @@ export function InternetPorts({
     <Card>
       <CardHeading
         title="Ports"
-        description="Ports follow the numbers on the case, 01 to 10. Any of them can be the internet port. Port 02, WAN/LAN 1, starts as the internet port."
+        description="Ports 01–10 match case labels. Any port can be assigned as WAN (default: Port 02)."
       />
       <CardContent className="flex flex-col gap-4">
-        <Note tone="info" icon={<InfoIcon />} title="Two switches, and the 10G port on its own">
-          Port 02 is the 10G copper port. The case calls it WAN/LAN 1. Linux calls that same port wan, so it never shows up as
-          lan1. It is not on a switch. It has its own PHY.
-          <span className="mt-2 block">
-            The Motorcomm YT9224 switch carries port 01 (SFP+, 10G) and ports 03–06 (WAN/LAN 2 through LAN 5, 2.5G). LuCI’s switch
-            page draws this chip. The CPU row at 10 Gbit/s full duplex is that chip’s uplink, not a port on the case. An image
-            that labels those rows LAN 1, LAN 2, LAN 3, LAN 4, and SECONDWAN is naming these same ports: the four 2.5G ports and
-            the SFP+.
-          </span>
-          <span className="mt-2 block">
-            The switch inside the MT7988 carries ports 07–10 (LAN 6–9, 1G). Those show up as their own devices.
-          </span>
+        <Note tone="info" icon={<InfoIcon />} title="Port layout">
+          Port 02 (10G copper, wan) has a dedicated PHY. Ports 01 (SFP+) and 03–06 (2.5G) share the YT9224 switch; ports 07–10
+          (1G) share the MT7988 switch.
         </Note>
         {devices === undefined ? (
           <p className="text-sm text-muted-foreground">Reading the ports…</p>
@@ -95,7 +86,7 @@ export function InternetPorts({
                       : p.mbit === undefined
                         ? 'Link, no speed'
                         : `${speedText(p.mbit)}${p.half ? ', half duplex' : ''}`}
-                    {wedged ? '. A hard wedge of this 10G copper port still needs a power cycle.' : ''}
+                    {wedged ? ' · 10G PHY may need a power cycle if wedged.' : ''}
                   </span>
                   {p.wan || !known ? (
                     <span />
@@ -131,10 +122,9 @@ export function InternetPorts({
           <DialogHeader>
             <DialogTitle>{label} becomes the internet port</DialogTitle>
             <DialogDescription>
-              Linux calls this port {chosen ?? label}. The port that is the internet port now joins the LAN bridge. A provider
-              VLAN stays on the new port. If this browser is using {label}, move the cable first or this page drops.
-              {sqmOn ? ' Smart Queue moves with the internet port.' : ''} A hard wedge of the 10G copper port still needs a power
-              cycle, whichever role that port has.
+              Device {chosen ?? label} becomes WAN and the current WAN port joins LAN. Provider VLANs
+              {sqmOn ? ' and Smart Queue' : ''} move with it. Reconnect your cable first if you are managing the router through{' '}
+              {label}. A hard wedge of the 10G copper port still needs a power cycle.
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}

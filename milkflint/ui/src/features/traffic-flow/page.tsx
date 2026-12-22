@@ -18,7 +18,7 @@ import { href } from '@/lib/router';
 import { getTrafficSnapshot, type TrafficSnapshot } from './api';
 import { GlobeCanvas } from './globe-canvas';
 import { PipelineCanvas } from './pipeline-canvas';
-import { PortTreemap } from './port-treemap';
+import { type PortSelection, PortTreemap } from './port-treemap';
 
 type ViewMode = 'split' | 'globe' | 'pipeline';
 type RefreshKey = '1500' | '3000' | '5000';
@@ -114,14 +114,14 @@ export function TrafficFlowPage(): ReactElement {
   const [view, setView] = useState<ViewMode>('split');
   const [refreshMs, setRefreshMs] = useState<RefreshKey>('3000');
   const [selectedCc, setSelectedCc] = useState<string>();
-  const [selectedPort, setSelectedPort] = useState<number>();
+  const [selectedPort, setSelectedPort] = useState<PortSelection>();
   const [search, setSearch] = useState('');
   const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
   const lastTsRef = useRef<number>(0);
 
   const fetchSnapshot = useCallback(async (): Promise<TrafficSnapshot> => {
     const snap = await getTrafficSnapshot();
-    if (!paused && snap.ts !== lastTsRef.current) {
+    if (snap.ts !== lastTsRef.current) {
       lastTsRef.current = snap.ts;
       const pt: TimelinePoint = {
         ts: snap.ts,
@@ -133,16 +133,16 @@ export function TrafficFlowPage(): ReactElement {
       setTimeline((prev) => [...prev.slice(-39), pt]);
     }
     return snap;
-  }, [paused]);
+  }, []);
 
-  const poll = usePoll(fetchSnapshot, paused ? 60_000 : Number(refreshMs), paused ? 'paused' : refreshMs);
+  const poll = usePoll(fetchSnapshot, Number(refreshMs), '', !paused);
   const data = poll.data;
 
   const filteredFlows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (data?.flows ?? []).filter((f) => {
       if (selectedCc !== undefined && f.cc !== selectedCc) return false;
-      if (selectedPort !== undefined && f.port !== selectedPort) return false;
+      if (selectedPort !== undefined && (f.port !== selectedPort.port || f.proto !== selectedPort.proto)) return false;
       if (q === '') return true;
       return (
         f.device.toLowerCase().includes(q) ||
@@ -157,17 +157,17 @@ export function TrafficFlowPage(): ReactElement {
 
   const maxCountry = Math.max(1, ...(data?.countries ?? []).map((c) => c.flows));
   const maxAsn = Math.max(1, ...(data?.asns ?? []).map((a) => a.flows));
+  const stale = poll.error !== undefined && data !== undefined;
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Live Traffic"
+        title="Live traffic"
         description="World flows, device streams, ports, and blocked probes."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={paused ? 'secondary' : 'success'} className="gap-1.5">
-              <span className={`size-2 rounded-full ${paused ? 'bg-muted-foreground' : 'animate-pulse bg-success'}`} />
-              {paused ? 'Paused' : 'Live'}
+            <Badge variant={paused ? 'secondary' : stale ? 'warning' : 'success'}>
+              {paused ? 'Paused' : stale ? 'Reconnecting' : 'Live'}
             </Badge>
             <Segmented<RefreshKey> label="Refresh rate" value={refreshMs} options={REFRESH_OPTIONS} onChange={setRefreshMs} />
             <Button
@@ -243,9 +243,10 @@ export function TrafficFlowPage(): ReactElement {
               )}
               {selectedPort !== undefined && (
                 <Badge variant="outline" className="gap-1">
-                  <LayersIcon className="size-3" /> Port {String(selectedPort)}
+                  <LayersIcon className="size-3" /> {selectedPort.proto.toUpperCase()} {String(selectedPort.port)}
                   <button
                     type="button"
+                    aria-label="Clear port filter"
                     className="ml-1 cursor-pointer hover:text-foreground"
                     onClick={() => {
                       setSelectedPort(undefined);
@@ -275,6 +276,10 @@ export function TrafficFlowPage(): ReactElement {
                   selectedPort={selectedPort}
                   paused={paused}
                   onSelectCc={setSelectedCc}
+                  onClearFilters={() => {
+                    setSelectedCc(undefined);
+                    setSelectedPort(undefined);
+                  }}
                 />
               </div>
             )}
@@ -494,8 +499,7 @@ export function TrafficFlowPage(): ReactElement {
             <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="link">
               DB-IP
             </a>{' '}
-            (CC BY 4.0) · Coastlines from Natural Earth (public domain). User MaxMind GeoLite2 databases in{' '}
-            <code className="font-mono">/usr/share/GeoIP/</code> automatically take priority when configured.
+            (CC BY 4.0) · Coastlines from Natural Earth (public domain). MaxMind GeoLite2 overrides DB-IP when installed.
           </p>
         </>
       )}

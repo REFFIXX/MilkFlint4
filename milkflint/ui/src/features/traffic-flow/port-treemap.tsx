@@ -2,12 +2,17 @@ import type { ReactElement } from 'react';
 import { cn } from '@/lib/utils';
 import type { TrafficPort } from './api';
 
+export interface PortSelection {
+  proto: string;
+  port: number;
+}
+
 interface PortTreemapProps {
   title: string;
   ports: readonly TrafficPort[];
   tone: 'tcp' | 'udp';
-  selectedPort: number | undefined;
-  onSelectPort: (port: number | undefined) => void;
+  selectedPort: PortSelection | undefined;
+  onSelectPort: (sel: PortSelection | undefined) => void;
 }
 
 export function PortTreemap({ title, ports, tone, selectedPort, onSelectPort }: PortTreemapProps): ReactElement {
@@ -32,7 +37,7 @@ export function PortTreemap({ title, ports, tone, selectedPort, onSelectPort }: 
         <div className="flex min-h-28 flex-wrap gap-1.5">
           {top.map((p) => {
             const share = Math.max(14, Math.round((Math.max(1, p.flows) / Math.max(1, total)) * 100));
-            const active = selectedPort === p.port;
+            const active = selectedPort?.port === p.port && selectedPort.proto === p.proto;
             return (
               <button
                 key={`${p.proto}:${String(p.port)}`}
@@ -44,7 +49,7 @@ export function PortTreemap({ title, ports, tone, selectedPort, onSelectPort }: 
                   active && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
                 )}
                 onClick={() => {
-                  onSelectPort(active ? undefined : p.port);
+                  onSelectPort(active ? undefined : { proto: p.proto, port: p.port });
                 }}
               >
                 <span className="font-mono text-base leading-none font-bold tabular">{String(p.port)}</span>

@@ -26,7 +26,7 @@ export const sections: readonly Section[] = [
   {
     page: 'logs',
     id: 'firewall',
-    title: 'Firewall log tab',
+    title: 'Firewall log',
     keywords: 'firewall dropped probes blocked wan geoip country flag abuseipdb',
   },
   { page: 'logs', id: 'crash', title: 'Crash reports', keywords: 'crash crashes oops panic kfence memory errors' },

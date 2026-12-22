@@ -416,7 +416,7 @@ function Body(): ReactElement {
     <>
       <div className="flex flex-col gap-1 border-b px-5 py-4 pr-12">
         <SheetTitle>Processes</SheetTitle>
-        <SheetDescription>What’s running on the router, read every 3 s while this is open.</SheetDescription>
+        <SheetDescription>Live processes · refreshed every 3 s.</SheetDescription>
       </div>
 
       <div className="flex flex-col gap-3 border-b px-5 py-3">
@@ -492,7 +492,7 @@ function Body(): ReactElement {
             </div>
           ) : unsupported(error) ? (
             <Note tone="info" icon={<TriangleAlertIcon />} className="px-5 py-4">
-              This router’s firmware can’t list its processes yet: it comes with a newer MilkFlint.{' '}
+              Process list requires a newer MilkFlint image.{' '}
               <a href={href('upgrade')} className="font-medium link">
                 Upgrade
               </a>

@@ -49,15 +49,19 @@ export function AirvpnDevicesPanel({
     setBusy(key);
     try {
       await action();
-      await onRefresh();
       onNotify(note);
-      return true;
     } catch (err) {
       onError(errorMessage(err));
       return false;
     } finally {
       setBusy(undefined);
     }
+    try {
+      await onRefresh();
+    } catch (err) {
+      onError(`${note} Refresh failed: ${errorMessage(err)}`);
+    }
+    return true;
   };
 
   const count = devices?.length ?? 0;
@@ -262,10 +266,12 @@ export function AirvpnDevicesPanel({
                 setBusy(`remove:${target.id}`);
                 setRemoveErr(undefined);
                 void removeAirvpnDevice(accountId, target.id)
-                  .then(async () => {
-                    await onRefresh();
+                  .then(() => {
                     setRemoveTarget(undefined);
                     onNotify('AirVPN device removed.');
+                    return onRefresh().catch((err: unknown) => {
+                      onError(`Device removed, but refresh failed: ${errorMessage(err)}`);
+                    });
                   })
                   .catch((err: unknown) => {
                     setRemoveErr(errorMessage(err));

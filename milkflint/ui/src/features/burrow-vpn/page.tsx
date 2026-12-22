@@ -63,18 +63,20 @@ interface BurrowPageData {
 async function loadBurrowPage(): Promise<BurrowPageData> {
   const [accounts, instances, providers] = await Promise.all([getBurrowAccounts(), getBurrowInstances(), getBurrowProviders()]);
   const [sessionResults, settingsResults] = await Promise.all([
-    Promise.all(accounts.map(async (account) => [account.id, await getBurrowSession(account.id)] as const)),
-    Promise.all(
+    Promise.allSettled(accounts.map(async (account) => [account.id, await getBurrowSession(account.id)] as const)),
+    Promise.allSettled(
       instances.map(async (instance) => [instance.instance, await getBurrowInstanceSettings(instance.instance)] as const),
     ),
   ]);
-  return {
-    accounts,
-    instances,
-    providers,
-    sessions: Object.fromEntries(sessionResults),
-    settings: Object.fromEntries(settingsResults),
-  };
+  const sessions: Record<string, Record<string, unknown>> = {};
+  for (const res of sessionResults) {
+    if (res.status === 'fulfilled') sessions[res.value[0]] = res.value[1];
+  }
+  const settings: Record<string, BurrowSettings> = {};
+  for (const res of settingsResults) {
+    if (res.status === 'fulfilled') settings[res.value[0]] = res.value[1];
+  }
+  return { accounts, instances, providers, sessions, settings };
 }
 
 function sessionLoggedIn(session: Record<string, unknown> | undefined): boolean {
@@ -137,7 +139,7 @@ function stateLabel(state: string): string {
 }
 
 export function BurrowVpnPage(): ReactElement {
-  const { data, error, loading, refresh } = usePoll(loadBurrowPage, 5000);
+  const { data, error, loading, refreshing, refresh } = usePoll(loadBurrowPage, 5000);
   const [busy, setBusy] = useState<string>();
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [newProvider, setNewProvider] = useState('');
@@ -236,12 +238,18 @@ export function BurrowVpnPage(): ReactElement {
         title="Burrow VPN"
         description="Provider accounts, tunnel instances, and routing."
         actions={
-          <Button variant="outline" onClick={refresh}>
-            <RefreshCwIcon /> Refresh
+          <Button variant="outline" disabled={refreshing} onClick={refresh}>
+            <RefreshCwIcon className={refreshing ? 'animate-spin' : undefined} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
         }
       />
       <ApplyStatus state={toast} />
+      {data !== undefined && error !== undefined && (
+        <Note tone="warning" icon={<ShieldCheckIcon />} title="Status refresh failed">
+          {errorMessage(error)}
+        </Note>
+      )}
       <Card>
         <CardHeading
           title="Provider accounts"
@@ -660,8 +668,9 @@ export function BurrowVpnPage(): ReactElement {
             <p className="text-sm text-muted-foreground">Burrow is installed, but no VPN tunnel has been configured yet.</p>
           ) : (
             data?.instances.map((tunnel) => {
-              const isBusy = busy === tunnel.instance;
+              const isBusy = busy === tunnel.instance || (busy?.endsWith(`:${tunnel.instance}`) ?? false);
               const connected = tunnel.state === 'connected' || tunnel.state === 'degraded';
+              const connecting = tunnel.state === 'connecting';
               const savedSettings = data.settings[tunnel.instance];
               const canConnect = tunnelCanConnect(tunnel, savedSettings);
               const connectBlockReason = tunnelConnectBlockReason(tunnel, savedSettings);
@@ -1001,7 +1010,9 @@ export function BurrowVpnPage(): ReactElement {
                             max={1500}
                             value={settings.mtu ?? 0}
                             onChange={(event) => {
-                              const value = Number(event.target.value);
+                              const raw = event.target.value;
+                              const value = raw === '' ? 0 : Number(raw);
+                              if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, mtu: value }));
                             }}
                           />
@@ -1069,7 +1080,9 @@ export function BurrowVpnPage(): ReactElement {
                             max={44640}
                             value={settings.rotation_interval}
                             onChange={(event) => {
-                              const value = Number(event.target.value);
+                              const raw = event.target.value;
+                              const value = raw === '' ? 0 : Number(raw);
+                              if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, rotation_interval: value }));
                             }}
                           />
@@ -1154,7 +1167,9 @@ export function BurrowVpnPage(): ReactElement {
                             max={30}
                             value={settings.verify_timeout}
                             onChange={(event) => {
-                              const value = Number(event.target.value);
+                              const raw = event.target.value;
+                              const value = raw === '' ? 0 : Number(raw);
+                              if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, verify_timeout: value }));
                             }}
                           />
@@ -1171,7 +1186,9 @@ export function BurrowVpnPage(): ReactElement {
                             max={50}
                             value={settings.max_retries}
                             onChange={(event) => {
-                              const value = Number(event.target.value);
+                              const raw = event.target.value;
+                              const value = raw === '' ? 0 : Number(raw);
+                              if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, max_retries: value }));
                             }}
                           />
@@ -1232,7 +1249,7 @@ export function BurrowVpnPage(): ReactElement {
                           }
                           onClick={() =>
                             void run(
-                              tunnel.instance,
+                              `save:${tunnel.instance}`,
                               async () => {
                                 const raw = listDrafts[tunnel.instance];
                                 const payload: BurrowSettings =
@@ -1265,8 +1282,8 @@ export function BurrowVpnPage(): ReactElement {
                             )
                           }
                         >
-                          {isBusy && <LoaderCircleIcon className="animate-spin" />}
-                          {isBusy ? 'Saving…' : 'Save tunnel settings'}
+                          {busy === `save:${tunnel.instance}` && <LoaderCircleIcon className="animate-spin" />}
+                          {busy === `save:${tunnel.instance}` ? 'Saving…' : 'Save tunnel settings'}
                         </Button>
                         <Button
                           variant="outline"
@@ -1290,44 +1307,76 @@ export function BurrowVpnPage(): ReactElement {
                         variant="outline"
                         disabled={busy !== undefined}
                         onClick={() =>
-                          void run(tunnel.instance, () => disconnectBurrowInstance(tunnel.instance), 'Tunnel disconnected.')
+                          void run(
+                            `disconnect:${tunnel.instance}`,
+                            () => disconnectBurrowInstance(tunnel.instance),
+                            'Tunnel disconnected.',
+                          )
                         }
                       >
-                        {isBusy ? <LoaderCircleIcon className="animate-spin" /> : <UnplugIcon />} Disconnect
+                        {busy === `disconnect:${tunnel.instance}` ? (
+                          <LoaderCircleIcon className="animate-spin" />
+                        ) : (
+                          <UnplugIcon />
+                        )}{' '}
+                        Disconnect
+                      </Button>
+                    ) : connecting ? (
+                      <Button disabled>
+                        <LoaderCircleIcon className="animate-spin" /> Connecting…
                       </Button>
                     ) : (
                       <Button
                         disabled={busy !== undefined || !canConnect}
                         onClick={() =>
-                          void run(tunnel.instance, () => connectBurrowInstance(tunnel.instance), 'Tunnel connection requested.')
+                          void run(
+                            `connect:${tunnel.instance}`,
+                            () => connectBurrowInstance(tunnel.instance),
+                            'Tunnel connection requested.',
+                          )
                         }
                       >
-                        {isBusy ? <LoaderCircleIcon className="animate-spin" /> : <PlugZapIcon />} Connect
+                        {busy === `connect:${tunnel.instance}` ? <LoaderCircleIcon className="animate-spin" /> : <PlugZapIcon />}{' '}
+                        Connect
                       </Button>
                     )}
                     <Button
                       variant="outline"
                       disabled={busy !== undefined || !connected}
                       onClick={() =>
-                        void run(tunnel.instance, () => rotateBurrowInstance(tunnel.instance), 'Tunnel rotation requested.')
+                        void run(
+                          `rotate:${tunnel.instance}`,
+                          () => rotateBurrowInstance(tunnel.instance),
+                          'Tunnel rotation requested.',
+                        )
                       }
                     >
-                      {isBusy ? <LoaderCircleIcon className="animate-spin" /> : <RotateCwIcon />} Rotate server
+                      {busy === `rotate:${tunnel.instance}` ? <LoaderCircleIcon className="animate-spin" /> : <RotateCwIcon />}{' '}
+                      Rotate server
                     </Button>
                     {tunnel.action_required === 'renew_key' && (
                       <Button
                         variant="outline"
                         disabled={busy !== undefined}
                         onClick={() =>
-                          void run(tunnel.instance, () => renewBurrowKey(tunnel.instance), 'Tunnel key renewal requested.')
+                          void run(
+                            `renew:${tunnel.instance}`,
+                            () => renewBurrowKey(tunnel.instance),
+                            'Tunnel key renewal requested.',
+                          )
                         }
                       >
-                        {isBusy ? <LoaderCircleIcon className="animate-spin" /> : <ShieldCheckIcon />} Renew key
+                        {busy === `renew:${tunnel.instance}` ? (
+                          <LoaderCircleIcon className="animate-spin" />
+                        ) : (
+                          <ShieldCheckIcon />
+                        )}{' '}
+                        Renew key
                       </Button>
                     )}
                     <Button
                       variant="ghost"
-                      disabled={busy !== undefined || connected}
+                      disabled={busy !== undefined || connected || connecting || isBusy}
                       onClick={() => {
                         setRemoveErr(undefined);
                         setRemoveTarget({ kind: 'instance', id: tunnel.instance });
@@ -1346,9 +1395,7 @@ export function BurrowVpnPage(): ReactElement {
         A kill switch can leave selected networks offline when a tunnel is down. Check the routed networks and connection state
         before changing VPN settings. Keep a working local connection while managing the router.
       </Note>
-      <p className="text-xs text-muted-foreground">
-        Tunnel controls use Burrow’s supported ubus methods; credentials remain in Burrow’s protected account store.
-      </p>
+      <p className="text-xs text-muted-foreground">Credentials remain encrypted in Burrow’s account store.</p>
       <Dialog
         open={removeTarget !== undefined}
         onOpenChange={(open) => {

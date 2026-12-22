@@ -671,7 +671,7 @@ function milkflintStub(object, method, params = {}) {
   switch (key) {
     case 'milkflint stats':
       return statsPayload();
-    case 'milkflint.traffic snapshot': {
+    case 'milkflint.trafficflow snapshot': {
       const now = Math.floor(Date.now() / 1000);
       const wave = (amp, period, offset = 0) => Math.max(0, Math.round((Math.sin(now / period + offset) * 0.5 + 0.5) * amp));
       const downMbps = Number((285 + wave(165, 6, 0)).toFixed(1));

@@ -38,7 +38,7 @@ export function Mwan3InterfaceDialog({
     <Dialog
       open={draft !== undefined}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       {draft !== undefined && (
@@ -92,7 +92,7 @@ function InterfaceDialogBody({
           <Field
             id="mwan-if-name"
             label="Logical interface"
-            {...explain('Must match an OpenWrt interface name in /etc/config/network (e.g. wan, wanb, wwan).', ['mwan3.<iface>'])}
+            {...explain('Logical interface name (e.g. wan, wanb, wwan).', ['mwan3.<iface>'])}
             error={errors.name}
           >
             <Input
@@ -300,7 +300,7 @@ export function Mwan3MemberDialog({
     <Dialog
       open={draft !== undefined}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       {draft !== undefined && (
@@ -455,7 +455,7 @@ export function Mwan3PolicyDialog({
     <Dialog
       open={draft !== undefined}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       {draft !== undefined && (
@@ -600,7 +600,7 @@ export function Mwan3RuleDialog({
     <Dialog
       open={draft !== undefined}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       {draft !== undefined && (

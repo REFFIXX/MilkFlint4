@@ -26,10 +26,10 @@
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
-- **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
+- **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
-> **Upgrading from 2.0.0–3.0.0?** Leave **Keep settings** ON.  
+> **Upgrading from 2.0.0–3.2.0?** Leave **Keep settings** ON.  
 > **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
@@ -51,8 +51,8 @@
       Native AdGuard Home integration with work directory and query history persisted on <code>/srv/adguardhome</code>, plus <code>dnsproxy</code> and <code>dnsmasq-full</code> (<code>nftset</code> domain bypass).</p>
     </td>
     <td width="50%" valign="top">
-      <p><b>4. Burrow VPN (latest upstream) &amp; IVPN</b><br>
-      Direct <b>IVPN</b> Account ID + 2FA sign-in (MultiHop &amp; AntiTracker DNS) alongside <b>ProtonVPN</b>, <b>Mullvad</b>, <b>NordVPN</b>, and generic WireGuard — with kill switch, custom DNS, IPv6 policy, and watchdog recovery.</p>
+      <p><b>4. Burrow VPN (latest upstream), AirVPN &amp; IVPN</b><br>
+      Native <b>AirVPN</b> (API key, device manager, Entry/Port rules) and <b>IVPN</b> (Account ID + 2FA, MultiHop &amp; AntiTracker DNS) alongside <b>ProtonVPN</b>, <b>Mullvad</b>, <b>NordVPN</b>, and generic WireGuard — with kill switch, custom DNS, IPv6 policy, and watchdog recovery.</p>
     </td>
   </tr>
   <tr>
@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.1
 
-Adds **Live Traffic** (`#/traffic-flow`) with a theme-aware **3D spinning world globe** (offline Natural Earth coastlines + bundled **DB-IP Lite Country/ASN**, CC BY 4.0), live **Flint 4 device pipeline**, **Top countries / ASNs**, clickable **TCP & UDP Port Treemaps**, **Live streams**, **Blocked probes**, and a scrolling timeline. Also adds native **Burrow AirVPN** support (`burrow-airvpn`, API-key setup, **AirVPN devices** manager, exclusive per-tunnel device picker, and **Entry 1 / 3** + **Port 1637 / 47107 / 51820** rules). Fixes `wifi_be` first-boot ordering, premature DFS fallback during **Radar scan** CAC, `zone_vlan*` ownership badges on **Firewall → Zones**, modal apply-error visibility on **Static routes**, stale `usePoll` errors, **Time** clock sync, multi-radio `phy0` guards on `wifi-muru`/`wifi-twt`/`wifi-spr`, **USB sharing** Edit/Delete, and UX/error-handling polish across **Burrow VPN**, **Multi-WAN**, **Tailscale**, **LuCI access**, **LCD Setup**, **Startup**, **All devices**, and **Data usage**. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.0.** See [`docs/RELEASE-3.2.1.md`](docs/RELEASE-3.2.1.md).
+Adds **Live traffic** (`#/traffic-flow`) with a theme-aware **3D spinning world globe** (offline Natural Earth coastlines + bundled **DB-IP Lite Country/ASN**, CC BY 4.0), live **Flint 4 device pipeline**, **Top countries / ASNs**, clickable **TCP & UDP Port Treemaps**, **Live streams**, **Blocked probes**, and a scrolling timeline. Also adds native **Burrow AirVPN** support (`burrow-airvpn`, API-key setup, **AirVPN devices** manager, exclusive per-tunnel device picker, and **Entry 1 / 3** + **Port 1637 / 47107 / 51820** rules). Declutters UI copy across **Home**, **All devices**, **Live traffic**, and network pages, and collapses advisory Home banners into a compact header **notices** pill. Fixes the duplicate `milkflint.traffic` ubus object collision (now `milkflint.trafficflow`), `ApplyStatus` toast stacking behind dialogs (`z-[60]`), `wifi_be` first-boot ordering, premature DFS fallback and `'lost'` status handling in **Radar scan**, `zone_vlan*` ownership badges on **Firewall → Zones**, modal apply-error visibility on **Static routes** &amp; **Multi-WAN**, stale `usePoll` errors, **Time** clock sync, multi-radio `phy0` guards on `wifi-muru`/`wifi-twt`/`wifi-spr`, **USB sharing** Edit/Delete confirmation &amp; per-action spinners, and UX/error-handling polish across **Burrow VPN**, **Tailscale**, **LuCI access**, **LCD Setup**, **Startup**, **All devices**, and **Data usage**. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.0.** See [`docs/RELEASE-3.2.1.md`](docs/RELEASE-3.2.1.md).
 
 ### 3.2.0
 

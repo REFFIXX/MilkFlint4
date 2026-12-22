@@ -90,11 +90,9 @@ function downloadText(filename: string, text: string): void {
 }
 
 const ROLE_HELP: Record<MeshRole, string> = {
-  'main-auto':
-    'Recommended for most homes: plug WAN into your modem for Main; leave WAN unplugged on other APs so they become peers. Uses portal_detect=1 (mesh11sd decides from WAN).',
-  'main-fixed':
-    'Always the Main (portal) router, even with no WAN cable. Uses portal_detect=0. Pick this when this box must stay Main no matter what.',
-  peer: 'UI intent: this box is only an access point. Still writes portal_detect=1 (not 5 / TPE) — leave WAN unplugged so mesh11sd stays a Mesh Peer. Plug WAN in and it can become a second Main.',
+  'main-auto': 'Auto-detect from WAN. Connect WAN for Main, or leave unplugged for an AP peer.',
+  'main-fixed': 'Always act as Main router, even without a WAN link.',
+  peer: 'Access point peer. Leave WAN unplugged so it does not promote itself to Main.',
 };
 
 export function MeshPage(): ReactElement {

@@ -1,6 +1,7 @@
 // Target Wake Time on each band now: which devices can ask for it, the agreements
 // the radio has, and how requests have gone. Its settings are above it, on the
 // Wi-Fi driver page's Target Wake Time card.
+import { LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { usePoll } from '@/hooks/use-poll';
@@ -72,6 +73,7 @@ function BandStatus({
   reload: () => void;
 }): ReactElement {
   const [error, setError] = useState<string>();
+  const [ending, setEnding] = useState<string>();
   const t = band.twt;
 
   if (t === undefined || band.device === undefined) {
@@ -87,10 +89,19 @@ function BandStatus({
 
   const device = band.device;
   const end = (mac: string, flow: number): void => {
+    const key = `${mac}:${String(flow)}`;
+    setEnding(key);
     setError(undefined);
-    endTwt(device, mac, String(flow)).then(reload, (e: unknown) => {
-      setError(errorMessage(e));
-    });
+    endTwt(device, mac, String(flow))
+      .then(() => {
+        reload();
+      })
+      .catch((e: unknown) => {
+        setError(errorMessage(e));
+      })
+      .finally(() => {
+        setEnding(undefined);
+      });
   };
   const line = requests(t);
 
@@ -116,11 +127,13 @@ function BandStatus({
               <Button
                 variant="outline"
                 size="sm"
+                disabled={ending !== undefined}
                 onClick={() => {
                   end(a.sta, a.id);
                 }}
               >
-                End
+                {ending === `${a.sta}:${String(a.id)}` && <LoaderCircleIcon className="animate-spin" />}
+                {ending === `${a.sta}:${String(a.id)}` ? 'Ending…' : 'End'}
               </Button>
             </li>
           ))}
@@ -134,7 +147,17 @@ function BandStatus({
 
 /** Target Wake Time on each band now, for the card on the Wi-Fi driver page, under its settings. */
 export function TwtLive(): ReactElement {
-  const { data, refresh } = usePoll(load, 15_000);
+  const { data, error, refresh } = usePoll(load, 15_000);
+  if (data === undefined && error !== undefined) {
+    return (
+      <div className="flex items-center gap-3 text-sm text-destructive">
+        <span>Couldn’t read radio status: {errorMessage(error)}</span>
+        <Button variant="outline" size="sm" onClick={refresh}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
   if (data === undefined) return <p className="text-sm text-muted-foreground">Reading the radios…</p>;
   const order = (band: string): number => ['2g', '5g', '6g'].indexOf(band);
   const bands = [...data.bands].sort((a, b) => order(a.band) - order(b.band));

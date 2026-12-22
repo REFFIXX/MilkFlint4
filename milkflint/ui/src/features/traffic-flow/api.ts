@@ -113,5 +113,5 @@ export type TrafficDevice = z.output<typeof deviceSchema>;
 export type TrafficProbe = z.output<typeof probeSchema>;
 
 export function getTrafficSnapshot(): Promise<TrafficSnapshot> {
-  return call('milkflint.traffic', 'snapshot', {}, trafficSnapshotSchema);
+  return call('milkflint.trafficflow', 'snapshot', {}, trafficSnapshotSchema);
 }

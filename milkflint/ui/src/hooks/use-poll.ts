@@ -8,13 +8,15 @@ export interface Poll<T> {
   data: T | undefined;
   error: unknown;
   loading: boolean;
+  refreshing: boolean;
   refresh: () => void;
 }
 
-export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = ''): Poll<T> {
+export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = '', enabled = true): Poll<T> {
   const [result, setResult] = useState<{ key: string; data: T }>();
   const [errorState, setErrorState] = useState<{ key: string; error: unknown }>();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const fetcherRef = useRef(fetcher);
   const [tick, setTick] = useState(0);
 
@@ -23,13 +25,15 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
   });
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let inFlight = false;
     let timer: number | undefined;
 
-    const run = async (): Promise<void> => {
+    const run = async (manual = false): Promise<void> => {
       if (inFlight) return;
       inFlight = true;
+      if (manual) setRefreshing(true);
       try {
         const data = await fetcherRef.current();
         if (!cancelled) {
@@ -42,6 +46,7 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
         inFlight = false;
         if (!cancelled) {
           setLoading(false);
+          setRefreshing(false);
           if (!document.hidden && timer === undefined)
             timer = window.setTimeout(() => {
               timer = undefined;
@@ -59,14 +64,14 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
       }
     };
 
-    if (!document.hidden) void run();
+    if (!document.hidden) void run(tick > 0);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [intervalMs, tick, key]);
+  }, [intervalMs, tick, key, enabled]);
 
   const refresh = useCallback(() => {
     setTick((n) => n + 1);
@@ -74,5 +79,11 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
 
   const current = result?.key === key ? result.data : undefined;
   const error = errorState?.key === key ? errorState.error : undefined;
-  return { data: current, error, loading: loading || (current === undefined && error === undefined), refresh };
+  return {
+    data: current,
+    error,
+    loading: enabled && (loading || (current === undefined && error === undefined)),
+    refreshing: enabled && refreshing,
+    refresh,
+  };
 }

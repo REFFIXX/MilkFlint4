@@ -460,7 +460,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
               [r.channel === undefined ? undefined : `Channel ${String(r.channel)}`, r.htmode].filter(Boolean).join(' · '),
               ...(r.rateDown === undefined ? [] : [`Download ${formatBitrate(r.rateDown)}`]),
             ].filter((l) => l !== '')
-          : ['Enabled but not broadcasting'],
+          : ['No broadcast'],
   }));
   last.push({
     key: 'wired',
@@ -470,7 +470,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     status: p.lanUp ? 'On' : 'Down',
     delays: [],
     figure: p.wired === undefined ? undefined : { label: 'Devices', value: formatNumber(p.wired) },
-    lines: [p.lanUp ? 'Devices on the LAN ports' : 'The LAN is down'],
+    lines: p.lanUp ? [] : ['LAN down'],
   });
 
   return { shared, last };

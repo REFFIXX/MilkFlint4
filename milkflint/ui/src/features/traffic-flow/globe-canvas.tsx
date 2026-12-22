@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import type { TrafficFlow, TrafficProbe } from './api';
 import { readTrafficPalette, type TrafficPalette, withAlpha } from './palette';
+import type { PortSelection } from './port-treemap';
 import { countryCenter, LAND_POLYGONS } from './world-data';
 
 const DEG = Math.PI / 180;
@@ -91,9 +92,10 @@ interface GlobeCanvasProps {
   flows: readonly TrafficFlow[];
   probes: readonly TrafficProbe[];
   selectedCc: string | undefined;
-  selectedPort: number | undefined;
+  selectedPort: PortSelection | undefined;
   paused: boolean;
   onSelectCc: (cc: string | undefined) => void;
+  onClearFilters: () => void;
 }
 
 // Precompute 3D vertices for all Natural Earth land rings once at module load.
@@ -124,9 +126,11 @@ export function GlobeCanvas({
   selectedPort,
   paused,
   onSelectCc,
+  onClearFilters,
 }: GlobeCanvasProps): ReactElement {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [hover, setHover] = useState<{ x: number; y: number; arc: GlobeArc }>();
+  const [hover, setHover] = useState<{ x: number; y: number; w: number; h: number; arc: GlobeArc }>();
   const rotRef = useRef({ yaw: -0.25, pitch: 0.48, vx: 0, vy: 0, zoom: 1, dragging: false, lastX: 0, lastY: 0, moved: false });
   const projectedDotsRef = useRef<{ x: number; y: number; arc: GlobeArc }[]>([]);
   const pointerRef = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -144,7 +148,7 @@ export function GlobeCanvas({
   for (const f of flows) {
     if (f.cc === '') continue;
     if (selectedCc !== undefined && f.cc !== selectedCc) continue;
-    if (selectedPort !== undefined && f.port !== selectedPort) continue;
+    if (selectedPort !== undefined && (f.port !== selectedPort.port || f.proto !== selectedPort.proto)) continue;
     const center = countryCenter(f.cc);
     if (center === undefined) continue;
     const kind: GlobeArc['kind'] =
@@ -181,7 +185,7 @@ export function GlobeCanvas({
   for (const p of probes) {
     if (p.cc === '') continue;
     if (selectedCc !== undefined && p.cc !== selectedCc) continue;
-    if (selectedPort !== undefined && p.port !== selectedPort) continue;
+    if (selectedPort !== undefined && (p.port !== selectedPort.port || p.proto !== selectedPort.proto)) continue;
     const center = countryCenter(p.cc);
     if (center === undefined) continue;
     const key = `probe:${p.cc}:${String(p.port)}`;
@@ -566,21 +570,32 @@ export function GlobeCanvas({
         const nextKey = best?.arc.id;
         if (nextKey !== hoverKeyRef.current) {
           hoverKeyRef.current = nextKey;
-          setHover(best === undefined ? undefined : { x: best.x, y: best.y, arc: best.arc });
+          setHover(best === undefined ? undefined : { x: best.x, y: best.y, w, h, arc: best.arc });
         }
       }
 
       raf = window.requestAnimationFrame(render);
     };
 
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      const r = rotRef.current;
+      r.zoom = Math.max(0.75, Math.min(1.55, r.zoom - e.deltaY * 0.0008));
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     raf = window.requestAnimationFrame(render);
     return () => {
+      canvas.removeEventListener('wheel', onWheel);
       window.cancelAnimationFrame(raf);
     };
   }, [homeVec]);
 
   return (
-    <div className="relative h-full min-h-85 w-full overflow-hidden rounded-xl border bg-background select-none">
+    <div
+      ref={containerRef}
+      className="relative h-full min-h-85 w-full overflow-hidden rounded-xl border bg-background select-none"
+    >
       <canvas
         ref={canvasRef}
         className="block h-full w-full cursor-grab active:cursor-grabbing"
@@ -627,8 +642,8 @@ export function GlobeCanvas({
             }
             if (hit !== undefined) {
               onSelectCc(selectedCc === hit.cc ? undefined : hit.cc);
-            } else if (selectedCc !== undefined) {
-              onSelectCc(undefined);
+            } else if (selectedCc !== undefined || selectedPort !== undefined) {
+              onClearFilters();
             }
           }
         }}
@@ -637,11 +652,6 @@ export function GlobeCanvas({
           hoverKeyRef.current = undefined;
           setHover(undefined);
           rotRef.current.dragging = false;
-        }}
-        onWheel={(e) => {
-          e.preventDefault();
-          const r = rotRef.current;
-          r.zoom = Math.max(0.75, Math.min(1.55, r.zoom - e.deltaY * 0.0008));
         }}
       />
 
@@ -671,12 +681,10 @@ export function GlobeCanvas({
         <button
           type="button"
           className="absolute top-3 right-3 cursor-pointer rounded-full border border-primary/40 bg-popover/90 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
-          onClick={() => {
-            onSelectCc(undefined);
-          }}
+          onClick={onClearFilters}
         >
           Filtered: {selectedCc ?? ''}
-          {selectedPort !== undefined ? ` :${String(selectedPort)}` : ''} ×
+          {selectedPort !== undefined ? ` ${selectedPort.proto.toUpperCase()} ${String(selectedPort.port)}` : ''} ×
         </button>
       )}
 
@@ -685,8 +693,8 @@ export function GlobeCanvas({
         <div
           className="pointer-events-none absolute z-10 max-w-60 rounded-lg border bg-popover/95 px-3 py-2 text-xs shadow-xl backdrop-blur-sm"
           style={{
-            left: Math.min(Math.max(12, hover.x + 14), 340),
-            top: Math.max(12, hover.y - 12),
+            left: Math.max(12, Math.min(hover.x + 14, Math.max(12, hover.w - 252))),
+            top: Math.max(12, Math.min(hover.y - 12, Math.max(12, hover.h - 84))),
           }}
         >
           <p className="font-semibold text-foreground">{hover.arc.country}</p>

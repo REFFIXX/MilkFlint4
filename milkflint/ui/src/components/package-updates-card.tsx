@@ -35,7 +35,7 @@ export function PackageUpdatesCard({
     <Card>
       <CardHeading
         title={title ?? 'Package updates'}
-        description={`${packageLabel} package updates ship with MilkFlint4 firmware releases for now. There is no separate package feed to check from this page yet, so Install and rollback stay off until that feed exists.`}
+        description={`${packageLabel} updates ship inside MilkFlint4 firmware releases.`}
       />
       <CardContent className="flex flex-col gap-3">
         <Field
@@ -46,9 +46,8 @@ export function PackageUpdatesCard({
             [],
             <>
               <p>
-                MilkFlint reads it from the package database through ubus. A newer {packageLabel} arrives when you install a newer
-                MilkFlint4 image that includes it — not by pulling from OpenWrt’s generic feeds (those can replace MilkFlint’s
-                build).
+                Read from the local apk database. Newer {packageLabel} builds ship inside MilkFlint4 firmware images rather than
+                OpenWrt’s generic feeds.
               </p>
             </>,
           )}

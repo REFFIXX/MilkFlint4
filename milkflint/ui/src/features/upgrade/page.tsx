@@ -244,9 +244,15 @@ export function UpgradePage(): ReactElement {
     if (file !== undefined) void upload(file);
   };
 
+  const [discarding, setDiscarding] = useState(false);
   const discard = async (): Promise<void> => {
-    await discardImage().catch(() => undefined);
-    setStage({ kind: 'idle' });
+    setDiscarding(true);
+    try {
+      await discardImage().catch(() => undefined);
+      setStage({ kind: 'idle' });
+    } finally {
+      setDiscarding(false);
+    }
   };
 
   const upgrade = async (): Promise<void> => {
@@ -421,8 +427,9 @@ export function UpgradePage(): ReactElement {
           </CardContent>
           {ready !== undefined && (
             <CardFooter className="justify-end">
-              <Button variant="ghost" onClick={() => void discard()}>
-                Discard
+              <Button variant="ghost" disabled={discarding} onClick={() => void discard()}>
+                {discarding && <LoaderCircleIcon className="animate-spin" />}
+                {discarding ? 'Discarding…' : 'Discard'}
               </Button>
               <Button
                 disabled={!installable}

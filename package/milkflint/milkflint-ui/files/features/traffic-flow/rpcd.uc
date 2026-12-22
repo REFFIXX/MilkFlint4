@@ -15,6 +15,8 @@ import { connect } from 'ubus';
 const TMP_DIR = '/tmp/milkflint';
 const PREV_FILE = `${TMP_DIR}/traffic-prev.json`;
 const GEO_CACHE_FILE = `${TMP_DIR}/geoip-cache.json`;
+const PROBES_CACHE_FILE = `${TMP_DIR}/probes-cache.json`;
+const PROBES_TTL = 5;
 const MAX_CT_LINES = 2200;
 const MAX_GEO_BATCH = 40;
 const MAX_GEO_CACHE = 1500;
@@ -226,12 +228,15 @@ function resolve_geo(ips, src, now) {
 			out[obj.ip] = entry;
 		}
 
-		// Bound cache size
+		// Bound cache size by evicting oldest entries first
 		const ckeys = keys(cache);
 		if (length(ckeys) > MAX_GEO_CACHE) {
 			const trimmed = {};
 			let kept = 0;
-			for (let k in reverse(sort(ckeys))) {
+			const by_age = sort(ckeys, function(a, b) {
+				return (cache[b].ts ?? 0) - (cache[a].ts ?? 0);
+			});
+			for (let k in by_age) {
 				if (cache[k].ts != null && (now - cache[k].ts) < GEO_TTL && kept < MAX_GEO_CACHE - 200) {
 					trimmed[k] = cache[k];
 					kept++;
@@ -299,6 +304,41 @@ function read_dev_bytes(dev) {
 	return [0, 0];
 }
 
+function parse_delay_us(txt) {
+	let best = 0;
+	let rest = txt;
+	while (true) {
+		const m = match(rest, /av_delay[ \t]+([0-9.]+)(us|ms|s)/);
+		if (!m)
+			break;
+		const v = num(m[1]);
+		const us = m[2] == 's' ? v * 1000000.0 : m[2] == 'ms' ? v * 1000.0 : v;
+		if (us > best) best = us;
+		const pos = index(rest, m[0]);
+		if (pos < 0)
+			break;
+		rest = substr(rest, pos + length(m[0]));
+	}
+	return best;
+}
+
+function parse_backlog_bytes(txt) {
+	let total = 0;
+	let rest = txt;
+	while (true) {
+		const m = match(rest, /backlog[ \t]+([0-9]+)([KM]?b)/);
+		if (!m)
+			break;
+		const v = num(m[1]);
+		total += m[2] == 'Mb' ? v * 1048576 : m[2] == 'Kb' ? v * 1024 : v;
+		const pos = index(rest, m[0]);
+		if (pos < 0)
+			break;
+		rest = substr(rest, pos + length(m[0]));
+	}
+	return total;
+}
+
 function read_sqm(wan_dev) {
 	const c = cursor();
 	let enabled = false;
@@ -323,12 +363,11 @@ function read_sqm(wan_dev) {
 		if (dev == '' || match(dev, /^[a-zA-Z0-9._-]+$/) == null)
 			continue;
 		const txt = sh(`tc -s qdisc show dev '${dev}' 2>/dev/null`);
-		const md = match(txt, /dropped ([0-9]+)/);
+		const md = match(txt, /dropped[ \t]+([0-9]+)/);
 		if (md) drops += num(md[1]);
-		const mb = match(txt, /backlog ([0-9]+)b/);
-		if (mb) backlog += num(mb[1]);
-		const mpk = match(txt, /av_delay ([0-9]+)us/);
-		if (mpk && num(mpk[1]) > delay_us) delay_us = num(mpk[1]);
+		backlog += parse_backlog_bytes(txt);
+		const d = parse_delay_us(txt);
+		if (d > delay_us) delay_us = d;
 	}
 	return {
 		enabled: true,
@@ -396,39 +435,75 @@ function read_clients(bus) {
 }
 
 function read_latency() {
-	const q = read_json('/tmp/milkflint/quality.json');
-	if (type(q) == 'object') {
-		const rtt = num(q.ping_ms ?? q.wan_ms ?? q.rtt ?? q.last?.ping_ms);
-		if (rtt > 0)
-			return round1(rtt);
+	const q = read_json('/tmp/milkflint/netquality.json');
+	if (type(q) == 'object' && type(q.samples) == 'array' && length(q.samples) > 0) {
+		for (let i = length(q.samples) - 1; i >= 0; i--) {
+			const s = q.samples[i];
+			if (type(s) != 'object')
+				continue;
+			const rtt = num(s.internet ?? s.gateway);
+			if (rtt > 0)
+				return round1(rtt);
+		}
 	}
 	return null;
 }
 
+function log_field(line, key) {
+	let re = null;
+	if (key == 'SRC')
+		re = /(^|[ \t])SRC=([^ \t]+)/;
+	else if (key == 'DPT')
+		re = /(^|[ \t])DPT=([^ \t]+)/;
+	else if (key == 'PROTO')
+		re = /(^|[ \t])PROTO=([^ \t]+)/;
+	else
+		return '';
+	const m = match(line, re);
+	return m ? m[2] : '';
+}
+
 function read_blocked_probes(geo_src, now) {
+	const cached = read_json(PROBES_CACHE_FILE);
+	if (type(cached) == 'object' && cached.ts != null && (now - cached.ts) < PROBES_TTL && type(cached.rows) == 'array')
+		return cached.rows;
+
 	const out = [];
-	const data = read_json('/tmp/log-viewer/events.json');
-	const rows = (type(data) == 'array') ? data : (type(data?.events) == 'array' ? data.events : []);
 	const ips = [];
 	const picked = [];
-	for (let r in rows) {
-		if (type(r) != 'object')
-			continue;
-		const ip = r.src ?? r.ip ?? '';
-		if (!is_valid_ip(ip) || is_private_ip(ip))
-			continue;
-		push(picked, {
-			ip,
-			proto: lc(`${r.proto ?? 'tcp'}`),
-			port: num(r.dport ?? r.port),
-			ts: num(r.ts ?? r.time ?? now),
-			cc: type(r.country_code) == 'string' ? uc(r.country_code) : '',
-			country: type(r.country) == 'string' ? r.country : ''
-		});
-		if (index(ips, ip) < 0 && length(ips) < 20)
-			push(ips, ip);
-		if (length(picked) >= 16)
-			break;
+	if (access('/usr/sbin/log-viewer-query', 'x') == true) {
+		const raw = trim(sh('/usr/sbin/log-viewer-query --verdict blocked --limit 16 --sort time --order desc 2>/dev/null'));
+		let page = null;
+		if (raw != '') {
+			try {
+				page = json(raw);
+			}
+			catch (e) {
+				page = null;
+			}
+		}
+		const lines = (type(page) == 'object' && type(page.lines) == 'array') ? page.lines : [];
+		for (let line in lines) {
+			if (type(line) != 'string')
+				continue;
+			const ip = log_field(line, 'SRC');
+			if (!is_valid_ip(ip) || is_private_ip(ip))
+				continue;
+			const dpt = log_field(line, 'DPT');
+			const proto = lc(log_field(line, 'PROTO') || 'tcp');
+			push(picked, {
+				ip,
+				proto,
+				port: match(dpt, /^[0-9]+$/) ? num(dpt) : 0,
+				ts: now,
+				cc: '',
+				country: ''
+			});
+			if (index(ips, ip) < 0 && length(ips) < 20)
+				push(ips, ip);
+			if (length(picked) >= 16)
+				break;
+		}
 	}
 	const geo = length(ips) > 0 ? resolve_geo(ips, geo_src, now) : {};
 	for (let p in picked) {
@@ -444,6 +519,7 @@ function read_blocked_probes(geo_src, now) {
 			org: g?.org ?? ''
 		});
 	}
+	save_json(PROBES_CACHE_FILE, { ts: now, rows: out });
 	return out;
 }
 
@@ -455,36 +531,45 @@ function snapshot() {
 	const clients = read_clients(bus);
 	bus?.disconnect();
 
-	// CPU + WAN rate deltas
+	// CPU + WAN rate deltas (avoid inflating Mbps on same-second polls)
 	const prev = read_json(PREV_FILE) ?? {};
 	const cpu_now = read_cpu();
 	const wan_now = read_dev_bytes(wan.dev);
-	const dt = (prev.ts != null && now > prev.ts) ? (now - prev.ts) : 1;
+	const can_delta = prev.ts != null && now > prev.ts;
+	const dt = can_delta ? (now - prev.ts) : 0;
 
-	let cpu_total = 0;
-	const cpu_cores = [];
-	for (let k in sort(keys(cpu_now))) {
-		const cur = cpu_now[k];
-		const old = prev.cpu?.[k];
-		let pct = 0;
-		if (type(old) == 'array' && length(old) == 2 && cur[0] > old[0]) {
-			const dtotal = cur[0] - old[0];
-			const didle = cur[1] - old[1];
-			pct = clamp_int(((dtotal - didle) * 100.0) / dtotal, 0, 100);
+	let cpu_total = num(prev.cpu_total);
+	let cpu_cores = type(prev.cpu_cores) == 'array' ? prev.cpu_cores : [];
+	if (can_delta) {
+		cpu_cores = [];
+		for (let k in sort(keys(cpu_now))) {
+			const cur = cpu_now[k];
+			const old = prev.cpu?.[k];
+			let pct = 0;
+			if (type(old) == 'array' && length(old) == 2 && cur[0] > old[0]) {
+				const dtotal = cur[0] - old[0];
+				const didle = cur[1] - old[1];
+				pct = clamp_int(((dtotal - didle) * 100.0) / dtotal, 0, 100);
+			}
+			if (k == 'cpu')
+				cpu_total = pct;
+			else
+				push(cpu_cores, pct);
 		}
-		if (k == 'cpu')
-			cpu_total = pct;
-		else
-			push(cpu_cores, pct);
 	}
 
-	let rx_bps = 0;
-	let tx_bps = 0;
-	if (type(prev.wan) == 'array' && length(prev.wan) == 2 && prev.wan_dev == wan.dev) {
-		if (wan_now[0] >= prev.wan[0]) rx_bps = (wan_now[0] - prev.wan[0]) / dt;
-		if (wan_now[1] >= prev.wan[1]) tx_bps = (wan_now[1] - prev.wan[1]) / dt;
+	let rx_bps = num(prev.rx_bps);
+	let tx_bps = num(prev.tx_bps);
+	if (can_delta && type(prev.wan) == 'array' && length(prev.wan) == 2 && prev.wan_dev == wan.dev) {
+		rx_bps = wan_now[0] >= prev.wan[0] ? (wan_now[0] - prev.wan[0]) / dt : 0;
+		tx_bps = wan_now[1] >= prev.wan[1] ? (wan_now[1] - prev.wan[1]) / dt : 0;
 	}
-	save_json(PREV_FILE, { ts: now, cpu: cpu_now, wan: wan_now, wan_dev: wan.dev });
+	else if (prev.wan_dev != wan.dev) {
+		rx_bps = 0;
+		tx_bps = 0;
+	}
+	if (can_delta || prev.ts == null || prev.wan_dev != wan.dev)
+		save_json(PREV_FILE, { ts: now, cpu: cpu_now, wan: wan_now, wan_dev: wan.dev, cpu_total, cpu_cores, rx_bps, tx_bps });
 
 	// Parse /proc/net/nf_conntrack
 	const ct_raw = readfile('/proc/net/nf_conntrack') ?? '';
@@ -513,7 +598,7 @@ function snapshot() {
 			continue;
 		const src_ip = msrc[1];
 		const dst_ip = mdst[1];
-		if (is_private_ip(dst_ip))
+		if (is_private_ip(dst_ip) || (wan.ip != '' && dst_ip == wan.ip))
 			continue;
 		total_flows++;
 
@@ -678,7 +763,7 @@ function snapshot() {
 }
 
 return {
-	'milkflint.traffic': {
+	'milkflint.trafficflow': {
 		snapshot: {
 			call: snapshot
 		}

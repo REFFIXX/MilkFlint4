@@ -82,11 +82,17 @@ export function Mwan3Page(): ReactElement {
   const existingPolNames = new Set(parsed.policies.map((p) => p.name));
   const existingRuleNames = new Set(parsed.rules.map((r) => r.name));
 
+  const [ctrlMsg, setCtrlMsg] = useState<string>();
+
   const runControl = async (action: Mwan3ControlAction): Promise<void> => {
     setCtrlBusy(action);
     setCtrlErr(undefined);
+    setCtrlMsg(undefined);
     try {
       await controlMwan3(action);
+      setCtrlMsg(
+        action === 'enable' ? 'Multi-WAN enabled.' : action === 'disable' ? 'Multi-WAN disabled.' : 'Multi-WAN restarted.',
+      );
       reload();
     } catch (err) {
       setCtrlErr(errorMessage(err));
@@ -99,7 +105,7 @@ export function Mwan3Page(): ReactElement {
     <>
       <PageHeader
         title="Multi-WAN"
-        description="Failover, load balancing, link health tracking, and traffic policies across multiple WAN links."
+        description="Failover, load balancing, and health checks across WAN links."
         actions={
           data?.service.installed === true ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +115,7 @@ export function Mwan3Page(): ReactElement {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={ctrlBusy !== undefined}
+                    disabled={ctrlBusy !== undefined || applying}
                     onClick={() => {
                       void runControl('restart');
                     }}
@@ -121,7 +127,7 @@ export function Mwan3Page(): ReactElement {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={ctrlBusy !== undefined}
+                    disabled={ctrlBusy !== undefined || applying}
                     onClick={() => {
                       void runControl('disable');
                     }}
@@ -134,7 +140,7 @@ export function Mwan3Page(): ReactElement {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={ctrlBusy !== undefined}
+                  disabled={ctrlBusy !== undefined || applying}
                   onClick={() => {
                     void runControl('enable');
                   }}
@@ -150,6 +156,11 @@ export function Mwan3Page(): ReactElement {
 
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
+        {ctrlMsg !== undefined && (
+          <Alert variant="success" role="status">
+            <AlertDescription>{ctrlMsg}</AlertDescription>
+          </Alert>
+        )}
         {ctrlErr !== undefined && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />

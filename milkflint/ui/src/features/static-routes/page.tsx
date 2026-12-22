@@ -408,7 +408,11 @@ export function StaticRoutesPage(): ReactElement {
                 />
               </Field>
             </div>
-            {state.phase === 'failed' && <ApplyStatus state={state} />}
+            {state.phase === 'failed' && (
+              <p role="alert" className="text-sm text-destructive">
+                {state.message}
+              </p>
+            )}
             <DialogFooter>
               <Button
                 type="button"
@@ -448,7 +452,11 @@ export function StaticRoutesPage(): ReactElement {
                 Remove static route to {confirmDelete.target} via {confirmDelete.interface}.
               </DialogDescription>
             </DialogHeader>
-            {state.phase === 'failed' && <ApplyStatus state={state} />}
+            {state.phase === 'failed' && (
+              <p role="alert" className="text-sm text-destructive">
+                {state.message}
+              </p>
+            )}
             <DialogFooter>
               <Button
                 type="button"

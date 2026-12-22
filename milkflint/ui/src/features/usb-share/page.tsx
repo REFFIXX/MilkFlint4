@@ -11,6 +11,7 @@ import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { ApplyState } from '@/hooks/use-apply';
@@ -52,14 +53,16 @@ const blank: UsbShare = { name: 'usb', path: '/mnt/', readOnly: true, guest: fal
 
 export function UsbSharePage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadStatus);
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string>();
+  const busy = busyKey !== undefined;
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
   const [editingSection, setEditingSection] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<z.output<typeof shareSchema>>();
   const problem = shareError(draft);
 
-  const run = async (fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
-    setBusy(true);
+  const run = async (key: string, fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
+    setBusyKey(key);
     setToast({ phase: 'applying' });
     try {
       await fn();
@@ -68,7 +71,7 @@ export function UsbSharePage(): ReactElement {
     } catch (err) {
       setToast({ phase: 'failed', message: errorMessage(err) });
     } finally {
-      setBusy(false);
+      setBusyKey(undefined);
     }
   };
 
@@ -99,6 +102,7 @@ export function UsbSharePage(): ReactElement {
                     disabled={busy}
                     onCheckedChange={(v) => {
                       void run(
+                        'enabled',
                         () => call('milkflint.usb', 'set_enabled', { enabled: v }, z.object({ enabled: z.boolean() })),
                         v ? 'Network sharing enabled.' : 'Network sharing turned off.',
                       );
@@ -119,6 +123,7 @@ export function UsbSharePage(): ReactElement {
                     disabled={busy}
                     onCheckedChange={(v) => {
                       void run(
+                        'dlna',
                         () =>
                           call('milkflint.usb', 'set_dlna', { enabled: v }, z.object({ dlna: z.boolean(), ready: z.boolean() })),
                         v ? 'DLNA enabled.' : 'DLNA turned off.',
@@ -160,6 +165,7 @@ export function UsbSharePage(): ReactElement {
                             onClick={() => {
                               const mounting = part.mount === '';
                               void run(
+                                `mount:${part.name}`,
                                 async () => {
                                   const res = await call(
                                     'milkflint.usb',
@@ -173,7 +179,14 @@ export function UsbSharePage(): ReactElement {
                               );
                             }}
                           >
-                            {part.mount === '' ? 'Mount' : 'Unmount'}
+                            {busyKey === `mount:${part.name}` && <LoaderCircleIcon className="animate-spin" />}
+                            {busyKey === `mount:${part.name}`
+                              ? part.mount === ''
+                                ? 'Mounting…'
+                                : 'Unmounting…'
+                              : part.mount === ''
+                                ? 'Mount'
+                                : 'Unmount'}
                           </Button>
                         </div>
                       ))}
@@ -218,30 +231,11 @@ export function UsbSharePage(): ReactElement {
                           variant="ghost"
                           disabled={busy}
                           onClick={() => {
-                            const section = share.section ?? '';
-                            void run(async () => {
-                              const res = await call(
-                                'milkflint.usb',
-                                'save_share',
-                                {
-                                  section,
-                                  name: share.name,
-                                  path: share.path,
-                                  readOnly: share.readOnly,
-                                  guest: share.guest,
-                                  remove: true,
-                                },
-                                z.object({ ok: z.boolean() }),
-                              );
-                              if (!res.ok) throw new Error(`Could not remove share “${share.name}”.`);
-                              if (editingSection === section) {
-                                setEditingSection('');
-                                setDraft(blank);
-                              }
-                            }, `Share “${share.name}” removed.`);
+                            setPendingDelete(share);
                           }}
                         >
-                          Delete
+                          {busyKey === `delete:${share.section ?? ''}` && <LoaderCircleIcon className="animate-spin" />}
+                          {busyKey === `delete:${share.section ?? ''}` ? 'Deleting…' : 'Delete'}
                         </Button>
                       </span>
                     )}
@@ -315,6 +309,7 @@ export function UsbSharePage(): ReactElement {
                       const isEdit = editingSection !== '';
                       const savedName = draft.name;
                       void run(
+                        'save',
                         async () => {
                           const res = await call(
                             'milkflint.usb',
@@ -330,8 +325,8 @@ export function UsbSharePage(): ReactElement {
                       );
                     }}
                   >
-                    {busy && <LoaderCircleIcon className="animate-spin" />}
-                    {busy ? 'Saving…' : editingSection !== '' ? 'Save share' : 'Add share'}
+                    {busyKey === 'save' && <LoaderCircleIcon className="animate-spin" />}
+                    {busyKey === 'save' ? 'Saving…' : editingSection !== '' ? 'Save share' : 'Add share'}
                   </Button>
                   {editingSection !== '' && (
                     <Button
@@ -351,10 +346,71 @@ export function UsbSharePage(): ReactElement {
             <Alert>
               <AlertTitle>Where the files live</AlertTitle>
               <AlertDescription>
-                Shares are folders on the USB disk, not the router’s internal storage. AdGuard Home keeps its own data on the
-                internal eMMC and does not need a USB disk.
+                USB shares are separate from internal storage. AdGuard Home does not require a USB drive.
               </AlertDescription>
             </Alert>
+            <Dialog
+              open={pendingDelete !== undefined}
+              onOpenChange={(open) => {
+                if (!open && busyKey === undefined) setPendingDelete(undefined);
+              }}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete share “{pendingDelete?.name ?? ''}”?</DialogTitle>
+                  <DialogDescription>
+                    Removes the Samba share entry for {pendingDelete?.path ?? ''}. Files on the USB drive are not deleted.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setPendingDelete(undefined);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      const share = pendingDelete;
+                      if (share === undefined) return;
+                      const section = share.section ?? '';
+                      setPendingDelete(undefined);
+                      void run(
+                        `delete:${section}`,
+                        async () => {
+                          const res = await call(
+                            'milkflint.usb',
+                            'save_share',
+                            {
+                              section,
+                              name: share.name,
+                              path: share.path,
+                              readOnly: share.readOnly,
+                              guest: share.guest,
+                              remove: true,
+                            },
+                            z.object({ ok: z.boolean() }),
+                          );
+                          if (!res.ok) throw new Error(`Could not remove share “${share.name}”.`);
+                          if (editingSection === section) {
+                            setEditingSection('');
+                            setDraft(blank);
+                          }
+                        },
+                        `Share “${share.name}” removed.`,
+                      );
+                    }}
+                  >
+                    Delete share
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </>
         )}
       </div>
