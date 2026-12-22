@@ -54,17 +54,17 @@ function clip_search(value) {
 function field(line, key) {
 	let re = null;
 	if (key == 'SRC')
-		re = /(?:^|[ \t])SRC=([^ \t]+)/;
+		re = /(^|[ \t])SRC=([^ \t]+)/;
 	else if (key == 'DST')
-		re = /(?:^|[ \t])DST=([^ \t]+)/;
+		re = /(^|[ \t])DST=([^ \t]+)/;
 	else if (key == 'DPT')
-		re = /(?:^|[ \t])DPT=([^ \t]+)/;
+		re = /(^|[ \t])DPT=([^ \t]+)/;
 	else if (key == 'PROTO')
-		re = /(?:^|[ \t])PROTO=([^ \t]+)/;
+		re = /(^|[ \t])PROTO=([^ \t]+)/;
 	else
 		return '';
 	const m = match(line, re);
-	return m ? m[1] : '';
+	return m ? m[2] : '';
 }
 
 function verdict_of(line) {

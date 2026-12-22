@@ -1,5 +1,6 @@
 // Tailscale stays off until the switch is on. Log in shows Tailscale's own
 // link. The daemon is not asked to take over DNS or accept other nodes' routes.
+import { LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
@@ -8,9 +9,11 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
 import { authUrl, phaseText, tailscaleStates } from './model';
@@ -34,20 +37,21 @@ function loadStatus(): Promise<TailscaleStatus> {
 export function TailscalePage(): ReactElement {
   const { data, error, loading, refresh } = usePoll(loadStatus, 3000);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [loginHint, setLoginHint] = useState<string>();
   const login = authUrl(data?.url ?? '') ?? authUrl(loginHint ?? '');
 
-  const run = async (fn: () => Promise<TailscaleStatus>, message: string): Promise<void> => {
+  const run = async (fn: () => Promise<TailscaleStatus>, message: string, doneNote?: string): Promise<void> => {
     setBusy(true);
-    setFailed(undefined);
+    setToast({ phase: 'applying' });
     try {
       const next = await fn();
       if (next.state === 'connected' || next.state === 'stopped') setLoginHint(undefined);
       else if (next.url !== '') setLoginHint(next.url);
+      setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       refresh();
     } catch (err) {
-      setFailed(err instanceof Error ? err.message : message);
+      setToast({ phase: 'failed', message: err instanceof Error ? err.message : message });
     } finally {
       setBusy(false);
     }
@@ -60,7 +64,7 @@ export function TailscalePage(): ReactElement {
         description="Join a tailnet from this router. Off until you turn it on, so it stays quiet when you do not use it."
       />
       <div className="flex flex-col gap-4">
-        {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
+        <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={refresh} />
         ) : loading || data === undefined ? (
@@ -91,6 +95,7 @@ export function TailscalePage(): ReactElement {
                       void run(
                         () => call('milkflint.tailscale', 'set_enabled', { enabled: on }, statusSchema),
                         'Tailscale could not be switched.',
+                        on ? 'Tailscale enabled.' : 'Tailscale turned off.',
                       );
                     }}
                   />
@@ -99,7 +104,22 @@ export function TailscalePage(): ReactElement {
             </Card>
             <Card>
               <CardContent className="flex flex-col gap-3">
-                <h2 className="font-medium">{phaseText(data.state)}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-medium">{phaseText(data.state)}</h2>
+                  <Badge
+                    variant={
+                      data.state === 'connected'
+                        ? 'success'
+                        : data.state === 'login' || data.state === 'starting'
+                          ? 'warning'
+                          : data.state === 'stopped'
+                            ? 'destructive'
+                            : 'secondary'
+                    }
+                  >
+                    Live: {data.running ? data.state : data.enabled ? 'stopped' : 'off'}
+                  </Badge>
+                </div>
                 {data.state === 'off' && <p className="text-sm text-muted-foreground">Tailscale is off. Nothing is joined.</p>}
                 {data.state === 'starting' && <p className="text-sm text-muted-foreground">The daemon is starting.</p>}
                 {data.state === 'stopped' && (
@@ -129,9 +149,11 @@ export function TailscalePage(): ReactElement {
                         void run(
                           () => call('milkflint.tailscale', 'login', {}, statusSchema),
                           'Tailscale could not start a login.',
+                          data.state === 'login' ? 'Login link requested.' : 'Reconnect requested.',
                         );
                       }}
                     >
+                      {busy && <LoaderCircleIcon className="animate-spin" />}
                       {data.state === 'login' ? 'Log in' : 'Connect'}
                     </Button>
                   )}
@@ -140,9 +162,14 @@ export function TailscalePage(): ReactElement {
                       variant="outline"
                       disabled={busy}
                       onClick={() => {
-                        void run(() => call('milkflint.tailscale', 'logout', {}, statusSchema), 'Tailscale could not log out.');
+                        void run(
+                          () => call('milkflint.tailscale', 'logout', {}, statusSchema),
+                          'Tailscale could not log out.',
+                          'Signed out of Tailscale.',
+                        );
                       }}
                     >
+                      {busy && <LoaderCircleIcon className="animate-spin" />}
                       Log out
                     </Button>
                   )}

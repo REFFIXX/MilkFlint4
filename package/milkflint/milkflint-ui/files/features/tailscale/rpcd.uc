@@ -30,7 +30,7 @@ function running() {
 function https_url(text) {
 	if (type(text) != 'string' || text == '')
 		return '';
-	const m = match(text, /https:\/\/[^\s<>"')\],;]+/);
+	const m = match(text, /https:\/\/[^ \t\r\n<>"')\],;]+/);
 	if (!m)
 		return '';
 	const url = m[0];

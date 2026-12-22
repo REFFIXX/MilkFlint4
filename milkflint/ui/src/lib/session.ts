@@ -106,6 +106,8 @@ export async function logout(): Promise<void> {
   }).catch(() => undefined);
   try {
     await exec('session', 'destroy');
+  } catch {
+    // Still sign out locally if the router already dropped the session or connection.
   } finally {
     update({ status: 'anonymous', reason: 'logged-out' });
   }

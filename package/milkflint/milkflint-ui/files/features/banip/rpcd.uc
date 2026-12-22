@@ -1215,7 +1215,7 @@ function mail_set(req) {
 		return fail('port');
 	if (index([ 'starttls', 'tls', 'off' ], a.tls) < 0)
 		return fail('tls');
-	if (a.user != null && a.user != '' && (!str(a.user, 128) || match(a.user, /[\s"'\\]/)))
+	if (a.user != null && a.user != '' && (!str(a.user, 128) || match(a.user, /[ \t\r\n"'\\]/)))
 		return fail('user');
 	if (a.password != null && (!str(a.password, 128) || match(a.password, /[\r\n]/)))
 		return fail('password');

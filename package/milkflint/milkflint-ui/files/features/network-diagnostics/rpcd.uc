@@ -2,7 +2,7 @@
 // WAN/DNS health probes, active routes, and IPv4/IPv6 neighbour table.
 'use strict';
 
-import { lsdir, popen, readfile } from 'fs';
+import { chmod, lsdir, mkdir, popen, readfile, rename, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -23,6 +23,9 @@ catch (e) {
 }
 
 const MAX_OUTPUT = 12000;
+const WAN_HISTORY_PATH = '/etc/milkflint/wan-phy-history.json';
+const WAN_HISTORY_MAX = 72;
+const SAVE_EVERY = 300;
 
 function now_ms() {
 	const t = clock(true);
@@ -192,10 +195,10 @@ function run_tool(tool, raw_target, raw_family) {
 				const ns = run_bounded(`nslookup ${quote(target)} 2>&1`, 6);
 				const name_idx = index(ns.output ?? '', 'Name:');
 				const after_name = name_idx >= 0 ? substr(ns.output ?? '', name_idx) : '';
-				const m4 = match(after_name, /Address(?: 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
+				const m4 = match(after_name, /Address( 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
 				if (family != 'ipv6' && m4) {
-					push(targets, { flag: '-4', addr: m4[1] });
-					push(resolved, m4[1]);
+					push(targets, { flag: '-4', addr: m4[2] });
+					push(resolved, m4[2]);
 				}
 			}
 		}
@@ -439,7 +442,7 @@ function read_phy_ports() {
 	const out = [];
 	const candidates = [];
 	for (let dev in sort(lsdir('/sys/class/net') ?? [])) {
-		if (match(dev, /^(wan|lan[0-9]+|eth[0-9]+)$/))
+		if (match(dev, /^(wan|sfp[0-9]*|lan[0-9]+|eth[0-9]+)$/))
 			push(candidates, dev);
 	}
 	for (let dev in candidates) {
@@ -480,8 +483,8 @@ function mask_text(s) {
 		return s;
 	let out = replace(s, /[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/g, '<ipv4>');
 	out = replace(out, /([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/g, '<mac>');
-	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{1,4})*\b/g, '<ipv6>');
-	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, '<ipv6>');
+	out = replace(out, /(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{1,4})*([^0-9A-Fa-f:]|$)/g, '$1<ipv6>$4');
+	out = replace(out, /(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}([^0-9A-Fa-f:]|$)/g, '$1<ipv6>$3');
 	out = replace(out, /::[0-9A-Fa-f:]{1,30}/g, '<ipv6>');
 	return out;
 }
@@ -554,6 +557,71 @@ function build_bundle(mask_network) {
 	};
 }
 
+function record_wan_history(ports) {
+	const c = cursor();
+	if (c.get('milkflint', 'mode', 'mode') == 'ap')
+		return [];
+	const wanDevRaw = c.get('network', 'wan', 'device') ?? 'wan';
+	const wanBase = split(wanDevRaw, '.')[0] || 'wan';
+	const wan = filter(ports, (p) => p.name == wanBase)[0];
+	if (!wan)
+		return [];
+	let items = [];
+	try {
+		const raw = readfile(WAN_HISTORY_PATH);
+		const parsed = raw ? json(raw) : [];
+		if (type(parsed) == 'array') {
+			for (let e in parsed) {
+				if (type(e) == 'object' && type(e.t) == 'int' && type(e.port) == 'string' && type(e.link) == 'bool')
+					push(items, e);
+			}
+		}
+	}
+	catch (e) {
+		items = [];
+	}
+	const now = time();
+	const last = length(items) > 0 ? items[length(items) - 1] : null;
+	const clock_back = last && now < last.t;
+	const changed = !last || last.port != wan.name || last.link != wan.link || last.speed_mbps != wan.speed_mbps || last.carrier_changes != wan.carrier_changes;
+	const can_write = !last || clock_back || (now - last.t) >= SAVE_EVERY;
+	const sample = {
+		t: now,
+		port: wan.name,
+		link: wan.link,
+		speed_mbps: wan.speed_mbps,
+		carrier_changes: wan.carrier_changes,
+		rx_errors: wan.rx_errors,
+		tx_errors: wan.tx_errors,
+		rx_crc_errors: wan.rx_crc_errors
+	};
+	if (can_write) {
+		if (clock_back)
+			items = [];
+		push(items, sample);
+		if (length(items) > WAN_HISTORY_MAX)
+			items = slice(items, -WAN_HISTORY_MAX);
+		mkdir('/etc/milkflint', 0o700);
+		chmod('/etc/milkflint', 0o700);
+		const tmp = `${WAN_HISTORY_PATH}.tmp`;
+		if (writefile(tmp, sprintf('%J', items))) {
+			chmod(tmp, 0o600);
+			if (!rename(tmp, WAN_HISTORY_PATH))
+				unlink(tmp);
+		}
+		else {
+			unlink(tmp);
+		}
+	} else if (changed) {
+		const out = slice(items, 0);
+		push(out, sample);
+		if (length(out) > WAN_HISTORY_MAX)
+			return slice(out, -WAN_HISTORY_MAX);
+		return out;
+	}
+	return items;
+}
+
 return {
 	'milkflint.diagnostics': {
 		run: {
@@ -569,7 +637,8 @@ return {
 		},
 		phy_health: {
 			call: function() {
-				return { ports: read_phy_ports() };
+				const ports = read_phy_ports();
+				return { ports, history: record_wan_history(ports) };
 			}
 		},
 		bundle: {
@@ -582,8 +651,8 @@ return {
 			args: { name: '' },
 			call: function(req) {
 				const name = req.args.name;
-				if (type(name) != 'string' || !match(name, /^(wan|lan[0-9]+)$/))
-					return { ok: false, error: 'Invalid Ethernet port name (wan or lan port only).' };
+				if (type(name) != 'string' || !match(name, /^(wan|sfp[0-9]*|lan[0-9]+)$/))
+					return { ok: false, error: 'Invalid Ethernet port name (wan, sfp, or lan port only).' };
 				if (readfile(`/sys/class/net/${name}/carrier`) == null && readfile(`/sys/class/net/${name}/operstate`) == null)
 					return { ok: false, error: 'Port does not exist on this router.' };
 				// Reply before bouncing the link so the HTTP request completes cleanly.

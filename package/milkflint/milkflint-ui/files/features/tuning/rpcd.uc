@@ -60,7 +60,7 @@ function read_int(path) {
 }
 
 function remember_default_ct() {
-	if (readfile(CT_DEFAULT_PATH) == null) {
+	if (readfile(CT_DEFAULT_PATH) == null && sh('uci -q get milkflint.tuning.conntrack_max') == '') {
 		const cur = read_int('/proc/sys/net/netfilter/nf_conntrack_max');
 		if (cur > 0)
 			writefile(CT_DEFAULT_PATH, `${cur}\n`);

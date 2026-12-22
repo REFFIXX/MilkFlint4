@@ -45,14 +45,14 @@ function Name({ d }: { d: Device }): ReactElement {
 }
 
 /** Online on Wi-Fi or a cable, or offline, in words with a dot. */
-function Connection({ d }: { d: Device }): ReactElement {
+function Connection({ d, vlanLabels }: { d: Device; vlanLabels?: Readonly<Record<string, string>> | undefined }): ReactElement {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', !d.online && 'text-muted-foreground')}>
       <span
         aria-hidden="true"
         className={cn('size-2 shrink-0 rounded-full', d.online ? 'bg-success' : 'border border-muted-foreground')}
       />
-      <span className="truncate">{connectionText(d)}</span>
+      <span className="truncate">{connectionText(d, vlanLabels)}</span>
     </span>
   );
 }
@@ -80,10 +80,12 @@ function Speed({ d }: { d: Device }): ReactElement {
 
 export function DevicesList({
   devices,
+  vlanLabels,
   busy,
   onEdit,
 }: {
   devices: readonly Device[];
+  vlanLabels?: Readonly<Record<string, string>> | undefined;
   busy: boolean;
   onEdit: (mac: string) => void;
 }): ReactElement {
@@ -126,7 +128,7 @@ export function DevicesList({
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
-                  <Connection d={d} />
+                  <Connection d={d} vlanLabels={vlanLabels} />
                 </td>
                 <td className="px-3 py-2.5">
                   {d.wifi === undefined ? (
@@ -162,7 +164,7 @@ export function DevicesList({
               <span className="-mr-1 shrink-0">{edit(d)}</span>
             </span>
             <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pl-6.5 text-sm">
-              <Connection d={d} />
+              <Connection d={d} vlanLabels={vlanLabels} />
               {d.wifi !== undefined && <SignalReading dbm={d.wifi.signal} snr={d.wifi.snr} />}
             </span>
             {(d.down !== undefined || d.up !== undefined || d.wifi?.rate !== undefined || d.wifi?.connected !== undefined) && (

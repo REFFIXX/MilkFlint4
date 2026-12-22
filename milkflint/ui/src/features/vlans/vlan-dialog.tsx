@@ -1,4 +1,4 @@
-import { EthernetPortIcon, LockIcon, WifiIcon } from 'lucide-react';
+import { EthernetPortIcon, LoaderCircleIcon, LockIcon, WifiIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
@@ -53,9 +53,13 @@ export function VlanDialog({
   const [error, setError] = useState<string>();
   const current = draft.isNew ? undefined : state.networks.find((n) => n.id === draft.id);
   const isMain = current?.kind === 'main';
+  const mainNotStatic = isMain && current.proto !== 'static';
   const allowTagged = !isMain && /^\d+$/.test(draft.vid.trim()) && Number(draft.vid.trim()) >= 2;
   const errors = validateVlanDraft(draft, state);
-  const mainLockout = isMain && draft.untaggedPorts.length === 0 && draft.ssids.length === 0;
+  const enabledSsidKeys = new Set(state.ssids.filter((g) => g.enabled).map((g) => g.key));
+  const enabledSsidNames = new Set(state.ssids.filter((g) => g.enabled).map((g) => g.ssid));
+  const hasEnabledSsid = draft.ssids.some((s) => enabledSsidKeys.has(s) || enabledSsidNames.has(s));
+  const mainLockout = isMain && draft.untaggedPorts.length === 0 && !hasEnabledSsid;
   const hasErrors = Object.keys(errors).length > 0 || mainLockout;
 
   const set = <K extends keyof VlanDraft>(key: K, value: VlanDraft[K]): void => {
@@ -75,12 +79,12 @@ export function VlanDialog({
     setError(undefined);
   };
 
-  const toggleSsid = (ssid: string): void => {
+  const toggleSsid = (key: string): void => {
     setDraft((prev) => {
-      const exists = prev.ssids.includes(ssid);
+      const exists = prev.ssids.includes(key);
       return {
         ...prev,
-        ssids: exists ? prev.ssids.filter((s) => s !== ssid) : [...prev.ssids, ssid],
+        ssids: exists ? prev.ssids.filter((s) => s !== key) : [...prev.ssids, key],
       };
     });
     setError(undefined);
@@ -163,6 +167,7 @@ export function VlanDialog({
                 id="vlan-ip"
                 className="font-mono tabular"
                 placeholder="192.168.44.1"
+                disabled={mainNotStatic}
                 value={draft.ipaddr}
                 aria-invalid={errors.ipaddr !== undefined}
                 onChange={(e) => {
@@ -175,6 +180,7 @@ export function VlanDialog({
                 id="vlan-mask"
                 className="font-mono tabular"
                 placeholder="255.255.255.0"
+                disabled={mainNotStatic}
                 value={draft.netmask}
                 aria-invalid={errors.netmask !== undefined}
                 onChange={(e) => {
@@ -183,6 +189,11 @@ export function VlanDialog({
               />
             </Field>
           </div>
+          {mainNotStatic && (
+            <p className="-mt-3 text-xs text-muted-foreground">
+              Main Network uses {current.proto} addressing (Access Point mode). Edit addressing on the Operating mode page.
+            </p>
+          )}
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -268,7 +279,7 @@ export function VlanDialog({
               </div>
               <div className="flex flex-wrap gap-2">
                 {state.ssids.map((g) => {
-                  const active = draft.ssids.includes(g.ssid);
+                  const active = draft.ssids.includes(g.key) || draft.ssids.includes(g.ssid);
                   const lockedOnMain = isMain && active;
                   return (
                     <button
@@ -278,7 +289,7 @@ export function VlanDialog({
                       aria-pressed={active}
                       title={lockedOnMain ? 'Assign this SSID to another VLAN to move it off Main Network.' : undefined}
                       onClick={() => {
-                        toggleSsid(g.ssid);
+                        toggleSsid(g.key);
                       }}
                       className={cn(
                         'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
@@ -442,13 +453,13 @@ export function VlanDialog({
               void onSave(draft)
                 .then((ok) => {
                   if (ok) onClose();
-                  else setError('Could not apply VLAN changes. Your previous configuration was kept intact.');
                 })
                 .catch((err: unknown) => {
                   setError(err instanceof Error ? err.message : 'Could not apply VLAN changes.');
                 });
             }}
           >
+            {busy && <LoaderCircleIcon className="animate-spin" />}
             {busy ? 'Applying…' : draft.isNew ? 'Create VLAN' : 'Save VLAN'}
           </Button>
         </DialogFooter>

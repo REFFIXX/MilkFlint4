@@ -2,8 +2,18 @@
 // new tab), restart the router, or erase everything. A factory reset asks
 // for "reset" typed out, and says what the router is afterwards: no
 // password and Wi-Fi off, so only a cable reaches it.
-import { DownloadIcon, LoaderCircleIcon, PowerIcon, RotateCcwIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useId, useRef, useState } from 'react';
+import {
+  BookmarkPlusIcon,
+  DownloadIcon,
+  LoaderCircleIcon,
+  PowerIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from 'lucide-react';
+import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,9 +22,22 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { ApplyState } from '@/hooks/use-apply';
 import { reboot } from '@/lib/api/system';
 import { errorMessage } from '@/lib/utils';
-import { factoryReset, MAX_BACKUP_BYTES, restoreBackup, saveBackup, uploadBackup, waitForRouterAndReload } from './api';
+import {
+  type ConfigSnapshot,
+  deleteSnapshot,
+  factoryReset,
+  listSnapshots,
+  MAX_BACKUP_BYTES,
+  restoreBackup,
+  restoreSnapshot,
+  saveBackup,
+  saveSnapshot,
+  uploadBackup,
+  waitForRouterAndReload,
+} from './api';
 import { BackupFirst } from './backup-first';
 
 type Busy = 'restarting' | 'resetting' | 'restoring' | undefined;
@@ -42,19 +65,122 @@ function Action({ title, children, action }: { title: string; children: ReactNod
 export function BackupResetPage(): ReactElement {
   const [dialog, setDialog] = useState<'restart' | 'reset' | 'restore'>();
   const [busy, setBusy] = useState<Busy>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ title: string; message: string }>();
+  const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [saving, setSaving] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [restoreFile, setRestoreFile] = useState<File>();
   const restoreInput = useRef<HTMLInputElement>(null);
+  const [snapshots, setSnapshots] = useState<ConfigSnapshot[]>([]);
+  const [snapLoading, setSnapLoading] = useState(true);
+  const [snapLoadError, setSnapLoadError] = useState<string>();
+  const [snapLabel, setSnapLabel] = useState('');
+  const [snapAction, setSnapAction] = useState<string>();
+  const [snapRestore, setSnapRestore] = useState<ConfigSnapshot>();
+  const [snapDelete, setSnapDelete] = useState<ConfigSnapshot>();
+
+  const loadSnaps = (): void => {
+    setSnapLoading(true);
+    setSnapLoadError(undefined);
+    void listSnapshots()
+      .then((list) => {
+        setSnapshots(list);
+      })
+      .catch((err: unknown) => {
+        setSnapLoadError(errorMessage(err));
+      })
+      .finally(() => {
+        setSnapLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void listSnapshots()
+      .then((list) => {
+        if (!cancelled) setSnapshots(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setSnapLoadError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setSnapLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSaveSnapshot = async (): Promise<void> => {
+    const label = snapLabel.trim();
+    const willEvict = snapshots.length >= 5;
+    setError(undefined);
+    setSnapAction('save');
+    setToast({ phase: 'applying' });
+    try {
+      setSnapshots(await saveSnapshot(label));
+      setSnapLabel('');
+      setSnapLoadError(undefined);
+      setToast({
+        phase: 'done',
+        nothingChanged: false,
+        note: willEvict
+          ? `Snapshot saved${label !== '' ? ` (“${label}”)` : ''}. The oldest snapshot was removed to keep the last 5.`
+          : `Snapshot saved${label !== '' ? ` (“${label}”)` : ''}.`,
+      });
+    } catch (err) {
+      const msg = errorMessage(err);
+      setError({ title: 'Snapshot failed', message: msg });
+      setToast({ phase: 'failed', title: 'Snapshot failed', message: msg });
+    } finally {
+      setSnapAction(undefined);
+    }
+  };
+
+  const handleDeleteSnapshot = async (): Promise<void> => {
+    if (snapDelete === undefined) return;
+    const target = snapDelete;
+    setSnapDelete(undefined);
+    setError(undefined);
+    setSnapAction(target.id);
+    setToast({ phase: 'applying' });
+    try {
+      setSnapshots(await deleteSnapshot(target.id));
+      setToast({ phase: 'done', nothingChanged: false, note: `Deleted snapshot “${target.label}”.` });
+    } catch (err) {
+      const msg = errorMessage(err);
+      setError({ title: 'Snapshot failed', message: msg });
+      setToast({ phase: 'failed', title: 'Snapshot failed', message: msg });
+    } finally {
+      setSnapAction(undefined);
+    }
+  };
+
+  const handleRestoreSnapshot = async (): Promise<void> => {
+    if (snapRestore === undefined) return;
+    const id = snapRestore.id;
+    setSnapRestore(undefined);
+    setBusy('restoring');
+    setError(undefined);
+    setToast({ phase: 'idle' });
+    try {
+      await restoreSnapshot(id);
+    } catch (err) {
+      setBusy(undefined);
+      setError({ title: 'Snapshot restore failed', message: errorMessage(err) });
+      return;
+    }
+    await waitForRouterAndReload();
+  };
 
   const backup = async (): Promise<void> => {
     setError(undefined);
+    setToast({ phase: 'idle' });
     setSaving(true);
     try {
       await saveBackup();
     } catch (err) {
-      setError(errorMessage(err));
+      setError({ title: 'Backup or restore failed', message: errorMessage(err) });
     }
     setSaving(false);
   };
@@ -75,12 +201,13 @@ export function BackupResetPage(): ReactElement {
     setDialog(undefined);
     setBusy('restoring');
     setError(undefined);
+    setToast({ phase: 'idle' });
     try {
       await uploadBackup(restoreFile);
       await restoreBackup();
     } catch (err) {
       setBusy(undefined);
-      setError(errorMessage(err));
+      setError({ title: 'Backup or restore failed', message: errorMessage(err) });
       return;
     }
     await waitForRouterAndReload();
@@ -89,12 +216,19 @@ export function BackupResetPage(): ReactElement {
   const chooseRestore = (file: File | undefined): void => {
     if (file === undefined) return;
     setError(undefined);
+    setToast({ phase: 'idle' });
     if (file.size > MAX_BACKUP_BYTES) {
-      setError('This backup is larger than 32 MB. Choose a smaller configuration backup.');
+      setError({
+        title: 'Backup or restore failed',
+        message: 'This backup is larger than 32 MB. Choose a smaller configuration backup.',
+      });
       return;
     }
     if (!file.name.toLowerCase().endsWith('.tar.gz') && !file.name.toLowerCase().endsWith('.tgz')) {
-      setError('Choose an OpenWrt configuration backup ending in .tar.gz or .tgz.');
+      setError({
+        title: 'Backup or restore failed',
+        message: 'Choose an OpenWrt configuration backup ending in .tar.gz or .tgz.',
+      });
       return;
     }
     setRestoreFile(file);
@@ -108,6 +242,7 @@ export function BackupResetPage(): ReactElement {
         description="Save your settings to a file, restart the router, or go back to factory settings."
       />
       <div className="flex flex-col gap-4">
+        <ApplyStatus state={toast} />
         {busy !== undefined && (
           <Alert variant="info" role="status">
             <LoaderCircleIcon className="animate-spin" />
@@ -130,8 +265,8 @@ export function BackupResetPage(): ReactElement {
         {error !== undefined && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Backup or restore failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
+            <AlertTitle>{error.title}</AlertTitle>
+            <AlertDescription>{error.message}</AlertDescription>
           </Alert>
         )}
         <Card className="gap-0 divide-y py-0">
@@ -160,6 +295,92 @@ export function BackupResetPage(): ReactElement {
           >
             <p>All your settings in one file, passwords included. Keep a copy before big changes.</p>
             <p className="mt-1">Restore an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
+          </Action>
+          <Action
+            title="On-router snapshots"
+            action={
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (busy === undefined && snapAction === undefined) void handleSaveSnapshot();
+                }}
+              >
+                <Input
+                  aria-label="Snapshot label"
+                  placeholder="Snapshot label (optional)"
+                  value={snapLabel}
+                  maxLength={48}
+                  className="w-56"
+                  disabled={busy !== undefined || snapAction !== undefined}
+                  onChange={(e) => {
+                    setSnapLabel(e.target.value);
+                  }}
+                />
+                <Button type="submit" variant="outline" disabled={busy !== undefined || snapAction !== undefined}>
+                  {snapAction === 'save' ? <LoaderCircleIcon className="animate-spin" /> : <BookmarkPlusIcon />} Save snapshot
+                </Button>
+              </form>
+            }
+          >
+            <p>
+              Keep up to 5 compact checkpoints of <code className="font-mono">/etc/config</code> right on the router (kept across
+              upgrades) for instant rollback before risky changes.
+              {snapshots.length >= 5 && ' Saving a new snapshot replaces the oldest one.'}
+            </p>
+            {snapLoadError !== undefined ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-destructive">
+                <span>Could not load saved snapshots: {snapLoadError}</span>
+                <Button type="button" size="sm" variant="outline" onClick={loadSnaps}>
+                  Retry
+                </Button>
+              </div>
+            ) : snapLoading ? (
+              <p className="mt-2 text-xs text-muted-foreground">Loading saved snapshots…</p>
+            ) : snapshots.length === 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">No saved snapshots yet.</p>
+            ) : (
+              <ul className="mt-3 divide-y rounded-lg border">
+                {snapshots.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">{s.label}</p>
+                      <p className="text-muted-foreground tabular">
+                        {new Date(s.created * 1000).toLocaleString()} · {Math.max(1, Math.round(s.size / 1024))} KB
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy !== undefined || snapAction !== undefined}
+                        onClick={() => {
+                          setSnapRestore(s);
+                        }}
+                      >
+                        Restore
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Delete snapshot ${s.label}`}
+                        disabled={busy !== undefined || snapAction !== undefined}
+                        onClick={() => {
+                          setSnapDelete(s);
+                        }}
+                      >
+                        {snapAction === s.id ? (
+                          <LoaderCircleIcon className="size-4 animate-spin" />
+                        ) : (
+                          <Trash2Icon className="size-4" />
+                        )}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Action>
           <Action
             title="Restart"
@@ -196,6 +417,75 @@ export function BackupResetPage(): ReactElement {
           </Action>
         </Card>
       </div>
+
+      <Dialog
+        open={snapDelete !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setSnapDelete(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete snapshot “{snapDelete?.label}”?</DialogTitle>
+            <DialogDescription>
+              Removes this saved checkpoint from the router. Your current running settings are not affected.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSnapDelete(undefined);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                void handleDeleteSnapshot();
+              }}
+            >
+              Delete snapshot
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={snapRestore !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setSnapRestore(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restore snapshot “{snapRestore?.label}”?</DialogTitle>
+            <DialogDescription>
+              Replaces <code className="font-mono">/etc/config</code> with this saved checkpoint from{' '}
+              {snapRestore !== undefined ? new Date(snapRestore.created * 1000).toLocaleString() : ''} and restarts the router.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSnapRestore(undefined);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                void handleRestoreSnapshot();
+              }}
+            >
+              Restore and restart
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={dialog !== undefined}

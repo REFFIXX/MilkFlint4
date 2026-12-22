@@ -829,7 +829,7 @@ export function vpn_devices(c) {
 	c.foreach('firewall', 'rule', (r) => {
 		if (r.enabled == '0')
 			return;
-		const m = match(r['.name'], /^wg_out_mark_([a-z0-9_]+)$/);
+		const m = match(r['.name'], /^wg_out_mark_([A-Za-z0-9_]+)$/);
 		if (m) {
 			if (r.src == 'lan') {
 				out.macs = map(as_list(r.src_mac), lc);

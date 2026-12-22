@@ -138,6 +138,8 @@ export interface GuestData {
   sqm: boolean;
   /** The main network's name, for new networks' names. */
   mainSsid: string | undefined;
+  /** Raw network sections so removing a guest bridge can return bound physical ports to br-lan. */
+  network?: readonly Section[];
   /** The DNS page catches devices that use their own DNS: each guest network gets its redirect too. */
   dnsIntercept: boolean;
 }
@@ -520,11 +522,25 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   return changes;
 }
 
-/** Everything a network is made of, for Remove. */
-export function removal(net: NetData): Change[] {
+/**
+ * Everything a network is made of, for Remove. If `network` sections are
+ * supplied, any physical ports bound untagged to the guest bridge are returned
+ * to `br-lan` so they are never orphaned.
+ */
+export function removal(net: NetData, network?: readonly Section[]): Change[] {
   const del = (config: string, s: Section | null | undefined): Change[] =>
     s === undefined || s === null ? [] : [{ op: 'delete', config, section: s['.name'] }];
+  const returnPorts: Change[] = [];
+  if (network !== undefined && net.device !== undefined) {
+    const guestPorts = list(net.device, 'ports').filter((p) => !p.includes('.'));
+    const brLan = network.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
+    if (guestPorts.length > 0 && brLan !== undefined) {
+      const merged = [...new Set([...list(brLan, 'ports'), ...guestPorts])];
+      returnPorts.push({ op: 'set', config: 'network', section: brLan['.name'], values: { ports: merged } });
+    }
+  }
   return [
+    ...returnPorts,
     ...Object.values(net.aps).flatMap((s) => del('wireless', s)),
     ...del('network', net.iface),
     ...del('network', net.device),

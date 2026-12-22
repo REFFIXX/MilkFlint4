@@ -1,21 +1,20 @@
 // Flow offload, OpenWrt packet steering, CPU governor, TCP congestion control,
 // and conntrack limit with live kernel readback so enabled settings are verified.
 // Wireless Ethernet Dispatch is not offered: it is not a Flint 4 default.
-import { CheckCircle2Icon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
-import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { SaveBar } from '@/components/save-bar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { formatNumber } from '@/lib/format';
 import { call } from '@/lib/ubus';
@@ -48,18 +47,25 @@ export function TuningPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadStatus);
   const [latest, setLatest] = useState<TuningStatus>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  const [appliedNote, setAppliedNote] = useState<string>();
+  const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [edit, setEdit] = useState<TuningStatus>();
 
   const live = latest ?? data;
   const form = edit ?? live;
+  const dirty =
+    live !== undefined &&
+    form !== undefined &&
+    (form.flow !== live.flow ||
+      form.flowHw !== live.flowHw ||
+      steeringValue(form.steering) !== steeringValue(live.steering) ||
+      form.governor !== live.governor ||
+      (form.tcpCc ?? '') !== (live.tcpCc ?? '') ||
+      (form.conntrackSetting ?? '') !== (live.conntrackSetting ?? ''));
 
   const save = async (): Promise<void> => {
     if (form === undefined) return;
     setBusy(true);
-    setFailed(undefined);
-    setAppliedNote(undefined);
+    setToast({ phase: 'applying' });
     try {
       const flowPair = applyFlowChoice({ flow: form.flow, flowHw: form.flowHw }, {}, form.sqmOn);
       const govChanged = live !== undefined && form.governor !== live.governor;
@@ -87,12 +93,21 @@ export function TuningPage(): ReactElement {
         msgs.push('Firewall flowtable state did not match the saved setting yet — reload or check Firewall logs.');
       }
       if (msgs.length > 0) {
-        setFailed(msgs.join(' '));
+        setToast({
+          phase: 'failed',
+          tone: 'warning',
+          title: 'Saved with warnings',
+          hint: 'Some live kernel states differed from what was saved.',
+          message: msgs.join(' '),
+        });
       } else {
-        setAppliedNote('Applied and verified against the running router.');
+        setToast({ phase: 'done', nothingChanged: false, note: 'Applied and verified against the running router.' });
       }
     } catch (err) {
-      setFailed(err instanceof Error ? err.message : 'Tuning could not be saved.');
+      setToast({
+        phase: 'failed',
+        message: err instanceof Error ? err.message : 'Tuning could not be saved.',
+      });
     } finally {
       setBusy(false);
     }
@@ -100,7 +115,7 @@ export function TuningPage(): ReactElement {
 
   const set = (patch: Partial<TuningStatus>): void => {
     if (form === undefined) return;
-    setAppliedNote(undefined);
+    setToast({ phase: 'idle' });
     setEdit({ ...form, ...patch });
   };
 
@@ -130,12 +145,7 @@ export function TuningPage(): ReactElement {
         description="How the Flint 4 moves packets and tunes kernel defaults. Live readbacks confirm what is actually running right now."
       />
       <div className="flex flex-col gap-4">
-        {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
-        {appliedNote !== undefined && (
-          <Note tone="success" icon={<CheckCircle2Icon />}>
-            {appliedNote}
-          </Note>
-        )}
+        <ApplyStatus state={toast} />
         {error !== undefined && live === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || form === undefined ? (
@@ -154,7 +164,7 @@ export function TuningPage(): ReactElement {
               >
                 <div className="flex items-center gap-3">
                   {live?.flowActive !== undefined && (
-                    <Badge variant={live.flowActive ? 'success' : 'outline'}>
+                    <Badge variant={live.flowActive !== live.flow ? 'warning' : live.flowActive ? 'success' : 'outline'}>
                       Live: {live.flowActive ? 'flowtable active' : 'off'}
                     </Badge>
                   )}
@@ -208,11 +218,12 @@ export function TuningPage(): ReactElement {
               >
                 <Select
                   value={steeringValue(form.steering)}
+                  disabled={busy}
                   onValueChange={(v) => {
                     set({ steering: steeringValue(v) });
                   }}
                 >
-                  <SelectTrigger id="tune-steer" className="w-48">
+                  <SelectTrigger id="tune-steer" className="w-56">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -239,11 +250,12 @@ export function TuningPage(): ReactElement {
                   )}
                   <Select
                     value={govValue}
+                    disabled={busy}
                     onValueChange={(v) => {
                       set({ governor: v });
                     }}
                   >
-                    <SelectTrigger id="tune-gov" className="w-48">
+                    <SelectTrigger id="tune-gov" className="w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -274,11 +286,12 @@ export function TuningPage(): ReactElement {
                     )}
                     <Select
                       value={ccValue}
+                      disabled={busy}
                       onValueChange={(v) => {
                         set({ tcpCc: v });
                       }}
                     >
-                      <SelectTrigger id="tune-cc" className="w-48">
+                      <SelectTrigger id="tune-cc" className="w-56">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -309,11 +322,12 @@ export function TuningPage(): ReactElement {
                   )}
                   <Select
                     value={ctValue}
+                    disabled={busy}
                     onValueChange={(v) => {
                       set({ conntrackSetting: v === 'auto' ? '' : v });
                     }}
                   >
-                    <SelectTrigger id="tune-conntrack" className="w-48">
+                    <SelectTrigger id="tune-conntrack" className="w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -329,20 +343,27 @@ export function TuningPage(): ReactElement {
                   </Select>
                 </div>
               </Field>
-              <div className="flex justify-end pt-2">
-                <Button
-                  disabled={busy || edit === undefined}
-                  onClick={() => {
-                    void save();
-                  }}
-                >
-                  {busy ? 'Applying…' : 'Save & apply'}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <span className="text-xs text-muted-foreground">
+                  {dirty ? 'Unsaved changes — click Save & apply below.' : 'All values match the running router.'}
+                </span>
               </div>
             </CardContent>
           </Card>
         )}
       </div>
+      <SaveBar
+        visible={dirty}
+        busy={busy}
+        invalid={false}
+        onSave={() => {
+          void save();
+        }}
+        onRevert={() => {
+          setEdit(undefined);
+          setToast({ phase: 'idle' });
+        }}
+      />
     </>
   );
 }

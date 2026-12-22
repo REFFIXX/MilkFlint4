@@ -345,3 +345,77 @@ test('portRoleChanges sets bridge_empty=1 when emptying a pre-existing bridge', 
     ),
   );
 });
+
+test('validateVlanDraft catches hidden network.vlan<vid> interface collisions', () => {
+  const inputs = baseInputs();
+  inputs.network.push(section('interface', 'vlan77', { proto: 'none', device: 'lan7.77' }));
+  const state = parseVlanState(inputs);
+  assert.equal(
+    state.networks.some((n) => n.id === 'vlan77'),
+    false,
+  );
+  const draft = { ...newVlanDraft(state), vid: '77', ipaddr: '192.168.77.1' };
+  assert.match(validateVlanDraft(draft, state).vid ?? '', /vlan77 already exists/);
+});
+
+test('parseVlanState does not mistake an unrelated RFC1918 block rule for Block WAN subnet', () => {
+  const inputs = baseInputs();
+  inputs.network.push(
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3'] }),
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  );
+  inputs.firewall.push(
+    section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' }),
+    section('rule', 'block_modem_only', { src: 'vlan44', dest: 'wan', dest_ip: ['192.168.100.1'], target: 'REJECT' }),
+  );
+  const state = parseVlanState(inputs);
+  assert.equal(state.networks.find((n) => n.id === 'vlan44')?.blockWanSubnet, false);
+});
+
+test('saveVlanChanges distinguishes duplicate SSID names across networks by group key', () => {
+  const inputs = baseInputs();
+  inputs.network.push(
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3'] }),
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  );
+  inputs.wireless = [
+    section('wifi-device', 'radio0', { band: '2g' }),
+    section('wifi-device', 'radio1', { band: '5g' }),
+    section('wifi-iface', 'ap_lan', { device: 'radio0', mode: 'ap', ssid: 'SharedNet', network: ['lan'] }),
+    section('wifi-iface', 'ap_vlan', { device: 'radio1', mode: 'ap', ssid: 'SharedNet', network: ['vlan44'] }),
+  ];
+  const state = parseVlanState(inputs);
+  const net44 = state.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net44 !== undefined);
+  const draft = draftFromVlan(net44, state);
+  assert.deepEqual(draft.ssids, ['SharedNet::vlan44']);
+  const changes = saveVlanChanges(draft, state);
+  assert.equal(
+    changes.some((c) => c.config === 'wireless' && c.op === 'set' && c.section === 'ap_lan'),
+    false,
+  );
+});
+
+test('saveVlanChanges preserves AP mode DHCP addressing on Main Network and detects disabled-only SSID lockout', () => {
+  const inputs = baseInputs();
+  inputs.network = [
+    section('interface', 'loopback', { proto: 'static', device: 'lo', ipaddr: '127.0.0.1' }),
+    section('interface', 'wan', { proto: 'none', device: 'wan' }),
+    section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['lan2'] }),
+    section('interface', 'lan', { proto: 'dhcp', device: 'br-lan' }),
+  ];
+  inputs.wireless = [
+    section('wifi-device', 'radio0', { band: '2g' }),
+    section('wifi-iface', 'ap_off', { device: 'radio0', mode: 'ap', ssid: 'OffNet', network: ['lan'], disabled: '1' }),
+  ];
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  assert.equal(main.proto, 'dhcp');
+  assert.equal(state.ssids[0]?.enabled, false);
+  const changes = saveVlanChanges(draftFromVlan(main, state), state);
+  assert.equal(
+    changes.some((c) => c.config === 'network' && 'section' in c && c.section === 'lan'),
+    false,
+  );
+});

@@ -62,6 +62,10 @@ export interface ClientsData {
   devices: Device[];
   routerIp: string;
   prefix: number;
+  /** Every local IPv4 subnet (LAN, Guest, custom VLANs) for reservation checks. */
+  subnets: Ipv4Subnet[];
+  /** Friendly labels from milkflint vlan sections (e.g. `{ vlan44: 'Homelab Network' }`). */
+  vlanLabels: Record<string, string>;
 }
 
 export interface ClientsCounters {
@@ -80,7 +84,7 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
     if (s['.type'] !== 'interface') continue;
     const name = s['.name'];
     if (isUplinkInterface(name)) continue;
-    const raw = str(s, 'ipaddr');
+    const raw = list(s, 'ipaddr')[0];
     if (raw === undefined || raw === '') continue;
     const [address, bits] = raw.split('/');
     if (address === undefined || address === '') continue;
@@ -92,20 +96,28 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
 }
 
 export async function loadClients(prev?: ClientsCounters): Promise<{ data: ClientsData; counters: ClientsCounters }> {
-  const [leases, hints, neighbors, aps, dhcp, network, interfaces, mesh] = await Promise.all([
+  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh] = await Promise.all([
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
     getNeighbors().catch(() => []),
     getAccessPoints().catch(() => []),
     getConfig('dhcp'),
     getConfig('network'),
+    getConfig('milkflint').catch(() => []),
     getInterfaces().catch(() => []),
     getMeshLinks(),
   ]);
+  const vlanLabels: Record<string, string> = {};
+  for (const s of milkflint) {
+    if (s['.type'] === 'vlan' || s['.type'] === 'guest_network') {
+      const label = str(s, 'label');
+      if (label !== undefined && label.trim() !== '') vlanLabels[s['.name']] = label.trim();
+    }
+  }
   const lan = network.find((s) => s['.name'] === 'lan');
-  const routerIp = str(lan, 'ipaddr')?.split('/')[0] ?? '192.168.1.1';
-  const prefix =
-    str(lan, 'ipaddr')?.includes('/') === true ? Number(str(lan, 'ipaddr')?.split('/')[1]) : prefixLength(str(lan, 'netmask'));
+  const lanIp = list(lan, 'ipaddr')[0];
+  const routerIp = lanIp?.split('/')[0] ?? '192.168.1.1';
+  const prefix = lanIp?.includes('/') === true ? Number(lanIp.split('/')[1]) : prefixLength(str(lan, 'netmask'));
   const live = localIpv4Subnets(interfaces);
   const subnets = live.length > 0 ? live : uciSubnets(network);
   const nets = subnets.length > 0 ? subnets : [{ name: 'lan', address: routerIp, mask: prefix }];
@@ -235,7 +247,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     return (ipToInt(a.ip ?? '') ?? 1e10) - (ipToInt(b.ip ?? '') ?? 1e10);
   });
   return {
-    data: { devices: sorted, routerIp, prefix },
+    data: { devices: sorted, routerIp, prefix, subnets: nets, vlanLabels },
     counters: {
       at: now,
       stations: new Map(sorted.map((d) => [d.mac, { tx: d.wifi?.txBytes, rx: d.wifi?.rxBytes }])),

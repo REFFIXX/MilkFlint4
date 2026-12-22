@@ -106,7 +106,14 @@ export function FirstBootWizard({
 /** Surfaces actionable cross-feature notices without cluttering Home. */
 export function HealthConflictsNote({ health }: { health: HomeHealthState | undefined }): ReactElement | null {
   if (health === undefined) return null;
-  if (!health.luciOn && !health.sqmMultiGig && !health.sqmWithMwan3) return null;
+  if (
+    !health.luciOn &&
+    !health.sqmMultiGig &&
+    !health.sqmWithMwan3 &&
+    !health.hwOffloadWithSqm &&
+    health.emptyVlanLabels.length === 0
+  )
+    return null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -130,6 +137,34 @@ export function HealthConflictsNote({ health }: { health: HomeHealthState | unde
             <span>Software CAKE above ~1.5 Gbit/s can become CPU-bound on MT7988A. Check latency under load.</span>
             <Button variant="outline" size="sm" asChild>
               <a href={href('sqm')}>Open Smart Queue</a>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {health.hwOffloadWithSqm && (
+        <Alert variant="warning" className="py-2.5">
+          <TriangleAlertIcon />
+          <AlertTitle>Hardware flow offloading and Smart Queue are both on</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <span>Hardware offloading bypasses CAKE shaping. Re-save Performance tuning to turn hardware offloading off.</span>
+            <Button variant="outline" size="sm" asChild>
+              <a href={href('tuning')}>Open Performance tuning</a>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {health.emptyVlanLabels.length > 0 && (
+        <Alert variant="info" className="py-2.5">
+          <TriangleAlertIcon />
+          <AlertTitle>
+            {health.emptyVlanLabels.length === 1
+              ? `VLAN “${health.emptyVlanLabels[0]}” has no ports or Wi-Fi`
+              : `${String(health.emptyVlanLabels.length)} VLANs have no ports or Wi-Fi`}
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <span>Bind at least one Ethernet port or Wi-Fi SSID to {health.emptyVlanLabels.join(', ')}.</span>
+            <Button variant="outline" size="sm" asChild>
+              <a href={href('vlans')}>Manage VLANs &amp; ports</a>
             </Button>
           </AlertDescription>
         </Alert>

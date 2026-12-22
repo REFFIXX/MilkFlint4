@@ -22,23 +22,27 @@ export const CLIENT_PEER = `${CLIENT}_server`;
 export const CLIENT_TABLE = '2100';
 export const CLIENT_MARK = '0x10000000/0xf0000000';
 
-/** The zones whose devices may use it: the home network and the guest networks. */
-export type SourceZone = 'lan' | GuestId;
-export const SOURCE_ZONES: readonly SourceZone[] = ['lan', ...GUEST_IDS];
+/** The zones whose devices may use it: the home network, guest networks, and custom VLAN zones. */
+export type SourceZone = 'lan' | GuestId | (string & {});
+export const SOURCE_ZONES: readonly ('lan' | GuestId)[] = ['lan', ...GUEST_IDS];
+
+function safeZone(zone: SourceZone): string {
+  return zone.replace(/[^A-Za-z0-9_]/g, '_');
+}
 
 /** wg_out_lan, wg_out_guest2…: the forwarding from a zone into the tunnel. */
 export function forwardSection(zone: SourceZone): string {
-  return `${CLIENT}_${zone}`;
+  return `${CLIENT}_${safeZone(zone)}`;
 }
 
 /** wg_out_mark_lan…: the MARK rule for a zone's devices. */
 export function markSection(zone: SourceZone): string {
-  return `${CLIENT}_mark_${zone}`;
+  return `${CLIENT}_mark_${safeZone(zone)}`;
 }
 
 /** wg_out_leak_lan…: the kill switch's block of a zone's marked traffic to the internet. */
 export function leakSection(zone: SourceZone): string {
-  return `${CLIENT}_leak_${zone}`;
+  return `${CLIENT}_leak_${safeZone(zone)}`;
 }
 
 /** The home network's devices that don't use it ("everyone except"). */

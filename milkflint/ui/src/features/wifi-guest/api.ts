@@ -176,6 +176,7 @@ export async function loadGuest(): Promise<GuestData> {
     sqm: sqmOn,
     mainSsid: str(mainAps[0], 'ssid'),
     dnsIntercept: interceptOn(firewall),
+    network,
   };
   // one with no address yet (its interface deleted in LuCI) gets a free range again
   for (const n of nets) {

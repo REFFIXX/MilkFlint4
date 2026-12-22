@@ -283,7 +283,9 @@ function to_router() {
 		c.set('dhcp', 'lan', 'ra_flags', [ 'managed-config', 'other-config' ]);
 	}
 	for (let name in as_list(m?.extra_dhcp)) {
-		put_back_section(c, `dhcp_${name}`, 'dhcp', name);
+		const iface = c.get(SAVED, `dhcp_${name}`, 'interface') ?? name;
+		if (c.get('dhcp', name) != null && c.get('network', iface) != null)
+			put_back_section(c, `dhcp_${name}`, 'dhcp', name);
 		c.delete(SAVED, `dhcp_${name}`);
 	}
 	const brsec = m?.bridge ?? device_section(c, c.get('network', 'lan', 'device') ?? 'br-lan');

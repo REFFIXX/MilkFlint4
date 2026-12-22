@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 3.1.0** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.0** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
@@ -112,6 +112,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 3.2.0
+
+Finishes VLAN integration across the UI with friendly VLAN labels and filter pills in **All devices**, **per-VLAN VPN policy routing** in **Send through a VPN** (auto-integrated with AdGuard Home DNS leak protection), empty-VLAN badges, and a concise `br-vlan<ID>` design note. Adds honest `Live:` daemon/interface chips to **UPnP**, **Tailscale**, and **WireGuard**, moves **Performance tuning** to the sticky **`SaveBar`**, adds contextual **Open Logs** recovery on failed applies, persists **10G WAN / PHY link & error history** (72 checkpoints, 5 min throttle), and adds **on-router config snapshots** (max 5 `/etc/config` checkpoints) in **Backup & reset**. **Keep settings from 2.0.0 through 3.1.0.** See [`docs/RELEASE-3.2.0.md`](docs/RELEASE-3.2.0.md).
+
 ### 3.1.0
 
 Adds a dedicated **VLANs & ports** page (`#/vlans`) with live 10-port Flint 4 socket awareness, dedicated bridges (`br-vlan<vid>`), untagged + tagged 802.1Q trunks, Wi-Fi SSID bindings, DHCP pools, **Block WAN subnet**, and automatic WAN-port lockout/move safeguards. Unlocks the Wi-Fi transmit power picker (`1–30 dBm` / `1–1000 mW` on stock `cfg80211`/`regdb`/`mt76` with explicit disclaimer), adds **Wi-Fi country confirmation** to the 4-step First-Boot Setup Checklist, reorganizes the sidebar (all URLs kept), streamlines the default Monokai milk Home grid to 7 widgets, ships kernel-matched `kmod-nft-tproxy`, `kmod-nft-socket`, and opt-in `kmod-tcp-bbr` (`cubic` stays default), enables software flow offloading once on fresh installs (`flow_offloading_hw=0`), and upgrades **Performance tuning** with live readback and safe `conntrack_max` Auto reset. **Keep settings from 2.0.0 through 3.0.0.** See [`docs/RELEASE-3.1.0.md`](docs/RELEASE-3.1.0.md).
@@ -135,7 +139,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.1.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.0.0**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.1.0**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

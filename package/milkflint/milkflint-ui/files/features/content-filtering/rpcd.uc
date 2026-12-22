@@ -25,11 +25,40 @@ function adguard_readiness() {
 	const installed = agh.installed();
 	const enabled = c.get('adguardhome', 'config', 'enabled') == '1';
 	const st = agh.read_state();
-	let intercept = false;
+	let lan_intercept = false;
+	const active_intercepts = {};
 	c.foreach('firewall', 'redirect', (r) => {
-		if (r['.name'] == 'milkflint_dns_intercept' && r.enabled != '0')
-			intercept = true;
+		if (r.enabled != '0' && match(r['.name'], /^milkflint_dns_intercept(_[A-Za-z0-9_]+)?$/)) {
+			if (r['.name'] == 'milkflint_dns_intercept')
+				lan_intercept = true;
+			if (r.src)
+				active_intercepts[r.src] = true;
+		}
 	});
+	let intercept = lan_intercept;
+	if (intercept) {
+		const vlan_nets = {};
+		c.foreach('milkflint', 'vlan', (v) => {
+			if (v['.name'])
+				vlan_nets[v['.name']] = true;
+		});
+		c.foreach('firewall', 'zone', (z) => {
+			const zn = z.name;
+			if (!zn || z.enabled == '0')
+				return;
+			let inside = match(zn, /^(guest[0-9]*|vlan[0-9]{1,4})$/i) != null;
+			if (!inside) {
+				for (let n in cf.as_list(z.network)) {
+					if (vlan_nets[n] || match(n, /^(guest[0-9]*|vlan[0-9]{1,4})$/i)) {
+						inside = true;
+						break;
+					}
+				}
+			}
+			if (inside && !active_intercepts[zn])
+				intercept = false;
+		});
+	}
 	return {
 		installed,
 		enabled,

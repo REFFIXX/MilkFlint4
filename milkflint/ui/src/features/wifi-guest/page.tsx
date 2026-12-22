@@ -256,7 +256,7 @@ export function GuestWifiPage(): ReactElement {
                 const net = confirmRemove;
                 setConfirmRemove(undefined);
                 if (net !== undefined) {
-                  const changes = removal(net);
+                  const changes = removal(net, data?.network);
                   void apply(changes, withSqmSync(changes));
                 }
               }}

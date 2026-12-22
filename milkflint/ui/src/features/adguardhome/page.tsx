@@ -321,7 +321,7 @@ function SignInCard({
               key={s.user ?? ''}
               initialUser={s.user ?? 'admin'}
               submitLabel={routerLogin ? 'Use this password' : 'Save'}
-              busy={busy?.what === 'credentials'}
+              busy={busy !== undefined}
               onSubmit={(c) => {
                 run(
                   'credentials',
@@ -393,7 +393,7 @@ function SetupSection({
           <CredentialsForm
             initialUser="admin"
             submitLabel="Turn on AdGuard Home"
-            busy={busy?.what === 'setup'}
+            busy={busy !== undefined}
             onSubmit={(c) => {
               run('setup', () => setupAdGuard({ routerLogin: false, user: c.user, password: c.password }), doneNote);
             }}

@@ -21,7 +21,8 @@ import {
   wanted,
   whoSummary,
 } from '../src/features/vpn-client/model.ts';
-import { CLIENT_MARK } from '../src/features/vpn-client/sections.ts';
+import { CLIENT_MARK, forwardSection, leakSection, markSection } from '../src/features/vpn-client/sections.ts';
+import { managerOf } from '../src/features/firewall/model.ts';
 import { ipToInt } from '../src/lib/api/network.ts';
 import type { Wanted } from '../src/lib/api/owned.ts';
 import type { WgConf } from '../src/lib/api/wireguard.ts';
@@ -499,13 +500,63 @@ test('their DNS: with Use VPN’s DNS on, through the tunnel to the VPN’s DNS;
 });
 
 test('who uses it, in a few words for the answer', () => {
-  const zones = { guestZones: [{ id: 'guest' as const, label: 'Guest Wi-Fi' }] };
+  const zones = {
+    guestZones: [{ id: 'guest' as const, label: 'Guest Wi-Fi' }],
+    vlanZones: [{ id: 'vlan44', label: 'Homelab Network' }],
+  };
   assert.equal(whoSummary(form(), zones), 'Every home device');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC] }), zones), 'Only 1 device');
   assert.equal(whoSummary(form({ who: 'except', macs: [MAC, 'aa:bb:cc:dd:ee:02'] }), zones), 'Every home device but 2 devices');
   assert.equal(whoSummary(form({ who: 'none', guests: ['guest'] }), zones), 'Guest Wi-Fi');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC], guests: ['guest'] }), zones), 'Only 1 device and Guest Wi-Fi');
+  assert.equal(whoSummary(form({ who: 'none', vlans: ['vlan44'] }), zones), 'Homelab Network');
   assert.equal(whoSummary(form({ who: 'none' }), zones), 'No one');
+});
+
+test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules for custom VLAN zones', () => {
+  const d = {
+    ...data(),
+    vlanZones: [{ id: 'vlan44', label: 'Homelab Network' }],
+  };
+  const f = form({ who: 'none', vlans: ['vlan44'], killSwitch: true });
+  assert.equal(validate(f, d)['who'], undefined);
+  const w = wanted(f, d);
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'forwarding' && s.name === 'wg_out_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'rule' && s.name === 'wg_out_mark_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'rule' && s.name === 'wg_out_leak_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
+
+  // Orphaned wg_out_vlan* rules are cleaned up even when the VLAN zone is no longer in vlanZones
+  const present = onRouter(f);
+  present.firewall.push(
+    section('forwarding', 'wg_out_vlan99', { src: 'vlan99', dest: 'wg_out' }),
+    section('rule', 'wg_out_mark_vlan99', { src: 'vlan99', dest: '*', target: 'MARK' }),
+    section('rule', 'wg_out_leak_vlan99', { src: 'vlan99', dest: 'wan', target: 'DROP' }),
+  );
+  const cleaned = toChanges(form({ who: 'all', vlans: [] }), data(form({ who: 'all', vlans: [] }), { present }));
+  for (const name of ['wg_out_vlan99', 'wg_out_mark_vlan99', 'wg_out_leak_vlan99']) {
+    assert.ok(
+      cleaned.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === name),
+      `expected delete for ${name}`,
+    );
+  }
+  assert.equal(forwardSection('lab-zone'), 'wg_out_lab_zone');
+  assert.equal(markSection('lab-zone'), 'wg_out_mark_lab_zone');
+  assert.equal(leakSection('lab-zone'), 'wg_out_leak_lab_zone');
+  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
+  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
+  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
 });
 
 test('the devices to pick from: home-network ones, not the router’s own or what’s beyond it', () => {

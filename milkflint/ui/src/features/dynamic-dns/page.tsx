@@ -1,4 +1,4 @@
-import { Globe2Icon, PlusIcon, RefreshCwIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
+import { LoaderCircleIcon, PlusIcon, RefreshCwIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
@@ -8,9 +8,9 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -152,12 +152,12 @@ function enabled(s: Service): boolean {
 export function DynamicDnsPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadServices);
   const [edit, setEdit] = useState<ServiceForm>();
+  const [originalEdit, setOriginalEdit] = useState<ServiceForm>();
   const [editingExisting, setEditingExisting] = useState(false);
   const [remove, setRemove] = useState<string>();
-  const [message, setMessage] = useState<string>();
   const applied = useCallback(() => {
     setEdit(undefined);
-    setMessage(undefined);
+    setOriginalEdit(undefined);
     reload();
   }, [reload]);
   const { state, apply } = useApply(applied);
@@ -165,6 +165,7 @@ export function DynamicDnsPage(): ReactElement {
   const existing = editingExisting;
   const duplicate = data?.some((s) => value(s, '.name') === form.name.trim()) ?? false;
   const issue = edit === undefined ? undefined : valid(form, existing, duplicate);
+  const dirty = edit !== undefined && (!existing || JSON.stringify(edit) !== JSON.stringify(originalEdit));
   const set = <K extends keyof ServiceForm>(key: K, v: ServiceForm[K]): void => {
     setEdit((current) => ({ ...(current ?? blank), [key]: v }));
   };
@@ -175,7 +176,6 @@ export function DynamicDnsPage(): ReactElement {
   };
 
   const deleteService = (name: string): void => {
-    setMessage(undefined);
     void apply([{ op: 'delete', config: 'ddns', section: name }]);
   };
 
@@ -192,10 +192,12 @@ export function DynamicDnsPage(): ReactElement {
         description="Keep your public hostname pointed at your changing internet address."
         actions={
           <Button
+            disabled={state.phase === 'applying'}
             onClick={() => {
-              setMessage(undefined);
               setEditingExisting(false);
-              setEdit({ ...blank, name: nextName() });
+              const fresh = { ...blank, name: nextName() };
+              setOriginalEdit(fresh);
+              setEdit(fresh);
             }}
           >
             <PlusIcon /> Add service
@@ -203,13 +205,6 @@ export function DynamicDnsPage(): ReactElement {
         }
       />
       <ApplyStatus state={state} />
-      {message !== undefined && (
-        <Alert variant="info">
-          <Globe2Icon />
-          <AlertTitle>Dynamic DNS service updated</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-      )}
       <Note tone="warning" icon={<ShieldCheckIcon />} title="Protect your provider token">
         Use a token limited to DNS updates for this hostname. Dynamic DNS makes the name resolve to your router; it does not open
         firewall ports. Do not expose a private service without securing it.
@@ -244,10 +239,12 @@ export function DynamicDnsPage(): ReactElement {
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={state.phase === 'applying'}
                           onClick={() => {
-                            setMessage(undefined);
                             setEditingExisting(true);
-                            setEdit(readForm(s));
+                            const initial = readForm(s);
+                            setOriginalEdit(initial);
+                            setEdit(initial);
                           }}
                         >
                           Edit
@@ -255,6 +252,7 @@ export function DynamicDnsPage(): ReactElement {
                         <Button
                           size="sm"
                           variant="ghost"
+                          disabled={state.phase === 'applying'}
                           aria-label={`Remove ${value(s, 'domain', name)}`}
                           onClick={() => {
                             setRemove(name);
@@ -518,13 +516,16 @@ export function DynamicDnsPage(): ReactElement {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2 pt-3">
-                  <Button onClick={save} disabled={issue !== undefined || state.phase === 'applying'}>
-                    <RefreshCwIcon /> Save service
+                  <Button onClick={save} disabled={!dirty || issue !== undefined || state.phase === 'applying'}>
+                    {state.phase === 'applying' ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
+                    {state.phase === 'applying' ? 'Saving…' : 'Save service'}
                   </Button>
                   <Button
                     variant="ghost"
+                    disabled={state.phase === 'applying'}
                     onClick={() => {
                       setEdit(undefined);
+                      setOriginalEdit(undefined);
                     }}
                   >
                     Cancel
@@ -535,34 +536,40 @@ export function DynamicDnsPage(): ReactElement {
           )}
         </>
       )}
-      {remove !== undefined && (
-        <Alert variant="destructive">
-          <Trash2Icon />
-          <AlertTitle>Remove {remove}?</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center gap-3">
-            This stops updates for the hostname and removes the saved provider credential.
+      <Dialog
+        open={remove !== undefined}
+        onOpenChange={(open) => {
+          if (!open && state.phase !== 'applying') setRemove(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {remove}?</DialogTitle>
+            <DialogDescription>This stops updates for the hostname and removes the saved provider credential.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => {
-                deleteService(remove);
-                setRemove(undefined);
-              }}
-            >
-              Remove service
-            </Button>
-            <Button
-              size="sm"
               variant="outline"
+              disabled={state.phase === 'applying'}
               onClick={() => {
                 setRemove(undefined);
               }}
             >
               Keep it
             </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+            <Button
+              variant="destructive"
+              disabled={state.phase === 'applying'}
+              onClick={() => {
+                if (remove !== undefined) deleteService(remove);
+                setRemove(undefined);
+              }}
+            >
+              Remove service
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

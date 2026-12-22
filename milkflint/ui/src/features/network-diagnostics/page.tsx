@@ -9,6 +9,7 @@ import {
   SearchIcon,
   ServerIcon,
   TriangleAlertIcon,
+  XIcon,
   WaypointsIcon,
 } from 'lucide-react';
 import { type ReactElement, type SubmitEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,6 +40,7 @@ import {
   loadPhyHealth,
   type PhyPort,
   runDiagnostic,
+  type WanHistoryEntry,
 } from './api';
 import {
   type AddressFamily,
@@ -535,11 +537,13 @@ function speedLabel(mbps: number | null): string {
 
 function PhyTab({
   ports,
+  history,
   loading,
   error,
   onRefresh,
 }: {
   ports: PhyPort[] | undefined;
+  history: WanHistoryEntry[] | undefined;
   loading: boolean;
   error: unknown;
   onRefresh: () => void;
@@ -620,7 +624,7 @@ function PhyTab({
                   <TableBody>
                     {rows.map((p) => {
                       const badErrors = p.rx_errors + p.tx_errors + p.rx_crc_errors > 0;
-                      const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                      const canBounce = /^(wan|sfp[0-9]*|lan[0-9]+)$/.test(p.name);
                       return (
                         <TableRow key={p.name}>
                           <TableCell className="pl-6 font-mono text-xs font-medium">{p.name}</TableCell>
@@ -662,7 +666,7 @@ function PhyTab({
               </div>
               <ul className="divide-y lg:hidden">
                 {rows.map((p) => {
-                  const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                  const canBounce = /^(wan|sfp[0-9]*|lan[0-9]+)$/.test(p.name);
                   return (
                     <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
                       <div className="min-w-0">
@@ -696,6 +700,46 @@ function PhyTab({
           )}
         </div>
       </Card>
+
+      {(history?.length ?? 0) > 0 && (
+        <Card className="mt-4 pb-0">
+          <CardHeading
+            title="WAN link & error history"
+            description="Persisted across reboots and upgrades (sampled at most every 5 min, up to 72 checkpoints)."
+          />
+          <div className="flex flex-col gap-3 border-t px-6 py-4">
+            <div className="flex flex-wrap items-end gap-1" aria-label="WAN link state timeline">
+              {(history ?? []).map((h, i) => {
+                const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
+                const speedText = h.link ? (h.speed_mbps !== null && h.speed_mbps > 0 ? speedLabel(h.speed_mbps) : 'Up') : 'Down';
+                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                return (
+                  <span
+                    key={`${String(h.t)}-${h.port}-${String(i)}`}
+                    title={title}
+                    className={cn(
+                      'h-7 w-2.5 rounded-sm transition-opacity hover:opacity-80',
+                      !h.link ? 'bg-destructive/80' : hasErr ? 'bg-warning/80' : 'bg-success/80',
+                    )}
+                  />
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-success/80" /> Link up (clean)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-warning/80" /> Link up (errors seen)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-destructive/80" /> Link down
+              </span>
+              <span className="ml-auto tabular">{history?.length ?? 0} samples</span>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Dialog
         open={confirmPort !== undefined}
@@ -738,8 +782,34 @@ function PhyTab({
 
 export function NetworkDiagnosticsPage(): ReactElement {
   const overview = useLoad(loadDiagnosticsOverview);
-  const phy = useLoad(loadPhyHealth);
   const [tab, setTab] = useState<DiagTab>('tools');
+  const [phyLoaded, setPhyLoaded] = useState(false);
+  const [phyData, setPhyData] = useState<Awaited<ReturnType<typeof loadPhyHealth>>>();
+  const [phyLoading, setPhyLoading] = useState(false);
+  const [phyError, setPhyError] = useState<unknown>();
+
+  const reloadPhy = (): void => {
+    setPhyLoading(true);
+    setPhyError(undefined);
+    void loadPhyHealth()
+      .then((res) => {
+        setPhyData(res);
+      })
+      .catch((err: unknown) => {
+        setPhyError(err);
+      })
+      .finally(() => {
+        setPhyLoading(false);
+        setPhyLoaded(true);
+      });
+  };
+
+  const handleTabChange = (next: DiagTab): void => {
+    setTab(next);
+    if (next === 'phy' && !phyLoaded && !phyLoading) {
+      reloadPhy();
+    }
+  };
   const [target, setTarget] = useState('1.1.1.1');
   const [tool, setTool] = useState<DiagnosticTool>('ping');
   const [family, setFamily] = useState<AddressFamily>('auto');
@@ -779,7 +849,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
       { label: 'openwrt.org', value: 'openwrt.org' },
     ];
     const gw = overview.data?.wan.gateway4;
-    if (gw !== null && gw !== undefined && gw !== '') {
+    if (gw !== null && gw !== undefined && gw !== '' && !list.some((item) => item.value === gw)) {
       list.unshift({ label: `Gateway (${gw})`, value: gw });
     }
     return list;
@@ -839,7 +909,19 @@ export function NetworkDiagnosticsPage(): ReactElement {
         {bundleError !== '' && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Report export failed</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-2">
+              <span>Report export failed</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setBundleError('');
+                }}
+              >
+                <XIcon className="size-4" />
+              </button>
+            </AlertTitle>
             <AlertDescription>{bundleError}</AlertDescription>
           </Alert>
         )}
@@ -852,7 +934,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
           }}
         />
 
-        <Tabs label="Diagnostics" prefix="diag" items={TABS} value={tab} onChange={setTab} className="mt-1" />
+        <Tabs label="Diagnostics" prefix="diag" items={TABS} value={tab} onChange={handleTabChange} className="mt-1" />
 
         <TabPanel prefix="diag" id="tools" value={tab}>
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
@@ -1041,12 +1123,11 @@ export function NetworkDiagnosticsPage(): ReactElement {
 
         <TabPanel prefix="diag" id="phy" value={tab}>
           <PhyTab
-            ports={phy.data}
-            loading={phy.loading}
-            error={phy.error}
-            onRefresh={() => {
-              phy.reload();
-            }}
+            ports={phyData?.ports}
+            history={phyData?.history}
+            loading={phyLoading || !phyLoaded}
+            error={phyError}
+            onRefresh={reloadPhy}
           />
         </TabPanel>
 

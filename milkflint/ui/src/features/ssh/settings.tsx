@@ -45,6 +45,7 @@ export function SshSettingsPanel(): ReactElement {
   const set = <K extends keyof SshForm>(key: K, value: SshForm[K]): void => {
     if (data === undefined) return;
     setEdit({ ...(edit ?? data.form), [key]: value });
+    setRestartErr(undefined);
     reset();
   };
 
@@ -65,10 +66,19 @@ export function SshSettingsPanel(): ReactElement {
 
   return (
     <div className="flex flex-col gap-4">
-      <ApplyStatus state={state} />
-      {restartErr !== undefined && (
-        <ApplyStatus state={{ phase: 'failed', message: `Settings were saved, but Dropbear did not restart: ${restartErr}` }} />
-      )}
+      <ApplyStatus
+        state={
+          restartErr !== undefined
+            ? {
+                phase: 'failed',
+                tone: 'warning',
+                title: 'Saved, but Dropbear didn’t restart',
+                hint: 'Your SSH settings were saved — check Logs or retry restarting Dropbear.',
+                message: restartErr,
+              }
+            : state
+        }
+      />
       {error !== undefined && data === undefined ? (
         <LoadError
           error={error}
@@ -210,6 +220,7 @@ export function SshSettingsPanel(): ReactElement {
         }}
         onRevert={() => {
           setEdit(undefined);
+          setRestartErr(undefined);
           reset();
         }}
       />

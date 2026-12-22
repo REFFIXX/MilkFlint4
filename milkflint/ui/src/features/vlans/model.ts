@@ -34,6 +34,8 @@ export interface WifiSsidGroup {
   bands: string[];
   /** Network(s) currently attached to this SSID. */
   networks: string[];
+  /** True when at least one member wifi-iface is enabled. */
+  enabled: boolean;
 }
 
 export interface VlanNetwork {
@@ -44,6 +46,8 @@ export interface VlanNetwork {
   vid: number | null;
   kind: VlanKind;
   ifaceSection: string;
+  /** UCI network proto ('static', 'dhcp', etc.). */
+  proto: string;
   bridgeName: string;
   bridgeSection: string | undefined;
   dhcpSection: string | undefined;
@@ -226,6 +230,7 @@ function groupSsids(wireless: readonly Section[]): WifiSsidGroup[] {
     if (ssid === undefined || ssid === '') continue;
     const band = bandOfRadio(wireless, str(s, 'device'));
     const nets = list(s, 'network');
+    const isEnabled = !bool(s, 'disabled');
     // Group by SSID + sorted network set so two APs sharing an SSID name on
     // different networks are never silently merged and moved together.
     const key = `${ssid}::${[...nets].sort().join(',')}`;
@@ -237,9 +242,11 @@ function groupSsids(wireless: readonly Section[]): WifiSsidGroup[] {
         sections: [s['.name']],
         bands: band === '' ? [] : [band],
         networks: [...nets],
+        enabled: isEnabled,
       });
     } else {
       existing.sections.push(s['.name']);
+      if (isEnabled) existing.enabled = true;
       if (band !== '' && !existing.bands.includes(band)) existing.bands.push(band);
     }
   }
@@ -260,7 +267,9 @@ function parseBlockWanRule(firewall: readonly Section[], zoneName: string, iface
     return (
       (target === 'REJECT' || target === 'DROP') &&
       dest === wanZone &&
-      destIps.some((ip) => ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.16.'))
+      destIps.includes('10.0.0.0/8') &&
+      destIps.includes('172.16.0.0/12') &&
+      destIps.includes('192.168.0.0/16')
     );
   });
 }
@@ -403,6 +412,7 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
       vid,
       kind,
       ifaceSection: s['.name'],
+      proto,
       bridgeName: device !== '' ? device : `br-${id}`,
       bridgeSection: bridge?.['.name'],
       dhcpSection: dhcp?.['.name'],
@@ -513,7 +523,8 @@ export function newVlanDraft(state: VlanState): VlanDraft {
   };
 }
 
-export function draftFromVlan(net: VlanNetwork): VlanDraft {
+export function draftFromVlan(net: VlanNetwork, state?: VlanState): VlanDraft {
+  const ssids = state === undefined ? [...net.ssids] : state.ssids.filter((g) => g.networks.includes(net.id)).map((g) => g.key);
   return {
     isNew: false,
     id: net.id,
@@ -527,7 +538,7 @@ export function draftFromVlan(net: VlanNetwork): VlanDraft {
     leasetime: net.leasetime,
     untaggedPorts: [...net.untaggedPorts],
     taggedPorts: [...net.taggedPorts],
-    ssids: [...net.ssids],
+    ssids,
     internetAccess: net.internetAccess,
     isolateFromLans: net.isolateFromLans,
     blockRouterAdmin: net.blockRouterAdmin,
@@ -565,7 +576,11 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         const dup = state.networks.find((n) => n.id !== d.id && n.vid === vidNum);
         if (dup !== undefined) errors.vid = `VLAN ${String(vidNum)} is already used by ${dup.label}.`;
         else if (reservedTags.has(vidNum)) errors.vid = `VLAN ${String(vidNum)} is already tagged on another bridge.`;
-        if (d.isNew && state.networks.some((n) => n.id === `vlan${String(vidNum)}`)) {
+        if (
+          d.isNew &&
+          (state.networks.some((n) => n.id === `vlan${String(vidNum)}`) ||
+            state.networkSections.some((s) => s['.type'] === 'interface' && s['.name'] === `vlan${String(vidNum)}`))
+        ) {
           errors.vid = `Interface vlan${String(vidNum)} already exists.`;
         }
       }
@@ -575,24 +590,29 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
   const mask = d.netmask.trim();
   const maskInt = ipToInt(mask);
   const prefix = maskInt === undefined ? -1 : prefixLength(mask);
-  if (maskInt === undefined || !isContiguousMask(maskInt) || prefix < 8 || prefix > 30) {
-    errors.netmask = 'Enter a valid contiguous subnet mask (e.g. 255.255.255.0).';
-  }
-  const ip = d.ipaddr.trim();
-  if (ipToInt(ip) === undefined) {
-    errors.ipaddr = 'Enter a valid IPv4 gateway address (e.g. 192.168.44.1).';
-  } else if (!isPrivateIp(ip)) {
-    errors.ipaddr = 'Use a private IPv4 address (10.x, 172.16–31.x, or 192.168.x).';
-  } else if (prefix >= 8 && prefix <= 30 && !isValidHostIp(ip, prefix)) {
-    errors.ipaddr = 'Cannot use the network or broadcast address.';
-  } else if (prefix >= 8 && prefix <= 30) {
-    const clash = state.networks.find((n) => n.id !== d.id && n.ipaddr !== '' && subnetsOverlap(ip, prefix, n.ipaddr, n.prefix));
-    if (clash !== undefined) {
-      errors.ipaddr = `Overlaps with ${clash.label} (${clash.ipaddr}/${String(clash.prefix)}).`;
-    } else {
-      const wanClashNet = state.wanSubnets.find((w) => subnetsOverlap(ip, prefix, w.ip, w.prefix));
-      if (wanClashNet !== undefined) {
-        errors.ipaddr = `Overlaps with ${wanClashNet.name} (${wanClashNet.ip}/${String(wanClashNet.prefix)}).`;
+  const skipAddressing = isMain && current.proto !== 'static';
+  if (!skipAddressing) {
+    if (maskInt === undefined || !isContiguousMask(maskInt) || prefix < 8 || prefix > 30) {
+      errors.netmask = 'Enter a valid contiguous subnet mask (e.g. 255.255.255.0).';
+    }
+    const ip = d.ipaddr.trim();
+    if (ipToInt(ip) === undefined) {
+      errors.ipaddr = 'Enter a valid IPv4 gateway address (e.g. 192.168.44.1).';
+    } else if (!isPrivateIp(ip)) {
+      errors.ipaddr = 'Use a private IPv4 address (10.x, 172.16–31.x, or 192.168.x).';
+    } else if (prefix >= 8 && prefix <= 30 && !isValidHostIp(ip, prefix)) {
+      errors.ipaddr = 'Cannot use the network or broadcast address.';
+    } else if (prefix >= 8 && prefix <= 30) {
+      const clash = state.networks.find(
+        (n) => n.id !== d.id && n.ipaddr !== '' && subnetsOverlap(ip, prefix, n.ipaddr, n.prefix),
+      );
+      if (clash !== undefined) {
+        errors.ipaddr = `Overlaps with ${clash.label} (${clash.ipaddr}/${String(clash.prefix)}).`;
+      } else {
+        const wanClashNet = state.wanSubnets.find((w) => subnetsOverlap(ip, prefix, w.ip, w.prefix));
+        if (wanClashNet !== undefined) {
+          errors.ipaddr = `Overlaps with ${wanClashNet.name} (${wanClashNet.ip}/${String(wanClashNet.prefix)}).`;
+        }
       }
     }
   }
@@ -723,7 +743,7 @@ function applySsidAssignments(targetId: string, desiredSsids: readonly string[],
   const changes: Change[] = [];
   const desired = new Set(desiredSsids);
   for (const group of state.ssids) {
-    const wantsTarget = desired.has(group.ssid);
+    const wantsTarget = desired.has(group.key) || desired.has(group.ssid);
     for (const secName of group.sections) {
       const sec = state.wirelessSections.find((s) => s['.name'] === secName);
       if (sec === undefined) continue;
@@ -904,17 +924,19 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
   // 1. Physical port assignments (creates br-vlan<vid> when new)
   changes.push(...applyPortAssignments(id, bridgeName, bridgeSection, vidNum, d.untaggedPorts, d.taggedPorts, state));
 
-  // 2. Network interface
-  const ifaceValues: Record<string, string> = {
-    proto: 'static',
-    device: bridgeName,
-    ipaddr: d.ipaddr.trim(),
-    netmask: d.netmask.trim(),
-  };
-  if (d.isNew) {
-    changes.push({ op: 'add', config: 'network', type: 'interface', name: id, values: ifaceValues });
-  } else {
-    changes.push({ op: 'set', config: 'network', section: id, values: ifaceValues });
+  // 2. Network interface (never overwrite AP mode DHCP client addressing on Main Network)
+  if (!isMain || current.proto === 'static') {
+    const ifaceValues: Record<string, string> = {
+      proto: 'static',
+      device: bridgeName,
+      ipaddr: d.ipaddr.trim(),
+      netmask: d.netmask.trim(),
+    };
+    if (d.isNew) {
+      changes.push({ op: 'add', config: 'network', type: 'interface', name: id, values: ifaceValues });
+    } else {
+      changes.push({ op: 'set', config: 'network', section: id, values: ifaceValues });
+    }
   }
 
   // 3. DHCP pool
