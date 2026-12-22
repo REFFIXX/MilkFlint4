@@ -32,6 +32,7 @@ const featureIds = [
   'vpn-client',
   'burrow-vpn',
   'notifications',
+  'traffic-flow',
   'network-quality',
   'network-diagnostics',
   'test-bench',

@@ -1,0 +1,10 @@
+{
+	"milkflint-traffic-flow": {
+		"description": "Live Traffic Flow telemetry (conntrack, GeoIP/ASN, CPU, SQM, WAN rate)",
+		"read": {
+			"ubus": {
+				"milkflint.traffic": [ "snapshot" ]
+			}
+		}
+	}
+}

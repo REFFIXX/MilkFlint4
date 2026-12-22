@@ -4,6 +4,12 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 
 ## Highlights
 
+- **Live Traffic (`#/traffic-flow`, under Speed & latency)**
+  - Adds a **3D spinning orthographic globe** (offline Natural Earth 110m coastlines, drag-to-spin, scroll-to-zoom, animated great-circle arcs, hover tooltips, click-to-filter, and pulsing crimson **Blocked probes** from **Firewall Log**).
+  - Adds the live **Flint 4 (MT7988A) Device Pipeline** (`Internet` latency → animated ↓/↑ tubes → 4-core CPU & SQM/CAKE hub → `6 GHz` / `5 GHz` / `2.4 GHz` / `Ethernet` → active devices).
+  - Adds **Top countries**, **Top networks & ASNs**, clickable **TCP & UDP Port Treemaps**, searchable **Live streams**, **Blocked probes**, and a **Live activity timeline**.
+  - Reads live CSS theme variables (`palette.ts`) across **Monokai milk** and all themes (zero hard-coded colors; **33.3 KB gzipped** lazy chunk).
+  - Bundles free offline **DB-IP Lite Country + ASN** (`.mmdb`, CC BY 4.0, no API key required) at CI build time under `/usr/share/milkflint/geoip/`; user MaxMind databases in `/usr/share/GeoIP/` automatically take priority.
 - **Native Burrow AirVPN support (`burrow-airvpn`)**
   - Enables `burrow-airvpn` alongside Burrow `v0.4.0` (`9a76828`), with CI rootfs verification and `milkflint/feed-packages.mk` registration.
   - Extends `100-milkflint-native-settings.patch` so Burrow's native settings RPC validates and persists instance-scoped provider options (`airvpn_device`, `airvpn_entry`, `airvpn_port`) through `validate_options()`.

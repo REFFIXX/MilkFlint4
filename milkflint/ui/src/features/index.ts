@@ -44,6 +44,7 @@ import { feature as tailscale } from './tailscale/feature';
 import { feature as testBench } from './test-bench/feature';
 import { feature as themes } from './themes/feature';
 import { feature as time } from './time/feature';
+import { feature as trafficFlow } from './traffic-flow/feature';
 import { feature as tuning } from './tuning/feature';
 import type { RouterMode } from '@/lib/router-mode';
 import type { Band, Feature, Group } from './types';
@@ -79,6 +80,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'vpn-client': vpnClient,
   'burrow-vpn': burrowVpn,
   tailscale,
+  'traffic-flow': trafficFlow,
   'network-quality': networkQuality,
   'network-diagnostics': networkDiagnostics,
   'network-devices': networkDevices,

@@ -106,6 +106,30 @@ jobs:
           grep -q 'Package: luci-app-log-viewer' feeds/logviewer.index
           ./scripts/feeds install -a
 
+      - name: Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)
+        run: |
+          mkdir -p files/usr/share/milkflint/geoip
+          cur_ym="$(date -u +%Y-%m)"
+          prev_ym="$(date -u -d 'last month' +%Y-%m)"
+          fetch_dbip() {
+            local kind="$1" dest="$2"
+            for ym in "$cur_ym" "$prev_ym"; do
+              local url="https://download.db-ip.com/free/dbip-${kind}-lite-${ym}.mmdb.gz"
+              echo "Trying ${url}"
+              if curl -fsSL --retry 3 --retry-delay 2 "$url" | gzip -dc > "${dest}.tmp" && [ -s "${dest}.tmp" ]; then
+                mv "${dest}.tmp" "$dest"
+                chmod 0644 "$dest"
+                ls -lh "$dest"
+                return 0
+              fi
+              rm -f "${dest}.tmp"
+            done
+            echo "::warning::Could not fetch DB-IP ${kind} Lite; offline globe arcs will fall back to user MaxMind DB"
+            return 0
+          }
+          fetch_dbip country files/usr/share/milkflint/geoip/GeoLite2-Country.mmdb
+          fetch_dbip asn files/usr/share/milkflint/geoip/GeoLite2-ASN.mmdb
+
       - name: Configure (GL-BE14000)
         run: |
           cp milkflint/diffconfig .config
