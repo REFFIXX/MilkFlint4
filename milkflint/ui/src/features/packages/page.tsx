@@ -20,7 +20,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useLoad } from '@/hooks/use-load';
 import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 
 const installedPkgSchema = z.object({
   name: z.string(),
@@ -84,7 +84,7 @@ export function PackagesPage(): ReactElement {
       const r = await call('milkflint.packages', 'update', {}, actionReplySchema);
       setLog({ ok: r.ok, title: r.ok ? 'Package index updated' : 'Index update failed', output: r.output });
     } catch (e) {
-      setLog({ ok: false, title: 'Index update failed', output: e instanceof Error ? e.message : 'apk update failed.' });
+      setLog({ ok: false, title: 'Index update failed', output: errorMessage(e) });
     } finally {
       setBusy(undefined);
     }
@@ -108,7 +108,7 @@ export function PackagesPage(): ReactElement {
         setResults(r.results);
       }
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : 'Search failed.');
+      setSearchError(errorMessage(err));
       setResults([]);
     } finally {
       setBusy(undefined);
@@ -136,7 +136,7 @@ export function PackagesPage(): ReactElement {
         }
       }
     } catch (e) {
-      setLog({ ok: false, title: `${name} failed`, output: e instanceof Error ? e.message : 'Command failed.' });
+      setLog({ ok: false, title: `${name} failed`, output: errorMessage(e) });
     } finally {
       setBusy(undefined);
     }
@@ -355,6 +355,10 @@ export function PackagesPage(): ReactElement {
                             <TableCell className="pr-4 text-right">
                               {pkg.installed ? (
                                 <span className="text-xs text-muted-foreground">Already installed</span>
+                              ) : pkg.locked ? (
+                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                  <LockIcon className="size-3" /> Locked
+                                </span>
                               ) : pkg.is_kmod ? (
                                 <span className="text-xs text-warning">Use firmware image</span>
                               ) : (

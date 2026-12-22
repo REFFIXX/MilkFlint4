@@ -13,9 +13,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
+import { errorMessage } from '@/lib/utils';
 import { authUrl, phaseText, tailscaleStates } from './model';
 
 const statusSchema = z.object({
@@ -39,6 +41,7 @@ export function TailscalePage(): ReactElement {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [loginHint, setLoginHint] = useState<string>();
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const login = authUrl(data?.url ?? '') ?? authUrl(loginHint ?? '');
 
   const run = async (fn: () => Promise<TailscaleStatus>, message: string, doneNote?: string): Promise<void> => {
@@ -51,7 +54,8 @@ export function TailscalePage(): ReactElement {
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       refresh();
     } catch (err) {
-      setToast({ phase: 'failed', message: err instanceof Error ? err.message : message });
+      const detail = errorMessage(err);
+      setToast({ phase: 'failed', message: detail !== '' ? detail : message });
     } finally {
       setBusy(false);
     }
@@ -108,12 +112,14 @@ export function TailscalePage(): ReactElement {
                   <h2 className="font-medium">{phaseText(data.state)}</h2>
                   <Badge
                     variant={
-                      data.state === 'connected'
-                        ? 'success'
-                        : data.state === 'login' || data.state === 'starting'
-                          ? 'warning'
-                          : data.state === 'stopped'
-                            ? 'destructive'
+                      !data.running
+                        ? data.enabled
+                          ? 'destructive'
+                          : 'secondary'
+                        : data.state === 'connected'
+                          ? 'success'
+                          : data.state === 'login' || data.state === 'starting'
+                            ? 'warning'
                             : 'secondary'
                     }
                   >
@@ -162,11 +168,7 @@ export function TailscalePage(): ReactElement {
                       variant="outline"
                       disabled={busy}
                       onClick={() => {
-                        void run(
-                          () => call('milkflint.tailscale', 'logout', {}, statusSchema),
-                          'Tailscale could not log out.',
-                          'Signed out of Tailscale.',
-                        );
+                        setConfirmLogout(true);
                       }}
                     >
                       {busy && <LoaderCircleIcon className="animate-spin" />}
@@ -179,6 +181,45 @@ export function TailscalePage(): ReactElement {
           </>
         )}
       </div>
+      <Dialog
+        open={confirmLogout}
+        onOpenChange={(open) => {
+          if (!busy) setConfirmLogout(open);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign out of Tailscale?</DialogTitle>
+            <DialogDescription>This router will leave your tailnet and require a new login link to reconnect.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setConfirmLogout(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                setConfirmLogout(false);
+                void run(
+                  () => call('milkflint.tailscale', 'logout', {}, statusSchema),
+                  'Tailscale could not log out.',
+                  'Signed out of Tailscale.',
+                );
+              }}
+            >
+              {busy && <LoaderCircleIcon className="animate-spin" />}
+              Log out
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

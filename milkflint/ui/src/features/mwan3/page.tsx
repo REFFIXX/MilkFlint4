@@ -1,5 +1,5 @@
 // Multi-WAN (mwan3): native failover, load balancing, health monitoring, and traffic policies.
-import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { LoaderCircleIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
@@ -114,7 +114,7 @@ export function Mwan3Page(): ReactElement {
                       void runControl('restart');
                     }}
                   >
-                    <RefreshCwIcon />
+                    <RefreshCwIcon className={ctrlBusy === 'restart' ? 'animate-spin' : undefined} />
                     {ctrlBusy === 'restart' ? 'Restarting…' : 'Restart'}
                   </Button>
                   <Button
@@ -126,6 +126,7 @@ export function Mwan3Page(): ReactElement {
                       void runControl('disable');
                     }}
                   >
+                    {ctrlBusy === 'disable' && <LoaderCircleIcon className="animate-spin" />}
                     {ctrlBusy === 'disable' ? 'Disabling…' : 'Disable Multi-WAN'}
                   </Button>
                 </>
@@ -138,6 +139,7 @@ export function Mwan3Page(): ReactElement {
                     void runControl('enable');
                   }}
                 >
+                  {ctrlBusy === 'enable' && <LoaderCircleIcon className="animate-spin" />}
                   {ctrlBusy === 'enable' ? 'Enabling…' : 'Enable Multi-WAN'}
                 </Button>
               )}
@@ -363,49 +365,57 @@ export function Mwan3Page(): ReactElement {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {parsed.interfaces.map((iface) => (
-                        <TableRow key={iface.name}>
-                          <TableCell className="font-mono font-medium">{iface.name}</TableCell>
-                          <TableCell>
-                            <Badge variant={iface.enabled ? 'success' : 'outline'}>
-                              {iface.enabled ? 'Enabled' : 'Disabled'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-xs uppercase">{iface.family}</TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {iface.trackIps.length > 0 ? iface.trackIps.join(', ') : '—'}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground tabular">
-                            every {iface.interval}s · down {iface.down} / up {iface.up}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex gap-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Edit ${iface.name}`}
-                                onClick={() => {
-                                  setIfDraft(interfaceDraftFrom(iface));
-                                }}
-                              >
-                                <PencilIcon className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete ${iface.name}`}
-                                onClick={() => {
-                                  setDeleteTarget({ kind: 'interface', name: iface.name });
-                                }}
-                              >
-                                <Trash2Icon className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
+                      {parsed.interfaces.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
+                            No tracked WAN interfaces yet. Click Add WAN to monitor a link.
                           </TableCell>
                         </TableRow>
-                      ))}
+                      ) : (
+                        parsed.interfaces.map((iface) => (
+                          <TableRow key={iface.name}>
+                            <TableCell className="font-mono font-medium">{iface.name}</TableCell>
+                            <TableCell>
+                              <Badge variant={iface.enabled ? 'success' : 'outline'}>
+                                {iface.enabled ? 'Enabled' : 'Disabled'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs uppercase">{iface.family}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {iface.trackIps.length > 0 ? iface.trackIps.join(', ') : '—'}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground tabular">
+                              every {iface.interval}s · down {iface.down} / up {iface.up}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Edit ${iface.name}`}
+                                  onClick={() => {
+                                    setIfDraft(interfaceDraftFrom(iface));
+                                  }}
+                                >
+                                  <PencilIcon className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Delete ${iface.name}`}
+                                  onClick={() => {
+                                    setDeleteTarget({ kind: 'interface', name: iface.name });
+                                  }}
+                                >
+                                  <Trash2Icon className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -442,40 +452,48 @@ export function Mwan3Page(): ReactElement {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {parsed.members.map((m) => (
-                        <TableRow key={m.name}>
-                          <TableCell className="font-mono font-medium">{m.name}</TableCell>
-                          <TableCell className="font-mono text-xs">{m.iface}</TableCell>
-                          <TableCell className="tabular">{m.metric}</TableCell>
-                          <TableCell className="tabular">{m.weight}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex gap-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Edit ${m.name}`}
-                                onClick={() => {
-                                  setMemDraft(memberDraftFrom(m));
-                                }}
-                              >
-                                <PencilIcon className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete ${m.name}`}
-                                onClick={() => {
-                                  setDeleteTarget({ kind: 'member', name: m.name });
-                                }}
-                              >
-                                <Trash2Icon className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
+                      {parsed.members.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                            No policy members yet. Click Add member to assign metric and weight to a WAN.
                           </TableCell>
                         </TableRow>
-                      ))}
+                      ) : (
+                        parsed.members.map((m) => (
+                          <TableRow key={m.name}>
+                            <TableCell className="font-mono font-medium">{m.name}</TableCell>
+                            <TableCell className="font-mono text-xs">{m.iface}</TableCell>
+                            <TableCell className="tabular">{m.metric}</TableCell>
+                            <TableCell className="tabular">{m.weight}</TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Edit ${m.name}`}
+                                  onClick={() => {
+                                    setMemDraft(memberDraftFrom(m));
+                                  }}
+                                >
+                                  <PencilIcon className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Delete ${m.name}`}
+                                  onClick={() => {
+                                    setDeleteTarget({ kind: 'member', name: m.name });
+                                  }}
+                                >
+                                  <Trash2Icon className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -511,41 +529,49 @@ export function Mwan3Page(): ReactElement {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {parsed.policies.map((p) => (
-                        <TableRow key={p.name}>
-                          <TableCell className="font-mono font-medium">{p.name}</TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {p.useMembers.length > 0 ? p.useMembers.join(', ') : '—'}
-                          </TableCell>
-                          <TableCell className="text-xs">{p.lastResort}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex gap-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Edit ${p.name}`}
-                                onClick={() => {
-                                  setPolDraft(policyDraftFrom(p));
-                                }}
-                              >
-                                <PencilIcon className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete ${p.name}`}
-                                onClick={() => {
-                                  setDeleteTarget({ kind: 'policy', name: p.name });
-                                }}
-                              >
-                                <Trash2Icon className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
+                      {parsed.policies.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">
+                            No routing policies yet. Click Add policy to group members.
                           </TableCell>
                         </TableRow>
-                      ))}
+                      ) : (
+                        parsed.policies.map((p) => (
+                          <TableRow key={p.name}>
+                            <TableCell className="font-mono font-medium">{p.name}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {p.useMembers.length > 0 ? p.useMembers.join(', ') : '—'}
+                            </TableCell>
+                            <TableCell className="text-xs">{p.lastResort}</TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Edit ${p.name}`}
+                                  onClick={() => {
+                                    setPolDraft(policyDraftFrom(p));
+                                  }}
+                                >
+                                  <PencilIcon className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Delete ${p.name}`}
+                                  onClick={() => {
+                                    setDeleteTarget({ kind: 'policy', name: p.name });
+                                  }}
+                                >
+                                  <Trash2Icon className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -582,53 +608,61 @@ export function Mwan3Page(): ReactElement {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {parsed.rules.map((r) => (
-                        <TableRow key={r.name}>
-                          <TableCell className="font-mono font-medium">{r.name}</TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {(() => {
-                              const desc = [
-                                r.family !== 'any' ? r.family : '',
-                                r.proto !== 'all' ? r.proto : '',
-                                r.srcIp !== '' ? `src ${r.srcIp}` : '',
-                                r.destIp !== '' ? `dst ${r.destIp}` : '',
-                                r.destPort !== '' ? `dport ${r.destPort}` : '',
-                              ]
-                                .filter((x) => x !== '')
-                                .join(' · ');
-                              return desc !== '' ? desc : 'All traffic';
-                            })()}
-                          </TableCell>
-                          <TableCell className="font-mono text-xs">{r.usePolicy}</TableCell>
-                          <TableCell className="text-xs">{r.sticky ? 'Yes' : 'No'}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex gap-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Edit ${r.name}`}
-                                onClick={() => {
-                                  setRuleDraft(ruleDraftFrom(r));
-                                }}
-                              >
-                                <PencilIcon className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete ${r.name}`}
-                                onClick={() => {
-                                  setDeleteTarget({ kind: 'rule', name: r.name });
-                                }}
-                              >
-                                <Trash2Icon className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
+                      {parsed.rules.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                            No traffic rules yet. Click Add rule to steer traffic to a policy.
                           </TableCell>
                         </TableRow>
-                      ))}
+                      ) : (
+                        parsed.rules.map((r) => (
+                          <TableRow key={r.name}>
+                            <TableCell className="font-mono font-medium">{r.name}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {(() => {
+                                const desc = [
+                                  r.family !== 'any' ? r.family : '',
+                                  r.proto !== 'all' ? r.proto : '',
+                                  r.srcIp !== '' ? `src ${r.srcIp}` : '',
+                                  r.destIp !== '' ? `dst ${r.destIp}` : '',
+                                  r.destPort !== '' ? `dport ${r.destPort}` : '',
+                                ]
+                                  .filter((x) => x !== '')
+                                  .join(' · ');
+                                return desc !== '' ? desc : 'All traffic';
+                              })()}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{r.usePolicy}</TableCell>
+                            <TableCell className="text-xs">{r.sticky ? 'Yes' : 'No'}</TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Edit ${r.name}`}
+                                  onClick={() => {
+                                    setRuleDraft(ruleDraftFrom(r));
+                                  }}
+                                >
+                                  <PencilIcon className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Delete ${r.name}`}
+                                  onClick={() => {
+                                    setDeleteTarget({ kind: 'rule', name: r.name });
+                                  }}
+                                >
+                                  <Trash2Icon className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -707,7 +741,7 @@ export function Mwan3Page(): ReactElement {
           <Dialog
             open={deleteTarget !== undefined}
             onOpenChange={(open) => {
-              if (!open) setDeleteTarget(undefined);
+              if (!open && !applying) setDeleteTarget(undefined);
             }}
           >
             {deleteTarget !== undefined && (
@@ -737,6 +771,7 @@ export function Mwan3Page(): ReactElement {
                       void apply(deleteMwan3SectionChanges(deleteTarget.name));
                     }}
                   >
+                    {applying && <LoaderCircleIcon className="animate-spin" />}
                     {applying ? 'Deleting…' : 'Delete'}
                   </Button>
                 </DialogFooter>

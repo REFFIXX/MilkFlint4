@@ -262,6 +262,7 @@ export function StartupPage(): ReactElement {
   const [savedRc, setSavedRc] = useState<string>();
   const [busy, setBusy] = useState<string>();
   const [actionError, setActionError] = useState<string>();
+  const [actionNote, setActionNote] = useState<string>();
   const [confirm, setConfirm] = useState<{ name: string; action: ServiceAction }>();
   const [saveState, setSaveState] = useState<ApplyState>({ phase: 'idle' });
 
@@ -279,12 +280,20 @@ export function StartupPage(): ReactElement {
     async (name: string, action: ServiceAction): Promise<void> => {
       setConfirm(undefined);
       setActionError(undefined);
+      setActionNote(undefined);
       setBusy(name);
       try {
         await serviceAction(name, action);
-        await refreshServices();
+        setActionNote(`${ACTION_LABELS[action]} completed for ${name}.`);
       } catch (err) {
         setActionError(errorMessage(err));
+        setBusy(undefined);
+        return;
+      }
+      try {
+        await refreshServices();
+      } catch (err) {
+        setActionError(`Action ran for ${name}, but refreshing service status failed: ${errorMessage(err)}`);
       }
       setBusy(undefined);
     },
@@ -316,9 +325,12 @@ export function StartupPage(): ReactElement {
     <>
       <PageHeader title={TITLE} description={DESCRIPTION} />
       <div className="flex flex-col gap-4">
-        <ApplyStatus state={saveState} />
+        {tab === 'local' && <ApplyStatus state={saveState} />}
+        {tab === 'services' && actionNote !== undefined && (
+          <ApplyStatus state={{ phase: 'done', nothingChanged: false, note: actionNote }} />
+        )}
         <Tabs label="Startup" prefix="startup" items={TABS} value={tab} onChange={goTo} />
-        {actionError !== undefined && (
+        {tab === 'services' && actionError !== undefined && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
             <AlertTitle>Service action failed</AlertTitle>

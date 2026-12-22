@@ -1899,6 +1899,22 @@ function handleCall(session, object, method, params = {}) {
             capabilities: { login: 'browser_srp', hop_modes: [{ id: 'single', entry: 'none', ipv6: false }] },
           },
           {
+            id: 'airvpn',
+            name: 'AirVPN',
+            unavailable: false,
+            capabilities: {
+              login: 'token',
+              mtu: 1320,
+              exclusive_devices: true,
+              hop_modes: [{ id: 'standard', entry: 'none', ipv6: true }],
+              options: [
+                { name: 'device', scope: 'instance', type: 'string', default: '' },
+                { name: 'entry', scope: 'instance', type: 'enum', values: ['1', '3'], default: '1' },
+                { name: 'port', scope: 'instance', type: 'enum', values: ['1637', '47107', '51820'], default: '1637' },
+              ],
+            },
+          },
+          {
             id: 'ivpn',
             name: 'IVPN',
             unavailable: false,
@@ -1914,6 +1930,23 @@ function handleCall(session, object, method, params = {}) {
       });
     if (method === 'accounts') return ok({ accounts: [] });
     if (method === 'instances') return ok({ instances: [] });
+    if (method === 'provider_rpc' && params.method === 'devices_detail') {
+      return ok({
+        ok: true,
+        devices: [
+          {
+            id: 'dev_flint4',
+            name: 'flint4-main',
+            status: 'ready',
+            name_unique: true,
+            used_by: null,
+            removing: false,
+            restorable: false,
+          },
+        ],
+      });
+    }
+    if (method === 'provider_rpc_write' || method === 'remove_device') return ok({ ok: true });
     return ok({});
   }
 

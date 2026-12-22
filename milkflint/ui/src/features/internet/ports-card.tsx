@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLoad } from '@/hooks/use-load';
 import { getBuiltinPorts, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { BOARD_RATED, boardPort, chipText, FLINT4_PORTS, portList, portsOf, speedText } from '../dashboard/ports';
 
 export function InternetPorts({
@@ -161,7 +161,7 @@ export function InternetPorts({
                     else setError('The port was not changed. Check the status message above.');
                   })
                   .catch((err: unknown) => {
-                    setError(err instanceof Error ? err.message : 'The port was not changed.');
+                    setError(errorMessage(err));
                   })
                   .finally(() => {
                     setSaving(false);

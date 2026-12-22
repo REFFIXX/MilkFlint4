@@ -4,7 +4,7 @@
 // card each on a phone. #/data-statistics/<mac> shows one device (All
 // devices links here). Counting can be turned off; while it's off the page
 // says so and how to turn it on. Optional Last 24 hours (off by default)
-// samples every 5 minutes into /tmp and shows 1/4/8/24 h windows with a chart.
+// samples every 5 minutes into /tmp and saves snapshots to /etc/milkflint/usage-history.json across reboots.
 import { ArrowDownIcon, ArrowUpIcon, ChartColumnIcon, PackageXIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -161,7 +161,7 @@ function UsageList({
 
 interface Form {
   enabled: boolean;
-  /** Last 24 hours samples; off by default (flash-safe /tmp). */
+  /** Last 24 hours samples; off by default. Persists to /etc/milkflint/usage-history.json on stop/reboot. */
   history: boolean;
   day: string;
 }
@@ -241,7 +241,7 @@ function HistoryCard({
     <Card className="gap-0 pb-0">
       <CardHeading
         title="Last 24 hours"
-        description="Per-device usage from 5‑minute samples kept in RAM (/tmp). Turning this off deletes them."
+        description="Per-device usage from 5‑minute samples kept in /tmp and saved across reboots. Turning this off deletes them."
         action={
           <Segmented<WindowKey>
             label="Window"
@@ -407,7 +407,7 @@ export function DataStatisticsPage(): ReactElement {
     edit !== undefined &&
     saved !== undefined &&
     (edit.enabled !== saved.enabled || edit.history !== saved.history || edit.day !== saved.day);
-  const historyOn = (edit?.history ?? saved?.history) === true;
+  const historyOn = saved?.history === true;
 
   const one = view === 'devices' ? macFromPath(sub) : undefined;
   const rows = shownRows(usage.data ?? [], view, routerIps, one);
@@ -541,11 +541,11 @@ export function DataStatisticsPage(): ReactElement {
                   id="ds-history"
                   label="Last 24 hours"
                   {...explain(
-                    'Keeps a 5‑minute sample of each device’s usage for the last day, so you can see 1 / 4 / 8 / 24 hour windows. Off by default. Samples live in /tmp (RAM) only — not flash — and are deleted when you turn this off or reboot.',
+                    'Keeps a 5‑minute sample of each device’s usage for the last day, so you can see 1 / 4 / 8 / 24 hour windows. Off by default. Samples run in /tmp (RAM) and persist to /etc/milkflint/usage-history.json across reboots and upgrades. Turning this off deletes them.',
                     ['milkflint.datastats.history'],
                     <p>
-                      Needs counting on. The sampler writes <code className="text-xs">/tmp/milkflint/usage-history.json</code>;
-                      nothing is stored under <code className="text-xs">/etc</code>.
+                      Needs counting on. The sampler writes <code className="text-xs">/tmp/milkflint/usage-history.json</code> and
+                      snapshots it to <code className="text-xs">/etc/milkflint/usage-history.json</code> across reboots.
                     </p>,
                   )}
                 >

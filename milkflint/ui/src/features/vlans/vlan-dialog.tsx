@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { speedText } from '../dashboard/ports';
 import { type PortBindMode, type VlanDraft, type VlanState, nextFreeSubnet, validateVlanDraft } from './model';
 
@@ -455,7 +455,7 @@ export function VlanDialog({
                   if (ok) onClose();
                 })
                 .catch((err: unknown) => {
-                  setError(err instanceof Error ? err.message : 'Could not apply VLAN changes.');
+                  setError(errorMessage(err));
                 });
             }}
           >

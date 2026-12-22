@@ -98,7 +98,8 @@ export function WifiPage(): ReactElement {
   const wifiAllOff = data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled;
   const countryChosen = data?.milkflint.find((s) => s['.name'] === 'wifi')?.['country_chosen'] === '1';
   const needsCountryPick = wifiAllOff && !countryChosen && countryEdit === undefined && !countryConfirmed;
-  const rules = usePoll(() => getRegulatory(country), 3_600_000, country).data?.rules;
+  const rules = usePoll(() => (country === '' ? Promise.resolve(undefined) : getRegulatory(country)), 3_600_000, country).data
+    ?.rules;
   const savedMlo = data?.mlo;
   const mlo = mloEdit ?? savedMlo;
   const mloDirty = mlo !== undefined && savedMlo !== undefined && mloChanged(mlo, savedMlo);
@@ -226,10 +227,11 @@ export function WifiPage(): ReactElement {
                   size="sm"
                   variant="outline"
                   onClick={() => {
+                    if (country === '') setCountryEdit('GB');
                     setCountryConfirmed(true);
                   }}
                 >
-                  Confirm {country === '' ? 'GB' : country}
+                  {country === '' ? 'Use GB' : `Confirm ${country}`}
                 </Button>
               </div>
             )}

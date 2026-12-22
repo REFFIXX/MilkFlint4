@@ -1,6 +1,6 @@
 // 802.11s mesh via mesh11sd: role, shared identity, live peers, first-boot export.
 import { CheckIcon, CopyIcon, DownloadIcon, RouterIcon, WaypointsIcon } from 'lucide-react';
-import { type ReactElement, useCallback, useId, useMemo, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
@@ -110,6 +110,12 @@ export function MeshPage(): ReactElement {
   });
   const status = usePoll(getMeshStatus, 8000, data !== undefined ? 'on' : 'off').data;
   const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const dirty = useMemo(() => {
     if (data === undefined || current === undefined) return false;
@@ -523,7 +529,9 @@ export function MeshPage(): ReactElement {
                 onClick={() => {
                   copyText(script);
                   setCopied(true);
-                  window.setTimeout(() => {
+                  if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
+                  copyTimer.current = window.setTimeout(() => {
+                    copyTimer.current = undefined;
                     setCopied(false);
                   }, 1500);
                 }}
@@ -551,6 +559,7 @@ export function MeshPage(): ReactElement {
         </p>
       )}
 
+      <ApplyStatus state={state} />
       <SaveBar
         visible={dirty}
         busy={state.phase === 'applying'}
@@ -564,7 +573,6 @@ export function MeshPage(): ReactElement {
           reset();
         }}
       />
-      <ApplyStatus state={state} />
     </>
   );
 }

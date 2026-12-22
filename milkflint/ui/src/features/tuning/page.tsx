@@ -18,6 +18,7 @@ import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { formatNumber } from '@/lib/format';
 import { call } from '@/lib/ubus';
+import { errorMessage } from '@/lib/utils';
 import { applyFlowChoice, CONNTRACK_PRESETS, hardwareAllowed, steeringValue } from './model';
 
 const schema = z.object({
@@ -106,7 +107,7 @@ export function TuningPage(): ReactElement {
     } catch (err) {
       setToast({
         phase: 'failed',
-        message: err instanceof Error ? err.message : 'Tuning could not be saved.',
+        message: errorMessage(err),
       });
     } finally {
       setBusy(false);

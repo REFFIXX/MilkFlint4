@@ -304,7 +304,7 @@ export function WifiHealthPage(): ReactElement {
                       label="Client steering (usteer)"
                       {...explain(
                         'usteer exchanges 802.11k/v neighbor data with peer APs and suggests better APs when a client signal drops.',
-                        ['usteer.@usteer.disabled'],
+                        ['usteer.@usteer.enabled'],
                       )}
                       status={
                         data.backend.usteer_running ? (

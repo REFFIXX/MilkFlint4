@@ -1,14 +1,53 @@
 diff --git a/burrow/files/usr/share/rpcd/ucode/burrow.uc b/burrow/files/usr/share/rpcd/ucode/burrow.uc
-index cab859e..fa3caf4 100644
+index 3972400..f92c224 100644
 --- a/burrow/files/usr/share/rpcd/ucode/burrow.uc
 +++ b/burrow/files/usr/share/rpcd/ucode/burrow.uc
-@@ -98,6 +98,50 @@ methods.instances = {
+@@ -102,6 +102,90 @@ methods.instances = {
  	}
  };
  
++// Read declared instance-scoped provider options (without secrets).
++function instance_provider_info(uci, s) {
++	let pid = (s && s.provider) ? s.provider : (s && s.account ? _common.account_provider(uci, s.account) : null);
++	if (!pid)
++		return null;
++	let r = _instance.provider(pid);
++	if (!r.ok)
++		return null;
++	let decls = {};
++	let caps = r.provider.capabilities;
++	if (type(caps) == 'object' && type(caps.options) == 'array') {
++		for (let d in caps.options) {
++			if (type(d) == 'object' && d.scope == 'instance' && type(d.name) == 'string')
++				decls[d.name] = d;
++		}
++	}
++	return { provider: r.provider, decls: decls };
++}
++
++function public_provider_options(uci, s) {
++	let info = instance_provider_info(uci, s);
++	if (!info || !length(keys(info.decls)))
++		return {};
++	let ctx_mod = require('burrow.ctx');
++	let raw = ctx_mod.read_options(uci, info.provider, s.name, s.account);
++	let out = {};
++	for (let name, decl in info.decls) {
++		if (raw[name] != null)
++			out[name] = '' + raw[name];
++		else if (decl.default == null)
++			out[name] = '';
++		else if (type(decl.default) == 'bool')
++			out[name] = decl.default ? '1' : '0';
++		else
++			out[name] = '' + decl.default;
++	}
++	return out;
++}
++
 +// Settings that MilkFlint may edit. Keep secrets and internal fields out of
 +// this view; all values are normalized by Burrow's own load_settings().
-+function public_instance_settings(s) {
++function public_instance_settings(uci, s) {
 +	return {
 +		instance: s.name,
 +		account: s.account,
@@ -35,7 +74,8 @@ index cab859e..fa3caf4 100644
 +		killswitch: s.killswitch,
 +		ipv6_mode: s.ipv6_mode,
 +		require_ipv6: s.require_ipv6,
-+		vpn_dns: s.vpn_dns
++		vpn_dns: s.vpn_dns,
++		provider_options: public_provider_options(uci, s)
 +	};
 +}
 +
@@ -46,14 +86,14 @@ index cab859e..fa3caf4 100644
 +		let req = req_instance(uci, request);
 +		if (req.error)
 +			return req;
-+		return { settings: public_instance_settings(load_settings(uci, req.name)) };
++		return { settings: public_instance_settings(uci, load_settings(uci, req.name)) };
 +	}
 +};
 +
  // The account a request is about, and its provider: `account` when given;
  // else the account of `instance`; else `provider`, standing
  // for that provider's account while it has exactly one — so a page that
-@@ -736,6 +780,141 @@ methods.set_provider_options = {
+@@ -786,6 +870,207 @@ methods.set_provider_options = {
  	}
  };
  
@@ -105,7 +145,8 @@ index cab859e..fa3caf4 100644
 +		let allowed = [ 'source_networks', 'locations', 'entry_locations', 'routing_table', 'mtu',
 +			'hop_mode', 'country_code', 'city_code', 'exit_mode', 'fixed_server', 'entry_mode', 'entry_fixed_server', 'rotation_enabled',
 +			'rotation_mode', 'rotation_interval', 'rotation_time', 'watchdog', 'verify_timeout',
-+			'max_retries', 'auto_routing', 'killswitch', 'ipv6_mode', 'require_ipv6', 'vpn_dns' ];
++			'max_retries', 'auto_routing', 'killswitch', 'ipv6_mode', 'require_ipv6', 'vpn_dns',
++			'provider_options' ];
 +		for (let key in keys(values))
 +			if (index(allowed, key) < 0)
 +				return { error: 'unsupported Burrow setting: ' + key, code: 'invalid_input', option: key };
@@ -177,6 +218,65 @@ index cab859e..fa3caf4 100644
 +			if (_common.validate_dns_mode(v)) updates.vpn_dns = v;
 +			else bad = 'vpn_dns';
 +		}
++		let prov_updates = {};
++		if (values.provider_options != null) {
++			if (type(values.provider_options) != 'object') {
++				bad = 'provider_options';
++			} else {
++				let cur = load_settings(uci, req.name);
++				let info = instance_provider_info(uci, cur);
++				if (!info)
++					return { error: 'instance has no available provider', code: 'invalid_input', option: 'provider_options' };
++				let ctx_mod = require('burrow.ctx');
++				let raw = ctx_mod.read_options(uci, info.provider, cur.name, cur.account);
++				for (let pkey, pval in values.provider_options) {
++					let decl = info.decls[pkey];
++					if (!decl)
++						return { error: 'unsupported provider option: ' + pkey, code: 'invalid_input', option: pkey };
++					let str = '';
++					if (pval == null)
++						str = '';
++					else if (type(pval) == 'bool')
++						str = pval ? '1' : '0';
++					else if (type(pval) == 'int' || type(pval) == 'double')
++						str = (pval == int(pval)) ? ('' + int(pval)) : null;
++					else if (type(pval) == 'string')
++						str = pval;
++					else
++						str = null;
++					if (str == null)
++						return { error: 'invalid value for provider option: ' + pkey, code: 'invalid_input', option: pkey };
++					if (str == '') {
++						delete raw[pkey];
++						prov_updates[info.provider.id + '_' + pkey] = null;
++					} else {
++						if (ctx_mod.typed_option(decl, str) == null)
++							return { error: 'invalid value for provider option: ' + pkey, code: 'invalid_input', option: pkey };
++						raw[pkey] = str;
++						prov_updates[info.provider.id + '_' + pkey] = str;
++					}
++				}
++				if (type(info.provider.validate_options) == 'function') {
++					let typed = {};
++					let all_opts = (type(info.provider.capabilities) == 'object' && type(info.provider.capabilities.options) == 'array')
++						? info.provider.capabilities.options : [];
++					for (let d in all_opts) {
++						if (type(d) != 'object' || type(d.name) != 'string')
++							continue;
++						let tv = (raw[d.name] == null) ? null : ctx_mod.typed_option(d, '' + raw[d.name]);
++						typed[d.name] = (tv == null) ? d.default : tv;
++					}
++					let problems = null;
++					try {
++						problems = info.provider.validate_options(typed);
++					} catch (e) {
++						problems = [ 'validate_options() failed: ' + ((type(e) == 'object') ? e.message : e) ];
++					}
++					if (type(problems) == 'array' && length(problems))
++						return { error: substr('' + problems[0], 0, 256), code: 'invalid_input', option: 'provider_options' };
++				}
++			}
++		}
 +		if (bad)
 +			return { error: 'invalid value for Burrow setting: ' + bad, code: 'invalid_input', option: bad };
 +
@@ -187,15 +287,21 @@ index cab859e..fa3caf4 100644
 +			else
 +				uci.set('burrow', req.name, option, value);
 +		}
++		for (let opt, value in prov_updates) {
++			if (value == null)
++				uci.delete('burrow', req.name, opt);
++			else
++				uci.set('burrow', req.name, opt, value);
++		}
 +		uci.commit('burrow');
-+		return { ok: true, settings: public_instance_settings(load_settings(uci, req.name)) };
++		return { ok: true, settings: public_instance_settings(uci, load_settings(uci, req.name)) };
 +	}
 +};
 +
  methods.delete_instance = {
  	args: { instance: '' },
  	call: function(request) {
-@@ -794,7 +973,7 @@ methods.refresh_status = {
+@@ -844,7 +1129,7 @@ methods.refresh_status = {
  const WRITE_METHODS = [ 'login', 'refresh_session', 'logout', 'remove_device', 'provider_rpc_write', 'key_renew',
  	'apply', 'apply_start', 'disconnect', 'clear_credentials', 'refresh_locations', 'rotate_now', 'create_instance',
  	'delete_instance', 'create_account', 'rename_account', 'delete_account', 'set_instance_account',

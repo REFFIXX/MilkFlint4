@@ -8,7 +8,7 @@ import { reboot, type Board, firmwareName } from '@/lib/api/system';
 import { href, type Route } from '@/lib/router';
 import { useRouterMode } from '@/lib/router-mode';
 import { logout } from '@/lib/session';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { PageSearch } from './page-search';
 import { ThemeToggle } from './theme-toggle';
 import { useDecorativeIcons } from '@/lib/presentation';
@@ -289,7 +289,7 @@ function RebootButton({ className }: { className: string }): ReactElement {
       await reboot();
       setOpen(false);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not restart the router.');
+      setErr(errorMessage(e));
     } finally {
       setBusy(false);
     }

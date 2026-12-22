@@ -13,7 +13,7 @@ export interface Poll<T> {
 
 export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = ''): Poll<T> {
   const [result, setResult] = useState<{ key: string; data: T }>();
-  const [error, setError] = useState<unknown>();
+  const [errorState, setErrorState] = useState<{ key: string; error: unknown }>();
   const [loading, setLoading] = useState(true);
   const fetcherRef = useRef(fetcher);
   const [tick, setTick] = useState(0);
@@ -34,10 +34,10 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
         const data = await fetcherRef.current();
         if (!cancelled) {
           setResult({ key, data });
-          setError(undefined);
+          setErrorState(undefined);
         }
       } catch (err) {
-        if (!cancelled) setError(err);
+        if (!cancelled) setErrorState({ key, error: err });
       } finally {
         inFlight = false;
         if (!cancelled) {
@@ -73,5 +73,6 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
   }, []);
 
   const current = result?.key === key ? result.data : undefined;
+  const error = errorState?.key === key ? errorState.error : undefined;
   return { data: current, error, loading: loading || (current === undefined && error === undefined), refresh };
 }

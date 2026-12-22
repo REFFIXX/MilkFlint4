@@ -30,6 +30,7 @@ import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
 import { MoreSettings } from '@/components/more-settings';
+import { errorMessage } from '@/lib/utils';
 
 const mappingSchema = z.object({
   family: z.enum(['ipv4', 'ipv6']).default('ipv4'),
@@ -477,7 +478,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                     mappings.refresh();
                   })
                   .catch((err: unknown) => {
-                    const msg = err instanceof Error ? err.message : 'Could not clear UPnP mappings.';
+                    const msg = errorMessage(err);
                     setClearError(msg);
                     setClearToast({ phase: 'failed', title: 'Couldn’t clear mappings', message: msg });
                   })

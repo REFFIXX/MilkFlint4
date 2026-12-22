@@ -8,7 +8,7 @@ import {
   Trash2Icon,
   UnplugIcon,
 } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
@@ -24,6 +24,7 @@ import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { errorMessage } from '@/lib/utils';
 import {
+  type AirvpnDevice,
   burrowError,
   connectBurrowInstance,
   createBurrowAccount,
@@ -31,6 +32,7 @@ import {
   deleteBurrowAccount,
   deleteBurrowInstance,
   disconnectBurrowInstance,
+  getAirvpnDevices,
   getBurrowAccounts,
   getBurrowInstances,
   getBurrowInstanceSettings,
@@ -46,7 +48,8 @@ import {
   type BurrowProvider,
   type BurrowSettings,
 } from './api';
-import { tunnelCanConnect } from './connect';
+import { AirvpnDevicesPanel } from './airvpn-devices';
+import { tunnelCanConnect, tunnelConnectBlockReason } from './connect';
 import { beginProtonLogin, finishProtonSecondFactor } from './proton-srp';
 
 interface BurrowPageData {
@@ -78,9 +81,19 @@ function sessionLoggedIn(session: Record<string, unknown> | undefined): boolean 
   return session?.['logged_in'] === true;
 }
 
-function loginField(provider: BurrowProvider | undefined): { key: string; label: string; help: string } | undefined {
+function loginField(
+  provider: BurrowProvider | undefined,
+): { key: string; label: string; help: string; url?: string } | undefined {
   switch (provider?.capabilities?.login) {
     case 'token':
+      if (provider.id === 'airvpn') {
+        return {
+          key: 'token',
+          label: 'API key',
+          help: 'Paste your AirVPN API key (16 to 128 letters or digits). Burrow stores it in its protected account store.',
+          url: 'https://airvpn.org/apisettings/',
+        };
+      }
       return {
         key: 'token',
         label: 'Access token',
@@ -138,10 +151,50 @@ export function BurrowVpnPage(): ReactElement {
   const [protonPasswords, setProtonPasswords] = useState<Record<string, string>>({});
   const [protonCodes, setProtonCodes] = useState<Record<string, string>>({});
   const [removeTarget, setRemoveTarget] = useState<{ kind: 'account' | 'instance'; id: string }>();
+  const [removeErr, setRemoveErr] = useState<string>();
+  const [airvpnDevices, setAirvpnDevices] = useState<Record<string, AirvpnDevice[] | undefined>>({});
+  const [airvpnErrors, setAirvpnErrors] = useState<Record<string, string | undefined>>({});
   const [settingsDrafts, setSettingsDrafts] = useState<Record<string, BurrowSettings | undefined>>({});
   const [listDrafts, setListDrafts] = useState<
     Record<string, Partial<Record<'source_networks' | 'locations' | 'entry_locations', string>> | undefined>
   >({});
+
+  const refreshAirvpnDevices = useCallback(async (accountId: string): Promise<void> => {
+    try {
+      const list = await getAirvpnDevices(accountId);
+      setAirvpnDevices((prev) => ({ ...prev, [accountId]: list }));
+      setAirvpnErrors((prev) => ({ ...prev, [accountId]: undefined }));
+    } catch (err) {
+      setAirvpnErrors((prev) => ({ ...prev, [accountId]: errorMessage(err) }));
+      throw err;
+    }
+  }, []);
+
+  const signedInAirvpnIds = (data?.accounts ?? [])
+    .filter((account) => account.provider === 'airvpn' && account.available && sessionLoggedIn(data?.sessions[account.id]))
+    .map((account) => account.id)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (signedInAirvpnIds === '') return;
+    let cancelled = false;
+    for (const accountId of signedInAirvpnIds.split(',')) {
+      void getAirvpnDevices(accountId)
+        .then((list) => {
+          if (cancelled) return;
+          setAirvpnDevices((prev) => ({ ...prev, [accountId]: list }));
+          setAirvpnErrors((prev) => ({ ...prev, [accountId]: undefined }));
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setAirvpnErrors((prev) => ({ ...prev, [accountId]: errorMessage(err) }));
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [signedInAirvpnIds]);
 
   const parseList = (raw: string): string[] =>
     raw
@@ -302,6 +355,9 @@ export function BurrowVpnPage(): ReactElement {
                           account.id,
                           async () => {
                             await renameBurrowAccount(account.id, accountLabels[account.id] ?? account.label ?? '');
+                            setAccountLabels((labels) =>
+                              Object.fromEntries(Object.entries(labels).filter(([k]) => k !== account.id)),
+                            );
                           },
                           'Account label updated.',
                         );
@@ -348,6 +404,7 @@ export function BurrowVpnPage(): ReactElement {
                             );
                           }}
                         >
+                          {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                           Verify code
                         </Button>
                       </div>
@@ -363,6 +420,16 @@ export function BurrowVpnPage(): ReactElement {
                               setLoginValues((values) => ({ ...values, [account.id]: event.target.value }));
                             }}
                           />
+                          {input.url !== undefined && (
+                            <a
+                              href={input.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-block text-xs text-primary underline underline-offset-2"
+                            >
+                              Create or manage API keys at airvpn.org
+                            </a>
+                          )}
                         </Field>
                         <Button
                           className="md:mb-3.5"
@@ -384,6 +451,7 @@ export function BurrowVpnPage(): ReactElement {
                             );
                           }}
                         >
+                          {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                           Sign in
                         </Button>
                       </div>
@@ -422,6 +490,7 @@ export function BurrowVpnPage(): ReactElement {
                             );
                           }}
                         >
+                          {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                           Verify code
                         </Button>
                       </div>
@@ -474,10 +543,26 @@ export function BurrowVpnPage(): ReactElement {
                             );
                           }}
                         >
+                          {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                           Sign in with Proton
                         </Button>
                       </div>
                     ))}
+                  {account.provider === 'airvpn' && account.available && sessionLoggedIn(session) && (
+                    <AirvpnDevicesPanel
+                      accountId={account.id}
+                      devices={airvpnDevices[account.id]}
+                      error={airvpnErrors[account.id]}
+                      disabled={busy !== undefined}
+                      onRefresh={() => refreshAirvpnDevices(account.id)}
+                      onNotify={(note) => {
+                        setToast({ phase: 'done', nothingChanged: false, note });
+                      }}
+                      onError={(message) => {
+                        setToast({ phase: 'failed', message });
+                      }}
+                    />
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {sessionLoggedIn(session) && (
                       <Button
@@ -487,6 +572,7 @@ export function BurrowVpnPage(): ReactElement {
                           void run(account.id, () => logoutBurrowAccount(account.id), 'Provider signed out.');
                         }}
                       >
+                        {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                         Sign out
                       </Button>
                     )}
@@ -494,6 +580,7 @@ export function BurrowVpnPage(): ReactElement {
                       variant="ghost"
                       disabled={busy !== undefined || (account.instances?.length ?? 0) > 0}
                       onClick={() => {
+                        setRemoveErr(undefined);
                         setRemoveTarget({ kind: 'account', id: account.id });
                       }}
                     >
@@ -575,9 +662,15 @@ export function BurrowVpnPage(): ReactElement {
             data?.instances.map((tunnel) => {
               const isBusy = busy === tunnel.instance;
               const connected = tunnel.state === 'connected' || tunnel.state === 'degraded';
-              const canConnect = tunnelCanConnect(tunnel);
+              const savedSettings = data.settings[tunnel.instance];
+              const canConnect = tunnelCanConnect(tunnel, savedSettings);
+              const connectBlockReason = tunnelConnectBlockReason(tunnel, savedSettings);
               const route = tunnel.routing;
-              const settings = settingsDrafts[tunnel.instance] ?? data.settings[tunnel.instance];
+              const settings = settingsDrafts[tunnel.instance] ?? savedSettings;
+              const airvpnList =
+                tunnel.provider === 'airvpn' && tunnel.account !== undefined && tunnel.account !== null
+                  ? airvpnDevices[tunnel.account]
+                  : undefined;
               const details = [tunnel.provider, tunnel.account_label ?? tunnel.account, tunnel.gateway ?? tunnel.endpoint].filter(
                 (value): value is string => value !== undefined && value !== null && value !== '',
               );
@@ -601,6 +694,10 @@ export function BurrowVpnPage(): ReactElement {
                   {tunnel.action_required !== undefined && tunnel.action_required !== null && tunnel.action_required !== '' && (
                     <p className="mt-3 text-sm text-warning">Action needed: {tunnel.action_required.replaceAll('_', ' ')}</p>
                   )}
+                  {!connected &&
+                    connectBlockReason !== undefined &&
+                    tunnel.action_required !== 'login' &&
+                    tunnel.action_required !== 'set_account' && <p className="mt-2 text-sm text-warning">{connectBlockReason}</p>}
                   {route !== undefined && (
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>Routing: {route.mode ?? 'unknown'}</span>
@@ -625,6 +722,116 @@ export function BurrowVpnPage(): ReactElement {
                         switch changes can interrupt traffic.
                       </p>
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {tunnel.provider === 'airvpn' && (
+                          <>
+                            <Field
+                              id={`burrow-airvpn-device-${tunnel.instance}`}
+                              label="AirVPN device"
+                              {...explain(
+                                'Each AirVPN tunnel requires its own device from your account. Devices already bound to another tunnel are disabled.',
+                                ['burrow.instance.airvpn_device'],
+                                { recommended: 'Pick one dedicated device per tunnel' },
+                              )}
+                            >
+                              <select
+                                id={`burrow-airvpn-device-${tunnel.instance}`}
+                                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                                value={settings.provider_options?.['device'] ?? ''}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  updateSettings(tunnel.instance, settings, (current) => ({
+                                    ...current,
+                                    provider_options: { ...(current.provider_options ?? {}), device: value },
+                                  }));
+                                }}
+                              >
+                                <option value="">Choose an AirVPN device</option>
+                                {(airvpnList ?? []).map((device) => {
+                                  const usedElsewhere =
+                                    device.used_by !== undefined &&
+                                    device.used_by !== null &&
+                                    device.used_by !== '' &&
+                                    device.used_by !== tunnel.instance;
+                                  const unavailable = device.removing === true || device.status === 'create';
+                                  const label =
+                                    device.name_unique === false ? `${device.name} (…${device.id.slice(-6)})` : device.name;
+                                  return (
+                                    <option key={device.id} value={device.id} disabled={usedElsewhere || unavailable}>
+                                      {label}
+                                      {usedElsewhere
+                                        ? ` (in use by ${device.used_by ?? ''})`
+                                        : device.removing === true
+                                          ? ' (removing)'
+                                          : device.status === 'create'
+                                            ? ' (creating…)'
+                                            : ''}
+                                    </option>
+                                  );
+                                })}
+                                {(settings.provider_options?.['device'] ?? '') !== '' &&
+                                  !(airvpnList ?? []).some((d) => d.id === settings.provider_options?.['device']) && (
+                                    <option value={settings.provider_options?.['device'] ?? ''}>
+                                      {settings.provider_options?.['device']} (saved)
+                                    </option>
+                                  )}
+                              </select>
+                            </Field>
+                            <Field
+                              id={`burrow-airvpn-entry-${tunnel.instance}`}
+                              label="AirVPN entry IP"
+                              {...explain(
+                                'Entry 1 is AirVPN’s standard WireGuard entry address. Entry 3 also supports UDP port 51820.',
+                                ['burrow.instance.airvpn_entry'],
+                                { recommended: 'Entry 1 (or Entry 3 for port 51820)' },
+                              )}
+                            >
+                              <select
+                                id={`burrow-airvpn-entry-${tunnel.instance}`}
+                                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                                value={settings.provider_options?.['entry'] ?? '1'}
+                                onChange={(event) => {
+                                  const entry = event.target.value;
+                                  updateSettings(tunnel.instance, settings, (current) => {
+                                    const opts: Record<string, string> = { ...(current.provider_options ?? {}), entry };
+                                    if (entry === '1' && opts['port'] === '51820') opts['port'] = '1637';
+                                    return { ...current, provider_options: opts };
+                                  });
+                                }}
+                              >
+                                <option value="1">Entry 1 (default)</option>
+                                <option value="3">Entry 3 (enables port 51820)</option>
+                              </select>
+                            </Field>
+                            <Field
+                              id={`burrow-airvpn-port-${tunnel.instance}`}
+                              label="AirVPN port"
+                              {...explain(
+                                'UDP port used to reach AirVPN WireGuard servers. Port 51820 is only available on Entry 3.',
+                                ['burrow.instance.airvpn_port'],
+                                { recommended: '1637' },
+                              )}
+                            >
+                              <select
+                                id={`burrow-airvpn-port-${tunnel.instance}`}
+                                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                                value={settings.provider_options?.['port'] ?? '1637'}
+                                onChange={(event) => {
+                                  const port = event.target.value;
+                                  updateSettings(tunnel.instance, settings, (current) => ({
+                                    ...current,
+                                    provider_options: { ...(current.provider_options ?? {}), port },
+                                  }));
+                                }}
+                              >
+                                <option value="1637">1637 (default)</option>
+                                <option value="47107">47107</option>
+                                <option value="51820" disabled={(settings.provider_options?.['entry'] ?? '1') === '1'}>
+                                  51820 {(settings.provider_options?.['entry'] ?? '1') === '1' ? '(Entry 3 only)' : ''}
+                                </option>
+                              </select>
+                            </Field>
+                          </>
+                        )}
                         <Field
                           id={`burrow-networks-${tunnel.instance}`}
                           label="Routed networks"
@@ -1063,7 +1270,10 @@ export function BurrowVpnPage(): ReactElement {
                         </Button>
                         <Button
                           variant="outline"
-                          disabled={settingsDrafts[tunnel.instance] === undefined && listDrafts[tunnel.instance] === undefined}
+                          disabled={
+                            busy !== undefined ||
+                            (settingsDrafts[tunnel.instance] === undefined && listDrafts[tunnel.instance] === undefined)
+                          }
                           onClick={() => {
                             setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                             setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
@@ -1119,6 +1329,7 @@ export function BurrowVpnPage(): ReactElement {
                       variant="ghost"
                       disabled={busy !== undefined || connected}
                       onClick={() => {
+                        setRemoveErr(undefined);
                         setRemoveTarget({ kind: 'instance', id: tunnel.instance });
                       }}
                     >
@@ -1141,7 +1352,10 @@ export function BurrowVpnPage(): ReactElement {
       <Dialog
         open={removeTarget !== undefined}
         onOpenChange={(open) => {
-          if (!open) setRemoveTarget(undefined);
+          if (!open && busy === undefined) {
+            setRemoveTarget(undefined);
+            setRemoveErr(undefined);
+          }
         }}
       >
         <DialogContent>
@@ -1149,11 +1363,14 @@ export function BurrowVpnPage(): ReactElement {
             <DialogTitle>{removeTarget !== undefined ? `Remove ${removeTarget.kind}?` : 'Remove item?'}</DialogTitle>
             <DialogDescription>This operation is handled by Burrow and cannot be undone.</DialogDescription>
           </DialogHeader>
+          {removeErr !== undefined && <p className="text-sm text-destructive">{removeErr}</p>}
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={busy !== undefined}
               onClick={() => {
                 setRemoveTarget(undefined);
+                setRemoveErr(undefined);
               }}
             >
               Cancel
@@ -1164,14 +1381,31 @@ export function BurrowVpnPage(): ReactElement {
               onClick={() => {
                 if (removeTarget === undefined) return;
                 const target = removeTarget;
-                setRemoveTarget(undefined);
-                void run(
-                  target.id,
-                  () => (target.kind === 'account' ? deleteBurrowAccount(target.id) : deleteBurrowInstance(target.id)),
-                  `${target.kind === 'account' ? 'Account' : 'Tunnel'} removed.`,
-                );
+                setBusy(target.id);
+                setRemoveErr(undefined);
+                const action = target.kind === 'account' ? deleteBurrowAccount(target.id) : deleteBurrowInstance(target.id);
+                void action
+                  .then(() => {
+                    if (target.kind === 'account') {
+                      setAccountLabels((labels) => Object.fromEntries(Object.entries(labels).filter(([k]) => k !== target.id)));
+                    }
+                    setRemoveTarget(undefined);
+                    setToast({
+                      phase: 'done',
+                      nothingChanged: false,
+                      note: `${target.kind === 'account' ? 'Account' : 'Tunnel'} removed.`,
+                    });
+                  })
+                  .catch((err: unknown) => {
+                    setRemoveErr(errorMessage(err));
+                  })
+                  .finally(() => {
+                    setBusy(undefined);
+                    refresh();
+                  });
               }}
             >
+              {removeTarget !== undefined && busy === removeTarget.id && <LoaderCircleIcon className="animate-spin" />}
               Remove
             </Button>
           </DialogFooter>

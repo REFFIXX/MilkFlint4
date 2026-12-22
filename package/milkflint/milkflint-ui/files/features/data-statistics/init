@@ -7,7 +7,8 @@
 #
 # Optional Last 24 hours history (milkflint.datastats.history, off unless '1'):
 # a 5‑minute sampler keeps per-device snapshots in /tmp/milkflint/usage-history.json
-# (RAM tmpfs — flash-safe). Turning history off deletes that file.
+# and saves a copy to /etc/milkflint/usage-history.json on stop/reboot (preserved
+# across sysupgrade via keep.d/milkflint). Turning history off deletes both files.
 
 START=95
 USE_PROCD=1

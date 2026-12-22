@@ -168,7 +168,7 @@ export function ClientsPage(): ReactElement {
                 <DevicesList devices={shown} vlanLabels={data.vlanLabels} busy={state.phase === 'applying'} onEdit={setEditing} />
               ) : (
                 <Card className="items-start gap-3 px-5 py-6 text-sm">
-                  {query.trim() === '' ? (
+                  {query.trim() === '' && activeFilter === 'all' ? (
                     <>
                       <p className="text-muted-foreground">
                         No devices yet. They show up here when they join the Wi-Fi or plug into a LAN port.
@@ -177,16 +177,35 @@ export function ClientsPage(): ReactElement {
                     </>
                   ) : (
                     <>
-                      <p className="text-muted-foreground">No device matches “{query.trim()}”.</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setQuery('');
-                        }}
-                      >
-                        <XIcon /> Clear the search
-                      </Button>
+                      <p className="text-muted-foreground">
+                        {query.trim() !== ''
+                          ? `No device matches “${query.trim()}”${activeFilter !== 'all' ? ` in ${placeLabel(activeFilter, data.vlanLabels)}` : ''}.`
+                          : `No device on ${placeLabel(activeFilter, data.vlanLabels)}.`}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {query.trim() !== '' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setQuery('');
+                            }}
+                          >
+                            <XIcon /> Clear the search
+                          </Button>
+                        )}
+                        {activeFilter !== 'all' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setNetFilter('all');
+                            }}
+                          >
+                            Show all networks
+                          </Button>
+                        )}
+                      </div>
                     </>
                   )}
                 </Card>

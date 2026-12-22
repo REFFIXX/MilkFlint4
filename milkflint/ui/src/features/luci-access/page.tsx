@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { useLoad } from '@/hooks/use-load';
 import { call } from '@/lib/ubus';
+import { errorMessage } from '@/lib/utils';
 
 const statusSchema = z.object({
   enabled: z.boolean(),
@@ -75,6 +76,7 @@ export function LuciAccessPage(): ReactElement {
   const [busy, setBusy] = useState(false);
   const [durationOverride, setDurationOverride] = useState<TimerChoice>();
   const [failed, setFailed] = useState<string>();
+  const [notice, setNotice] = useState<string>();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const expiringRef = useRef(false);
 
@@ -102,7 +104,9 @@ export function LuciAccessPage(): ReactElement {
       .then((next) => {
         setLocalStatus({ ...next, expired: true });
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        setFailed(errorMessage(err));
+      })
       .finally(() => {
         expiringRef.current = false;
       });
@@ -112,6 +116,7 @@ export function LuciAccessPage(): ReactElement {
     async (enable: boolean, minutes = Number(duration)): Promise<void> => {
       setBusy(true);
       setFailed(undefined);
+      setNotice(undefined);
       try {
         // Apply returned status directly instead of calling reload() while uhttpd restarts 1 s later.
         const next = await call('milkflint.luci', enable ? 'enable' : 'disable', enable ? { minutes } : {}, statusSchema);
@@ -120,9 +125,16 @@ export function LuciAccessPage(): ReactElement {
         } else {
           setLocalStatus(next);
           setNowMs(Date.now());
+          setNotice(
+            enable
+              ? minutes === 0
+                ? 'LuCI access enabled (always on).'
+                : `LuCI access enabled (auto-off in ${minutes === 1440 ? '24 hours' : '1 hour'}).`
+              : 'LuCI access disabled.',
+          );
         }
       } catch (err) {
-        setFailed(err instanceof Error ? err.message : 'LuCI access could not be changed.');
+        setFailed(errorMessage(err));
       } finally {
         setBusy(false);
       }
@@ -139,7 +151,13 @@ export function LuciAccessPage(): ReactElement {
         description="Full native LuCI and a launcher for installed third-party LuCI apps. Off until you turn it on."
       />
       <div className="flex flex-col gap-4">
-        {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
+        {failed !== undefined ? (
+          <ApplyStatus state={{ phase: 'failed', message: failed }} />
+        ) : busy ? (
+          <ApplyStatus state={{ phase: 'applying' }} />
+        ) : notice !== undefined ? (
+          <ApplyStatus state={{ phase: 'done', nothingChanged: false, note: notice }} />
+        ) : null}
         {status?.expired === true && (
           <Alert>
             <ClockIcon />

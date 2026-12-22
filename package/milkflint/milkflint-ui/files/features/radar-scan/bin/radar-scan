@@ -164,7 +164,7 @@ function listen(phy, b, seconds) {
 	}
 	b.ended = time();
 	b.elapsed = b.ended - b.started;
-	b.status = b.heard_after != null ? 'radar' : (b.elapsed < seconds ? 'stopped' : 'clear');
+	b.status = b.heard_after != null ? 'radar' : (lost != null ? 'lost' : (b.elapsed < seconds ? 'stopped' : 'clear'));
 	log(`${IFNAME}: DFS-SCAN-END ${fields(b)} result=${b.status} listened=${b.elapsed}`);
 	save();
 	return lost;
@@ -244,15 +244,17 @@ if (!restored && readfile(`/sys/class/ieee80211/${req.phy}/index`) != null) {
 			for (let c in b.off_limits ?? [])
 				if (index(off, c) < 0)
 					push(off, c);
-		if (blocked || length(off)) {
-			log(`${req.radio}: home channel ${ch == '' ? '?' : ch} still down after radar scan` +
+		if (blocked) {
+			log(`${req.radio}: home channel ${ch} is in DFS non-occupancy after radar scan` +
 				(length(off) ? ` (off limits: ${join(',', off)})` : '') +
 				'; moving to channel 36 so 5 GHz returns');
 			system([ 'uci', 'set', `wireless.${req.radio}.channel=36` ]);
 			system([ 'uci', 'commit', 'wireless' ]);
 			system([ 'wifi', 'up', req.radio ]);
 			restored = wait_ap(wiphy, 60);
-			channel_moved = { from: ch == '' ? null : ch, to: '36' };
+			channel_moved = { from: ch, to: '36' };
+		} else if (ch != '' && ch != 'auto' && dfs[+ch]?.state == 'usable') {
+			log(`${req.radio}: home channel ${ch} is waiting for DFS CAC; leaving channel setting unchanged`);
 		}
 	}
 }

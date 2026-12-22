@@ -43,6 +43,7 @@ function shares() {
 	const out = [];
 	cursor().foreach('samba4', 'sambashare', function(s) {
 		push(out, {
+			section: s['.name'] ?? '',
 			name: s.name ?? '',
 			path: s.path ?? '',
 			readOnly: s.read_only != 'no',

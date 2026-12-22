@@ -42,6 +42,7 @@ export function LcdSetupPage(): ReactElement {
   const [reloadError, setReloadError] = useState<string>();
   const [modeBusy, setModeBusy] = useState(false);
   const [modeError, setModeError] = useState<string>();
+  const [modeNote, setModeNote] = useState<string>();
   const form = edit ?? data?.form;
 
   const onApplied = useCallback(() => {
@@ -189,8 +190,10 @@ export function LcdSetupPage(): ReactElement {
                       if (modeBusy) return;
                       setModeBusy(true);
                       setModeError(undefined);
+                      setModeNote(undefined);
                       void setLcdMode(value)
                         .then(() => {
+                          setModeNote(`Front panel set to ${value.toUpperCase()}.`);
                           reload();
                         })
                         .catch((err: unknown) => {
@@ -202,7 +205,15 @@ export function LcdSetupPage(): ReactElement {
                     }}
                   />
                 </Field>
-                {modeError !== undefined && <p className="px-1 pb-2 text-sm text-destructive">{modeError}</p>}
+                {modeBusy && <p className="px-1 pb-2 text-xs text-muted-foreground">Updating panel power…</p>}
+                {modeNote !== undefined && <p className="px-1 pb-2 text-xs text-success">{modeNote}</p>}
+                {modeError !== undefined && (
+                  <Alert variant="destructive" className="mt-2">
+                    <TriangleAlertIcon />
+                    <AlertTitle>Couldn’t change panel power</AlertTitle>
+                    <AlertDescription>{modeError}</AlertDescription>
+                  </Alert>
+                )}
               </CardContent>
             </Card>
 

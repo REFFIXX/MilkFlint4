@@ -162,6 +162,10 @@ define Package/burrow-wireguard
   DEPENDS:=+burrow
 endef
 
+define Package/burrow-airvpn
+  DEPENDS:=+burrow
+endef
+
 # Firewall log. The pinned logviewer feed ships both packages. libmaxminddb
 # has no init script. The watch and the tmpfs collector stay off until the
 # Firewall Log page turns them on.

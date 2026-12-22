@@ -138,18 +138,23 @@ fi
 # burst and picks its backoff from 0-31 slots instead of 0-15, so a client
 # gets in sooner, for the same throughput. Once, like ping_off.
 if [ -z "$(uci -q get milkflint.defaults.wifi_be)" ]; then
+	found=
 	for radio in $(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
+		found=1
 		[ "$(uci -q get "wireless.$radio.band")" = 5g ] || continue
-		uci set "wireless.$radio.tx_burst=0"
-		uci -q del_list "wireless.$radio.hostapd_options=tx_queue_data2_cwmin=31"
-		uci add_list "wireless.$radio.hostapd_options=tx_queue_data2_cwmin=31"
+		[ -z "$(uci -q get "wireless.$radio.tx_burst")" ] && uci set "wireless.$radio.tx_burst=0"
+		if ! uci -q get "wireless.$radio.hostapd_options" | tr ' ' '\n' | grep -qx 'tx_queue_data2_cwmin=31'; then
+			uci add_list "wireless.$radio.hostapd_options=tx_queue_data2_cwmin=31"
+		fi
 	done
-	uci -q commit wireless
-	uci -q batch <<-UCI
-		set milkflint.defaults=defaults
-		set milkflint.defaults.wifi_be='1'
-		commit milkflint
-	UCI
+	if [ -n "$found" ]; then
+		uci -q commit wireless
+		uci -q batch <<-UCI
+			set milkflint.defaults=defaults
+			set milkflint.defaults.wifi_be='1'
+			commit milkflint
+		UCI
+	fi
 fi
 
 # Wi-Fi 6: the router's radio can schedule a device's uplink, and a device

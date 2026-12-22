@@ -162,11 +162,19 @@ export function DeviceControlPage(): ReactElement {
 
   // after a save fw4 loads the rules and sets for a few seconds: no "not ready" warning meanwhile
   const [settling, setSettling] = useState(false);
+  const settleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    return () => {
+      if (settleTimer.current !== undefined) window.clearTimeout(settleTimer.current);
+    };
+  }, []);
   const save = (changes: Change[]): void => {
     setSheet(undefined);
     setLastShown('save');
     setSettling(true);
-    window.setTimeout(() => {
+    if (settleTimer.current !== undefined) window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      settleTimer.current = undefined;
       setSettling(false);
       refreshStatus();
     }, 20_000);

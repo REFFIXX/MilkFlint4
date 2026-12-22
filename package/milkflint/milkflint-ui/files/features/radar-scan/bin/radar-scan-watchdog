@@ -26,13 +26,14 @@ while sleep 5; do
 	logger -t radar-scan "radarscan0: DFS-SCAN-END result=stopped reason=watchdog"
 	logger -t radar-scan "radar scan ended by its watchdog: $RADIO back on"
 	ucode -e "
-		import { readfile, writefile } from 'fs';
+		import { readfile, rename, writefile } from 'fs';
 		let s = json(readfile('$STATE') ?? '{}') ?? {};
 		s.state = 'done'; s.ended = time(); s.error = 'the scan stopped unexpectedly, and its watchdog brought 5 GHz back';
 		for (let b in s.blocks ?? [])
 			if (b.status == 'listening' || b.status == 'waiting')
 				b.status = 'stopped';
-		writefile('$STATE', sprintf('%J', s));
+		writefile('${STATE}.tmp', sprintf('%J', s));
+		rename('${STATE}.tmp', '$STATE');
 	"
 	exit 0
 done

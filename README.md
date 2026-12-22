@@ -22,7 +22,7 @@
 
 ---
 
-**MilkFlint4 3.2.0** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.1** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
@@ -102,7 +102,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Burrow VPN</b></td>
-    <td><code>burrow</code> (upstream <code>v0.4.0</code> + Proton fix, pin <code>9a76828</code>), <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
+    <td><code>burrow</code> (upstream <code>v0.4.0</code> + Proton fix, pin <code>9a76828</code>), <code>burrow-airvpn</code>, <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
@@ -111,6 +111,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 3.2.1
+
+Adds native **Burrow AirVPN** support (`burrow-airvpn`, API-key setup, **AirVPN devices** manager, exclusive per-tunnel device picker, and **Entry 1 / 3** + **Port 1637 / 47107 / 51820** rules). Fixes `wifi_be` first-boot ordering, premature DFS fallback during **Radar scan** CAC, `zone_vlan*` ownership badges on **Firewall → Zones**, modal apply-error visibility on **Static routes**, stale `usePoll` errors, **Time** clock sync, multi-radio `phy0` guards on `wifi-muru`/`wifi-twt`/`wifi-spr`, **USB sharing** Edit/Delete, and UX/error-handling polish across **Burrow VPN**, **Multi-WAN**, **Tailscale**, **LuCI access**, **LCD Setup**, **Startup**, **All devices**, and **Data usage**. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.0.** See [`docs/RELEASE-3.2.1.md`](docs/RELEASE-3.2.1.md).
 
 ### 3.2.0
 
@@ -139,7 +143,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.1.0**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.1** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.0**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

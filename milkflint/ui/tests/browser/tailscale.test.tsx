@@ -112,6 +112,8 @@ test('a joined router shows its name and address, and logging out waits for a ne
   await expect.element(screen.getByRole('switch', { name: 'Tailscale' })).toBeChecked();
 
   await screen.getByRole('button', { name: 'Log out' }).click();
+  await expect.element(screen.getByRole('dialog', { name: 'Sign out of Tailscale?' })).toBeVisible();
+  await screen.getByRole('dialog').getByRole('button', { name: 'Log out' }).click();
   await expect.element(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
   await expect.element(screen.getByText('Waiting for login')).toBeVisible();
 });

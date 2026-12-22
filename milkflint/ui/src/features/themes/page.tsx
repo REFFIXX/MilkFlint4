@@ -16,6 +16,7 @@ import type { Theme } from '@/theme/contract';
 import { baseOf } from '@/theme/custom';
 import { themes as builtIn } from '@/theme/themes';
 import { type EditorSource, ThemeEditor } from './editor';
+import { errorMessage } from '@/lib/utils';
 import { ThemeGrid } from './gallery';
 
 /** What #/themes/new/<id> or #/themes/edit/<id> opens, if that theme exists. */
@@ -67,7 +68,7 @@ export function ThemesPage(): ReactElement {
       await work();
       setState({ phase: 'done', nothingChanged: false, note });
     } catch (e) {
-      setState({ phase: 'failed', message: e instanceof Error ? e.message : String(e) });
+      setState({ phase: 'failed', message: errorMessage(e) });
     }
   };
   const pick = (theme: Theme): void => {

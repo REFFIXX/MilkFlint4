@@ -252,7 +252,7 @@ export function StaticRoutesPage(): ReactElement {
       <Dialog
         open={draft !== undefined}
         onOpenChange={(open) => {
-          if (!open) setDraft(undefined);
+          if (!open && !busy) setDraft(undefined);
         }}
       >
         {draft !== undefined && (
@@ -419,6 +419,7 @@ export function StaticRoutesPage(): ReactElement {
                 />
               </Field>
             </div>
+            {state.phase === 'failed' && <ApplyStatus state={state} />}
             <DialogFooter>
               <Button
                 type="button"
@@ -447,7 +448,7 @@ export function StaticRoutesPage(): ReactElement {
       <Dialog
         open={confirmDelete !== undefined}
         onOpenChange={(open) => {
-          if (!open) setConfirmDelete(undefined);
+          if (!open && !busy) setConfirmDelete(undefined);
         }}
       >
         {confirmDelete !== undefined && (
@@ -458,10 +459,12 @@ export function StaticRoutesPage(): ReactElement {
                 Remove static route to {confirmDelete.target} via {confirmDelete.interface}.
               </DialogDescription>
             </DialogHeader>
+            {state.phase === 'failed' && <ApplyStatus state={state} />}
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
+                disabled={busy}
                 onClick={() => {
                   setConfirmDelete(undefined);
                 }}
@@ -476,7 +479,7 @@ export function StaticRoutesPage(): ReactElement {
                   void apply(deleteRouteChanges(confirmDelete.section));
                 }}
               >
-                Delete route
+                {busy ? 'Deleting…' : 'Delete route'}
               </Button>
             </DialogFooter>
           </DialogContent>

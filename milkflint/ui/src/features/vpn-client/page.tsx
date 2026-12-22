@@ -42,7 +42,7 @@ import { getWgStatus, isConnected, parseConf, renewInterface, type WgInterface, 
 import { str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { runAction as runBanipAction } from '../banip/api';
 import { withSqmSync } from '../sqm/sync';
 import { isMac } from '../firewall/model';
@@ -1203,7 +1203,7 @@ export function VpnClientPage(): ReactElement {
             } catch (err) {
               profilesSaved = false;
               profilesFailed.current = true;
-              setProfileError(err instanceof Error ? err.message : 'Could not save VPN profiles.');
+              setProfileError(errorMessage(err));
             }
             const ok = await apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
             if (ok && profilesSaved) setProfilesEdit(undefined);

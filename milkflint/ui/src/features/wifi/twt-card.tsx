@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { usePoll } from '@/hooks/use-poll';
 import { getLeases } from '@/lib/api/network';
 import { endTwt, getTwt, getWirelessStatus, type TwtStatus } from '@/lib/api/wireless';
+import { errorMessage } from '@/lib/utils';
 import { twtScheduleLabel } from './twt';
 
 interface Band {
@@ -88,7 +89,7 @@ function BandStatus({
   const end = (mac: string, flow: number): void => {
     setError(undefined);
     endTwt(device, mac, String(flow)).then(reload, (e: unknown) => {
-      setError(e instanceof Error ? e.message : 'The radio didn’t end it.');
+      setError(errorMessage(e));
     });
   };
   const line = requests(t);

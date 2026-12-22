@@ -22,7 +22,7 @@ import {
   editSection,
   enabledChange,
   isInternetZone,
-  managedBy,
+  managerOf,
   type Policy,
   SYN_RATE_FW4,
   SYN_RATE_MILKFLINT,
@@ -257,7 +257,7 @@ function ZoneSheet({
     }
     return [];
   });
-  const managed = zone === undefined ? undefined : managedBy[zone.section];
+  const managed = zone === undefined ? undefined : managerOf(zone.section);
 
   return (
     <Sheet
@@ -795,7 +795,7 @@ export function ZonesTab({
     </span>
   );
   const zoneName = (z: Zone): ReactElement => {
-    const managed = managedBy[z.section];
+    const managed = managerOf(z.section);
     const title = zoneTitle(z.name, cfg) === z.name ? '' : zoneTitle(z.name, cfg);
     return (
       <span className="flex flex-col">

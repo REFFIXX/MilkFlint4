@@ -96,18 +96,25 @@ function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): Reac
 function CloseButton({ onClose }: { onClose: () => Promise<void> }): ReactElement {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   return (
     <>
       <Button
         type="button"
         variant="outline"
         onClick={() => {
+          setError(undefined);
           setOpen(true);
         }}
       >
         <PowerIcon /> Close the bench
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Close the bench?</DialogTitle>
@@ -116,10 +123,12 @@ function CloseButton({ onClose }: { onClose: () => Promise<void> }): ReactElemen
               router.
             </DialogDescription>
           </DialogHeader>
+          {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
+              disabled={busy}
               onClick={() => {
                 setOpen(false);
               }}
@@ -132,12 +141,20 @@ function CloseButton({ onClose }: { onClose: () => Promise<void> }): ReactElemen
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                void onClose().finally(() => {
-                  setBusy(false);
-                  setOpen(false);
-                });
+                setError(undefined);
+                void onClose()
+                  .then(() => {
+                    setOpen(false);
+                  })
+                  .catch((err: unknown) => {
+                    setError(errorMessage(err));
+                  })
+                  .finally(() => {
+                    setBusy(false);
+                  });
               }}
             >
+              {busy && <LoaderCircleIcon className="animate-spin" />}
               Close the bench
             </Button>
           </DialogFooter>

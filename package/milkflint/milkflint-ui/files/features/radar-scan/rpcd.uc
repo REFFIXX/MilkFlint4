@@ -148,7 +148,7 @@ return {
 				const s = state();
 				// During the short window between spawning the worker and its first
 				// state write, still let Stop create the request marker. The worker
-				// removes it on start, so defer creation until it has taken ownership.
+				// checks stop_asked() on start, so create it now to avoid missing early stops.
 				if (s?.state == 'starting' && !alive(s.pid)) {
 					mkdir(DIR);
 					writefile(STOP, '');

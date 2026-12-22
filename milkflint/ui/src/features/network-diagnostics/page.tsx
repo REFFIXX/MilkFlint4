@@ -30,7 +30,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useLoad } from '@/hooks/use-load';
 import { href } from '@/lib/router';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import {
   type DiagnosticRunResult,
   type DiagnosticsOverview,
@@ -575,7 +575,7 @@ function PhyTab({
         setNotice({ ok: false, text: r.error ?? `Could not bounce ${name}.` });
       }
     } catch (e) {
-      setNotice({ ok: false, text: e instanceof Error ? e.message : `Could not bounce ${name}.` });
+      setNotice({ ok: false, text: errorMessage(e) });
     } finally {
       setBouncing(undefined);
     }
@@ -834,7 +834,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
         URL.revokeObjectURL(url);
       }, 1000);
     } catch (e) {
-      setBundleError(e instanceof Error ? e.message : 'Could not build diagnostics report.');
+      setBundleError(errorMessage(e));
     } finally {
       setExporting(false);
     }
@@ -873,7 +873,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
         setResult(reply);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The diagnostic test could not run.');
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

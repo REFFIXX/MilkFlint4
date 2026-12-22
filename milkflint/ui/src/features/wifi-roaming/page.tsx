@@ -363,7 +363,7 @@ export function WifiRoamingPage(): ReactElement {
               <div key={`${n.bssid ?? i}`} className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
                 <span className="font-medium text-foreground">{n.ssid ?? '—'}</span>
                 <span className="font-mono text-xs">{n.bssid ?? ''}</span>
-                {n.signal !== undefined && <span>{n.signal} dBm</span>}
+                {n.signal !== null && n.signal !== undefined && <span>{n.signal} dBm</span>}
               </div>
             ))}
             {(status?.neighbors ?? []).length === 0 && (
@@ -375,6 +375,7 @@ export function WifiRoamingPage(): ReactElement {
         </Card>
       </div>
 
+      <ApplyStatus state={state} />
       <SaveBar
         visible={dirty}
         busy={state.phase === 'applying'}
@@ -388,7 +389,6 @@ export function WifiRoamingPage(): ReactElement {
           reset();
         }}
       />
-      <ApplyStatus state={state} />
     </>
   );
 }

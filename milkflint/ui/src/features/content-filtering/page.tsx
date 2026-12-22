@@ -141,6 +141,7 @@ export function ContentFilteringPage(): ReactElement {
 
   const handleTabChange = (nextTab: CfTab): void => {
     setTab(nextTab);
+    setSaveMsg(undefined);
     if (nextTab === 'activity' && data?.ready.enabled === true) {
       void loadLog(logSearch, logPerson);
     }
@@ -209,6 +210,7 @@ export function ContentFilteringPage(): ReactElement {
   const handleEnableIntercept = async (): Promise<void> => {
     if (data === undefined || data.interceptMissingZones.length === 0) return;
     setSaveBusy(true);
+    setSaveMsg(undefined);
     try {
       await enableDnsIntercept(data.interceptMissingZones);
       setSaveMsg({ kind: 'ok', text: 'Transparent DNS intercept enabled on LAN and guest networks.' });
@@ -222,6 +224,7 @@ export function ContentFilteringPage(): ReactElement {
 
   const handleQuickAllow = async (domain: string, personId?: string): Promise<void> => {
     setSaveBusy(true);
+    setSaveMsg(undefined);
     try {
       await quickAllow(domain, personId);
       setSaveMsg({
@@ -917,6 +920,7 @@ export function ContentFilteringPage(): ReactElement {
                 onSave={() => void handleSaveGlobal()}
                 onRevert={() => {
                   setDraft(undefined);
+                  setSaveMsg(undefined);
                 }}
               />
 

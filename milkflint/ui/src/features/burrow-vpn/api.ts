@@ -56,6 +56,7 @@ const settingsSchema = z.object({
   ipv6_mode: z.string(),
   require_ipv6: z.boolean(),
   vpn_dns: z.string(),
+  provider_options: z.record(z.string(), z.string()).optional(),
 });
 
 export type BurrowSettings = z.output<typeof settingsSchema>;
@@ -210,6 +211,7 @@ export function setBurrowInstanceSettings(
     'ipv6_mode',
     'require_ipv6',
     'vpn_dns',
+    'provider_options',
   ]);
   const normalized = Object.fromEntries(Object.entries(values).filter(([key]) => allowed.has(key))) as Partial<
     Omit<BurrowSettings, 'instance' | 'account'>
@@ -234,4 +236,60 @@ export function rotateBurrowInstance(instance: string): Promise<void> {
 
 export function renewBurrowKey(instance: string): Promise<void> {
   return execBurrow('key_renew', { instance });
+}
+
+const airvpnDeviceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.string(),
+  name_unique: z.boolean().optional(),
+  used_by: z.string().nullable().optional(),
+  removing: z.boolean().optional(),
+  restorable: z.boolean().optional(),
+});
+
+export type AirvpnDevice = z.output<typeof airvpnDeviceSchema>;
+
+const airvpnDeviceListSchema = z
+  .object({
+    ok: z.boolean().optional(),
+    devices: z.array(airvpnDeviceSchema).optional(),
+    error: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  })
+  .loose();
+
+export async function getAirvpnDevices(account: string): Promise<AirvpnDevice[]> {
+  const res = await call('burrow', 'provider_rpc', { account, method: 'devices_detail' }, airvpnDeviceListSchema);
+  const err = burrowError(res);
+  if (err !== undefined) throw new Error(err);
+  return res.devices ?? [];
+}
+
+export function createAirvpnDevice(account: string, name?: string): Promise<void> {
+  const trimmed = name?.trim() ?? '';
+  return execBurrow('provider_rpc_write', {
+    account,
+    method: 'create_device',
+    args: trimmed.length > 0 ? { name: trimmed } : {},
+  });
+}
+
+export function renameAirvpnDevice(account: string, id: string, name: string): Promise<void> {
+  return execBurrow('provider_rpc_write', {
+    account,
+    method: 'rename_device',
+    args: { id, name: name.trim() },
+  });
+}
+
+export function restoreAirvpnDevice(account: string, id: string): Promise<void> {
+  return execBurrow('provider_rpc_write', {
+    account,
+    method: 'restore_device',
+    args: { id },
+  });
+}
+
+export function removeAirvpnDevice(account: string, id: string): Promise<void> {
+  return execBurrow('remove_device', { account, id });
 }

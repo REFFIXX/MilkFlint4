@@ -117,6 +117,45 @@ function mesh_summary(bus) {
 		if (length(peers) > 0)
 			break;
 	}
+	if (length(peers) == 0 && type(st) == 'object') {
+		const ifaces = st.interfaces ?? st.mesh_interfaces ?? {};
+		for (let ifname, info in ifaces) {
+			if (type(info) != 'object')
+				continue;
+			const paths = info.mesh_paths ?? info.stations ?? info.peers ?? {};
+			if (type(paths) == 'array') {
+				for (let n in paths) {
+					if (type(n) != 'object')
+						continue;
+					push(peers, {
+						id: sprintf('%s', n.mac ?? n.dst ?? `${ifname}-${length(peers)}`),
+						hostname: n.hostname ?? null,
+						mac: n.mac ?? n.dst ?? null,
+						signal: n.signal ?? null,
+						metric: n.metric ?? n.airtime_metric ?? null
+					});
+					if (length(peers) >= 24)
+						break;
+				}
+			} else if (type(paths) == 'object') {
+				for (let mac, n in paths) {
+					if (type(n) != 'object')
+						continue;
+					push(peers, {
+						id: mac,
+						hostname: n.hostname ?? null,
+						mac,
+						signal: n.signal ?? null,
+						metric: n.metric ?? n.airtime_metric ?? null
+					});
+					if (length(peers) >= 24)
+						break;
+				}
+			}
+			if (length(peers) >= 24)
+				break;
+		}
+	}
 	return {
 		installed: access('/usr/sbin/mesh11sd', 'x') == true,
 		running,

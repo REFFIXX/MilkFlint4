@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
+import { errorMessage } from '@/lib/utils';
 import {
   type EventQuery,
   type FirewallLogRow,
@@ -222,12 +223,20 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
       </CardContent>
       {rows.length === 0 ? (
         <CardContent className="border-t py-5">
-          <p className="text-sm text-muted-foreground">
-            {events.data === undefined
-              ? 'Asking the router…'
-              : enabled
-                ? 'Nothing matched. Probes show up here after the firewall drops them.'
-                : 'Logging is off, so this list stays empty.'}
+          <p
+            className={
+              events.error !== undefined && events.data === undefined
+                ? 'text-sm text-destructive'
+                : 'text-sm text-muted-foreground'
+            }
+          >
+            {events.error !== undefined && events.data === undefined
+              ? `Couldn’t load firewall log events: ${errorMessage(events.error)}`
+              : events.data === undefined
+                ? 'Asking the router…'
+                : enabled
+                  ? 'Nothing matched. Probes show up here after the firewall drops them.'
+                  : 'Logging is off, so this list stays empty.'}
           </p>
         </CardContent>
       ) : (

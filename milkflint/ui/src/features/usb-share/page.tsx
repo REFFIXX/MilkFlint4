@@ -17,9 +17,11 @@ import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
+import { errorMessage } from '@/lib/utils';
 import { type UsbShare, shareError } from './model';
 
 const shareSchema = z.object({
+  section: z.string().optional(),
   name: z.string(),
   path: z.string(),
   readOnly: z.boolean(),
@@ -53,6 +55,7 @@ export function UsbSharePage(): ReactElement {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
+  const [editingSection, setEditingSection] = useState('');
   const problem = shareError(draft);
 
   const run = async (fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
@@ -63,7 +66,7 @@ export function UsbSharePage(): ReactElement {
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       reload();
     } catch (err) {
-      setToast({ phase: 'failed', message: err instanceof Error ? err.message : 'USB sharing could not be changed.' });
+      setToast({ phase: 'failed', message: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -158,13 +161,18 @@ export function UsbSharePage(): ReactElement {
                             variant="outline"
                             disabled={busy}
                             onClick={() => {
-                              void run(() =>
-                                call(
-                                  'milkflint.usb',
-                                  'mount',
-                                  { dev: part.name, on: part.mount === '' },
-                                  z.object({ ok: z.boolean(), mount: z.string() }),
-                                ),
+                              const mounting = part.mount === '';
+                              void run(
+                                async () => {
+                                  const res = await call(
+                                    'milkflint.usb',
+                                    'mount',
+                                    { dev: part.name, on: mounting },
+                                    z.object({ ok: z.boolean(), mount: z.string() }),
+                                  );
+                                  if (!res.ok) throw new Error(`Could not ${mounting ? 'mount' : 'unmount'} ${part.name}.`);
+                                },
+                                mounting ? `${part.name} mounted.` : `${part.name} unmounted.`,
                               );
                             }}
                           >
@@ -182,10 +190,65 @@ export function UsbSharePage(): ReactElement {
                 <h2 className="font-medium">Samba shares</h2>
                 {data.shares.length === 0 && <p className="text-sm text-muted-foreground">No share yet.</p>}
                 {data.shares.map((share) => (
-                  <p key={`${share.name}-${share.path}`} className="text-sm">
-                    {share.name} · {share.path} · {share.readOnly ? 'read only' : 'read and write'} ·{' '}
-                    {share.guest ? 'guests allowed' : 'account required'}
-                  </p>
+                  <div
+                    key={share.section !== undefined && share.section !== '' ? share.section : `${share.name}-${share.path}`}
+                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm first:border-t-0 first:pt-0"
+                  >
+                    <span>
+                      {share.name} · {share.path} · {share.readOnly ? 'read only' : 'read and write'} ·{' '}
+                      {share.guest ? 'guests allowed' : 'account required'}
+                    </span>
+                    {share.section !== undefined && share.section !== '' && (
+                      <span className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingSection(share.section ?? '');
+                            setDraft({
+                              name: share.name,
+                              path: share.path,
+                              readOnly: share.readOnly,
+                              guest: share.guest,
+                            });
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => {
+                            const section = share.section ?? '';
+                            void run(async () => {
+                              const res = await call(
+                                'milkflint.usb',
+                                'save_share',
+                                {
+                                  section,
+                                  name: share.name,
+                                  path: share.path,
+                                  readOnly: share.readOnly,
+                                  guest: share.guest,
+                                  remove: true,
+                                },
+                                z.object({ ok: z.boolean() }),
+                              );
+                              if (!res.ok) throw new Error(`Could not remove share “${share.name}”.`);
+                              if (editingSection === section) {
+                                setEditingSection('');
+                                setDraft(blank);
+                              }
+                            }, `Share “${share.name}” removed.`);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </span>
+                    )}
+                  </div>
                 ))}
                 <Field
                   id="usb-name"
@@ -247,24 +310,45 @@ export function UsbSharePage(): ReactElement {
                   />
                 </Field>
                 {problem !== undefined && <p className="text-sm text-destructive">{problem}</p>}
-                <Button
-                  className="w-fit"
-                  disabled={busy || problem !== undefined}
-                  onClick={() => {
-                    void run(async () => {
-                      await call(
-                        'milkflint.usb',
-                        'save_share',
-                        { ...draft, section: '', remove: false },
-                        z.object({ ok: z.boolean() }),
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    className="w-fit"
+                    disabled={busy || problem !== undefined}
+                    onClick={() => {
+                      const isEdit = editingSection !== '';
+                      const savedName = draft.name;
+                      void run(
+                        async () => {
+                          const res = await call(
+                            'milkflint.usb',
+                            'save_share',
+                            { ...draft, section: editingSection, remove: false },
+                            z.object({ ok: z.boolean() }),
+                          );
+                          if (!res.ok) throw new Error(`Could not save share “${savedName}”.`);
+                          setEditingSection('');
+                          setDraft(blank);
+                        },
+                        isEdit ? `Share “${savedName}” updated.` : `Share “${savedName}” added.`,
                       );
-                      setDraft(blank);
-                    }, `Share “${draft.name}” added.`);
-                  }}
-                >
-                  {busy && <LoaderCircleIcon className="animate-spin" />}
-                  {busy ? 'Adding…' : 'Add share'}
-                </Button>
+                    }}
+                  >
+                    {busy && <LoaderCircleIcon className="animate-spin" />}
+                    {busy ? 'Saving…' : editingSection !== '' ? 'Save share' : 'Add share'}
+                  </Button>
+                  {editingSection !== '' && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingSection('');
+                        setDraft(blank);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
             <Alert>

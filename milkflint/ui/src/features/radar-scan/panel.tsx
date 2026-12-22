@@ -320,9 +320,14 @@ export function RadarScanPanel(): ReactElement {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    void stopScan().then(() => {
-                      status.refresh();
-                    });
+                    void stopScan()
+                      .then(() => {
+                        setStartError(undefined);
+                        status.refresh();
+                      })
+                      .catch((err: unknown) => {
+                        setStartError(errorMessage(err));
+                      });
                   }}
                 >
                   <CircleStopIcon />
@@ -511,7 +516,14 @@ export function RadarScanPanel(): ReactElement {
           description="Each time the Wi-Fi chip heard radar, in scans and in normal use: which of its radar patterns matched, and the pulses it measured, in its own units."
         />
         <CardContent className="flex flex-col gap-3 pt-4">
-          {reports.data === undefined ? (
+          {active && startError !== undefined && (
+            <Note tone="destructive" icon={<TriangleAlertIcon />} title="Couldn’t stop the scan">
+              {startError}
+            </Note>
+          )}
+          {reports.error !== undefined && reports.data === undefined ? (
+            <p className="text-sm text-destructive">Couldn’t read radar reports: {errorMessage(reports.error)}</p>
+          ) : reports.data === undefined ? (
             <p className="text-sm text-muted-foreground">Reading them…</p>
           ) : reports.data === null ? (
             <p className="text-sm text-muted-foreground">

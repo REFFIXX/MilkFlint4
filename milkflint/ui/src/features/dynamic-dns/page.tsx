@@ -165,7 +165,8 @@ export function DynamicDnsPage(): ReactElement {
   const existing = editingExisting;
   const duplicate = data?.some((s) => value(s, '.name') === form.name.trim()) ?? false;
   const issue = edit === undefined ? undefined : valid(form, existing, duplicate);
-  const dirty = edit !== undefined && (!existing || JSON.stringify(edit) !== JSON.stringify(originalEdit));
+  const modified = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(originalEdit);
+  const dirty = edit !== undefined && (!existing || modified);
   const set = <K extends keyof ServiceForm>(key: K, v: ServiceForm[K]): void => {
     setEdit((current) => ({ ...(current ?? blank), [key]: v }));
   };
@@ -510,7 +511,7 @@ export function DynamicDnsPage(): ReactElement {
                     }}
                   />
                 </Field>
-                {issue !== undefined && (
+                {issue !== undefined && modified && (
                   <p role="alert" className="py-2 text-sm text-destructive">
                     {issue}
                   </p>
