@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'data-statistics',
   title: 'Data usage',
-  description: 'How much each device downloads and uploads, and on what.',
+  description: 'Per-device and per-application traffic totals.',
   icon: ChartColumnIcon,
   group: 'devices',
   order: 20,

@@ -310,14 +310,12 @@ const resetText = (day: string): string =>
 /** The totals for what's shown, and the period they cover (an earlier one can be picked). */
 function UsageAnswer({
   sum,
-  whose,
   periods,
   current,
   resetDay,
   onPeriod,
 }: {
   sum: { rx: number; tx: number };
-  whose: string;
   periods: readonly string[];
   current: string | undefined;
   resetDay: string | undefined;
@@ -333,9 +331,7 @@ function UsageAnswer({
             <Figure>{formatBytes(sum.rx)}</Figure>
           </>
         }
-      >
-        {whose}
-      </AnswerCell>
+      />
       <AnswerCell
         title="Uploaded"
         value={
@@ -344,9 +340,7 @@ function UsageAnswer({
             <Figure>{formatBytes(sum.tx)}</Figure>
           </>
         }
-      >
-        {whose}
-      </AnswerCell>
+      />
       <AnswerCell
         title="Period"
         value={<Figure>{current === undefined ? 'This period' : `Since ${periodStart(current)}`}</Figure>}
@@ -419,13 +413,12 @@ export function DataStatisticsPage(): ReactElement {
   const oneName = one === undefined ? undefined : (oneGiven ?? UNNAMED_DEVICE);
   // an unnamed device's MAC, beside "Unnamed device"
   const oneMac = oneGiven === undefined ? one : undefined;
-  const whose = `${oneName ?? (view === 'devices' ? 'Your devices' : 'Everything counted')}, ${period === '' ? 'this period' : 'that period'}.`;
   const installed = periods.data?.installed !== false;
   const off = periods.data?.enabled === false;
 
   return (
     <>
-      <PageHeader title="Data usage" description="How much each device downloads and uploads, and on what." />
+      <PageHeader title="Data usage" description="Per-device and per-application traffic totals." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {!installed ? (
@@ -462,7 +455,6 @@ export function DataStatisticsPage(): ReactElement {
           <>
             <UsageAnswer
               sum={sum}
-              whose={whose}
               periods={list}
               current={current}
               resetDay={saved?.day}

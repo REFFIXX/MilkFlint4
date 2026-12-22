@@ -240,7 +240,7 @@ export function VlansPage(): ReactElement {
               <CardHeading
                 icon={EthernetPortIcon}
                 title="Physical port map"
-                description="Live view of the Flint 4 sockets (01–10). Each custom VLAN uses its own br-vlan<ID> bridge (with <port>.<ID> for tagged trunks) so br-lan, WAN port switching, Guest Wi-Fi, and upgrades stay safe. Prefer a single DSA bridge-vlan table? You can still configure that manually in LuCI/UCI."
+                description="Ports 01–10. Each VLAN uses its own br-vlan<ID> bridge."
                 action={<GoLink href={href('internet')}>Change Internet port</GoLink>}
               />
               <CardContent className="pt-3">

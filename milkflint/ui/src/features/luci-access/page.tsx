@@ -146,10 +146,7 @@ export function LuciAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="LuCI access"
-        description="Full native LuCI and a launcher for installed third-party LuCI apps. Off until you turn it on."
-      />
+      <PageHeader title="LuCI access" description="Native LuCI and third-party LuCI app launcher." />
       <div className="flex flex-col gap-4">
         {failed !== undefined ? (
           <ApplyStatus state={{ phase: 'failed', message: failed }} />

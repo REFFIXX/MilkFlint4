@@ -190,9 +190,7 @@ export function Mwan3Page(): ReactElement {
                           : 'Disabled'}
                   </Figure>
                 }
-              >
-                mwan3 policy routing daemon.
-              </AnswerCell>
+              />
               <AnswerCell
                 title="Online WANs"
                 value={
@@ -201,15 +199,9 @@ export function Mwan3Page(): ReactElement {
                   </Figure>
                 }
                 action={<GoLink href={href('network-devices')}>Interfaces &amp; devices</GoLink>}
-              >
-                Tracked interfaces currently passing probes.
-              </AnswerCell>
-              <AnswerCell title="Policies" value={<Figure>{parsed.policies.length}</Figure>}>
-                Failover and load-balancing member groups.
-              </AnswerCell>
-              <AnswerCell title="Traffic rules" value={<Figure>{parsed.rules.length}</Figure>}>
-                Ordered rules assigning traffic to policies.
-              </AnswerCell>
+              />
+              <AnswerCell title="Policies" value={<Figure>{parsed.policies.length}</Figure>} />
+              <AnswerCell title="Traffic rules" value={<Figure>{parsed.rules.length}</Figure>} />
             </Answer>
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/60 px-4 py-3 text-xs text-muted-foreground">

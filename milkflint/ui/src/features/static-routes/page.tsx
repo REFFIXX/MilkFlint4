@@ -40,7 +40,6 @@ async function loadStaticRoutes(): Promise<{ routes: StaticRoute[]; interfaces: 
 
 function RoutesTableCard({
   title,
-  description,
   family,
   routes,
   busy,
@@ -50,7 +49,6 @@ function RoutesTableCard({
   onDelete,
 }: {
   title: string;
-  description: string;
   family: RouteFamily;
   routes: readonly StaticRoute[];
   busy: boolean;
@@ -64,7 +62,6 @@ function RoutesTableCard({
     <Card className="pb-0">
       <CardHeading
         title={title}
-        description={description}
         action={
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onAdd}>
             <PlusIcon className="size-3.5" />
@@ -191,24 +188,17 @@ export function StaticRoutesPage(): ReactElement {
         ) : (
           <>
             <Answer columns={3} label="Static routing">
-              <AnswerCell title="Active IPv4 routes" value={<Figure>{v4Count}</Figure>}>
-                UCI static IPv4 route rules.
-              </AnswerCell>
-              <AnswerCell title="Active IPv6 routes" value={<Figure>{v6Count}</Figure>}>
-                UCI static IPv6 route rules.
-              </AnswerCell>
+              <AnswerCell title="IPv4 routes" value={<Figure>{v4Count}</Figure>} />
+              <AnswerCell title="IPv6 routes" value={<Figure>{v6Count}</Figure>} />
               <AnswerCell
-                title="Live routing table"
+                title="Live table"
                 value={<Badge variant="outline">Inspect</Badge>}
                 action={<GoLink href={href('network-diagnostics')}>Network diagnostics</GoLink>}
-              >
-                Check active kernel routes and neighbours live.
-              </AnswerCell>
+              />
             </Answer>
 
             <RoutesTableCard
               title="IPv4 static routes"
-              description="Persistent IPv4 rules written to /etc/config/network."
               family="ipv4"
               routes={routes}
               busy={busy}
@@ -228,7 +218,6 @@ export function StaticRoutesPage(): ReactElement {
 
             <RoutesTableCard
               title="IPv6 static routes"
-              description="Persistent IPv6 prefix rules written to /etc/config/network."
               family="ipv6"
               routes={routes}
               busy={busy}

@@ -162,7 +162,7 @@ export function TrafficFlowPage(): ReactElement {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Live Traffic"
-        description="Real-time 3D world map, Flint 4 device pipeline, active ports, organizations, and blocked inbound probes."
+        description="World flows, device streams, ports, and blocked probes."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={paused ? 'secondary' : 'success'} className="gap-1.5">
@@ -291,7 +291,7 @@ export function TrafficFlowPage(): ReactElement {
           {/* Analytics Grid: Top Countries | Top ASNs | Port Treemaps */}
           <div className="grid gap-4 lg:grid-cols-3">
             <Card>
-              <CardHeading title="Top countries" description="Click a country to spotlight its arcs on the globe." />
+              <CardHeading title="Top countries" />
               <CardContent className="flex flex-col gap-2 pt-3">
                 {data.countries.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
@@ -330,7 +330,7 @@ export function TrafficFlowPage(): ReactElement {
             </Card>
 
             <Card>
-              <CardHeading title="Top networks & ASNs" description="Cloud providers, CDNs, and services your devices talk to." />
+              <CardHeading title="Top networks & ASNs" />
               <CardContent className="flex flex-col gap-2 pt-3">
                 {data.asns.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
@@ -361,7 +361,7 @@ export function TrafficFlowPage(): ReactElement {
             </Card>
 
             <Card>
-              <CardHeading title="Active ports" description="Click any port tile to isolate matching flows." />
+              <CardHeading title="Active ports" />
               <CardContent className="flex flex-col gap-4 pt-3">
                 <PortTreemap
                   title="Top TCP ports"
@@ -386,7 +386,6 @@ export function TrafficFlowPage(): ReactElement {
             <Card className="pb-0">
               <CardHeading
                 title="Live streams"
-                description="Active outbound connections from your devices to the internet."
                 action={
                   <Input
                     aria-label="Filter live streams"
@@ -455,7 +454,6 @@ export function TrafficFlowPage(): ReactElement {
             <Card>
               <CardHeading
                 title="Blocked probes"
-                description="Recent dropped inbound probes from Firewall Log."
                 action={
                   <a href={href('firewall-log')} className="text-xs link">
                     Open log

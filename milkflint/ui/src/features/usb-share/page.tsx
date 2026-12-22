@@ -74,10 +74,7 @@ export function UsbSharePage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="USB sharing"
-        description="Disks on either USB port. Computers use Samba. TVs use DLNA. Each stays off until you turn it on."
-      />
+      <PageHeader title="USB sharing" description="Network shares and DLNA for attached USB drives." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (

@@ -2,11 +2,10 @@
 // online and how (Wi-Fi by band, or wired), then the list. A row opens the
 // device's side sheet: rename it, reserve its address, and the way to block
 // it or see its data usage. Polled every 5 s.
-import { InfoIcon, SearchIcon, XIcon } from 'lucide-react';
+import { SearchIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
-import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,35 +20,29 @@ import { DevicesList } from './devices-list';
 import { type DeviceCounts, deviceCounts, matches, placeLabel } from './model';
 import { useClients } from './use-clients';
 
-const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
-
 function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
   const offline = counts.known - counts.online;
   return (
     <Answer columns={3}>
       <AnswerCell
-        title="Online now"
+        title="Online"
         value={
           <>
             <Figure>{counts.online}</Figure>
-            <span className="text-sm text-muted-foreground tabular">of {counts.known} known</span>
+            {offline > 0 && <span className="text-sm text-muted-foreground tabular">of {counts.known}</span>}
           </>
         }
       >
-        {offline === 0
-          ? 'Every device the router knows of.'
-          : `${plural(offline, 'other is', 'others are')} offline: seen earlier, or named here.`}
+        {offline > 0 ? `${String(offline)} offline` : undefined}
       </AnswerCell>
       <AnswerCell
-        title="On Wi-Fi"
+        title="Wi-Fi"
         value={<Figure>{counts.wifi}</Figure>}
         action={<GoLink href={href('wifi')}>Wi-Fi networks</GoLink>}
       >
-        {counts.bands.length === 0 ? 'None right now.' : counts.bands.map((b) => `${String(b.count)} on ${b.band}`).join(' · ')}
+        {counts.bands.length === 0 ? undefined : counts.bands.map((b) => `${String(b.count)} on ${b.band}`).join(' · ')}
       </AnswerCell>
-      <AnswerCell title="Wired" value={<Figure>{counts.wired}</Figure>}>
-        Through a LAN port, or a switch or access point behind one.
-      </AnswerCell>
+      <AnswerCell title="Wired" value={<Figure>{counts.wired}</Figure>} />
     </Answer>
   );
 }
@@ -85,10 +78,7 @@ export function ClientsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="All devices"
-        description="Every device on your network, and which LAN or mesh node it is on. Rename one, give it a fixed address, or block it."
-      />
+      <PageHeader title="All devices" description="Rename devices, assign static leases, or block access." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -100,10 +90,6 @@ export function ClientsPage(): ReactElement {
           counts !== undefined && (
             <>
               <DevicesAnswer counts={counts} />
-              <Note tone="info" icon={<InfoIcon />} title="First seen and live speed">
-                First seen is kept on the router for 30 days of silence, then forgotten. Live speed uses Wi‑Fi traffic counters
-                (same idea as Home); wired devices show link speed when the radio isn’t involved.
-              </Note>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="text-base font-semibold">

@@ -663,7 +663,7 @@ export function GlobeCanvas({
 
       {/* Interactive hint */}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-popover/80 px-2 py-1 text-xs text-muted-foreground backdrop-blur-xs">
-        Drag to spin · Scroll to zoom · Click a node to filter
+        Drag · Scroll · Click node to filter
       </div>
 
       {/* Active filter chip */}

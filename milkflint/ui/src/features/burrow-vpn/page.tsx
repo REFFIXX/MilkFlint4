@@ -234,7 +234,7 @@ export function BurrowVpnPage(): ReactElement {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Burrow VPN"
-        description="Check provider tunnels, route status, and connection health."
+        description="Provider accounts, tunnel instances, and routing."
         actions={
           <Button variant="outline" onClick={refresh}>
             <RefreshCwIcon /> Refresh

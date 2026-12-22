@@ -30,7 +30,7 @@ import { useTheme } from '@/lib/theme';
 import { cn, errorMessage } from '@/lib/utils';
 import { AdGuardHomeNote } from '../adguardhome/dashboard-note';
 import { BanipNote } from '../banip/dashboard-note';
-import { FirstBootWizard, HealthConflictsNote } from './health-conflicts';
+import { FirstBootWizard, HealthNoticesPill } from './health-conflicts';
 import { loadHomeHealthState, SETUP_DISMISS_KEY, shouldShowFirstBootWizard } from './home-health';
 import { type Live, useLive } from '../network-quality/live';
 import { AddWidgetSheet } from './add-widget-sheet';
@@ -78,10 +78,7 @@ function SetupNote({ chosen }: { chosen: boolean | undefined }): ReactElement | 
     <Alert variant="info" className="py-2.5">
       <ClockIcon />
       <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <span>
-          <span className="font-medium">Name your router and choose its time zone.</span> Schedules and logs follow its clock,
-          which is on UTC until you choose.
-        </span>
+        <span>Set your router name and time zone (currently UTC).</span>
         <a href={href('time')} className="inline-flex min-h-6 items-center font-medium link">
           Name &amp; time
         </a>
@@ -256,6 +253,7 @@ export function DashboardPage(): ReactElement {
     ) : (
       data !== undefined && (
         <>
+          <HealthNoticesPill health={health} />
           {/* a calm theme says "Live" only when it isn't: while reconnecting */}
           {(!onRequest || error !== undefined) && <Live stale={error !== undefined} />}
           {/* not while what the router keeps isn't known: a save would replace it */}
@@ -326,7 +324,6 @@ export function DashboardPage(): ReactElement {
                 }}
               />
             )}
-            <HealthConflictsNote health={health} />
             {!wizardVisible && <SetupNote chosen={health?.timeChosen} />}
             <AdGuardHomeNote />
             <BanipNote />

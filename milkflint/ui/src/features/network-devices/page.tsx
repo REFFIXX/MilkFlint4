@@ -181,19 +181,13 @@ export function NetworkDevicesPage(): ReactElement {
                   </Figure>
                 }
                 action={<GoLink href={href('internet')}>WAN settings</GoLink>}
-              >
-                Live logical interfaces managed by netifd.
-              </AnswerCell>
+              />
               <AnswerCell
-                title="Active devices"
+                title="Devices"
                 value={<Figure>{devices.length}</Figure>}
                 action={<GoLink href={href('lan')}>LAN &amp; DHCP</GoLink>}
-              >
-                Ethernet ports, switch ports, bridges, and VLAN devices.
-              </AnswerCell>
-              <AnswerCell title="MAC overrides" value={<Figure>{macOverrides}</Figure>}>
-                {macOverrides === 0 ? 'All devices using factory MAC addresses.' : 'Devices carrying a custom UCI MAC.'}
-              </AnswerCell>
+              />
+              <AnswerCell title="MAC overrides" value={<Figure>{macOverrides}</Figure>} />
             </Answer>
 
             <Tabs

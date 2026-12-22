@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'firewall-log',
   title: 'Firewall Log',
-  description: 'Connections the firewall dropped, from the internet.',
+  description: 'Connections dropped by the firewall.',
   icon: ScrollTextIcon,
   group: 'security',
   order: 12,

@@ -63,10 +63,7 @@ export function TailscalePage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Tailscale"
-        description="Join a tailnet from this router. Off until you turn it on, so it stays quiet when you do not use it."
-      />
+      <PageHeader title="Tailscale" description="Join a tailnet from this router." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (
