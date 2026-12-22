@@ -74,11 +74,13 @@ return {
 			call: function() {
 				const on = cursor().get('upnpd', 'config', 'enabled') == '1';
 				let ok = system('/etc/init.d/miniupnpd stop > /dev/null 2>&1') == 0;
-				unlink(lease_file());
-				unlink(lease_file6());
+				if (ok) {
+					unlink(lease_file());
+					unlink(lease_file6());
+				}
 				if (on)
 					ok = system('/etc/init.d/miniupnpd start > /dev/null 2>&1') == 0 && ok;
-				return { cleared: ok, ...(ok ? {} : { error: 'Could not restart miniupnpd after clearing mappings.' }) };
+				return { cleared: ok, ...(ok ? {} : { error: 'Could not stop or restart miniupnpd while clearing mappings.' }) };
 			}
 		}
 	}

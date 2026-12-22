@@ -1,5 +1,7 @@
-import { ChevronDownIcon, LogOutIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronDownIcon, LoaderCircleIcon, LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, useEffect, useId, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { menuBands, menuFor, type MenuGroup } from '@/features';
 import type { Feature, GroupId } from '@/features/types';
 import { reboot, type Board, firmwareName } from '@/lib/api/system';
@@ -258,17 +260,7 @@ export function Sidebar({
         )}
       >
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Restart MilkFlint now? Your network will be briefly unavailable.')) void reboot();
-            }}
-            aria-label="Reboot router"
-            title="Reboot router"
-            className={cn(itemClass, 'px-2.5')}
-          >
-            <RefreshCwIcon className="size-4 text-sidebar-muted-foreground" />
-          </button>
+          <RebootButton className={cn(itemClass, 'px-2.5')} />
           <button
             type="button"
             onClick={() => void logout()}
@@ -283,5 +275,77 @@ export function Sidebar({
         <p className="px-1 text-xs text-sidebar-muted-foreground">{firmwareName(board?.release) ?? 'MilkFlint'}</p>
       </div>
     </div>
+  );
+}
+
+function RebootButton({ className }: { className: string }): ReactElement {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const confirmReboot = async (): Promise<void> => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await reboot();
+      setOpen(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not restart the router.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setErr(undefined);
+          setOpen(true);
+        }}
+        aria-label="Reboot router"
+        title="Reboot router"
+        className={className}
+      >
+        <RefreshCwIcon className="size-4 text-sidebar-muted-foreground" />
+      </button>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restart the router?</DialogTitle>
+            <DialogDescription>Internet and Wi-Fi drop for about a minute while MilkFlint restarts.</DialogDescription>
+          </DialogHeader>
+          {err !== undefined && (
+            <p role="alert" className="text-sm text-destructive">
+              {err}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                void confirmReboot();
+              }}
+            >
+              {busy && <LoaderCircleIcon className="animate-spin" />}
+              {busy ? 'Restarting…' : 'Restart'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

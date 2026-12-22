@@ -1,12 +1,13 @@
 // Interfaces & Devices: native management of OpenWrt logical interfaces and
 // kernel/UCI devices (MAC address overrides, MTU, VLANs, bridges, up/down/renew).
-import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react';
+import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { PageHeader } from '@/components/layout/page-header';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -147,13 +148,23 @@ export function NetworkDevicesPage(): ReactElement {
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {actionErr !== undefined && (
-          <LoadError
-            error={actionErr}
-            retry={() => {
-              setActionErr(undefined);
-              reload();
-            }}
-          />
+          <Alert variant="destructive" role="alert">
+            <TriangleAlertIcon />
+            <AlertTitle className="flex items-center justify-between gap-2">
+              <span>Interface action failed</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setActionErr(undefined);
+                }}
+              >
+                <XIcon className="size-4" />
+              </button>
+            </AlertTitle>
+            <AlertDescription>{actionErr}</AlertDescription>
+          </Alert>
         )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />

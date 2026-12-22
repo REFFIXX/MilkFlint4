@@ -102,17 +102,18 @@ function save_snapshot(raw_label) {
 		return { error: tout != '' ? tout : 'Could not create configuration snapshot.' };
 	}
 	chmod(target, 0o600);
-	const items = [ { id, label: label != '' ? label : 'Manual checkpoint', created: now }, ...list_snapshots() ];
+	const prev = map(list_snapshots(), (s) => ({ id: s.id, label: s.label, created: s.created }));
+	const items = [ { id, label: label != '' ? label : 'Manual checkpoint', created: now }, ...prev ];
+	const evicted = [];
+	while (length(items) > MAX_SNAPSHOTS)
+		push(evicted, pop(items));
 	if (!write_index(items)) {
 		unlink(target);
 		return { error: 'Could not update snapshot index (flash full or read-only).' };
 	}
-	while (length(items) > MAX_SNAPSHOTS) {
-		const old = pop(items);
+	for (let old in evicted)
 		if (old?.id && safe_id(old.id))
 			unlink(snap_path(old.id));
-	}
-	write_index(items);
 	return { ok: true, id, snapshots: list_snapshots() };
 }
 
@@ -121,11 +122,11 @@ function restore_snapshot(id) {
 		return { error: 'Invalid snapshot ID.' };
 	const file = snap_path(id);
 	const st = stat(file);
-	if (!st || st.size <= 0)
+	if (!st || st.type != 'file' || st.size <= 0)
 		return { error: 'Snapshot file not found.' };
 
-	// Validate archive contents before touching live /etc/config.
-	const lfd = popen(`tar -tzf '${file}' 2>&1`, 'r');
+	// Validate archive contents and reject symlinks/hardlinks before touching live /etc/config.
+	const lfd = popen(`tar -tvzf '${file}' 2>&1`, 'r');
 	if (!lfd)
 		return { error: 'Could not inspect snapshot archive.' };
 	const listing = lfd.read('all') ?? '';
@@ -133,10 +134,15 @@ function restore_snapshot(id) {
 	if (lrc != 0)
 		return { error: trim(listing) || 'Snapshot archive is corrupt.' };
 	let has_cfg = false;
-	for (let entry in split(listing, '\n')) {
-		const e = trim(entry);
-		if (e == '')
+	for (let line in split(listing, '\n')) {
+		const t = trim(line);
+		if (t == '')
 			continue;
+		const ftype = substr(t, 0, 1);
+		if (ftype == 'l' || ftype == 'h')
+			return { error: 'Snapshot archive contains links and was rejected.' };
+		const parts = split(t, /[ \t]+/);
+		const e = parts[length(parts) - 1] ?? '';
 		if ((e != 'etc/config' && e != 'etc/config/' && index(e, 'etc/config/') != 0) || index(e, '..') >= 0)
 			return { error: 'Snapshot archive contains unexpected paths and was rejected.' };
 		if (match(e, /^etc\/config\/.+$/))
@@ -145,8 +151,10 @@ function restore_snapshot(id) {
 	if (!has_cfg)
 		return { error: 'Snapshot archive does not contain any /etc/config files.' };
 
-	const stage = '/tmp/milkflint-snap-restore';
-	system(`rm -rf '${stage}' && mkdir -p '${stage}'`);
+	// Stage on the same filesystem (/etc) so the final mv swap is an atomic rename.
+	const stage = '/etc/.milkflint-snap-stage';
+	if (system(`rm -rf '${stage}' && mkdir -p '${stage}'`) != 0)
+		return { error: 'Could not prepare snapshot staging directory.' };
 	const xfd = popen(`tar -xzf '${file}' -C '${stage}' 2>&1`, 'r');
 	if (!xfd) {
 		system(`rm -rf '${stage}'`);
@@ -159,10 +167,10 @@ function restore_snapshot(id) {
 		return { error: trim(xout) || 'Failed to unpack snapshot archive.' };
 	}
 
-	// Replace /etc/config cleanly (removes stale files added after snapshot) with fallback restore.
+	// Replace /etc/config atomically on overlayfs with full rollback if swap fails.
 	const swrc = system(`rm -rf /etc/config.mf_old && mv /etc/config /etc/config.mf_old && mv '${stage}/etc/config' /etc/config && rm -rf /etc/config.mf_old '${stage}'`);
 	if (swrc != 0) {
-		system(`[ -d /etc/config.mf_old ] && [ ! -d /etc/config ] && mv /etc/config.mf_old /etc/config; rm -rf '${stage}'`);
+		system(`[ -d /etc/config.mf_old ] && { rm -rf /etc/config; mv /etc/config.mf_old /etc/config; }; rm -rf '${stage}'`);
 		return { error: 'Failed to swap restored /etc/config directory.' };
 	}
 	system('(sleep 2; /sbin/reboot) > /dev/null 2>&1 &');

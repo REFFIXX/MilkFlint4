@@ -68,9 +68,9 @@ function read_pins() {
 		const t = trim(line);
 		if (t == '' || substr(t, 0, 1) == '!')
 			continue;
-		const m = match(t, /^([A-Za-z0-9][A-Za-z0-9._+-]*)(?:@[A-Za-z0-9._-]+)?([=<>~]+)(.+)$/);
+		const m = match(t, /^([A-Za-z0-9][A-Za-z0-9._+-]*)(@[A-Za-z0-9._-]+)?([=<>~]+)(.+)$/);
 		if (m)
-			pins[m[1]] = m[2] + m[3];
+			pins[m[1]] = m[3] + m[4];
 	}
 	return pins;
 }

@@ -692,8 +692,19 @@ export function VpnClientPage(): ReactElement {
         description="Send chosen devices’ internet traffic through a VPN provider’s WireGuard server, with a kill switch."
       />
       <div className="flex flex-col gap-4">
-        <ApplyStatus state={state} />
-        {profileError !== undefined && <ApplyStatus state={{ phase: 'failed', message: profileError }} />}
+        <ApplyStatus
+          state={
+            profileError !== undefined
+              ? {
+                  phase: 'failed',
+                  tone: state.phase === 'done' ? 'warning' : 'destructive',
+                  title: state.phase === 'done' ? 'Saved, but profiles didn’t update' : 'Couldn’t save profiles',
+                  hint: state.phase === 'done' ? 'Your WireGuard settings were saved — retry saving profiles.' : undefined,
+                  message: profileError,
+                }
+              : state
+          }
+        />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined || form === undefined || saved === undefined || conn === undefined ? (
@@ -1145,7 +1156,7 @@ export function VpnClientPage(): ReactElement {
                         This uses OpenWrt’s standard WireGuard interface ({CLIENT}, with the server as its peer, routes in table
                         {CLIENT_TABLE}), routing rules that send marked devices there, firewall zone {CLIENT}, the MARK rules, and
                         the kill switch’s block
-                        {data.sqm ? ' and Network → SQM QoS' : ''}. The{' '}
+                        {data.sqm ? ' and Smart Queue' : ''}. The{' '}
                         <a href={`${href('firewall')}/rules`} className="font-medium link underline-offset-4">
                           Firewall page
                         </a>{' '}
@@ -1276,7 +1287,6 @@ export function VpnClientPage(): ReactElement {
               onClick={() => {
                 setConfirmRemove(false);
                 if (data === undefined) return;
-                setEdit(undefined);
                 const changes = removal(data);
                 const banipGlobal = data.present.banip?.find((section) => section['.name'] === 'global');
                 restartBanip.current =
@@ -1286,7 +1296,13 @@ export function VpnClientPage(): ReactElement {
                   withSqmSync(changes, {
                     note: 'Deleted the VPN’s interface and keys, its routing rules, its firewall zone and rules: every device goes out directly.',
                   }),
-                );
+                ).then((ok) => {
+                  if (ok) {
+                    setEdit(undefined);
+                    setProfilesEdit(undefined);
+                    setProfileError(undefined);
+                  }
+                });
               }}
             >
               Remove

@@ -19,13 +19,13 @@ The Wi-Fi driver (`mt76`), switches, and board firmware are the same stock OpenW
 - **Live daemon & interface badges:**
   - **UPnP:** `Live: running` / `Live: stopped` / `Live: off` backed by `pidof miniupnpd` instead of saved UCI alone.
   - **Tailscale:** Real `Live:` status `Badge` (`connected`, `login`, `starting`, `stopped`, `off`) right beside the status heading.
-  - **WireGuard (Remote access):** `Live: up` / `Live: starting` / `Live: off` reflecting the actual tunnel interface state.
+  - **WireGuard (Remote access):** `Live: up` / `Live: checking` / `Live: down` / `Live: off` reflecting the actual tunnel interface state.
 - **Consistent `SaveBar`:** Moved **Performance tuning** onto the sticky bottom `SaveBar` to match the rest of the app.
 - **Contextual error recovery:** Failed applies in `ApplyStatus` now reassure users that their previous working config was kept and offer a one-click **Open Logs** link.
 
 ### 10G WAN / PHY History Trend
 
-- Persists a rolling **72-sample** timeline of the active WAN port's link state, speed, carrier flaps, RX/TX errors, and CRC errors to `/etc/milkflint/wan-phy-history.json` (`0700`/`0600`, sampled at most every 5 min, preserved in `keep.d/milkflint`).
+- Persists a rolling **72-sample** timeline of the active WAN port's link state, speed, carrier flaps, RX/TX errors, and CRC errors to `/etc/milkflint/wan-phy-history.json` (`0700`/`0600`, recorded when checking the **10G WAN & PHY** tab at most every 5 min, preserved in `keep.d/milkflint`).
 - Displays a sleek Monokai milk status strip (**Link up clean / errors seen / Link down**) right inside **Network diagnostics → 10G WAN & PHY**.
 
 ### On-Router Config Snapshots

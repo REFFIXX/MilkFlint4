@@ -82,6 +82,11 @@ function stateKey(state: ApplyState): string {
 
 export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | null {
   const [hiddenKey, setHiddenKey] = useState<string | undefined>(undefined);
+  const [prevPhase, setPrevPhase] = useState<ApplyState['phase']>(state.phase);
+  if (state.phase !== prevPhase) {
+    setPrevPhase(state.phase);
+    if (state.phase === 'applying') setHiddenKey(undefined);
+  }
   const key = stateKey(state);
   useEffect(() => {
     if (state.phase !== 'done') return;

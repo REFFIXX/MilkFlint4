@@ -624,7 +624,7 @@ function PhyTab({
                   <TableBody>
                     {rows.map((p) => {
                       const badErrors = p.rx_errors + p.tx_errors + p.rx_crc_errors > 0;
-                      const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                      const canBounce = /^(wan|sfp[0-9]*|lan[0-9]+)$/.test(p.name);
                       return (
                         <TableRow key={p.name}>
                           <TableCell className="pl-6 font-mono text-xs font-medium">{p.name}</TableCell>
@@ -666,7 +666,7 @@ function PhyTab({
               </div>
               <ul className="divide-y lg:hidden">
                 {rows.map((p) => {
-                  const canBounce = /^(wan|lan[0-9]+)$/.test(p.name);
+                  const canBounce = /^(wan|sfp[0-9]*|lan[0-9]+)$/.test(p.name);
                   return (
                     <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
                       <div className="min-w-0">
@@ -849,7 +849,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
       { label: 'openwrt.org', value: 'openwrt.org' },
     ];
     const gw = overview.data?.wan.gateway4;
-    if (gw !== null && gw !== undefined && gw !== '') {
+    if (gw !== null && gw !== undefined && gw !== '' && !list.some((item) => item.value === gw)) {
       list.unshift({ label: `Gateway (${gw})`, value: gw });
     }
     return list;

@@ -306,6 +306,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState<string>();
   const [clearToast, setClearToast] = useState<ApplyState>({ phase: 'idle' });
+  const [toastSource, setToastSource] = useState<'save' | 'clear'>('save');
   const onApplied = useCallback(() => {
     setEdit(undefined);
     reload();
@@ -325,7 +326,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
   return (
     <>
       <div className="flex flex-col gap-4">
-        <ApplyStatus state={state.phase !== 'idle' ? state : clearToast} />
+        <ApplyStatus state={toastSource === 'clear' ? clearToast : state} />
         {clearError !== undefined && (
           <Alert variant="destructive" role="alert">
             <ShieldAlertIcon />
@@ -465,6 +466,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                 setConfirmClear(false);
                 setClearError(undefined);
                 setClearing(true);
+                setToastSource('clear');
                 setClearToast({ phase: 'applying' });
                 void call('milkflint.upnp', 'clear', {}, clearSchema)
                   .then((res) => {
@@ -494,6 +496,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
         busy={state.phase === 'applying'}
         invalid={false}
         onSave={() => {
+          setToastSource('save');
           void apply(toChanges(form), {
             // enabled=1 does not start miniupnpd while its init script is disabled.
             after: async () => {

@@ -8,9 +8,9 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -192,6 +192,7 @@ export function DynamicDnsPage(): ReactElement {
         description="Keep your public hostname pointed at your changing internet address."
         actions={
           <Button
+            disabled={state.phase === 'applying'}
             onClick={() => {
               setEditingExisting(false);
               const fresh = { ...blank, name: nextName() };
@@ -238,6 +239,7 @@ export function DynamicDnsPage(): ReactElement {
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={state.phase === 'applying'}
                           onClick={() => {
                             setEditingExisting(true);
                             const initial = readForm(s);
@@ -250,6 +252,7 @@ export function DynamicDnsPage(): ReactElement {
                         <Button
                           size="sm"
                           variant="ghost"
+                          disabled={state.phase === 'applying'}
                           aria-label={`Remove ${value(s, 'domain', name)}`}
                           onClick={() => {
                             setRemove(name);
@@ -533,25 +536,19 @@ export function DynamicDnsPage(): ReactElement {
           )}
         </>
       )}
-      {remove !== undefined && (
-        <Alert variant="destructive">
-          <Trash2Icon />
-          <AlertTitle>Remove {remove}?</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center gap-3">
-            This stops updates for the hostname and removes the saved provider credential.
+      <Dialog
+        open={remove !== undefined}
+        onOpenChange={(open) => {
+          if (!open && state.phase !== 'applying') setRemove(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {remove}?</DialogTitle>
+            <DialogDescription>This stops updates for the hostname and removes the saved provider credential.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <Button
-              size="sm"
-              variant="destructive"
-              disabled={state.phase === 'applying'}
-              onClick={() => {
-                deleteService(remove);
-                setRemove(undefined);
-              }}
-            >
-              Remove service
-            </Button>
-            <Button
-              size="sm"
               variant="outline"
               disabled={state.phase === 'applying'}
               onClick={() => {
@@ -560,9 +557,19 @@ export function DynamicDnsPage(): ReactElement {
             >
               Keep it
             </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+            <Button
+              variant="destructive"
+              disabled={state.phase === 'applying'}
+              onClick={() => {
+                if (remove !== undefined) deleteService(remove);
+                setRemove(undefined);
+              }}
+            >
+              Remove service
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

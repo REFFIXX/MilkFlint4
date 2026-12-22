@@ -2,7 +2,7 @@
 // WAN/DNS health probes, active routes, and IPv4/IPv6 neighbour table.
 'use strict';
 
-import { chmod, lsdir, mkdir, popen, readfile, rename, writefile } from 'fs';
+import { chmod, lsdir, mkdir, popen, readfile, rename, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -195,10 +195,10 @@ function run_tool(tool, raw_target, raw_family) {
 				const ns = run_bounded(`nslookup ${quote(target)} 2>&1`, 6);
 				const name_idx = index(ns.output ?? '', 'Name:');
 				const after_name = name_idx >= 0 ? substr(ns.output ?? '', name_idx) : '';
-				const m4 = match(after_name, /Address(?: 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
+				const m4 = match(after_name, /Address( 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
 				if (family != 'ipv6' && m4) {
-					push(targets, { flag: '-4', addr: m4[1] });
-					push(resolved, m4[1]);
+					push(targets, { flag: '-4', addr: m4[2] });
+					push(resolved, m4[2]);
 				}
 			}
 		}
@@ -483,8 +483,8 @@ function mask_text(s) {
 		return s;
 	let out = replace(s, /[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/g, '<ipv4>');
 	out = replace(out, /([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/g, '<mac>');
-	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{1,4})*\b/g, '<ipv6>');
-	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, '<ipv6>');
+	out = replace(out, /(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{1,4})*([^0-9A-Fa-f:]|$)/g, '$1<ipv6>$4');
+	out = replace(out, /(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}([^0-9A-Fa-f:]|$)/g, '$1<ipv6>$3');
 	out = replace(out, /::[0-9A-Fa-f:]{1,30}/g, '<ipv6>');
 	return out;
 }
@@ -595,7 +595,7 @@ function record_wan_history(ports) {
 		tx_errors: wan.tx_errors,
 		rx_crc_errors: wan.rx_crc_errors
 	};
-	if (can_write && (changed || !last || clock_back || (now - last.t) >= SAVE_EVERY)) {
+	if (can_write) {
 		if (clock_back)
 			items = [];
 		push(items, sample);
@@ -606,7 +606,11 @@ function record_wan_history(ports) {
 		const tmp = `${WAN_HISTORY_PATH}.tmp`;
 		if (writefile(tmp, sprintf('%J', items))) {
 			chmod(tmp, 0o600);
-			rename(tmp, WAN_HISTORY_PATH);
+			if (!rename(tmp, WAN_HISTORY_PATH))
+				unlink(tmp);
+		}
+		else {
+			unlink(tmp);
 		}
 	} else if (changed) {
 		const out = slice(items, 0);
@@ -647,8 +651,8 @@ return {
 			args: { name: '' },
 			call: function(req) {
 				const name = req.args.name;
-				if (type(name) != 'string' || !match(name, /^(wan|lan[0-9]+)$/))
-					return { ok: false, error: 'Invalid Ethernet port name (wan or lan port only).' };
+				if (type(name) != 'string' || !match(name, /^(wan|sfp[0-9]*|lan[0-9]+)$/))
+					return { ok: false, error: 'Invalid Ethernet port name (wan, sfp, or lan port only).' };
 				if (readfile(`/sys/class/net/${name}/carrier`) == null && readfile(`/sys/class/net/${name}/operstate`) == null)
 					return { ok: false, error: 'Port does not exist on this router.' };
 				// Reply before bouncing the link so the HTTP request completes cleanly.

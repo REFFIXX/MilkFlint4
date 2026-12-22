@@ -199,7 +199,13 @@ export function NotificationsPage(): ReactElement {
               autoComplete="new-password"
               placeholder={form.token_set ? 'Saved on router' : 'Optional bearer token'}
               onChange={(event) => {
-                update('token', event.target.value);
+                const value = event.target.value;
+                setEdit((current) => ({
+                  ...(current ?? saved),
+                  token: value,
+                  ...(value !== '' ? { clear_token: false } : {}),
+                }));
+                setResult(undefined);
               }}
             />
           </Field>

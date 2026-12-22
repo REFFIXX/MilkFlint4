@@ -395,3 +395,27 @@ test('saveVlanChanges distinguishes duplicate SSID names across networks by grou
     false,
   );
 });
+
+test('saveVlanChanges preserves AP mode DHCP addressing on Main Network and detects disabled-only SSID lockout', () => {
+  const inputs = baseInputs();
+  inputs.network = [
+    section('interface', 'loopback', { proto: 'static', device: 'lo', ipaddr: '127.0.0.1' }),
+    section('interface', 'wan', { proto: 'none', device: 'wan' }),
+    section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['lan2'] }),
+    section('interface', 'lan', { proto: 'dhcp', device: 'br-lan' }),
+  ];
+  inputs.wireless = [
+    section('wifi-device', 'radio0', { band: '2g' }),
+    section('wifi-iface', 'ap_off', { device: 'radio0', mode: 'ap', ssid: 'OffNet', network: ['lan'], disabled: '1' }),
+  ];
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  assert.equal(main.proto, 'dhcp');
+  assert.equal(state.ssids[0]?.enabled, false);
+  const changes = saveVlanChanges(draftFromVlan(main, state), state);
+  assert.equal(
+    changes.some((c) => c.config === 'network' && 'section' in c && c.section === 'lan'),
+    false,
+  );
+});

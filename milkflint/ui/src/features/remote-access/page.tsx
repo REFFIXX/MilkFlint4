@@ -636,6 +636,7 @@ export function RemoteAccessPage(): ReactElement {
   const [keyError, setKeyError] = useState<string>();
   const showAfter = useRef<string | undefined>(undefined);
   const renew = useRef(false);
+  const removing = useRef(false);
   const wgPoll = usePoll(getWgStatus, 5000);
   const status = wgPoll.data;
   const refreshStatus = wgPoll.refresh;
@@ -740,9 +741,21 @@ export function RemoteAccessPage(): ReactElement {
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {keyError !== undefined && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Couldn’t save</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-2">
+              <span>Couldn’t save</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setKeyError(undefined);
+                }}
+              >
+                ×
+              </button>
+            </AlertTitle>
             <AlertDescription>{keyError}</AlertDescription>
           </Alert>
         )}
@@ -1057,9 +1070,12 @@ export function RemoteAccessPage(): ReactElement {
               onClick={() => {
                 setConfirmRemove(false);
                 if (data === undefined) return;
-                setEdit(undefined);
+                removing.current = true;
                 void apply(removal(data), {
                   note: `${data.form.enabled ? `Closed UDP port ${data.form.port}.` : 'Nothing was open.'} Deleted the WireGuard interface, its devices and its firewall zone and rules.`,
+                }).then((ok) => {
+                  if (ok && removing.current) setEdit(undefined);
+                  removing.current = false;
                 });
               }}
             >

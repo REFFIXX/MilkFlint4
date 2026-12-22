@@ -124,7 +124,11 @@ function buildPendingChanges(state: VlanState, pending: PendingMap): Change[] {
 }
 
 function boundSqmQueue(net: VlanNetwork, state: VlanState): Section | undefined {
-  return state.sqmSections.find((s) => s['.type'] === 'queue' && str(s, 'interface') === net.bridgeName);
+  const ifaces = new Set([net.bridgeName]);
+  if (net.vid !== null) {
+    for (const p of net.taggedPorts) ifaces.add(`${p}.${String(net.vid)}`);
+  }
+  return state.sqmSections.find((s) => s['.type'] === 'queue' && ifaces.has(str(s, 'interface') ?? ''));
 }
 
 export function VlansPage(): ReactElement {
@@ -133,26 +137,31 @@ export function VlansPage(): ReactElement {
   const [dialogDraft, setDialogDraft] = useState<VlanDraft>();
   const [deleteTarget, setDeleteTarget] = useState<VlanNetwork>();
   const [highlightedId, setHighlightedId] = useState<string>();
+  const [toastSource, setToastSource] = useState<'grid' | 'dialog'>('grid');
 
   const onApplied = useCallback(() => {
     setPending(EMPTY_PENDING);
     reload();
   }, [reload]);
 
+  const onDialogApplied = useCallback(() => {
+    reload();
+  }, [reload]);
+
   const { state: applyState, apply } = useApply(onApplied);
-  const { state: dialogApplyState, apply: applyDialog, reset: resetDialogApply } = useApply(onApplied);
+  const { state: dialogApplyState, apply: applyDialog, reset: resetDialogApply } = useApply(onDialogApplied);
   const busy = applyState.phase === 'applying' || dialogApplyState.phase === 'applying';
 
   const pendingChanges = useMemo(() => (data === undefined ? [] : buildPendingChanges(data, pending)), [data, pending]);
   const dirty = pendingChanges.length > 0;
 
-  // Check if Main Network (`lan`) would be left completely unreachable (0 ports AND 0 SSIDs).
+  // Check if Main Network (`lan`) would be left completely unreachable (0 ports AND 0 enabled SSIDs).
   const mainLockoutRisk = useMemo(() => {
     if (data === undefined) return false;
     const main = data.networks.find((n) => n.kind === 'main');
     if (main === undefined) return false;
     const mainPorts = data.ports.filter((p) => !p.isWan && effectiveUntaggedOwner(p.device, data, pending) === main.id);
-    const mainSsids = data.ssids.filter((g) => effectiveSsidOwner(g.key, data, pending) === main.id);
+    const mainSsids = data.ssids.filter((g) => g.enabled && effectiveSsidOwner(g.key, data, pending) === main.id);
     return mainPorts.length === 0 && mainSsids.length === 0;
   }, [data, pending]);
 
@@ -218,7 +227,7 @@ export function VlansPage(): ReactElement {
       />
 
       <div className="flex flex-col gap-5 pb-16">
-        <ApplyStatus state={dialogApplyState.phase !== 'idle' ? dialogApplyState : applyState} />
+        <ApplyStatus state={toastSource === 'dialog' ? dialogApplyState : applyState} />
 
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
@@ -515,12 +524,13 @@ export function VlansPage(): ReactElement {
           busy={busy}
           failureMessage={dialogApplyState.phase === 'failed' ? dialogApplyState.message : undefined}
           onClose={() => {
-            resetDialogApply();
+            if (dialogApplyState.phase === 'failed') resetDialogApply();
             setDialogDraft(undefined);
           }}
           onSave={async (draft) => {
             const changes = saveVlanChanges(draft, data);
             if (changes.length === 0) return true;
+            setToastSource('dialog');
             return applyDialog(changes);
           }}
         />
@@ -534,6 +544,12 @@ export function VlansPage(): ReactElement {
                 (f) => f['.type'] === 'rule' && f['.name'] === `wg_out_mark_${deleteTarget.zoneName ?? ''}`,
               )
             : false;
+        const deleteStaticRoutes =
+          deleteTarget !== undefined && data !== undefined
+            ? data.networkSections.filter(
+                (s) => (s['.type'] === 'route' || s['.type'] === 'route6') && str(s, 'interface') === deleteTarget.id,
+              ).length
+            : 0;
         const deleteBlocked = deleteTarget?.kind === 'guest' || deleteSqm !== undefined;
         return (
           <Dialog
@@ -577,6 +593,15 @@ export function VlansPage(): ReactElement {
                           </span>
                         </>
                       )}
+                      {deleteStaticRoutes > 0 && (
+                        <>
+                          {' '}
+                          <span className="font-medium text-warning">
+                            Warning: {deleteStaticRoutes} static route{deleteStaticRoutes === 1 ? '' : 's'} reference this VLAN —
+                            review Static routes after deleting.
+                          </span>
+                        </>
+                      )}
                     </>
                   )}
                 </DialogDescription>
@@ -598,6 +623,7 @@ export function VlansPage(): ReactElement {
                     if (deleteTarget === undefined || data === undefined || deleteBlocked) return;
                     const target = deleteTarget;
                     setDeleteTarget(undefined);
+                    setToastSource('grid');
                     void apply(deleteVlanChanges(target, data));
                   }}
                 >
@@ -615,6 +641,7 @@ export function VlansPage(): ReactElement {
         invalid={mainLockoutRisk}
         onSave={() => {
           if (pendingChanges.length === 0 || mainLockoutRisk) return;
+          setToastSource('grid');
           void apply(pendingChanges);
         }}
         onRevert={() => {

@@ -162,6 +162,7 @@ export function BackupResetPage(): ReactElement {
     setSnapRestore(undefined);
     setBusy('restoring');
     setError(undefined);
+    setToast({ phase: 'idle' });
     try {
       await restoreSnapshot(id);
     } catch (err) {
@@ -174,6 +175,7 @@ export function BackupResetPage(): ReactElement {
 
   const backup = async (): Promise<void> => {
     setError(undefined);
+    setToast({ phase: 'idle' });
     setSaving(true);
     try {
       await saveBackup();
@@ -199,6 +201,7 @@ export function BackupResetPage(): ReactElement {
     setDialog(undefined);
     setBusy('restoring');
     setError(undefined);
+    setToast({ phase: 'idle' });
     try {
       await uploadBackup(restoreFile);
       await restoreBackup();
@@ -213,6 +216,7 @@ export function BackupResetPage(): ReactElement {
   const chooseRestore = (file: File | undefined): void => {
     if (file === undefined) return;
     setError(undefined);
+    setToast({ phase: 'idle' });
     if (file.size > MAX_BACKUP_BYTES) {
       setError({
         title: 'Backup or restore failed',

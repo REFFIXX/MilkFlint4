@@ -37,12 +37,26 @@ function adguard_readiness() {
 	});
 	let intercept = lan_intercept;
 	if (intercept) {
+		const vlan_nets = {};
+		c.foreach('milkflint', 'vlan', (v) => {
+			if (v['.name'])
+				vlan_nets[v['.name']] = true;
+		});
 		c.foreach('firewall', 'zone', (z) => {
 			const zn = z.name;
-			if (zn && z.enabled != '0' && (match(zn, /^guest\d*$/) || match(zn, /^vlan\d{1,4}$/))) {
-				if (!active_intercepts[zn])
-					intercept = false;
+			if (!zn || z.enabled == '0')
+				return;
+			let inside = match(zn, /^(guest[0-9]*|vlan[0-9]{1,4})$/i) != null;
+			if (!inside) {
+				for (let n in cf.as_list(z.network)) {
+					if (vlan_nets[n] || match(n, /^(guest[0-9]*|vlan[0-9]{1,4})$/i)) {
+						inside = true;
+						break;
+					}
+				}
 			}
+			if (inside && !active_intercepts[zn])
+				intercept = false;
 		});
 	}
 	return {
