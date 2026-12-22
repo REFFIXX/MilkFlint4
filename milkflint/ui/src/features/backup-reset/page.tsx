@@ -239,10 +239,10 @@ export function BackupResetPage(): ReactElement {
               <div className="flex flex-wrap items-center gap-2">
                 <Input
                   aria-label="Snapshot label"
-                  placeholder="Checkpoint name (optional)"
+                  placeholder="Snapshot label (optional)"
                   value={snapLabel}
                   maxLength={48}
-                  className="w-52"
+                  className="w-56"
                   disabled={busy !== undefined || snapBusy}
                   onChange={(e) => {
                     setSnapLabel(e.target.value);

@@ -212,7 +212,7 @@ export function TuningPage(): ReactElement {
                     set({ steering: steeringValue(v) });
                   }}
                 >
-                  <SelectTrigger id="tune-steer" className="w-48">
+                  <SelectTrigger id="tune-steer" className="w-56">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -243,7 +243,7 @@ export function TuningPage(): ReactElement {
                       set({ governor: v });
                     }}
                   >
-                    <SelectTrigger id="tune-gov" className="w-48">
+                    <SelectTrigger id="tune-gov" className="w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -278,7 +278,7 @@ export function TuningPage(): ReactElement {
                         set({ tcpCc: v });
                       }}
                     >
-                      <SelectTrigger id="tune-cc" className="w-48">
+                      <SelectTrigger id="tune-cc" className="w-56">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -313,7 +313,7 @@ export function TuningPage(): ReactElement {
                       set({ conntrackSetting: v === 'auto' ? '' : v });
                     }}
                   >
-                    <SelectTrigger id="tune-conntrack" className="w-48">
+                    <SelectTrigger id="tune-conntrack" className="w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
