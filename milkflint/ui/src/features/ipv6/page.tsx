@@ -41,9 +41,24 @@ const addressing = {
 } as const;
 type Addressing = keyof typeof addressing;
 
+const raDefaults = {
+  '1': { label: 'Always with WAN route', hint: 'Keeps advertising the default gateway during short ISP prefix renewals.' },
+  '0': { label: 'Automatic', hint: 'OpenWrt default: requires both a valid public prefix and default route.' },
+  '2': { label: 'Always (ignore route)', hint: 'Always advertises a default gateway, even with no upstream IPv6 route.' },
+} as const;
+type RaDefault = keyof typeof raDefaults;
+
+const raIntervals = {
+  fast: { label: 'Fast (20–60 s)', min: '20', max: '60' },
+  standard: { label: 'Standard (200–600 s)', min: '200', max: '600' },
+} as const;
+type RaInterval = keyof typeof raIntervals;
+
 interface Ipv6Form {
   mode: Mode;
   addressing: Addressing;
+  raDefault: RaDefault;
+  raInterval: RaInterval;
   ula: string;
 }
 
@@ -65,10 +80,16 @@ async function loadIpv6(): Promise<Ipv6Data> {
     wan6 === undefined || bool(wan6, 'disabled') || pppoeOff ? 'off' : str(lan, 'ra') === 'relay' ? 'relay' : 'native';
   const slaac = bool(lan, 'ra_slaac', true);
   const dhcpv6 = (str(lan, 'dhcpv6') ?? 'server') === 'server';
+  const rawRaDef = str(lan, 'ra_default');
+  const raDefault: RaDefault = rawRaDef === '0' || rawRaDef === '1' || rawRaDef === '2' ? rawRaDef : '1';
+  const rawMax = Number(str(lan, 'ra_maxinterval') ?? '60');
+  const raInterval: RaInterval = Number.isFinite(rawMax) && rawMax > 120 ? 'standard' : 'fast';
   return {
     form: {
       mode,
       addressing: slaac && dhcpv6 ? 'both' : slaac ? 'slaac' : 'dhcpv6',
+      raDefault,
+      raInterval,
       ula: str(globals, 'ula_prefix') ?? '',
     },
     wanPppoe: str(wan, 'proto') === 'pppoe',
@@ -125,6 +146,9 @@ function toChanges(f: Ipv6Form, data: Ipv6Data): Change[] {
           ndp: 'disabled',
           ra_slaac: f.addressing === 'dhcpv6' ? '0' : '1',
           ra_flags: f.addressing === 'slaac' ? ['none'] : ['managed-config', 'other-config'],
+          ra_default: f.raDefault,
+          ra_mininterval: raIntervals[f.raInterval].min,
+          ra_maxinterval: raIntervals[f.raInterval].max,
         },
       });
     }
@@ -358,7 +382,71 @@ export function Ipv6Page(): ReactElement {
                 </div>
               )}
               {form.mode !== 'off' && (
-                <MoreSettings summary={form.ula === '' ? 'Local prefix: none' : `Local prefix ${form.ula}`}>
+                <MoreSettings
+                  summary={
+                    form.mode === 'native'
+                      ? `RA ${raIntervals[form.raInterval].label} · ${form.ula === '' ? 'No ULA' : form.ula}`
+                      : form.ula === ''
+                        ? 'Local prefix: none'
+                        : `Local prefix ${form.ula}`
+                  }
+                >
+                  {form.mode === 'native' && (
+                    <>
+                      <Field
+                        id="v6-ra-default"
+                        label="Default gateway advertisement"
+                        {...explain(raDefaults[form.raDefault].hint, ['dhcp.lan.ra_default'], {
+                          recommended: 'Always with WAN route',
+                        })}
+                      >
+                        <Select
+                          value={form.raDefault}
+                          onValueChange={(v) => {
+                            set('raDefault', v as RaDefault);
+                          }}
+                        >
+                          <SelectTrigger id="v6-ra-default">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(raDefaults).map(([k, item]) => (
+                              <SelectItem key={k} value={k}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field
+                        id="v6-ra-interval"
+                        label="Router advertisement interval"
+                        {...explain(
+                          'Fast (20–60 s) prevents drops across short ~45-minute ISP prefix renewals. Standard (200–600 s) lowers multicast traffic for battery-powered Wi-Fi devices.',
+                          ['dhcp.lan.ra_mininterval', 'dhcp.lan.ra_maxinterval'],
+                          { recommended: 'Fast (20–60 s)' },
+                        )}
+                      >
+                        <Select
+                          value={form.raInterval}
+                          onValueChange={(v) => {
+                            set('raInterval', v as RaInterval);
+                          }}
+                        >
+                          <SelectTrigger id="v6-ra-interval">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(raIntervals).map(([k, item]) => (
+                              <SelectItem key={k} value={k}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    </>
+                  )}
                   <Field
                     id="v6-ula"
                     label="Local prefix (ULA)"

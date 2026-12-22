@@ -228,4 +228,24 @@ if [ -z "$(uci -q get milkflint.defaults.wifi_dtim)" ]; then
 		UCI
 	fi
 fi
+# Keep advertising the router as the default IPv6 gateway across short ISP
+# IA_PD prefix renewal cycles (~45 min, matching odhcpd's default
+# max_preferred_lifetime). ra_default='1' ignores a flickering public prefix
+# while still requiring a live upstream IPv6 default route, so IPv4-only lines
+# stay unaffected. Shorter 20–60 s RA intervals keep clients converged through
+# renewal. Once per install/upgrade, only filling unset options so explicit
+# user choices survive keep-settings upgrades.
+if [ -z "$(uci -q get milkflint.defaults.ipv6_ra_default)" ]; then
+	if uci -q get dhcp.lan > /dev/null 2>&1; then
+		[ -n "$(uci -q get dhcp.lan.ra_default)" ] || uci set dhcp.lan.ra_default='1'
+		[ -n "$(uci -q get dhcp.lan.ra_maxinterval)" ] || uci set dhcp.lan.ra_maxinterval='60'
+		[ -n "$(uci -q get dhcp.lan.ra_mininterval)" ] || uci set dhcp.lan.ra_mininterval='20'
+		uci -q commit dhcp
+		uci -q batch <<-UCI
+			set milkflint.defaults=defaults
+			set milkflint.defaults.ipv6_ra_default='1'
+			commit milkflint
+		UCI
+	fi
+fi
 exit 0

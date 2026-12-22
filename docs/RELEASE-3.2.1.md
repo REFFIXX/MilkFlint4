@@ -19,6 +19,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - Collapses advisory **Home** banners (LuCI on, HW offload + SQM, SQM > 1.5 Gbit/s, empty VLAN, SQM + Multi-WAN) into a compact header **notices** pill that opens a dialog with direct links; real crash alerts (AdGuard Home / banIP) remain visible.
   - Trims redundant subtitles, footnotes, internal path/UCI jargon, and duplicate checkmarks across **Home** (**Responsiveness**, **SQM**, **Packet path**, **Temperatures**, **FirstBootWizard**), **All devices**, **Live traffic**, **Ports**, **Mesh**, **VLANs**, **Static routes**, **Multi-WAN**, **Interfaces & devices**, **Data usage**, **Tailscale**, **LuCI access**, **USB sharing**, **Burrow VPN**, **banIP**, and **Processes**.
 - **Deep audit & stability fixes (before release)**
+  - Fixes LAN IPv6 dropping every ~45–50 minutes across short ISP IA_PD prefix renewals: sets `dhcp.lan.ra_default='1'`, `ra_maxinterval='60'`, and `ra_mininterval='20'` by default in `uci-defaults.sh` (once-gated, preserving explicit user settings) and `mode-switch`, and exposes both controls under **Network → IPv6 → More settings**.
   - Renames Live traffic's ubus object from `milkflint.traffic` to `milkflint.trafficflow` to eliminate the object-name collision with **Data usage**, and adds a duplicate-object check to `scripts/check-milkflint.py`.
   - Raises `<ApplyStatus />` to `z-[60]` so saving/error toasts always appear above open dialogs and sheets instead of behind the scrim.
   - Fixes **Live traffic** backend telemetry: reads `/tmp/milkflint/netquality.json` latency, parses CAKE `av_delay` (`us`/`ms`/`s`) and `backlog` (`b`/`Kb`/`Mb`) across all tins, evicts GeoIP cache by oldest timestamp, queries `/usr/sbin/log-viewer-query` for blocked probes (cached 5 s), avoids same-second Mbps delta spikes, and skips inbound WAN destination flows.
@@ -61,5 +62,6 @@ No held OpenWrt core packages or drivers were bumped in `3.2.1`:
 - **AirVPN** rejects port `51820` on Entry `1` and allows it on Entry `3`.
 - **Firewall → Zones** labels custom `zone_vlan*` sections as managed by **VLANs & ports**.
 - **Radar scan** does not move a clean 5 GHz DFS home channel to `36` while waiting for CAC.
+- LAN clients retain external IPv6 past 60 minutes across ISP prefix renewal (`ra_default='1'`, `20–60 s` RA intervals).
 - **USB sharing** edits and deletes Samba shares cleanly.
 - Settings from the previous version are still there.
