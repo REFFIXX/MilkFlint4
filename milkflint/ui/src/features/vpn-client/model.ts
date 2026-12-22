@@ -302,11 +302,19 @@ export function bypassOf(f: ClientForm): string[] {
 
 function owned(d: ClientData): Owned[] {
   const dynamicVlanFw = (d.vlanZones ?? []).flatMap((v) => [forwardSection(v.id), markSection(v.id), leakSection(v.id)]);
+  const existingDynamicFw = d.present.firewall
+    .filter(
+      (s) =>
+        (s['.type'] === 'forwarding' && /^wg_out_[A-Za-z0-9_]+$/.test(s['.name'])) ||
+        (s['.type'] === 'rule' && /^wg_out_(?:mark|leak)_[A-Za-z0-9_]+$/.test(s['.name'])),
+    )
+    .map((s) => s['.name']);
+  const fwNames = [...new Set([...CLIENT_FIREWALL, ...dynamicVlanFw, ...existingDynamicFw])];
   return [
     { config: 'network', name: CLIENT },
     ...d.present.network.filter((s) => s['.type'] === CLIENT_PEER_TYPE).map((s) => ({ config: 'network', name: s['.name'] })),
     ...[...CLIENT_RULES, ...CLIENT_RULES6].map((name) => ({ config: 'network', name })),
-    ...[...CLIENT_FIREWALL, ...dynamicVlanFw].map((name) => ({ config: 'firewall', name })),
+    ...fwNames.map((name) => ({ config: 'firewall', name })),
     { config: 'dhcp', name: CLIENT_BYPASS_DHCP },
     ...(d.present.sqm === undefined ? [] : [{ config: 'sqm', name: CLIENT_QUEUE }]),
     { config: 'milkflint', name: CLIENT_META },

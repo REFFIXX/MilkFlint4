@@ -9,6 +9,7 @@ import {
   UnplugIcon,
 } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
+import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { errorMessage } from '@/lib/utils';
 import {
@@ -124,7 +126,7 @@ function stateLabel(state: string): string {
 export function BurrowVpnPage(): ReactElement {
   const { data, error, loading, refresh } = usePoll(loadBurrowPage, 5000);
   const [busy, setBusy] = useState<string>();
-  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [newProvider, setNewProvider] = useState('');
   const [newAccountLabel, setNewAccountLabel] = useState('');
   const [newInstanceName, setNewInstanceName] = useState('');
@@ -160,12 +162,12 @@ export function BurrowVpnPage(): ReactElement {
 
   const run = async (instance: string, action: () => Promise<void>, success: string): Promise<void> => {
     setBusy(instance);
-    setMessage(undefined);
+    setToast({ phase: 'applying' });
     try {
       await action();
-      setMessage({ ok: true, text: success });
+      setToast({ phase: 'done', nothingChanged: false, note: success });
     } catch (err) {
-      setMessage({ ok: false, text: errorMessage(err) });
+      setToast({ phase: 'failed', message: errorMessage(err) });
     } finally {
       setBusy(undefined);
       refresh();
@@ -186,14 +188,7 @@ export function BurrowVpnPage(): ReactElement {
           </Button>
         }
       />
-      {message !== undefined && (
-        <p
-          role={message.ok ? 'status' : 'alert'}
-          className={message.ok ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}
-        >
-          {message.text}
-        </p>
-      )}
+      <ApplyStatus state={toast} />
       <Card>
         <CardHeading
           title="Provider accounts"
@@ -242,10 +237,18 @@ export function BurrowVpnPage(): ReactElement {
               className="md:mb-3.5"
               disabled={busy !== undefined || newProvider === ''}
               onClick={() => {
-                void run('account', () => createBurrowAccount(newProvider, newAccountLabel), 'Provider account added.');
+                void run(
+                  'account',
+                  async () => {
+                    await createBurrowAccount(newProvider, newAccountLabel);
+                    setNewProvider('');
+                    setNewAccountLabel('');
+                  },
+                  'Provider account added.',
+                );
               }}
             >
-              <PlusIcon /> Add account
+              {busy === 'account' ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} Add account
             </Button>
           </div>
           {data?.accounts.length === 0 ? (
@@ -297,11 +300,14 @@ export function BurrowVpnPage(): ReactElement {
                       onClick={() => {
                         void run(
                           account.id,
-                          () => renameBurrowAccount(account.id, accountLabels[account.id] ?? account.label ?? ''),
+                          async () => {
+                            await renameBurrowAccount(account.id, accountLabels[account.id] ?? account.label ?? '');
+                          },
                           'Account label updated.',
                         );
                       }}
                     >
+                      {busy === account.id && <LoaderCircleIcon className="animate-spin" />}
                       Save label
                     </Button>
                   </div>
@@ -546,12 +552,16 @@ export function BurrowVpnPage(): ReactElement {
               onClick={() => {
                 void run(
                   'instance',
-                  () => createBurrowInstance(newInstanceName.trim(), newInstanceAccount),
+                  async () => {
+                    await createBurrowInstance(newInstanceName.trim(), newInstanceAccount);
+                    setNewInstanceName('');
+                    setNewInstanceAccount('');
+                  },
                   'Tunnel instance created.',
                 );
               }}
             >
-              <PlusIcon /> Add tunnel
+              {busy === 'instance' ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} Add tunnel
             </Button>
           </div>
         </CardContent>
@@ -1009,7 +1019,10 @@ export function BurrowVpnPage(): ReactElement {
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button
-                          disabled={busy !== undefined}
+                          disabled={
+                            busy !== undefined ||
+                            (settingsDrafts[tunnel.instance] === undefined && listDrafts[tunnel.instance] === undefined)
+                          }
                           onClick={() =>
                             void run(
                               tunnel.instance,
@@ -1045,7 +1058,8 @@ export function BurrowVpnPage(): ReactElement {
                             )
                           }
                         >
-                          Save tunnel settings
+                          {isBusy && <LoaderCircleIcon className="animate-spin" />}
+                          {isBusy ? 'Saving…' : 'Save tunnel settings'}
                         </Button>
                         <Button
                           variant="outline"

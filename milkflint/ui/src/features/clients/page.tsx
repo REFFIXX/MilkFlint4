@@ -69,12 +69,13 @@ export function ClientsPage(): ReactElement {
     names.sort((a, b) => (a === 'lan' ? -1 : b === 'lan' ? 1 : a.localeCompare(b)));
     return names;
   }, [data]);
+  const activeFilter = netFilter === 'all' || networkTabs.includes(netFilter) ? netFilter : 'all';
   const shown = useMemo(
     () =>
       (data?.devices ?? []).filter(
-        (d) => (netFilter === 'all' || d.network === netFilter) && matches(d, query, data?.vlanLabels),
+        (d) => (activeFilter === 'all' || d.network === activeFilter) && matches(d, query, data?.vlanLabels),
       ),
-    [data, query, netFilter],
+    [data, query, activeFilter],
   );
   const counts = useMemo(() => (data === undefined ? undefined : deviceCounts(data.devices)), [data]);
   const editingDevice = data?.devices.find((d) => d.mac === editing);
@@ -108,7 +109,7 @@ export function ClientsPage(): ReactElement {
                   <h2 className="text-base font-semibold">
                     Devices{' '}
                     <span className="text-sm font-normal text-muted-foreground tabular">
-                      {query.trim() === ''
+                      {query.trim() === '' && activeFilter === 'all'
                         ? `· ${String(data.devices.length)}`
                         : `· ${String(shown.length)} of ${String(data.devices.length)}`}
                     </span>
@@ -142,7 +143,7 @@ export function ClientsPage(): ReactElement {
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by network">
                   <Button
                     size="sm"
-                    variant={netFilter === 'all' ? 'default' : 'outline'}
+                    variant={activeFilter === 'all' ? 'default' : 'outline'}
                     onClick={() => {
                       setNetFilter('all');
                     }}
@@ -153,7 +154,7 @@ export function ClientsPage(): ReactElement {
                     <Button
                       key={n}
                       size="sm"
-                      variant={netFilter === n ? 'default' : 'outline'}
+                      variant={activeFilter === n ? 'default' : 'outline'}
                       onClick={() => {
                         setNetFilter(n);
                       }}

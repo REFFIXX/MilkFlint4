@@ -57,26 +57,28 @@ return {
 		sync: {
 			call: function() {
 				const on = cursor().get('upnpd', 'config', 'enabled') == '1';
+				let ok = true;
 				if (on) {
-					system('/etc/init.d/miniupnpd enable >/dev/null 2>&1');
-					system('/etc/init.d/miniupnpd restart >/dev/null 2>&1');
+					ok = system('/etc/init.d/miniupnpd enable >/dev/null 2>&1') == 0 && ok;
+					ok = system('/etc/init.d/miniupnpd restart >/dev/null 2>&1') == 0 && ok;
 				}
 				else {
-					system('/etc/init.d/miniupnpd stop >/dev/null 2>&1');
-					system('/etc/init.d/miniupnpd disable >/dev/null 2>&1');
+					ok = system('/etc/init.d/miniupnpd stop >/dev/null 2>&1') == 0 && ok;
+					ok = system('/etc/init.d/miniupnpd disable >/dev/null 2>&1') == 0 && ok;
 				}
-				return { enabled: on };
+				const running = system('pidof miniupnpd >/dev/null 2>&1') == 0;
+				return { enabled: on, running, ok, ...(ok ? {} : { error: 'miniupnpd service command failed.' }) };
 			}
 		},
 		clear: {
 			call: function() {
 				const on = cursor().get('upnpd', 'config', 'enabled') == '1';
-				system('/etc/init.d/miniupnpd stop > /dev/null 2>&1');
+				let ok = system('/etc/init.d/miniupnpd stop > /dev/null 2>&1') == 0;
 				unlink(lease_file());
 				unlink(lease_file6());
 				if (on)
-					system('/etc/init.d/miniupnpd start > /dev/null 2>&1');
-				return { cleared: true };
+					ok = system('/etc/init.d/miniupnpd start > /dev/null 2>&1') == 0 && ok;
+				return { cleared: ok, ...(ok ? {} : { error: 'Could not restart miniupnpd after clearing mappings.' }) };
 			}
 		}
 	}

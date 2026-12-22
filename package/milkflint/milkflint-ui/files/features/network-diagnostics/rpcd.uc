@@ -442,7 +442,7 @@ function read_phy_ports() {
 	const out = [];
 	const candidates = [];
 	for (let dev in sort(lsdir('/sys/class/net') ?? [])) {
-		if (match(dev, /^(wan|lan[0-9]+|eth[0-9]+)$/))
+		if (match(dev, /^(wan|sfp[0-9]*|lan[0-9]+|eth[0-9]+)$/))
 			push(candidates, dev);
 	}
 	for (let dev in candidates) {
@@ -559,46 +559,61 @@ function build_bundle(mask_network) {
 
 function record_wan_history(ports) {
 	const c = cursor();
+	if (c.get('milkflint', 'mode', 'mode') == 'ap')
+		return [];
 	const wanDevRaw = c.get('network', 'wan', 'device') ?? 'wan';
 	const wanBase = split(wanDevRaw, '.')[0] || 'wan';
-	const wan = filter(ports, (p) => p.name == wanBase)[0] ?? filter(ports, (p) => p.name == 'wan')[0];
+	const wan = filter(ports, (p) => p.name == wanBase)[0];
 	if (!wan)
 		return [];
 	let items = [];
 	try {
 		const raw = readfile(WAN_HISTORY_PATH);
 		const parsed = raw ? json(raw) : [];
-		if (type(parsed) == 'array')
-			items = parsed;
+		if (type(parsed) == 'array') {
+			for (let e in parsed) {
+				if (type(e) == 'object' && type(e.t) == 'int' && type(e.port) == 'string' && type(e.link) == 'bool')
+					push(items, e);
+			}
+		}
 	}
 	catch (e) {
 		items = [];
 	}
 	const now = time();
 	const last = length(items) > 0 ? items[length(items) - 1] : null;
-	const changed = !last || last.link != wan.link || last.speed_mbps != wan.speed_mbps || last.carrier_changes != wan.carrier_changes;
-	if (!last || now - (last.t ?? 0) >= SAVE_EVERY || changed) {
-		push(items, {
-			t: now,
-			port: wan.name,
-			link: wan.link,
-			speed_mbps: wan.speed_mbps,
-			carrier_changes: wan.carrier_changes,
-			rx_errors: wan.rx_errors,
-			tx_errors: wan.tx_errors,
-			rx_crc_errors: wan.rx_crc_errors
-		});
+	const clock_back = last && now < last.t;
+	const changed = !last || last.port != wan.name || last.link != wan.link || last.speed_mbps != wan.speed_mbps || last.carrier_changes != wan.carrier_changes;
+	const can_write = !last || clock_back || (now - last.t) >= SAVE_EVERY;
+	const sample = {
+		t: now,
+		port: wan.name,
+		link: wan.link,
+		speed_mbps: wan.speed_mbps,
+		carrier_changes: wan.carrier_changes,
+		rx_errors: wan.rx_errors,
+		tx_errors: wan.tx_errors,
+		rx_crc_errors: wan.rx_crc_errors
+	};
+	if (can_write && (changed || !last || clock_back || (now - last.t) >= SAVE_EVERY)) {
+		if (clock_back)
+			items = [];
+		push(items, sample);
 		if (length(items) > WAN_HISTORY_MAX)
 			items = slice(items, -WAN_HISTORY_MAX);
-		if (changed || !last || now - (last.t ?? 0) >= SAVE_EVERY) {
-			mkdir('/etc/milkflint', 0o700);
-			chmod('/etc/milkflint', 0o700);
-			const tmp = `${WAN_HISTORY_PATH}.tmp`;
-			if (writefile(tmp, sprintf('%J', items))) {
-				chmod(tmp, 0o600);
-				rename(tmp, WAN_HISTORY_PATH);
-			}
+		mkdir('/etc/milkflint', 0o700);
+		chmod('/etc/milkflint', 0o700);
+		const tmp = `${WAN_HISTORY_PATH}.tmp`;
+		if (writefile(tmp, sprintf('%J', items))) {
+			chmod(tmp, 0o600);
+			rename(tmp, WAN_HISTORY_PATH);
 		}
+	} else if (changed) {
+		const out = slice(items, 0);
+		push(out, sample);
+		if (length(out) > WAN_HISTORY_MAX)
+			return slice(out, -WAN_HISTORY_MAX);
+		return out;
 	}
 	return items;
 }

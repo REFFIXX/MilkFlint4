@@ -149,6 +149,20 @@ test('a name and a reserved address are checked before saving', () => {
   assert.match(reserveError('192.168.1.20', 'aa:bb:cc:dd:ee:01', data) ?? '', /reserved for nas/);
   // its own reservation isn't taken by someone else
   assert.equal(reserveError('192.168.1.20', 'aa:bb:cc:dd:ee:02', data), undefined);
+
+  // multi-subnet (LAN + Guest + custom VLAN) reservations are validated across all local subnets
+  const multiData = {
+    ...data,
+    subnets: [
+      { name: 'lan', address: '192.168.1.1', mask: 24 },
+      { name: 'guest', address: '192.168.9.1', mask: 24 },
+      { name: 'vlan44', address: '192.168.44.1', mask: 24 },
+    ],
+  };
+  assert.equal(reserveError('192.168.44.25', 'aa:bb:cc:dd:ee:01', multiData), undefined);
+  assert.equal(reserveError('192.168.9.50', 'aa:bb:cc:dd:ee:01', multiData), undefined);
+  assert.match(reserveError('192.168.44.1', 'aa:bb:cc:dd:ee:01', multiData) ?? '', /router’s own/);
+  assert.match(reserveError('10.20.30.40', 'aa:bb:cc:dd:ee:01', multiData) ?? '', /local networks/);
 });
 
 test('a device has one name on every page: yours, else the one it sent, else the router’s hint', () => {

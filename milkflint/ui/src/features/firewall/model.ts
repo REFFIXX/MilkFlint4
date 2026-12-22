@@ -438,6 +438,9 @@ export function managerOf(section: string): { page: FeatureId; title: string } |
   if (section.startsWith('milkflint_vlan_') || /^zone_vlan\d+$/.test(section)) {
     return { page: 'vlans', title: 'VLANs & ports' };
   }
+  if (/^wg_out_(?:mark_|leak_)?[A-Za-z0-9_]+$/.test(section)) {
+    return { page: 'vpn-client', title: 'Send through a VPN' };
+  }
   return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device control' };
 }
 

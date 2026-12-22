@@ -3,7 +3,7 @@
 // max 5 compressed /etc/config archives, root-only 0700/0600).
 'use strict';
 
-import { chmod, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
+import { chmod, lsdir, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 
 const BACKUP = '/tmp/milkflint-restore.tar.gz';
 const MAX_BACKUP_SIZE = 33554432;
@@ -21,21 +21,39 @@ function ensure_snap_dir() {
 function read_index() {
 	try {
 		const raw = readfile(SNAP_INDEX);
-		const parsed = raw ? json(raw) : [];
-		return type(parsed) == 'array' ? parsed : [];
+		if (raw != null) {
+			const parsed = json(raw);
+			if (type(parsed) == 'array')
+				return parsed;
+		}
 	}
 	catch (e) {
-		return [];
+		// Fall through to rebuild from existing archives on disk rather than orphaning them.
 	}
+	const rebuilt = [];
+	for (let name in lsdir(SNAP_DIR) ?? []) {
+		const m = match(name, /^([0-9]{10,14}-[a-z0-9]{4})\.tar\.gz$/);
+		if (!m)
+			continue;
+		const ts = +split(m[1], '-')[0];
+		push(rebuilt, { id: m[1], label: 'Recovered snapshot', created: ts > 0 ? ts : 0 });
+	}
+	return sort(rebuilt, (a, b) => (b.created ?? 0) - (a.created ?? 0));
 }
 
 function write_index(items) {
 	ensure_snap_dir();
 	const tmp = `${SNAP_INDEX}.tmp`;
-	if (!writefile(tmp, sprintf('%J', items)))
+	if (!writefile(tmp, sprintf('%J', items))) {
+		unlink(tmp);
 		return false;
+	}
 	chmod(tmp, 0o600);
-	return rename(tmp, SNAP_INDEX);
+	if (!rename(tmp, SNAP_INDEX)) {
+		unlink(tmp);
+		return false;
+	}
+	return true;
 }
 
 function safe_id(id) {
@@ -69,18 +87,26 @@ function list_snapshots() {
 function save_snapshot(raw_label) {
 	ensure_snap_dir();
 	const label = trim(type(raw_label) == 'string' ? raw_label : '');
-	if (length(label) > 48)
-		return { error: 'Use a label of 48 characters or fewer.' };
+	if (length(label) > 192)
+		return { error: 'Label is too long (max 48 characters).' };
 	const now = time();
 	const id = `${now}-${rand_tag()}`;
 	const target = snap_path(id);
-	const rc = system(`tar -czf '${target}' -C / etc/config >/dev/null 2>&1`);
+	const tfd = popen(`tar -czf '${target}' -C / etc/config 2>&1`, 'r');
+	if (!tfd)
+		return { error: 'Could not start tar to create snapshot.' };
+	const tout = trim(tfd.read('all') ?? '');
+	const rc = tfd.close();
 	if (rc != 0) {
 		unlink(target);
-		return { error: 'Could not create configuration snapshot.' };
+		return { error: tout != '' ? tout : 'Could not create configuration snapshot.' };
 	}
 	chmod(target, 0o600);
 	const items = [ { id, label: label != '' ? label : 'Manual checkpoint', created: now }, ...list_snapshots() ];
+	if (!write_index(items)) {
+		unlink(target);
+		return { error: 'Could not update snapshot index (flash full or read-only).' };
+	}
 	while (length(items) > MAX_SNAPSHOTS) {
 		const old = pop(items);
 		if (old?.id && safe_id(old.id))
@@ -97,13 +123,48 @@ function restore_snapshot(id) {
 	const st = stat(file);
 	if (!st || st.size <= 0)
 		return { error: 'Snapshot file not found.' };
-	const fd = popen(`tar -xzf '${file}' -C / 2>&1`, 'r');
-	if (!fd)
+
+	// Validate archive contents before touching live /etc/config.
+	const lfd = popen(`tar -tzf '${file}' 2>&1`, 'r');
+	if (!lfd)
+		return { error: 'Could not inspect snapshot archive.' };
+	const listing = lfd.read('all') ?? '';
+	const lrc = lfd.close();
+	if (lrc != 0)
+		return { error: trim(listing) || 'Snapshot archive is corrupt.' };
+	let has_cfg = false;
+	for (let entry in split(listing, '\n')) {
+		const e = trim(entry);
+		if (e == '')
+			continue;
+		if ((e != 'etc/config' && e != 'etc/config/' && index(e, 'etc/config/') != 0) || index(e, '..') >= 0)
+			return { error: 'Snapshot archive contains unexpected paths and was rejected.' };
+		if (match(e, /^etc\/config\/.+$/))
+			has_cfg = true;
+	}
+	if (!has_cfg)
+		return { error: 'Snapshot archive does not contain any /etc/config files.' };
+
+	const stage = '/tmp/milkflint-snap-restore';
+	system(`rm -rf '${stage}' && mkdir -p '${stage}'`);
+	const xfd = popen(`tar -xzf '${file}' -C '${stage}' 2>&1`, 'r');
+	if (!xfd) {
+		system(`rm -rf '${stage}'`);
 		return { error: 'Could not extract snapshot archive.' };
-	const out = fd.read('all');
-	const code = fd.close();
-	if (code != 0)
-		return { error: trim(out) || 'Failed to restore snapshot.' };
+	}
+	const xout = xfd.read('all') ?? '';
+	const xrc = xfd.close();
+	if (xrc != 0 || length(lsdir(`${stage}/etc/config`) ?? []) == 0) {
+		system(`rm -rf '${stage}'`);
+		return { error: trim(xout) || 'Failed to unpack snapshot archive.' };
+	}
+
+	// Replace /etc/config cleanly (removes stale files added after snapshot) with fallback restore.
+	const swrc = system(`rm -rf /etc/config.mf_old && mv /etc/config /etc/config.mf_old && mv '${stage}/etc/config' /etc/config && rm -rf /etc/config.mf_old '${stage}'`);
+	if (swrc != 0) {
+		system(`[ -d /etc/config.mf_old ] && [ ! -d /etc/config ] && mv /etc/config.mf_old /etc/config; rm -rf '${stage}'`);
+		return { error: 'Failed to swap restored /etc/config directory.' };
+	}
 	system('(sleep 2; /sbin/reboot) > /dev/null 2>&1 &');
 	return { scheduled: true };
 }

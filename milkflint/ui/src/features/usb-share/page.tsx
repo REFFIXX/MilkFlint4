@@ -1,5 +1,6 @@
 // USB disks on either port, plus Samba (and matching NFS) shares.
 // Sharing stays off until the switch is on.
+import { LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
@@ -49,18 +51,19 @@ const blank: UsbShare = { name: 'usb', path: '/mnt/', readOnly: true, guest: fal
 export function UsbSharePage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadStatus);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
   const problem = shareError(draft);
 
-  const run = async (fn: () => Promise<unknown>): Promise<void> => {
+  const run = async (fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
     setBusy(true);
-    setFailed(undefined);
+    setToast({ phase: 'applying' });
     try {
       await fn();
+      setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       reload();
     } catch (err) {
-      setFailed(err instanceof Error ? err.message : 'USB sharing could not be changed.');
+      setToast({ phase: 'failed', message: err instanceof Error ? err.message : 'USB sharing could not be changed.' });
     } finally {
       setBusy(false);
     }
@@ -73,7 +76,7 @@ export function UsbSharePage(): ReactElement {
         description="Disks on either USB port. Computers use Samba. TVs use DLNA. Each stays off until you turn it on."
       />
       <div className="flex flex-col gap-4">
-        {failed !== undefined && <ApplyStatus state={{ phase: 'failed', message: failed }} />}
+        <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined ? (
@@ -95,7 +98,10 @@ export function UsbSharePage(): ReactElement {
                     checked={data.enabled}
                     disabled={busy}
                     onCheckedChange={(v) => {
-                      void run(() => call('milkflint.usb', 'set_enabled', { enabled: v }, z.object({ enabled: z.boolean() })));
+                      void run(
+                        () => call('milkflint.usb', 'set_enabled', { enabled: v }, z.object({ enabled: z.boolean() })),
+                        v ? 'Network sharing enabled.' : 'Network sharing turned off.',
+                      );
                     }}
                   />
                 </Field>
@@ -112,8 +118,10 @@ export function UsbSharePage(): ReactElement {
                     checked={data.dlna}
                     disabled={busy}
                     onCheckedChange={(v) => {
-                      void run(() =>
-                        call('milkflint.usb', 'set_dlna', { enabled: v }, z.object({ dlna: z.boolean(), ready: z.boolean() })),
+                      void run(
+                        () =>
+                          call('milkflint.usb', 'set_dlna', { enabled: v }, z.object({ dlna: z.boolean(), ready: z.boolean() })),
+                        v ? 'DLNA enabled.' : 'DLNA turned off.',
                       );
                     }}
                   />
@@ -243,17 +251,19 @@ export function UsbSharePage(): ReactElement {
                   className="w-fit"
                   disabled={busy || problem !== undefined}
                   onClick={() => {
-                    void run(() =>
-                      call(
+                    void run(async () => {
+                      await call(
                         'milkflint.usb',
                         'save_share',
                         { ...draft, section: '', remove: false },
                         z.object({ ok: z.boolean() }),
-                      ),
-                    );
+                      );
+                      setDraft(blank);
+                    }, `Share “${draft.name}” added.`);
                   }}
                 >
-                  Add share
+                  {busy && <LoaderCircleIcon className="animate-spin" />}
+                  {busy ? 'Adding…' : 'Add share'}
                 </Button>
               </CardContent>
             </Card>

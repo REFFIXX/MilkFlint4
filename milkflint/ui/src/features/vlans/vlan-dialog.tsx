@@ -75,12 +75,12 @@ export function VlanDialog({
     setError(undefined);
   };
 
-  const toggleSsid = (ssid: string): void => {
+  const toggleSsid = (key: string): void => {
     setDraft((prev) => {
-      const exists = prev.ssids.includes(ssid);
+      const exists = prev.ssids.includes(key);
       return {
         ...prev,
-        ssids: exists ? prev.ssids.filter((s) => s !== ssid) : [...prev.ssids, ssid],
+        ssids: exists ? prev.ssids.filter((s) => s !== key) : [...prev.ssids, key],
       };
     });
     setError(undefined);
@@ -268,7 +268,7 @@ export function VlanDialog({
               </div>
               <div className="flex flex-wrap gap-2">
                 {state.ssids.map((g) => {
-                  const active = draft.ssids.includes(g.ssid);
+                  const active = draft.ssids.includes(g.key) || draft.ssids.includes(g.ssid);
                   const lockedOnMain = isMain && active;
                   return (
                     <button
@@ -278,7 +278,7 @@ export function VlanDialog({
                       aria-pressed={active}
                       title={lockedOnMain ? 'Assign this SSID to another VLAN to move it off Main Network.' : undefined}
                       onClick={() => {
-                        toggleSsid(g.ssid);
+                        toggleSsid(g.key);
                       }}
                       className={cn(
                         'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
@@ -442,7 +442,6 @@ export function VlanDialog({
               void onSave(draft)
                 .then((ok) => {
                   if (ok) onClose();
-                  else setError('Could not apply VLAN changes. Your previous configuration was kept intact.');
                 })
                 .catch((err: unknown) => {
                   setError(err instanceof Error ? err.message : 'Could not apply VLAN changes.');

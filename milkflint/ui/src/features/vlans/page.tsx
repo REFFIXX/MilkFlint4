@@ -140,7 +140,7 @@ export function VlansPage(): ReactElement {
   }, [reload]);
 
   const { state: applyState, apply } = useApply(onApplied);
-  const { state: dialogApplyState, apply: applyDialog, reset: resetDialogApply } = useApply(reload);
+  const { state: dialogApplyState, apply: applyDialog, reset: resetDialogApply } = useApply(onApplied);
   const busy = applyState.phase === 'applying' || dialogApplyState.phase === 'applying';
 
   const pendingChanges = useMemo(() => (data === undefined ? [] : buildPendingChanges(data, pending)), [data, pending]);
@@ -218,7 +218,7 @@ export function VlansPage(): ReactElement {
       />
 
       <div className="flex flex-col gap-5 pb-16">
-        <ApplyStatus state={applyState} />
+        <ApplyStatus state={dialogApplyState.phase !== 'idle' ? dialogApplyState : applyState} />
 
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
@@ -344,7 +344,7 @@ export function VlansPage(): ReactElement {
                             aria-label={`Edit ${net.label}`}
                             disabled={busy}
                             onClick={() => {
-                              setDialogDraft(draftFromVlan(net));
+                              setDialogDraft(draftFromVlan(net, data));
                             }}
                           >
                             <PencilIcon className="size-4" />
@@ -528,6 +528,12 @@ export function VlansPage(): ReactElement {
 
       {(() => {
         const deleteSqm = deleteTarget !== undefined && data !== undefined ? boundSqmQueue(deleteTarget, data) : undefined;
+        const deleteVpnRule =
+          deleteTarget?.zoneName !== undefined && data !== undefined
+            ? data.firewallSections.some(
+                (f) => f['.type'] === 'rule' && f['.name'] === `wg_out_mark_${deleteTarget.zoneName ?? ''}`,
+              )
+            : false;
         const deleteBlocked = deleteTarget?.kind === 'guest' || deleteSqm !== undefined;
         return (
           <Dialog
@@ -562,6 +568,15 @@ export function VlansPage(): ReactElement {
                       {deleteTarget?.taggedPorts.length ?? 0}), and Wi-Fi networks ({deleteTarget?.ssids.length ?? 0}) bound to{' '}
                       {deleteTarget?.label} will be updated so you don’t lose connectivity — untagged ports and Wi-Fi return to
                       Main Network (<code>lan</code>). Its DHCP pool, bridge, and firewall zone will be removed.
+                      {deleteVpnRule && (
+                        <>
+                          {' '}
+                          <span className="font-medium text-warning">
+                            Note: this VLAN is currently routed through Send through a VPN; deleting it removes its VPN routing
+                            rules too.
+                          </span>
+                        </>
+                      )}
                     </>
                   )}
                 </DialogDescription>

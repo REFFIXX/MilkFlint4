@@ -3,7 +3,7 @@
 // them: how many are online and how, and what's wrong with an edit. And a
 // device's name, the same on every page that lists devices (All devices,
 // Data usage, Home).
-import { inSubnet } from '@/lib/api/network';
+import { inAnySubnet, inSubnet, type Ipv4Subnet } from '@/lib/api/network';
 import { type Change, type Section, str } from '@/lib/api/uci';
 import type { Device } from './api';
 
@@ -127,11 +127,22 @@ export function nameError(name: string): string | undefined {
 export function reserveError(
   ip: string,
   mac: string,
-  data: { devices: readonly Pick<Device, 'mac' | 'name' | 'reservation'>[]; routerIp: string; prefix: number },
+  data: {
+    devices: readonly Pick<Device, 'mac' | 'name' | 'reservation'>[];
+    routerIp: string;
+    prefix: number;
+    subnets?: readonly Ipv4Subnet[];
+  },
 ): string | undefined {
-  if (!inSubnet(ip, data.routerIp, data.prefix))
-    return `Use an address in your network (${data.routerIp}/${String(data.prefix)}).`;
-  if (ip === data.routerIp) return 'That’s the router’s own address.';
+  const nets = data.subnets !== undefined && data.subnets.length > 0 ? data.subnets : undefined;
+  const inLocal = nets !== undefined ? inAnySubnet(ip, nets) : inSubnet(ip, data.routerIp, data.prefix);
+  if (!inLocal) {
+    return nets !== undefined && nets.length > 1
+      ? 'Use an address inside one of your local networks (LAN, Guest, or VLAN).'
+      : `Use an address in your network (${data.routerIp}/${String(data.prefix)}).`;
+  }
+  const ownIp = nets?.find((s) => s.address === ip) ?? (ip === data.routerIp ? true : undefined);
+  if (ownIp !== undefined) return 'That’s the router’s own address.';
   const takenBy = data.devices.find((d) => d.mac !== mac && reservedIp(d.reservation) === ip);
   return takenBy === undefined ? undefined : `Already reserved for ${takenBy.name ?? takenBy.mac}.`;
 }

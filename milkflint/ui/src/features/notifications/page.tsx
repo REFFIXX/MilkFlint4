@@ -1,4 +1,4 @@
-import { BellRingIcon, CheckCircle2Icon, CircleAlertIcon, SendIcon } from 'lucide-react';
+import { BellRingIcon, CheckCircle2Icon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
@@ -6,6 +6,7 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -42,7 +43,13 @@ export function NotificationsPage(): ReactElement {
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string }>();
 
-  const form = edit ?? (loadedSettings.data !== undefined ? fromSettings(loadedSettings.data) : empty);
+  const saved = loadedSettings.data !== undefined ? fromSettings(loadedSettings.data) : empty;
+  const form = edit ?? saved;
+  const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved);
+  const serverOk = /^https?:\/\/[^/\s]+/i.test(form.server.trim());
+  const topicOk = form.topic.trim() !== '';
+  const canTest = serverOk && topicOk;
+  const invalid = form.enabled && (!serverOk || !topicOk);
 
   const update = <K extends keyof Form>(key: K, value: Form[K]): void => {
     setEdit((current) => ({
@@ -107,13 +114,13 @@ export function NotificationsPage(): ReactElement {
         actions={
           <Button
             variant="outline"
-            disabled={testing || saving || form.topic.trim() === ''}
+            disabled={testing || saving || !canTest}
             onClick={() => {
               void test();
             }}
           >
-            <SendIcon />
-            Send test
+            {testing ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
+            {testing ? 'Sending…' : 'Send test'}
           </Button>
         }
       />
@@ -254,18 +261,26 @@ export function NotificationsPage(): ReactElement {
           <Note tone="info" icon={<BellRingIcon />}>
             Test delivery before enabling events. Keep the token private and use HTTPS whenever the server supports it.
           </Note>
-          {result !== undefined && (
-            <Note tone={result.ok ? 'success' : 'warning'} icon={result.ok ? <CheckCircle2Icon /> : <CircleAlertIcon />}>
-              {result.text}
-            </Note>
-          )}
+          {result !== undefined &&
+            (result.ok ? (
+              <Note tone="success" icon={<CheckCircle2Icon />}>
+                {result.text}
+              </Note>
+            ) : (
+              <Alert variant="destructive" role="alert">
+                <TriangleAlertIcon />
+                <AlertTitle>Notification error</AlertTitle>
+                <AlertDescription>{result.text}</AlertDescription>
+              </Alert>
+            ))}
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              disabled={saving || testing}
+              disabled={saving || testing || !dirty || invalid}
               onClick={() => {
                 void save();
               }}
             >
+              {saving && <LoaderCircleIcon className="animate-spin" />}
               {saving ? 'Saving…' : 'Save notifications'}
             </Button>
           </div>

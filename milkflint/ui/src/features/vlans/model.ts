@@ -260,7 +260,9 @@ function parseBlockWanRule(firewall: readonly Section[], zoneName: string, iface
     return (
       (target === 'REJECT' || target === 'DROP') &&
       dest === wanZone &&
-      destIps.some((ip) => ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.16.'))
+      destIps.includes('10.0.0.0/8') &&
+      destIps.includes('172.16.0.0/12') &&
+      destIps.includes('192.168.0.0/16')
     );
   });
 }
@@ -513,7 +515,8 @@ export function newVlanDraft(state: VlanState): VlanDraft {
   };
 }
 
-export function draftFromVlan(net: VlanNetwork): VlanDraft {
+export function draftFromVlan(net: VlanNetwork, state?: VlanState): VlanDraft {
+  const ssids = state === undefined ? [...net.ssids] : state.ssids.filter((g) => g.networks.includes(net.id)).map((g) => g.key);
   return {
     isNew: false,
     id: net.id,
@@ -527,7 +530,7 @@ export function draftFromVlan(net: VlanNetwork): VlanDraft {
     leasetime: net.leasetime,
     untaggedPorts: [...net.untaggedPorts],
     taggedPorts: [...net.taggedPorts],
-    ssids: [...net.ssids],
+    ssids,
     internetAccess: net.internetAccess,
     isolateFromLans: net.isolateFromLans,
     blockRouterAdmin: net.blockRouterAdmin,
@@ -565,7 +568,11 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         const dup = state.networks.find((n) => n.id !== d.id && n.vid === vidNum);
         if (dup !== undefined) errors.vid = `VLAN ${String(vidNum)} is already used by ${dup.label}.`;
         else if (reservedTags.has(vidNum)) errors.vid = `VLAN ${String(vidNum)} is already tagged on another bridge.`;
-        if (d.isNew && state.networks.some((n) => n.id === `vlan${String(vidNum)}`)) {
+        if (
+          d.isNew &&
+          (state.networks.some((n) => n.id === `vlan${String(vidNum)}`) ||
+            state.networkSections.some((s) => s['.type'] === 'interface' && s['.name'] === `vlan${String(vidNum)}`))
+        ) {
           errors.vid = `Interface vlan${String(vidNum)} already exists.`;
         }
       }
@@ -723,7 +730,7 @@ function applySsidAssignments(targetId: string, desiredSsids: readonly string[],
   const changes: Change[] = [];
   const desired = new Set(desiredSsids);
   for (const group of state.ssids) {
-    const wantsTarget = desired.has(group.ssid);
+    const wantsTarget = desired.has(group.key) || desired.has(group.ssid);
     for (const secName of group.sections) {
       const sec = state.wirelessSections.find((s) => s['.name'] === secName);
       if (sec === undefined) continue;

@@ -21,7 +21,8 @@ import {
   wanted,
   whoSummary,
 } from '../src/features/vpn-client/model.ts';
-import { CLIENT_MARK } from '../src/features/vpn-client/sections.ts';
+import { CLIENT_MARK, forwardSection, leakSection, markSection } from '../src/features/vpn-client/sections.ts';
+import { managerOf } from '../src/features/firewall/model.ts';
 import { ipToInt } from '../src/lib/api/network.ts';
 import type { Wanted } from '../src/lib/api/owned.ts';
 import type { WgConf } from '../src/lib/api/wireguard.ts';
@@ -535,6 +536,27 @@ test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules fo
       (s) => s.config === 'firewall' && s.type === 'rule' && s.name === 'wg_out_leak_vlan44' && s.values['src'] === 'vlan44',
     ),
   );
+
+  // Orphaned wg_out_vlan* rules are cleaned up even when the VLAN zone is no longer in vlanZones
+  const present = onRouter(f);
+  present.firewall.push(
+    section('forwarding', 'wg_out_vlan99', { src: 'vlan99', dest: 'wg_out' }),
+    section('rule', 'wg_out_mark_vlan99', { src: 'vlan99', dest: '*', target: 'MARK' }),
+    section('rule', 'wg_out_leak_vlan99', { src: 'vlan99', dest: 'wan', target: 'DROP' }),
+  );
+  const cleaned = toChanges(form({ who: 'all', vlans: [] }), data(form({ who: 'all', vlans: [] }), { present }));
+  for (const name of ['wg_out_vlan99', 'wg_out_mark_vlan99', 'wg_out_leak_vlan99']) {
+    assert.ok(
+      cleaned.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === name),
+      `expected delete for ${name}`,
+    );
+  }
+  assert.equal(forwardSection('lab-zone'), 'wg_out_lab_zone');
+  assert.equal(markSection('lab-zone'), 'wg_out_mark_lab_zone');
+  assert.equal(leakSection('lab-zone'), 'wg_out_leak_lab_zone');
+  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
+  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
+  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
 });
 
 test('the devices to pick from: home-network ones, not the router’s own or what’s beyond it', () => {

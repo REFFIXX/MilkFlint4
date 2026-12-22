@@ -50,7 +50,7 @@ import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
 import { homeDhcp, loops, readDeviceDns } from './device-dns';
-import { INTERCEPT, isInterceptSection, interceptOn, interceptSection } from './intercept';
+import { INTERCEPT, type InterceptZone, isInterceptSection, interceptOn, interceptSection } from './intercept';
 import {
   backupPick,
   backupUseOf,
@@ -213,6 +213,10 @@ async function loadDns(): Promise<DnsData> {
       ...firewall.flatMap((s): GuestId[] => {
         const name = str(s, 'name');
         return s['.type'] === 'zone' && isGuestNetwork(name) ? [name] : [];
+      }),
+      ...firewall.flatMap((s): InterceptZone[] => {
+        const name = str(s, 'name');
+        return s['.type'] === 'zone' && name !== undefined && /^vlan\d{1,4}$/.test(name) ? [name as `vlan${number}`] : [];
       }),
       // Remote access's zone while it's on (off, the page turns its redirect off with the rest)
       ...firewall.flatMap((s): (typeof SERVER)[] =>
@@ -776,7 +780,7 @@ export function DnsPage(): ReactElement {
                           </p>
                         )}
                         {uncovered && (
-                          <p className="text-xs text-muted-foreground">Not on every guest network yet: save to add it there.</p>
+                          <p className="text-xs text-muted-foreground">Not on every network yet: save to add it there.</p>
                         )}
                       </Field>
                       <Field

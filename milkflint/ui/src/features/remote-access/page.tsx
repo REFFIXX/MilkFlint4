@@ -530,6 +530,7 @@ function Answer({
   data,
   rows,
   running,
+  statusLoaded,
   onToggle,
 }: {
   form: ServerForm;
@@ -537,6 +538,7 @@ function Answer({
   data: ServerData;
   rows: readonly Row[];
   running: WgInterface | undefined;
+  statusLoaded: boolean;
   onToggle: (v: boolean) => void;
 }): ReactElement {
   // the devices as saved: one added here and not saved yet doesn't count
@@ -571,9 +573,13 @@ function Answer({
               (on ? (
                 running !== undefined ? (
                   <Badge variant="success">Live: up</Badge>
+                ) : !statusLoaded ? (
+                  <Badge variant="outline">Live: checking</Badge>
                 ) : (
-                  <Badge variant="warning">Live: starting</Badge>
+                  <Badge variant="destructive">Live: down</Badge>
                 )
+              ) : running !== undefined ? (
+                <Badge variant="warning">Live: up</Badge>
               ) : (
                 <Badge variant="secondary">Live: off</Badge>
               ))}
@@ -630,6 +636,9 @@ export function RemoteAccessPage(): ReactElement {
   const [keyError, setKeyError] = useState<string>();
   const showAfter = useRef<string | undefined>(undefined);
   const renew = useRef(false);
+  const wgPoll = usePoll(getWgStatus, 5000);
+  const status = wgPoll.data;
+  const refreshStatus = wgPoll.refresh;
   const onApplied = useCallback(() => {
     setEdit(undefined);
     // a device added and saved: its sheet opens on its QR code
@@ -639,12 +648,17 @@ export function RemoteAccessPage(): ReactElement {
     if (renew.current)
       void renewInterface(SERVER)
         .catch(() => undefined)
-        .finally(reload);
-    else reload();
+        .finally(() => {
+          reload();
+          refreshStatus();
+        });
+    else {
+      reload();
+      refreshStatus();
+    }
     renew.current = false;
-  }, [reload]);
+  }, [reload, refreshStatus]);
   const { state, apply } = useApply(onApplied);
-  const status = usePoll(getWgStatus, 5000).data;
 
   const saved = data?.form;
   const form = edit ?? saved;
@@ -746,6 +760,7 @@ export function RemoteAccessPage(): ReactElement {
               data={data}
               rows={rows}
               running={running}
+              statusLoaded={status !== undefined}
               onToggle={(v) => {
                 set('enabled', v);
               }}
@@ -812,19 +827,22 @@ export function RemoteAccessPage(): ReactElement {
                           }}
                         />
                       </Field>
-                      {/* not built yet: said here so the address above is chosen knowing it */}
                       <div className="@container">
                         <div className="grid gap-2 py-3.5 @min-[40rem]:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)] @min-[40rem]:gap-8">
-                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium @min-[40rem]:pt-2">
-                            Dynamic DNS
-                            <Badge variant="outline">Coming soon</Badge>
-                          </p>
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium @min-[40rem]:pt-2">Dynamic DNS</p>
                           <p className="max-w-prose text-sm text-muted-foreground @min-[40rem]:pt-2">
-                            Will keep a hostname pointing at your internet address, so devices still find home after your provider
-                            changes it.{' '}
-                            {fixedAddress
-                              ? 'Your address is fixed, so you don’t need it.'
-                              : 'Until then, remote access is dependable with a static IP from your provider.'}
+                            {fixedAddress ? (
+                              'Your internet address is fixed, so you don’t need Dynamic DNS.'
+                            ) : (
+                              <>
+                                Keep a hostname pointing at your internet address so devices still find home when your provider
+                                changes it. Configure it on the{' '}
+                                <a href={href('dynamic-dns')} className="font-medium link underline-offset-4">
+                                  Dynamic DNS page
+                                </a>
+                                .
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>

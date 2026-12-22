@@ -25,11 +25,26 @@ function adguard_readiness() {
 	const installed = agh.installed();
 	const enabled = c.get('adguardhome', 'config', 'enabled') == '1';
 	const st = agh.read_state();
-	let intercept = false;
+	let lan_intercept = false;
+	const active_intercepts = {};
 	c.foreach('firewall', 'redirect', (r) => {
-		if (r['.name'] == 'milkflint_dns_intercept' && r.enabled != '0')
-			intercept = true;
+		if (r.enabled != '0' && match(r['.name'], /^milkflint_dns_intercept(_[A-Za-z0-9_]+)?$/)) {
+			if (r['.name'] == 'milkflint_dns_intercept')
+				lan_intercept = true;
+			if (r.src)
+				active_intercepts[r.src] = true;
+		}
 	});
+	let intercept = lan_intercept;
+	if (intercept) {
+		c.foreach('firewall', 'zone', (z) => {
+			const zn = z.name;
+			if (zn && z.enabled != '0' && (match(zn, /^guest\d*$/) || match(zn, /^vlan\d{1,4}$/))) {
+				if (!active_intercepts[zn])
+					intercept = false;
+			}
+		});
+	}
 	return {
 		installed,
 		enabled,

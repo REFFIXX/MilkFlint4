@@ -9,6 +9,7 @@ import {
   SearchIcon,
   ServerIcon,
   TriangleAlertIcon,
+  XIcon,
   WaypointsIcon,
 } from 'lucide-react';
 import { type ReactElement, type SubmitEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -708,12 +709,13 @@ function PhyTab({
           />
           <div className="flex flex-col gap-3 border-t px-6 py-4">
             <div className="flex flex-wrap items-end gap-1" aria-label="WAN link state timeline">
-              {(history ?? []).map((h) => {
+              {(history ?? []).map((h, i) => {
                 const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
-                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${h.link ? speedLabel(h.speed_mbps) : 'Down'} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                const speedText = h.link ? (h.speed_mbps !== null && h.speed_mbps > 0 ? speedLabel(h.speed_mbps) : 'Up') : 'Down';
+                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
                 return (
                   <span
-                    key={`${String(h.t)}-${h.port}`}
+                    key={`${String(h.t)}-${h.port}-${String(i)}`}
                     title={title}
                     className={cn(
                       'h-7 w-2.5 rounded-sm transition-opacity hover:opacity-80',
@@ -780,8 +782,34 @@ function PhyTab({
 
 export function NetworkDiagnosticsPage(): ReactElement {
   const overview = useLoad(loadDiagnosticsOverview);
-  const phy = useLoad(loadPhyHealth);
   const [tab, setTab] = useState<DiagTab>('tools');
+  const [phyLoaded, setPhyLoaded] = useState(false);
+  const [phyData, setPhyData] = useState<Awaited<ReturnType<typeof loadPhyHealth>>>();
+  const [phyLoading, setPhyLoading] = useState(false);
+  const [phyError, setPhyError] = useState<unknown>();
+
+  const reloadPhy = (): void => {
+    setPhyLoading(true);
+    setPhyError(undefined);
+    void loadPhyHealth()
+      .then((res) => {
+        setPhyData(res);
+      })
+      .catch((err: unknown) => {
+        setPhyError(err);
+      })
+      .finally(() => {
+        setPhyLoading(false);
+        setPhyLoaded(true);
+      });
+  };
+
+  const handleTabChange = (next: DiagTab): void => {
+    setTab(next);
+    if (next === 'phy' && !phyLoaded && !phyLoading) {
+      reloadPhy();
+    }
+  };
   const [target, setTarget] = useState('1.1.1.1');
   const [tool, setTool] = useState<DiagnosticTool>('ping');
   const [family, setFamily] = useState<AddressFamily>('auto');
@@ -881,7 +909,19 @@ export function NetworkDiagnosticsPage(): ReactElement {
         {bundleError !== '' && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Report export failed</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-2">
+              <span>Report export failed</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setBundleError('');
+                }}
+              >
+                <XIcon className="size-4" />
+              </button>
+            </AlertTitle>
             <AlertDescription>{bundleError}</AlertDescription>
           </Alert>
         )}
@@ -894,7 +934,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
           }}
         />
 
-        <Tabs label="Diagnostics" prefix="diag" items={TABS} value={tab} onChange={setTab} className="mt-1" />
+        <Tabs label="Diagnostics" prefix="diag" items={TABS} value={tab} onChange={handleTabChange} className="mt-1" />
 
         <TabPanel prefix="diag" id="tools" value={tab}>
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
@@ -1083,13 +1123,11 @@ export function NetworkDiagnosticsPage(): ReactElement {
 
         <TabPanel prefix="diag" id="phy" value={tab}>
           <PhyTab
-            ports={phy.data?.ports}
-            history={phy.data?.history}
-            loading={phy.loading}
-            error={phy.error}
-            onRefresh={() => {
-              phy.reload();
-            }}
+            ports={phyData?.ports}
+            history={phyData?.history}
+            loading={phyLoading || !phyLoaded}
+            error={phyError}
+            onRefresh={reloadPhy}
           />
         </TabPanel>
 

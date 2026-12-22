@@ -17,7 +17,16 @@ export type ApplyState =
   | { phase: 'applying' }
   | { phase: 'done'; nothingChanged: boolean; note?: string | undefined }
   | { phase: 'moved'; url: string }
-  | { phase: 'failed'; message: string };
+  | {
+      phase: 'failed';
+      message: string;
+      /** Optional custom heading (defaults to "Couldn’t save"). */
+      title?: string | undefined;
+      /** Optional recovery hint (defaults to reassuring previous config was kept unless warning/partial). */
+      hint?: string | undefined;
+      /** 'warning' for partial saves (committed but service/readback lagged); defaults to 'destructive'. */
+      tone?: 'warning' | 'destructive' | undefined;
+    };
 
 /** What nft finds wrong with the firewall config; undefined when it loads, or when the check can't run. */
 async function firewallFault(): Promise<string | undefined> {
@@ -74,7 +83,10 @@ export function useApply(onApplied?: () => void): {
           } catch (err) {
             setState({
               phase: 'failed',
-              message: `Saved, but the service did not update: ${errorMessage(err)}`,
+              title: 'Saved, but service didn’t update',
+              hint: 'Your UCI settings were saved — check Logs or retry toggling the service.',
+              tone: 'warning',
+              message: errorMessage(err),
             });
             onApplied?.();
             return false;

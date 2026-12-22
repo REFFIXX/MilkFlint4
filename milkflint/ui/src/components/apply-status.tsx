@@ -14,7 +14,7 @@ function Toast({
   children,
   onClose,
 }: {
-  tone: 'info' | 'success' | 'destructive';
+  tone: 'info' | 'success' | 'warning' | 'destructive';
   icon: ReactNode;
   title: string;
   children?: ReactNode;
@@ -26,12 +26,19 @@ function Toast({
       className={cn(
         'pointer-events-auto flex w-full animate-[mf-toast-in_var(--mf-duration-base)_var(--mf-ease-enter)] items-start gap-3 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg sm:w-96',
         tone === 'destructive' && 'border-destructive/40',
+        tone === 'warning' && 'border-warning/40',
       )}
     >
       <span
         className={cn(
           'mt-0.5 shrink-0 [&>svg]:size-4',
-          tone === 'success' ? 'text-success' : tone === 'destructive' ? 'text-destructive' : 'text-info',
+          tone === 'success'
+            ? 'text-success'
+            : tone === 'warning'
+              ? 'text-warning'
+              : tone === 'destructive'
+                ? 'text-destructive'
+                : 'text-info',
         )}
       >
         {icon}
@@ -59,20 +66,35 @@ function Toast({
  * beside where Save was pressed, however long the page. A page renders it
  * anywhere; it places itself.
  */
+function stateKey(state: ApplyState): string {
+  switch (state.phase) {
+    case 'failed':
+      return `failed:${state.title ?? ''}:${state.message}`;
+    case 'done':
+      return `done:${String(state.nothingChanged)}:${state.note ?? ''}`;
+    case 'moved':
+      return `moved:${state.url}`;
+    case 'idle':
+    case 'applying':
+      return state.phase;
+  }
+}
+
 export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | null {
-  const [hidden, setHidden] = useState<ApplyState | undefined>(undefined);
+  const [hiddenKey, setHiddenKey] = useState<string | undefined>(undefined);
+  const key = stateKey(state);
   useEffect(() => {
     if (state.phase !== 'done') return;
     const timer = window.setTimeout(() => {
-      setHidden(state);
+      setHiddenKey(key);
     }, DONE_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [state]);
-  if (state.phase === 'idle' || hidden === state) return null;
+  }, [state.phase, key]);
+  if (state.phase === 'idle' || hiddenKey === key) return null;
   const close = (): void => {
-    setHidden(state);
+    setHiddenKey(key);
   };
 
   let toast: ReactElement;
@@ -105,11 +127,16 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
       break;
     case 'failed':
       toast = (
-        <Toast tone="destructive" icon={<TriangleAlertIcon />} title="Couldn’t save" onClose={close}>
+        <Toast
+          tone={state.tone ?? 'destructive'}
+          icon={<TriangleAlertIcon />}
+          title={state.title ?? 'Couldn’t save'}
+          onClose={close}
+        >
           <div className="flex flex-col gap-1.5">
             <span>{state.message}</span>
             <span className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span>Your previous working config was kept.</span>
+              <span>{state.hint ?? 'Your previous working config was kept.'}</span>
               <a href={href('logs')} className="font-medium text-primary underline">
                 Open Logs
               </a>
