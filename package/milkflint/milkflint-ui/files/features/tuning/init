@@ -1,13 +1,46 @@
 #!/bin/sh /etc/rc.common
-# Re-apply the saved CPU governor on every boot.
+# Re-apply saved performance tuning choices on every boot.
+# Also keeps TCP congestion control on cubic by default even though
+# kmod-tcp-bbr installs /etc/sysctl.d/12-tcp-bbr.conf so bbr is opt-in.
 
 START=99
 
 start() {
+	if [ ! -f /tmp/milkflint-conntrack-default ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+		cat /proc/sys/net/netfilter/nf_conntrack_max > /tmp/milkflint-conntrack-default 2>/dev/null || true
+	fi
+
 	gov="$(uci -q get milkflint.tuning.governor)"
-	[ -n "$gov" ] || return 0
-	for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
-		[ -w "$cpu/cpufreq/scaling_governor" ] || continue
-		printf '%s' "$gov" > "$cpu/cpufreq/scaling_governor" 2>/dev/null || true
-	done
+	if [ -n "$gov" ]; then
+		for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+			[ -w "$cpu/cpufreq/scaling_governor" ] || continue
+			printf '%s' "$gov" > "$cpu/cpufreq/scaling_governor" 2>/dev/null || true
+		done
+	fi
+
+	cc="$(uci -q get milkflint.tuning.tcp_cc)"
+	[ -n "$cc" ] || cc='cubic'
+	case "$cc" in
+		*[!a-z0-9_]*) cc='cubic' ;;
+	esac
+	if [ -d /etc/sysctl.d ]; then
+		printf 'net.ipv4.tcp_congestion_control=%s\n' "$cc" > /etc/sysctl.d/99-milkflint-tuning.conf 2>/dev/null || true
+	fi
+	if [ -w /proc/sys/net/ipv4/tcp_congestion_control ]; then
+		if grep -Fqw "$cc" /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null; then
+			printf '%s' "$cc" > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || true
+		fi
+	fi
+
+	ct="$(uci -q get milkflint.tuning.conntrack_max)"
+	if [ -n "$ct" ] && [ -w /proc/sys/net/netfilter/nf_conntrack_max ]; then
+		case "$ct" in
+			*[!0-9]*) ;;
+			*)
+				if [ "$ct" -ge 16384 ] && [ "$ct" -le 524288 ]; then
+					printf '%s' "$ct" > /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || true
+				fi
+				;;
+		esac
+	fi
 }

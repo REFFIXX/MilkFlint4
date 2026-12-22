@@ -71,16 +71,26 @@ export function RadioFields({
   // The radio lists powers up to what the channel it's on now allows, which
   // needn't be the one chosen here; go by the chosen channel's rule (on Auto,
   // the most any channel it may pick allows: the radio holds to the one it picks).
+  // Read limits from the full radio channel list (not the filtered dropdown) so
+  // warnings still appear for DFS-excluded or disallowed channels. On Auto, use
+  // the lowest limit across allowed channels so a higher setting warns clearly.
   const limitFor = (channel: string): number | undefined => {
     if (rules === undefined) return undefined;
-    const limits = channels
-      .filter((c) => channel === 'auto' || String(c.channel) === channel)
-      .flatMap((c) => channelLimit(rules, c.mhz) ?? []);
-    return limits.length === 0 ? undefined : Math.max(...limits);
+    const allChannels = options?.channels ?? [];
+    if (channel === 'auto') {
+      const limits = channels.flatMap((c) => channelLimit(rules, c.mhz) ?? []);
+      return limits.length === 0 ? undefined : Math.min(...limits);
+    }
+    const found = allChannels.filter((c) => String(c.channel) === channel);
+    const limits = found.flatMap((c) => channelLimit(rules, c.mhz) ?? []);
+    return limits.length === 0 ? undefined : Math.min(...limits);
   };
   const limit = limitFor(form.channel);
-  const powers = Array.from({ length: limit ?? Math.max(0, ...(options?.txpowers ?? [])) }, (_, i) => i + 1);
-  const savedPower = form.txpower === '' ? undefined : Number(form.txpower);
+  const maxPower = Math.max(limit ?? 0, ...(options?.txpowers ?? []), 30);
+  const powers = Array.from({ length: maxPower }, (_, i) => i + 1);
+  const parsedPower = form.txpower === '' ? undefined : Number(form.txpower);
+  const savedPower = parsedPower !== undefined && Number.isFinite(parsedPower) ? parsedPower : undefined;
+  const overLimit = savedPower !== undefined && limit !== undefined && savedPower > limit;
   // none for Open or a mode set elsewhere: a cipher saved with one stays as it is
   const ciphers = cipherOptions.filter((c) => (c.modes as readonly string[]).includes(form.encryption));
   const cipher = form.cipher === '' ? undefined : cipherOption(form.cipher);
@@ -206,9 +216,6 @@ export function RadioFields({
               // a width the new channel can't have would stop the network starting
               if (form.modePrefix !== 'NOHT' && !widthsOn(v, [form.width]).includes(form.width))
                 set('width', widestOn(v, form.modePrefix));
-              // a power above the new channel's limit would only be cut back to it
-              const next = limitFor(v);
-              if (savedPower !== undefined && next !== undefined && savedPower > next) set('txpower', '');
             }}
           >
             <SelectTrigger id={id('channel')}>
@@ -253,37 +260,49 @@ export function RadioFields({
           label="Transmit power"
           {...explain(
             limit === undefined
-              ? 'Maximum allowed is the most the country lets this channel send.'
+              ? 'Maximum allowed lets the radio use the highest power permitted by your country code and hardware. You can also choose a specific value up to 30 dBm (1000 mW). The driver (cfg80211/regdb) and radio calibration still clamp actual output to legal and hardware limits. You are responsible for complying with local regulations; MilkFlint4 takes no responsibility for radio power settings.'
               : form.channel === 'auto'
-                ? `Up to ${String(limit)} dBm, depending on the channel Auto picks.`
-                : `Up to ${String(limit)} dBm on channel ${form.channel}.`,
+                ? `Country limit is up to ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW), depending on the channel Auto picks. You can request higher values up to 30 dBm (1000 mW), though cfg80211/regdb and hardware calibration may clamp actual output. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`
+                : `Country limit is ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW) on channel ${form.channel}. You can request higher values up to 30 dBm (1000 mW), though cfg80211/regdb and hardware calibration may clamp actual output. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`,
             [`${radio}.txpower`],
+            { recommended: 'Maximum allowed' },
           )}
         >
-          <Select
-            value={form.txpower === '' ? 'max' : form.txpower}
-            onValueChange={(v) => {
-              set('txpower', v === 'max' ? '' : v);
-            }}
-          >
-            <SelectTrigger id={id('txpower')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="max">Maximum allowed</SelectItem>
-              {powers.map((d) => (
-                <SelectItem key={d} value={String(d)}>
-                  {d} dBm ({Math.round(10 ** (d / 10))} mW)
-                </SelectItem>
-              ))}
-              {savedPower !== undefined && !powers.includes(savedPower) && (
-                <SelectItem value={form.txpower}>
-                  {form.txpower} dBm
-                  {limit !== undefined && savedPower > limit ? ` (over the limit: ${String(limit)} dBm is used)` : ''}
-                </SelectItem>
-              )}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-col gap-1.5">
+            <Select
+              value={form.txpower === '' ? 'max' : form.txpower}
+              onValueChange={(v) => {
+                set('txpower', v === 'max' ? '' : v);
+              }}
+            >
+              <SelectTrigger id={id('txpower')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="max">Maximum allowed</SelectItem>
+                {powers.map((d) => (
+                  <SelectItem key={d} value={String(d)}>
+                    {d} dBm ({Math.round(10 ** (d / 10))} mW)
+                    {limit !== undefined && d > limit ? ' · above country limit' : ''}
+                  </SelectItem>
+                ))}
+                {form.txpower !== '' && (savedPower === undefined || !powers.includes(savedPower)) && (
+                  <SelectItem value={form.txpower}>
+                    {form.txpower} dBm
+                    {savedPower !== undefined ? ` (${String(Math.round(10 ** (savedPower / 10)))} mW)` : ''}
+                    {overLimit ? ' · above country limit' : ''}
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {overLimit && (
+              <p className="text-xs text-warning">
+                Above the {limit} dBm country limit. Actual output may still be clamped by the driver and hardware calibration.
+                You are responsible for complying with local regulations; MilkFlint4 assumes no liability for radio power
+                settings.
+              </p>
+            )}
+          </div>
         </Field>
         {iface !== undefined && (
           <>

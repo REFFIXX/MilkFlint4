@@ -1,20 +1,21 @@
 #!/bin/sh
-# Remember the CPU governor only after the page sets one. Do not force a
-# governor, packet-steering map, or sysctl on first boot.
+# Remember tuning choices only after the page sets them. Write
+# /etc/sysctl.d/99-milkflint-tuning.conf right before S11sysctl runs so
+# kmod-tcp-bbr's /etc/sysctl.d/12-tcp-bbr.conf never forces BBR on boot
+# or sysctl restart until the user opts in.
 [ -f /etc/config/milkflint ] || touch /etc/config/milkflint
 if [ -z "$(uci -q get milkflint.tuning)" ]; then
 	uci set milkflint.tuning=tuning
 	uci commit milkflint
 fi
-# Re-apply a governor the user already chose.
-gov="$(uci -q get milkflint.tuning.governor)"
-if [ -n "$gov" ]; then
-	for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
-		[ -w "$cpu/cpufreq/scaling_governor" ] || continue
-		printf '%s' "$gov" > "$cpu/cpufreq/scaling_governor" 2>/dev/null || true
-	done
-fi
+cc="$(uci -q get milkflint.tuning.tcp_cc)"
+case "$cc" in
+	''|*[!a-z0-9_]*) cc='cubic' ;;
+esac
+mkdir -p /etc/sysctl.d
+printf 'net.ipv4.tcp_congestion_control=%s\n' "$cc" > /etc/sysctl.d/99-milkflint-tuning.conf
 if [ -x /etc/init.d/milkflint-tuning ]; then
 	/etc/init.d/milkflint-tuning enable >/dev/null 2>&1 || true
+	/etc/init.d/milkflint-tuning start >/dev/null 2>&1 || true
 fi
 exit 0

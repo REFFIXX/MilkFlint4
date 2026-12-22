@@ -8,7 +8,7 @@
 // drop; rules and port forwards are TCP and UDP unless they say otherwise.
 import { devctlPart } from '../device-control/names';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
-import { INTERCEPT_SECTIONS } from '../dns/intercept';
+import { INTERCEPT_SECTIONS, isInterceptSection } from '../dns/intercept';
 import type { FeatureId } from '../ids';
 import { SERVER, SERVER_FIREWALL } from '../remote-access/sections';
 import { CLIENT, CLIENT_FIREWALL } from '../vpn-client/sections';
@@ -433,9 +433,12 @@ export const managedBy: Record<string, { page: FeatureId; title: string }> = {
  * by their devctl_ names).
  */
 export function managerOf(section: string): { page: FeatureId; title: string } | undefined {
-  return (
-    managedBy[section] ?? (devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device control' })
-  );
+  if (managedBy[section] !== undefined) return managedBy[section];
+  if (isInterceptSection(section)) return { page: 'dns', title: 'DNS' };
+  if (section.startsWith('milkflint_vlan_') || /^zone_vlan\d+$/.test(section)) {
+    return { page: 'vlans', title: 'VLANs & ports' };
+  }
+  return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device control' };
 }
 
 /** Names for devices: by MAC (lower case) and by IP. */

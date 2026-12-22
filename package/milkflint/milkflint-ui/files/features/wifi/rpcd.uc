@@ -342,6 +342,8 @@ function dfs_channels(phy) {
 	const out = [];
 	let cur = null;
 	const p = popen(`iw phy ${phy} channels`);
+	if (!p)
+		return out;
 	for (let line = p.read('line'); length(line); line = p.read('line')) {
 		let m = match(line, /\* ([0-9]+) MHz \[([0-9]+)\]/);
 		if (m) {
@@ -392,6 +394,8 @@ return {
 					return { mhz: [] };
 				const mhz = [];
 				const p = popen(`iw phy ${phy} info`);
+				if (!p)
+					return { mhz };
 				for (let line = p.read('line'); length(line); line = p.read('line')) {
 					// "* 5260.0 MHz [52] (20.0 dBm) (radar detection)"
 					const m = match(line, /\* ([0-9]+)(\.[0-9]+)? MHz \[[0-9]+\].*\(radar detection\)/);

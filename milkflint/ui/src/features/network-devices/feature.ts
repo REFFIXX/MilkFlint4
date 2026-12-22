@@ -7,8 +7,8 @@ export const feature = {
   title: 'Interfaces & devices',
   description: 'Interfaces, physical & virtual devices, custom MAC addresses, MTU, VLANs, and bridges.',
   icon: EthernetPortIcon,
-  group: 'network',
-  order: 46,
+  group: 'advanced',
+  order: 18,
   page: lazyPage(
     () => import('./page'),
     (m) => m.NetworkDevicesPage,

@@ -11,6 +11,7 @@ import { type ReactElement, useCallback, useEffect, useSyncExternalStore } from 
 import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { GoLink } from '@/components/page-kit';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { href } from '@/lib/router';
@@ -76,7 +77,11 @@ export function FirewallPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Firewall" description="What may reach the router and your devices, and what they may reach." />
+      <PageHeader
+        title="Firewall"
+        description="What may reach the router and your devices, and what they may reach."
+        actions={<GoLink href={href('firewall-log')}>Firewall log</GoLink>}
+      />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         <CheckWarnings warnings={warnings.data} />

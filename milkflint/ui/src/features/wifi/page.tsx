@@ -80,10 +80,12 @@ export function WifiPage(): ReactElement {
   // filled in, so saving sets it everywhere (Discard leaves it as it is);
   // nothing when the radios have different ones
   const [countryEdit, setCountryEdit] = useState<string>();
+  const [countryConfirmed, setCountryConfirmed] = useState(false);
   const [mloEdit, setMloEdit] = useState<MloForm>();
   const onApplied = useCallback(() => {
     setEdits({});
     setCountryEdit(undefined);
+    setCountryConfirmed(false);
     setMloEdit(undefined);
     reload();
   }, [reload]);
@@ -93,6 +95,9 @@ export function WifiPage(): ReactElement {
   const forms = useMemo(() => saved.map((f) => edits[f.radio] ?? f), [saved, edits]);
   const country = countryEdit ?? (data === undefined ? '' : data.country === '' ? data.fill : data.country);
   const countryDirty = data !== undefined && country !== data.country;
+  const wifiAllOff = data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled;
+  const countryChosen = data?.milkflint.find((s) => s['.name'] === 'wifi')?.['country_chosen'] === '1';
+  const needsCountryPick = wifiAllOff && !countryChosen && countryEdit === undefined && !countryConfirmed;
   const rules = usePoll(() => getRegulatory(country), 3_600_000, country).data?.rules;
   const savedMlo = data?.mlo;
   const mlo = mloEdit ?? savedMlo;
@@ -102,7 +107,7 @@ export function WifiPage(): ReactElement {
     () => (mlo === undefined || savedMlo === undefined ? {} : mloSaveErrors(mlo, savedMlo, forms)),
     [mlo, savedMlo, forms],
   );
-  const dirty = countryDirty || mloDirty || forms.some((f, i) => networkChanged(f, saved[i]));
+  const dirty = countryDirty || countryConfirmed || mloDirty || forms.some((f, i) => networkChanged(f, saved[i]));
   const invalid = forms.some((f) => Object.keys(validateNetwork(f)).length > 0) || Object.keys(mloErrors).length > 0;
 
   // what the save does to devices, said beside Save before it's pressed
@@ -145,6 +150,15 @@ export function WifiPage(): ReactElement {
     });
     if (countryDirty && country !== '') {
       for (const radio of data.radios) changes.push({ op: 'set', config: 'wireless', section: radio, values: { country } });
+    }
+    const turningWifiOn = forms.some((f) => f.enabled) || mlo.enabled;
+    if ((countryDirty || countryConfirmed || (turningWifiOn && !countryChosen)) && country !== '') {
+      const wifiMeta = data.milkflint.find((s) => s['.name'] === 'wifi');
+      changes.push(
+        wifiMeta === undefined
+          ? { op: 'add', config: 'milkflint', type: 'wifi', name: 'wifi', values: { country_chosen: '1' } }
+          : { op: 'set', config: 'milkflint', section: 'wifi', values: { country_chosen: '1' } },
+      );
     }
     const mloWrites = mloChanges(mlo, data.mlo, forms);
     changes.push(...mloWrites);
@@ -199,6 +213,26 @@ export function WifiPage(): ReactElement {
         ) : (
           <>
             {/* the country first: it decides what every band below may do */}
+            {needsCountryPick && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"
+              >
+                <span>
+                  Please select your Wi-Fi country below before turning on Wi-Fi (currently defaulted to{' '}
+                  <span className="font-mono font-semibold">{country === '' ? 'GB' : country}</span> so 5 GHz can start).
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setCountryConfirmed(true);
+                  }}
+                >
+                  Confirm {country === '' ? 'GB' : country}
+                </Button>
+              </div>
+            )}
             <CountryCard
               countries={data?.countries ?? []}
               value={country}
@@ -255,7 +289,8 @@ export function WifiPage(): ReactElement {
         onSave={save}
         onRevert={() => {
           setEdits({});
-          setCountryEdit(data?.country);
+          setCountryEdit(undefined);
+          setCountryConfirmed(false);
           setMloEdit(undefined);
         }}
       />

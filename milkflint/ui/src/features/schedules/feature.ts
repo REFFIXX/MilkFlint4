@@ -7,8 +7,8 @@ export const feature = {
   title: 'Scheduled tasks',
   description: 'Restart the router, turn Wi-Fi or the LCD off and on, or run your own commands, at set times (root’s crontab).',
   icon: CalendarClockIcon,
-  group: 'system',
-  order: 50,
+  group: 'advanced',
+  order: 28,
   page: lazyPage(
     () => import('./page'),
     (m) => m.SchedulesPage,

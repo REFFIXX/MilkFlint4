@@ -110,6 +110,27 @@ if [ -z "$(uci -q get milkflint.defaults.synflood)" ]; then
 	UCI
 fi
 
+# Turn on stock software flow offloading once on fresh installs (while leaving
+# hardware offload off so Smart Queue works immediately when enabled). Never
+# overrides an explicit user choice across upgrades.
+if [ -z "$(uci -q get milkflint.defaults.flow_offload)" ]; then
+	found=
+	for section in $(uci -q show firewall | sed -n "s/^firewall\.\([^.=]*\)=defaults$/\1/p"); do
+		found=1
+		[ -n "$(uci -q get "firewall.$section.flow_offloading")" ] && continue
+		uci set "firewall.$section.flow_offloading=1"
+		[ -n "$(uci -q get "firewall.$section.flow_offloading_hw")" ] || uci set "firewall.$section.flow_offloading_hw=0"
+	done
+	if [ -n "$found" ]; then
+		uci -q commit firewall
+		uci -q batch <<-UCI
+			set milkflint.defaults=defaults
+			set milkflint.defaults.flow_offload='1'
+			commit milkflint
+		UCI
+	fi
+fi
+
 # 5 GHz Wi-Fi: under a big download the router fills the air with long
 # transmissions, and a client's own packets (its TCP ACKs, a speed test's
 # latency probes) wait for a turn, which can be most of the latency a

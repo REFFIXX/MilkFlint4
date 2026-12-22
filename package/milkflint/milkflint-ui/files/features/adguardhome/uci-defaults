@@ -1,6 +1,6 @@
 #!/bin/sh
 # AdGuard Home (ui feature "adguardhome"): in the image, off until it's
-# turned on on its page. MilkFlint4 2.x ships AdGuard Home inside the firmware
+# turned on on its page. MilkFlint4 2.x/3.x ships AdGuard Home inside the firmware
 # image and does not publish its own @milkflint apk feed yet
 # (PACKAGE_FEED_READY is false), so this script must not point apk at the
 # older 1.x milkflint-packages.pages.dev index or tag /etc/apk/world with

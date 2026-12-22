@@ -5,7 +5,7 @@
 // file while PasswordAuth is off (lockout guard).
 'use strict';
 
-import { readfile, writefile, rename, mkdir, stat } from 'fs';
+import { chmod, readfile, writefile, rename, mkdir, stat } from 'fs';
 import { cursor } from 'uci';
 
 const KEYS = '/etc/dropbear/authorized_keys';
@@ -81,8 +81,9 @@ function set_keys(req) {
 	if (length(lines) == 0 && !password_auth_on())
 		return fail('add an SSH key before removing the last one while password logins are off');
 	const body = length(lines) == 0 ? '' : join('\n', lines) + '\n';
-	mkdir(KEYS_DIR);
-	if (!writefile(`${KEYS}.tmp`, body) || !rename(`${KEYS}.tmp`, KEYS))
+	mkdir(KEYS_DIR, 0o700);
+	chmod(KEYS_DIR, 0o700);
+	if (!writefile(`${KEYS}.tmp`, body) || !chmod(`${KEYS}.tmp`, 0o600) || !rename(`${KEYS}.tmp`, KEYS))
 		return fail('write');
 	return { saved: true };
 }

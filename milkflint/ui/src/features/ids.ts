@@ -15,6 +15,7 @@ export const featureIds = [
   'clients',
   'device-control',
   'lan',
+  'vlans',
   'ipv6',
   'network-devices',
   'static-routes',

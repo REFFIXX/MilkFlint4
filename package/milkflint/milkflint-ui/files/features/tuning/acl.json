@@ -1,6 +1,6 @@
 {
 	"milkflint-tuning": {
-		"description": "Performance tuning: flow offload, packet steering, CPU governor",
+		"description": "Performance tuning: flow offload, packet steering, CPU governor, TCP congestion control, and conntrack limit",
 		"read": {
 			"ubus": {
 				"milkflint.tuning": [ "status" ]

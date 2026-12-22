@@ -7,8 +7,8 @@ export const feature = {
   title: 'Dynamic DNS',
   description: 'Keep a hostname pointed at your changing home internet address.',
   icon: RefreshCwIcon,
-  group: 'network',
-  order: 40,
+  group: 'security',
+  order: 32,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

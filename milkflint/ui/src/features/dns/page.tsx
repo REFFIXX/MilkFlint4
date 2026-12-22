@@ -50,7 +50,7 @@ import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
 import { homeDhcp, loops, readDeviceDns } from './device-dns';
-import { INTERCEPT, INTERCEPT_SECTIONS, interceptOn, interceptSection } from './intercept';
+import { INTERCEPT, isInterceptSection, interceptOn, interceptSection } from './intercept';
 import {
   backupPick,
   backupUseOf,
@@ -206,7 +206,7 @@ async function loadDns(): Promise<DnsData> {
     hasProxyCache: cache !== undefined,
     hasStaleCache: stale !== undefined,
     intercepts: firewall
-      .filter((s) => s['.type'] === 'redirect' && INTERCEPT_SECTIONS.includes(s['.name']))
+      .filter((s) => s['.type'] === 'redirect' && isInterceptSection(s['.name']))
       .map((s) => ({ section: s['.name'], enabled: bool(s, 'enabled', true) })),
     interceptZones: [
       'lan',

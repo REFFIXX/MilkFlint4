@@ -1006,11 +1006,20 @@ function milkflintStub(object, method, params = {}) {
         tuningGovernor = String(params.governor ?? 'schedutil');
       }
       return {
-        flow: true,
-        flowHw: true,
+        flow: params.flow !== undefined ? params.flow === true : true,
+        flowHw: params.flowHw !== undefined ? params.flow === true && params.flowHw === true : false,
+        flowActive: params.flow !== undefined ? params.flow === true : true,
         steering: tuningSteering,
         governor: tuningGovernor,
         governors: ['schedutil', 'performance', 'ondemand'],
+        tcpCc: typeof params.tcpCc === 'string' && params.tcpCc !== '' ? params.tcpCc : 'cubic',
+        tcpCcs: ['cubic', 'bbr'],
+        conntrackMax:
+          typeof params.conntrackSetting === 'string' && /^\d+$/.test(params.conntrackSetting)
+            ? Number(params.conntrackSetting)
+            : 65536,
+        conntrackCount: 412,
+        conntrackSetting: typeof params.conntrackSetting === 'string' ? params.conntrackSetting : '',
         sqmOn: Object.values(configs.sqm ?? {}).some((q) => q.enabled === '1' || q.enabled === true),
       };
     case 'milkflint.wifiscan results':

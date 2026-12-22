@@ -9,6 +9,7 @@ export const feature = {
   icon: ScrollTextIcon,
   group: 'security',
   order: 12,
+  inMenu: false,
   routerOnly: true,
   page: lazyPage(
     () => import('./page'),

@@ -7,7 +7,7 @@ export const feature = {
   title: 'Router access',
   description: 'The admin password, HTTPS, Dropbear SSH settings, and authorized keys.',
   icon: KeyRoundIcon,
-  group: 'security',
+  group: 'system',
   order: 16,
   page: lazyPage(
     () => import('./page'),

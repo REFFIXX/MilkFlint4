@@ -275,10 +275,16 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
     if (s === undefined) changes.push(addIntercept(zone));
     else if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
   }
-  // turned off, or its guest network is gone
+  // turned off, or its guest network is gone (preserve custom VLAN intercepts while intercept is on)
   const keep = new Set(wanted.map(interceptSection));
-  for (const s of data.intercepts)
+  for (const s of data.intercepts) {
+    const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
+    if (f.intercept && !f.devices.own && isCustomVlanIntercept) {
+      if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
+      continue;
+    }
     if (!keep.has(s.section)) changes.push({ op: 'delete', config: 'firewall', section: s.section });
+  }
 
   const kept = new Set(f.records.flatMap((r) => (r.section === undefined ? [] : [r.section])));
   for (const r of data.form.records)

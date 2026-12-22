@@ -345,13 +345,30 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
   if (current.port === nextPort) return { ok: true, changes: [] };
   const bridge = sections.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
   if (bridge === undefined) return { ok: false, error: 'The LAN bridge is missing, so this port was left as it is.' };
-  const ports = list(bridge, 'ports').filter((port) => port !== nextPort);
+  const ports = list(bridge, 'ports').filter((port) => port !== nextPort && !port.startsWith(`${nextPort}.`));
   if (current.port !== '' && !ports.includes(current.port)) ports.push(current.port);
   const nextDevice = current.vlan === '' ? nextPort : `${nextPort}.${current.vlan}`;
   const changes: Change[] = [
     { op: 'set', config: 'network', section: bridge['.name'], values: { ports } },
     { op: 'set', config: 'network', section: 'wan', values: { device: nextDevice } },
   ];
+  // If the chosen port (or a tagged trunk `<port>.<vid>` on it) was bound to a
+  // custom VLAN or guest bridge (e.g. br-vlan44), remove it so a port moved to
+  // WAN is never left bridged into an internal network.
+  for (const other of sections) {
+    if (other['.type'] !== 'device' || str(other, 'type') !== 'bridge' || other['.name'] === bridge['.name']) continue;
+    const otherPorts = list(other, 'ports');
+    const remaining = otherPorts.filter((port) => port !== nextPort && !port.startsWith(`${nextPort}.`));
+    if (remaining.length === otherPorts.length) continue;
+    changes.push(
+      remaining.length > 0
+        ? { op: 'set', config: 'network', section: other['.name'], values: { ports: remaining } }
+        : { op: 'set', config: 'network', section: other['.name'], values: { bridge_empty: '1' } },
+    );
+    if (remaining.length === 0) {
+      changes.push({ op: 'unset', config: 'network', section: other['.name'], options: ['ports'] });
+    }
+  }
   if (current.vlan !== '' && current.vlanSection !== undefined) {
     changes.push({
       op: 'set',

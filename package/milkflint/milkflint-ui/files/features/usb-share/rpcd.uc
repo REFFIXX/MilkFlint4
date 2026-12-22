@@ -178,15 +178,16 @@ return {
 				if (!safe_dev(dev))
 					return { ok: false, mount: '' };
 				const point = '/mnt/' + dev;
+				let rc = 0;
 				if (req.args.on) {
 					system(`mkdir -p '${point}'`);
-					system(`mount /dev/${dev} '${point}' >/dev/null 2>&1`);
+					rc = system(`mount /dev/${dev} '${point}' >/dev/null 2>&1`);
 				} else {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
-					system(`umount '${point}' >/dev/null 2>&1`);
+					rc = system(`umount '${point}' >/dev/null 2>&1`);
 				}
 				apply_dlna();
-				return { ok: true, mount: mount_of(dev) };
+				return { ok: rc == 0, mount: mount_of(dev) };
 			}
 		},
 		save_share: {
@@ -196,8 +197,9 @@ return {
 				const path = req.args.path;
 				const c = cursor();
 				if (req.args.remove) {
-					if (match(req.args.section, /^[A-Za-z0-9_]+$/))
-						c.delete('samba4', req.args.section);
+					if (!match(req.args.section, /^[A-Za-z0-9_]+$/))
+						return { ok: false };
+					c.delete('samba4', req.args.section);
 				} else {
 					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
 						return { ok: false };

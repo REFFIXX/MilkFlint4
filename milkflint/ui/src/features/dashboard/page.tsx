@@ -23,7 +23,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLoad } from '@/hooks/use-load';
 import { firmwareName } from '@/lib/api/system';
-import { getConfig } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { useRouterMode } from '@/lib/router-mode';
 import { useOnRequest } from '@/lib/presentation';
@@ -32,9 +31,8 @@ import { cn, errorMessage } from '@/lib/utils';
 import { AdGuardHomeNote } from '../adguardhome/dashboard-note';
 import { BanipNote } from '../banip/dashboard-note';
 import { FirstBootWizard, HealthConflictsNote } from './health-conflicts';
-import { loadHomeHealthState } from './home-health';
+import { loadHomeHealthState, SETUP_DISMISS_KEY, shouldShowFirstBootWizard } from './home-health';
 import { type Live, useLive } from '../network-quality/live';
-import { zoneChosen } from '../time/zone';
 import { AddWidgetSheet } from './add-widget-sheet';
 import { type Editing, HomeGrid } from './home-grid';
 import {
@@ -73,11 +71,8 @@ function Live({ stale }: { stale: boolean }): ReactElement {
   );
 }
 
-const loadSystem = async (): Promise<boolean> => zoneChosen((await getConfig('system')).find((s) => s['.type'] === 'system'));
-
-/** Shown until a time zone is picked, on the Name & time page or in LuCI. */
-function SetupNote(): ReactElement | null {
-  const { data: chosen } = useLoad(loadSystem);
+/** Shown until a time zone is picked (reuses health.timeChosen — no duplicate RPC). */
+function SetupNote({ chosen }: { chosen: boolean | undefined }): ReactElement | null {
   if (chosen !== false) return null;
   return (
     <Alert variant="info" className="py-2.5">
@@ -152,6 +147,14 @@ export function DashboardPage(): ReactElement {
 
   const themeLayout = useMemo(() => parseHome(theme.dashboard.widgets), [theme]);
   const [draft, setDraft] = useState<Draft>();
+  const [wizardDismissed, setWizardDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SETUP_DISMISS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const wizardVisible = shouldShowFirstBootWizard(health, wizardDismissed);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -308,9 +311,23 @@ export function DashboardPage(): ReactElement {
             </Alert>
           )}
           <div className="flex flex-col gap-2 empty:hidden">
-            <FirstBootWizard health={health} wanUp={data?.wan?.up === true} />
+            {wizardVisible && (
+              <FirstBootWizard
+                health={health}
+                wanUp={data?.wan?.up === true}
+                ap={ap}
+                onDismiss={() => {
+                  setWizardDismissed(true);
+                  try {
+                    window.localStorage.setItem(SETUP_DISMISS_KEY, '1');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+              />
+            )}
             <HealthConflictsNote health={health} />
-            <SetupNote />
+            {!wizardVisible && <SetupNote chosen={health?.timeChosen} />}
             <AdGuardHomeNote />
             <BanipNote />
           </div>

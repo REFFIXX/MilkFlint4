@@ -84,6 +84,21 @@ export const monokaiMilk = {
   id: 'monokai-milk',
   name: 'Monokai milk',
   description: 'Milky Monokai Pro: soft milk panels with pink, cyan and green accents.',
+  dashboard: {
+    // Calmer 7-widget default layout — packs cleanly with zero holes at
+    // 4-column desktop, 2-column tablet, and 1-column mobile widths.
+    // Extra widgets (System, Temperatures, Usage, Path, etc.) stay one click
+    // away under Edit Home → Add widget.
+    widgets: [
+      { id: 'responsiveness', size: { w: 2, h: 2 } },
+      { id: 'internet', size: { w: 2, h: 1 } },
+      { id: 'wifi', size: { w: 1, h: 1 } },
+      { id: 'devices', size: { w: 1, h: 1 } },
+      { id: 'throughput', size: { w: 4, h: 1 } },
+      { id: 'busiest-devices', size: { w: 2, h: 2 } },
+      { id: 'smart-queue', size: { w: 2, h: 2 } },
+    ],
+  },
   schemes: {
     light: {
       color: {

@@ -102,7 +102,7 @@ function validate_target(raw) {
 
 function run_bounded(cmd, timeout_s) {
 	const started = now_ms();
-	const wrapped = `( ${cmd} ) & p=$!; ( s=""; trap 'kill $s 2>/dev/null; wait $s 2>/dev/null; exit 0' TERM; sleep ${timeout_s} & s=$!; wait $s || exit 0; kill -TERM $p 2>/dev/null; sleep 1 & s=$!; wait $s || exit 0; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; wait $w 2>/dev/null; exit $rc`;
+	const wrapped = `( exec ${cmd} ) & p=$!; ( s=""; trap 'kill $s 2>/dev/null; wait $s 2>/dev/null; exit 0' TERM; sleep ${timeout_s} & s=$!; wait $s || exit 0; kill -TERM $p 2>/dev/null; sleep 1 & s=$!; wait $s || exit 0; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; wait $w 2>/dev/null; exit $rc`;
 	const fd = popen(wrapped, 'r');
 	if (!fd)
 		return { error: 'Could not start the diagnostic tool.' };
@@ -190,7 +190,9 @@ function run_tool(tool, raw_target, raw_family) {
 			}
 			if (length(targets) == 0) {
 				const ns = run_bounded(`nslookup ${quote(target)} 2>&1`, 6);
-				const m4 = match(ns.output ?? '', /Address(?: 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
+				const name_idx = index(ns.output ?? '', 'Name:');
+				const after_name = name_idx >= 0 ? substr(ns.output ?? '', name_idx) : '';
+				const m4 = match(after_name, /Address(?: 1)?: ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
 				if (family != 'ipv6' && m4) {
 					push(targets, { flag: '-4', addr: m4[1] });
 					push(resolved, m4[1]);
@@ -478,7 +480,8 @@ function mask_text(s) {
 		return s;
 	let out = replace(s, /[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/g, '<ipv4>');
 	out = replace(out, /([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/g, '<mac>');
-	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}\b/g, '<ipv6>');
+	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{1,4})*\b/g, '<ipv6>');
+	out = replace(out, /\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, '<ipv6>');
 	out = replace(out, /::[0-9A-Fa-f:]{1,30}/g, '<ipv6>');
 	return out;
 }

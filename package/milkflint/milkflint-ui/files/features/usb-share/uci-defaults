@@ -7,12 +7,21 @@ if [ -z "$(uci -q get milkflint.usb.sharing)" ]; then
 	uci set milkflint.usb.sharing='0'
 	uci commit milkflint
 fi
-if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
-	/etc/init.d/wsdd2 stop >/dev/null 2>&1 || true
-	/etc/init.d/wsdd2 disable >/dev/null 2>&1 || true
-	/etc/init.d/samba4 stop >/dev/null 2>&1 || true
-	/etc/init.d/samba4 disable >/dev/null 2>&1 || true
-	/etc/init.d/nfsd stop >/dev/null 2>&1 || true
-	/etc/init.d/nfsd disable >/dev/null 2>&1 || true
+# Stop/disable daemons once on fresh flash so keep-settings upgrades never
+# disable Samba/NFS/wsdd2 if the user enabled them directly via LuCI/UCI.
+if [ -z "$(uci -q get milkflint.defaults.usb_share_off)" ]; then
+	if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
+		/etc/init.d/wsdd2 stop >/dev/null 2>&1 || true
+		/etc/init.d/wsdd2 disable >/dev/null 2>&1 || true
+		/etc/init.d/samba4 stop >/dev/null 2>&1 || true
+		/etc/init.d/samba4 disable >/dev/null 2>&1 || true
+		/etc/init.d/nfsd stop >/dev/null 2>&1 || true
+		/etc/init.d/nfsd disable >/dev/null 2>&1 || true
+	fi
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.usb_share_off='1'
+		commit milkflint
+	UCI
 fi
 exit 0

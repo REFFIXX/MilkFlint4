@@ -152,8 +152,17 @@ function to_ap(req) {
 	for (let s in [ 'lan', 'wan', 'wan6' ])
 		copy(c, 'network', s, SAVED, `network_${s}`);
 	copy(c, 'dhcp', 'lan', SAVED, 'dhcp_lan');
+	const extra_dhcp = [];
+	c.foreach('dhcp', 'dhcp', (d) => {
+		const name = d['.name'];
+		if (name == 'lan' || d.ignore == '1')
+			return;
+		if (copy(c, 'dhcp', name, SAVED, `dhcp_${name}`))
+			push(extra_dhcp, name);
+	});
 	c.delete(SAVED, 'mode');
 	c.set(SAVED, 'mode', 'mode');
+	set_list(c, SAVED, 'mode', 'extra_dhcp', extra_dhcp);
 	const ports = as_list(c.get('network', brsec, 'ports'));
 	c.set(SAVED, 'mode', 'bridge', brsec);
 	set_list(c, SAVED, 'mode', 'ports', ports);
@@ -203,6 +212,14 @@ function to_ap(req) {
 		c.set('dhcp', 'lan', 'dhcpv6', 'disabled');
 		c.set('dhcp', 'lan', 'ra', 'disabled');
 		c.set('dhcp', 'lan', 'ndp', 'disabled');
+	}
+	for (let name in extra_dhcp) {
+		if (c.get('dhcp', name) == null)
+			continue;
+		c.set('dhcp', name, 'ignore', '1');
+		c.set('dhcp', name, 'dhcpv6', 'disabled');
+		c.set('dhcp', name, 'ra', 'disabled');
+		c.set('dhcp', name, 'ndp', 'disabled');
 	}
 	if (fw != null)
 		c.set('firewall', fw, 'flow_offloading_bridge', req.bridge_offload ? '1' : '0');
@@ -264,6 +281,10 @@ function to_router() {
 		c.set('dhcp', 'lan', 'ra', 'server');
 		c.set('dhcp', 'lan', 'ra_slaac', '1');
 		c.set('dhcp', 'lan', 'ra_flags', [ 'managed-config', 'other-config' ]);
+	}
+	for (let name in as_list(m?.extra_dhcp)) {
+		put_back_section(c, `dhcp_${name}`, 'dhcp', name);
+		c.delete(SAVED, `dhcp_${name}`);
 	}
 	const brsec = m?.bridge ?? device_section(c, c.get('network', 'lan', 'device') ?? 'br-lan');
 	if (brsec != null && c.get('network', brsec) != null) {

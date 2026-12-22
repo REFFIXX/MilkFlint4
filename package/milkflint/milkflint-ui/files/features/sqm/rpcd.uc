@@ -46,11 +46,13 @@ return {
 					sh('/etc/init.d/sqm restart');
 				} else {
 					if (was == '1') {
-						sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
+						if (uci_get('firewall.@defaults[0].flow_offloading') == '1') {
+							sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
+							sh('uci -q commit firewall');
+							sh('/etc/init.d/firewall reload');
+						}
 						sh('uci -q delete milkflint.sqm.hw_was');
-						sh('uci -q commit firewall');
 						sh('uci -q commit milkflint');
-						sh('/etc/init.d/firewall reload');
 					}
 					sh('/etc/init.d/sqm stop');
 					sh('/etc/init.d/sqm disable');

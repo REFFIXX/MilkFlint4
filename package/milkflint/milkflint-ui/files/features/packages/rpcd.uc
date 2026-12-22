@@ -111,19 +111,21 @@ function read_installed() {
 	return sort(out, (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
 
-function run_apk(cmd, timeout_s) {
+function run_apk(cmd, timeout_s, from_head) {
 	const limit = timeout_s ?? 60;
-	const wrapped = `( ${cmd} 2>&1 ) & p=$!; ( sleep ${limit}; kill -TERM $p 2>/dev/null; sleep 1; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill $w 2>/dev/null; exit $rc`;
+	const wrapped = `( exec ${cmd} 2>&1 ) & p=$!; ( s=""; trap 'kill $s 2>/dev/null; wait $s 2>/dev/null; exit 0' TERM; sleep ${limit} & s=$!; wait $s || exit 0; kill -TERM $p 2>/dev/null; sleep 1 & s=$!; wait $s || exit 0; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; wait $w 2>/dev/null; exit $rc`;
 	const p = popen(wrapped, 'r');
 	if (!p)
-		return { ok: false, output: 'Could not run apk.' };
+		return { ok: false, output: 'Could not run apk.', truncated: false };
 	const raw = p.read('all') ?? '';
 	const rc = p.close();
 	if (rc == 143 || rc == 137)
-		return { ok: false, output: 'Timed out waiting for apk. Check internet connectivity or retry.' };
+		return { ok: false, output: 'Timed out waiting for apk. Check internet connectivity or retry.', truncated: false };
+	const truncated = length(raw) > MAX_OUTPUT;
 	return {
 		ok: rc == 0,
-		output: length(raw) > MAX_OUTPUT ? substr(raw, -MAX_OUTPUT) : trim(raw)
+		truncated,
+		output: truncated ? (from_head ? substr(raw, 0, MAX_OUTPUT) : substr(raw, -MAX_OUTPUT)) : trim(raw)
 	};
 }
 
@@ -134,7 +136,7 @@ function search_packages(query) {
 	const installed = {};
 	for (let p in read_installed())
 		installed[p.name] = p;
-	const r = run_apk(`apk search -v -d -- ${sh_quote(q)}`, 20);
+	const r = run_apk(`apk search -v -d -- ${sh_quote(q)}`, 20, true);
 	if (!r.ok && r.output == '')
 		return { error: 'Could not search packages.', results: [] };
 	const out = [];

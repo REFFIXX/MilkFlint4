@@ -333,6 +333,7 @@ export function LanPage(): ReactElement {
       <PageHeader
         title="LAN"
         description="The router’s address and DHCP pool, the leases it has handed out, and live connections through it."
+        actions={<GoLink href={href('vlans')}>Manage VLANs &amp; ports</GoLink>}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />

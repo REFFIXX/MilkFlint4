@@ -22,11 +22,15 @@
 
 ---
 
-**MilkFlint4 3.0.0** for the **GL.iNet Flint 4 (`GL-BE14000`)** on OpenWrt `main` / kernel **6.18**. 3.0.0 adds structural guardrails, upgraded **Why?** helpers with recommended defaults, an auto-discovered **LuCI App Launcher** with maintenance auto-off timer, native **Software & Packages** (`apk`) management, **10G WAN / PHY diagnostics**, a **First-Boot Setup Wizard**, a **Cross-Feature Health & Conflict Detector**, and a **Redacted Diagnostics Bundle**. 2.2.8 stops disconnected Wi-Fi clients from showing as `Wired · LAN`, keeps Network Quality and Data Usage history across reboots and upgrades, bumps Burrow to `v0.4.0` + upstream Proton client fix (`9a76828`), surfaces Proton's `LoginFailedReason` on sign-in errors, fixes the stale `@milkflint` `apk` feed warning (#58), fixes multi-radio Beamforming/TWT/Spatial Reuse/MU status on `phy0` (#57), and applies static-review security hardening (#56). The Wi-Fi driver is OpenWrt **mt76**, not MediaTek’s closed `mt_wifi`.
+**MilkFlint4 3.1.0** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
-> [!IMPORTANT]
-> **Clean install required — do NOT keep settings.**
-> When flashing **2.0.0** (from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`), uncheck **Keep settings** in the web UI or pass `sysupgrade -n` over SSH.
+- **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
+- **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
+- **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
+
+> [!TIP]
+> **Upgrading from 2.0.0–3.0.0?** Leave **Keep settings** ON.  
+> **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
 
@@ -78,15 +82,15 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 <table>
   <tr>
     <td width="170" align="center" valign="middle"><b>Base</b></td>
-    <td>Stock upstream <b>OpenWrt <code>main</code></b> (kernel <b>6.18</b>, <code>glinet_gl-be14000</code>) — stock drivers, no custom kernel/hotplug/sysctl tweaks, no default SQM</td>
+    <td>Stock upstream <b>OpenWrt <code>main</code></b> (kernel <b>6.18</b>, <code>glinet_gl-be14000</code>) — stock drivers, software flow offloading on fresh install (hardware offload off), no default SQM</td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>UI &amp; Theme</b></td>
-    <td><code>milkflint-ui</code> (<b>Monokai milk</b> default at <code>/</code>), <code>milkflint-bcrypt</code>, <code>luci</code>, <code>luci-ssl</code>, <code>luci-theme-footstrap</code></td>
+    <td><code>milkflint-ui</code> (<b>Monokai milk</b> default at <code>/</code>, dedicated <b>VLANs &amp; ports</b>), <code>milkflint-bcrypt</code>, <code>luci</code>, <code>luci-ssl</code>, <code>luci-theme-footstrap</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Diagnostics &amp; Net</b></td>
-    <td><code>miniupnpd-nftables</code>, <code>nlbwmon</code>, <code>ddns-scripts</code>, <code>gre</code>, <code>mwan3</code></td>
+    <td><code>miniupnpd-nftables</code>, <code>nlbwmon</code>, <code>ddns-scripts</code>, <code>gre</code>, <code>mwan3</code>, <code>kmod-nft-tproxy</code>, <code>kmod-nft-socket</code>, <code>kmod-tcp-bbr</code> (opt-in)</td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Wi‑Fi &amp; Mesh</b></td>
@@ -107,6 +111,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 3.1.0
+
+Adds a dedicated **VLANs & ports** page (`#/vlans`) with live 10-port Flint 4 socket awareness, dedicated bridges (`br-vlan<vid>`), untagged + tagged 802.1Q trunks, Wi-Fi SSID bindings, DHCP pools, **Block WAN subnet**, and automatic WAN-port lockout/move safeguards. Unlocks the Wi-Fi transmit power picker (`1–30 dBm` / `1–1000 mW` on stock `cfg80211`/`regdb`/`mt76` with explicit disclaimer), adds **Wi-Fi country confirmation** to the 4-step First-Boot Setup Checklist, reorganizes the sidebar (all URLs kept), streamlines the default Monokai milk Home grid to 7 widgets, ships kernel-matched `kmod-nft-tproxy`, `kmod-nft-socket`, and opt-in `kmod-tcp-bbr` (`cubic` stays default), enables software flow offloading once on fresh installs (`flow_offloading_hw=0`), and upgrades **Performance tuning** with live readback and safe `conntrack_max` Auto reset. **Keep settings from 2.0.0 through 3.0.0.** See [`docs/RELEASE-3.1.0.md`](docs/RELEASE-3.1.0.md).
 
 ### 3.0.0
 
@@ -190,7 +198,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **2.2.8** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **2.2.7**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.1.0** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.0.0**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|
@@ -223,9 +231,9 @@ SSH drops mid-flash — that’s normal. Wait **3–5 minutes**.
 ### 4. First boot
 
 1. Cable into any `lan2`–`lan9`.
-2. Open `http://192.168.1.1` — it loads straight into the **Monokai milk** UI with an empty root password; set one under **Admin Password**.
+2. Open `http://192.168.1.1` — it loads straight into the **Monokai milk** UI with an empty root password; follow the 4-step setup checklist or set a password under **System → Router access**.
 3. Front panel boots into the interactive **Monokai milk** touchscreen UI (customize brightness, sleep, auto-lock, clock, and weather in **System → LCD Setup**).
-4. Wi‑Fi country defaults to **US**; use **WPA3** on 6 GHz.
+4. Wi‑Fi starts off with a `GB` bootstrap country so 5 GHz can initialize; pick or confirm your country under **Networks & radios** before turning Wi‑Fi on, and use **WPA3** on 6 GHz.
 
 ### 5. Back to stock GL.iNet
 

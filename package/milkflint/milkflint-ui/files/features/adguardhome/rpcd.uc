@@ -6,7 +6,7 @@
 // web interface. Shared code: bin/adguardhome.uc.
 'use strict';
 
-import { readfile, writefile, access, mkdir, unlink, lsdir, stat } from 'fs';
+import { readfile, writefile, access, chmod, mkdir, unlink, lsdir, stat } from 'fs';
 import { cursor } from 'uci';
 import * as agh from '/usr/libexec/milkflint/adguardhome.uc';
 
@@ -190,7 +190,8 @@ function api_key(make) {
 	let key = trim(readfile(agh.KEY) ?? '');
 	if (key == '' && make) {
 		key = agh.random_token(32);
-		mkdir('/etc/milkflint', 0o755);
+		mkdir('/etc/milkflint', 0o700);
+		chmod('/etc/milkflint', 0o700);
 		agh.write_atomic(agh.KEY, `${key}\n`, 0o600);
 		unlink(agh.COOKIE);
 	}
@@ -352,7 +353,8 @@ return {
 						if (!hash)
 							return { error: 'hash' };
 					}
-					const api_hash = agh.bcrypt(api_key(true));
+					const raw_key = api_key(true);
+					const api_hash = raw_key ? agh.bcrypt(raw_key) : null;
 					if (!api_hash)
 						return { error: 'hash' };
 					if (!save_config(agh.yaml_config({ user, hash, api_hash, address: agh.web_address() })))
@@ -407,7 +409,8 @@ return {
 				if (text == null)
 					return { error: 'not_configured' };
 				const hash = agh.bcrypt(req.args.password);
-				const api_hash = agh.bcrypt(api_key(true));
+				const raw_key = api_key(true);
+				const api_hash = raw_key ? agh.bcrypt(raw_key) : null;
 				if (!hash || !api_hash)
 					return { error: 'hash' };
 				return with_stopped(() => {
@@ -435,7 +438,8 @@ return {
 				const text = readfile(agh.CONFIG);
 				if (text == null)
 					return { error: 'not_configured' };
-				const api_hash = agh.bcrypt(api_key(true));
+				const raw_key = api_key(true);
+				const api_hash = raw_key ? agh.bcrypt(raw_key) : null;
 				if (!api_hash)
 					return { error: 'hash' };
 				return with_stopped(() => {
@@ -483,7 +487,9 @@ return {
 					const text = readfile(agh.CONFIG);
 					const rlogin = agh.uses_router_login();
 					const fixes = agh.check_settings(agh.yaml_parse(text), agh.web_address(), rlogin);
-					const api_hash = length(filter(fixes, (f) => f.key == 'users.api')) ? agh.bcrypt(api_key(true)) : null;
+					const need_key = length(filter(fixes, (f) => f.key == 'users.api')) > 0;
+					const raw_key = need_key ? api_key(true) : null;
+					const api_hash = raw_key ? agh.bcrypt(raw_key) : null;
 					const fixed = agh.repair_settings(text, fixes, api_hash);
 					if (!save_config(fixed))
 						return { error: 'write' };

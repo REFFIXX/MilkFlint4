@@ -31,16 +31,29 @@ done
 # Keep automatic 5 GHz channel selection off DFS channels by default. DFS
 # channels require a regulatory channel availability check before AP startup;
 # manual DFS selection remains available in Networks & radios and still gets
-# the mandatory check. Preserve explicit channel and ACS choices.
-for radio in $radios; do
-	band=$(uci -q get "wireless.$radio.band")
-	hwmode=$(uci -q get "wireless.$radio.hwmode")
-	[ "$band" = 5g ] || [ "$hwmode" = 11a ] || continue
-	channel=$(uci -q get "wireless.$radio.channel")
-	[ -z "$channel" ] || [ "$channel" = auto ] || continue
-	[ -z "$(uci -q get "wireless.$radio.acs_exclude_dfs")" ] || continue
-	uci set "wireless.$radio.acs_exclude_dfs=1"
-done
+# the mandatory check. One-shot marker ensures keep-settings upgrades never
+# clobber "Allow DFS channels" (which unsets acs_exclude_dfs).
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.defaults.wifi_acs_exclude_dfs)" ]; then
+	found=
+	for radio in $radios; do
+		found=1
+		band=$(uci -q get "wireless.$radio.band")
+		hwmode=$(uci -q get "wireless.$radio.hwmode")
+		[ "$band" = 5g ] || [ "$hwmode" = 11a ] || continue
+		channel=$(uci -q get "wireless.$radio.channel")
+		[ -z "$channel" ] || [ "$channel" = auto ] || continue
+		[ -z "$(uci -q get "wireless.$radio.acs_exclude_dfs")" ] || continue
+		uci set "wireless.$radio.acs_exclude_dfs=1"
+	done
+	if [ -n "$found" ]; then
+		uci -q batch <<-UCI
+			set milkflint.defaults=defaults
+			set milkflint.defaults.wifi_acs_exclude_dfs='1'
+			commit milkflint
+		UCI
+	fi
+fi
 
 uci commit wireless
 /etc/init.d/milkflint-wifi enable >/dev/null 2>&1 || true

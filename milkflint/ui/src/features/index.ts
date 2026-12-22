@@ -20,6 +20,7 @@ import type { FeatureId } from './ids';
 import { feature as internet } from './internet/feature';
 import { feature as ipv6 } from './ipv6/feature';
 import { feature as lan } from './lan/feature';
+import { feature as vlans } from './vlans/feature';
 import { feature as lcdSetup } from './lcd-setup/feature';
 import { feature as logs } from './logs/feature';
 import { feature as luciAccess } from './luci-access/feature';
@@ -72,6 +73,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   clients,
   'device-control': deviceControl,
   lan,
+  vlans,
   ipv6,
   'remote-access': remoteAccess,
   'vpn-client': vpnClient,

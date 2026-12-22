@@ -20,6 +20,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'device-control':
     'parental controls kids children family bedtime schedule pause internet block screen time minutes budget safesearch youtube',
   lan: 'lan dhcp range subnet router address ip leases connections conntrack slaac',
+  vlans:
+    'vlan vlans port binding ports switch tagged untagged trunk access bridge iot guest homelab isolate block wan subnet 802.1q',
   ipv6: 'ipv6 slaac dhcpv6 prefix delegation ula',
   'network-devices': 'interfaces devices mac address macaddr clone override mtu vlan 802.1q bridge ports stp promisc',
   'static-routes': 'static routes routing gateway cidr table metric onlink',

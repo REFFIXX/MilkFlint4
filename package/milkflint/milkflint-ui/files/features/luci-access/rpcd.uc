@@ -102,9 +102,11 @@ function set_access(on, until) {
 		c.delete('milkflint', 'luci', 'until');
 	c.commit('milkflint');
 	set_prefix(on);
+	const applied = prefix_present();
 	restart_uhttpd();
-	if (on && until != null && until > 0)
+	if (on && applied && until != null && until > 0)
 		schedule_auto_off(until);
+	return applied;
 }
 
 function discover_apps() {
@@ -174,8 +176,13 @@ return {
 				if (mins < 0 || mins > MAX_MINUTES)
 					return { enabled: enabled(), prefix: prefix_present(), until: until_ts(), error: 'Invalid timer duration.' };
 				const until = mins > 0 ? (time() + mins * 60) : null;
-				set_access(true, until);
-				return { enabled: true, prefix: true, until };
+				const ok = set_access(true, until);
+				return {
+					enabled: enabled(),
+					prefix: ok,
+					until,
+					...(ok ? {} : { error: 'Could not update uhttpd configuration for LuCI access.' })
+				};
 			}
 		},
 		disable: {

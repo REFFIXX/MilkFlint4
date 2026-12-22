@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  deleteVlanChanges,
+  draftFromVlan,
+  movePortToVlanChanges,
+  moveSsidToVlanChanges,
+  newVlanDraft,
+  parseVlanState,
+  saveVlanChanges,
+  validateVlanDraft,
+} from '../src/features/vlans/model.ts';
+import { FLINT4_PORTS } from '../src/features/dashboard/ports.ts';
+import { portRoleChanges } from '../src/features/internet/model.ts';
+import type { NetworkInterface } from '../src/lib/api/network.ts';
+import { section } from './uci-fixture.ts';
+
+function baseInputs(wanDevice = 'wan') {
+  return {
+    network: [
+      section('interface', 'loopback', { proto: 'static', device: 'lo', ipaddr: '127.0.0.1' }),
+      section('interface', 'wan', { proto: 'dhcp', device: wanDevice }),
+      section('device', 'br_lan', {
+        type: 'bridge',
+        name: 'br-lan',
+        ports: ['sfp', 'lan2', 'lan3', 'lan4', 'lan5', 'lan6', 'lan7', 'lan8', 'lan9'],
+      }),
+      section('interface', 'lan', { proto: 'static', device: 'br-lan', ipaddr: '192.168.8.1', netmask: '255.255.255.0' }),
+    ],
+    dhcp: [section('dhcp', 'lan', { interface: 'lan', start: '100', limit: '150', leasetime: '12h' })],
+    firewall: [
+      section('defaults', 'cfg_defaults', { forward: 'REJECT' }),
+      section('zone', 'zone_lan', { name: 'lan', network: ['lan'], input: 'ACCEPT', output: 'ACCEPT', forward: 'ACCEPT' }),
+      section('zone', 'zone_wan', {
+        name: 'wan',
+        network: ['wan', 'wan6'],
+        input: 'REJECT',
+        output: 'ACCEPT',
+        forward: 'REJECT',
+      }),
+    ],
+    wireless: [
+      section('wifi-device', 'radio0', { band: '2g' }),
+      section('wifi-device', 'radio1', { band: '5g' }),
+      section('wifi-iface', 'main_2g', { device: 'radio0', mode: 'ap', ssid: 'MilkFlint', network: ['lan'] }),
+      section('wifi-iface', 'main_5g', { device: 'radio1', mode: 'ap', ssid: 'MilkFlint', network: ['lan'] }),
+      section('wifi-iface', 'iot_2g', { device: 'radio0', mode: 'ap', ssid: 'MilkFlint-IoT', network: ['lan'] }),
+    ],
+    milkflint: [] as ReturnType<typeof section>[],
+    devices: {
+      wan: { carrier: true, speed: '10000F' },
+      lan3: { carrier: true, speed: '2500F' },
+      lan4: { carrier: false },
+    },
+    interfaces: [{ interface: 'wan', up: true, proto: 'dhcp', device: wanDevice }] as NetworkInterface[],
+    builtin: [...FLINT4_PORTS],
+  };
+}
+
+test('parseVlanState follows the live WAN port even when moved to SFP+ or lan2', () => {
+  const moved = parseVlanState(baseInputs('sfp.100'));
+  assert.equal(moved.wanPort, 'sfp');
+  assert.equal(moved.ports.find((p) => p.device === 'sfp')?.isWan, true);
+  assert.equal(moved.ports.find((p) => p.device === 'wan')?.isWan, false);
+  const main = moved.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  assert.equal(main.untaggedPorts.includes('sfp'), false);
+  assert.equal(moved.ssids.length, 2);
+  assert.deepEqual(moved.ssids[0]?.bands, ['2.4G', '5G']);
+});
+
+test('validateVlanDraft catches duplicate VLAN ID, overlapping subnet, and WAN port lock', () => {
+  const state = parseVlanState(baseInputs('lan2'));
+  const fresh = newVlanDraft(state);
+  assert.equal(Object.keys(validateVlanDraft(fresh, state)).length, 0);
+
+  const overlap = { ...fresh, ipaddr: '192.168.8.1' };
+  assert.match(validateVlanDraft(overlap, state).ipaddr ?? '', /Overlaps/);
+
+  const wanBind = { ...fresh, untaggedPorts: ['lan2'] };
+  assert.match(validateVlanDraft(wanBind, state).untaggedPorts ?? '', /Internet \(WAN\)/);
+
+  const badVid = { ...fresh, vid: '1' };
+  assert.ok(validateVlanDraft(badVid, state).vid !== undefined);
+});
+
+test('saveVlanChanges creates bridge, tagged trunk entry, interface, DHCP, firewall, and Block WAN subnet rule', () => {
+  const state = parseVlanState(baseInputs());
+  const draft = {
+    ...newVlanDraft(state),
+    label: 'Homelab Network',
+    vid: '44',
+    ipaddr: '192.168.44.1',
+    untaggedPorts: ['lan3', 'lan4'],
+    taggedPorts: ['lan5'],
+    ssids: ['MilkFlint-IoT'],
+    blockWanSubnet: true,
+    isolateFromLans: true,
+    blockRouterAdmin: true,
+    internetAccess: true,
+  };
+  const changes = saveVlanChanges(draft, state);
+
+  // lan3 and lan4 removed from br-lan
+  const brLanSet = changes.find((c) => c.op === 'set' && c.config === 'network' && c.section === 'br_lan');
+  assert.ok(brLanSet?.op === 'set');
+  assert.equal((brLanSet.values['ports'] as string[]).includes('lan3'), false);
+  assert.equal((brLanSet.values['ports'] as string[]).includes('lan4'), false);
+  assert.equal((brLanSet.values['ports'] as string[]).includes('lan5'), true, 'trunk base port stays on br-lan');
+
+  // br-vlan44 gets untagged lan3/lan4 + tagged lan5.44
+  const brVlan = changes.find(
+    (c) => c.op === 'add' && c.config === 'network' && c.type === 'device' && c.values['name'] === 'br-vlan44',
+  );
+  assert.ok(brVlan?.op === 'add');
+  assert.deepEqual(brVlan.values['ports'], ['lan3', 'lan4', 'lan5.44']);
+
+  // Network interface, DHCP, metadata, SSID move, and Block WAN subnet rule created
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'network' && c.type === 'interface' && c.name === 'vlan44'));
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'dhcp' && c.name === 'vlan44'));
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'milkflint' && c.name === 'vlan44'));
+  assert.ok(
+    changes.some((c) => c.op === 'set' && c.config === 'wireless' && c.section === 'iot_2g' && c.values['network'] === 'vlan44'),
+  );
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_nowan_vlan44'));
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_dhcp_vlan44'));
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_dns_vlan44'));
+});
+
+test('deleteVlanChanges safely returns physical ports and Wi-Fi SSIDs back to Main Network', () => {
+  const inputs = baseInputs();
+  inputs.network = [
+    section('interface', 'loopback', { proto: 'static', device: 'lo', ipaddr: '127.0.0.1' }),
+    section('interface', 'wan', { proto: 'dhcp', device: 'wan' }),
+    section('device', 'br_lan', {
+      type: 'bridge',
+      name: 'br-lan',
+      ports: ['sfp', 'lan2', 'lan5', 'lan6', 'lan7', 'lan8', 'lan9'],
+    }),
+    section('interface', 'lan', { proto: 'static', device: 'br-lan', ipaddr: '192.168.8.1', netmask: '255.255.255.0' }),
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3', 'lan4', 'lan5.44'] }),
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  ];
+  inputs.dhcp.push(section('dhcp', 'vlan44', { interface: 'vlan44', start: '100', limit: '150', leasetime: '12h' }));
+  inputs.firewall.push(
+    section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' }),
+  );
+  inputs.wireless[4] = section('wifi-iface', 'iot_2g', {
+    device: 'radio0',
+    mode: 'ap',
+    ssid: 'MilkFlint-IoT',
+    network: ['vlan44'],
+  });
+  inputs.milkflint.push(section('vlan', 'vlan44', { label: 'Homelab', vid: '44' }));
+
+  const state = parseVlanState(inputs);
+  const net44 = state.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net44 !== undefined);
+  assert.deepEqual(net44.untaggedPorts, ['lan3', 'lan4']);
+  assert.deepEqual(net44.taggedPorts, ['lan5']);
+  assert.equal(draftFromVlan(net44).label, 'Homelab');
+
+  const moves = movePortToVlanChanges('lan6', 'vlan44', state);
+  assert.ok(moves.some((c) => c.op === 'set' && c.section === 'br_vlan44'));
+  const ssidMoves = moveSsidToVlanChanges('MilkFlint-IoT', 'lan', state);
+  assert.deepEqual(ssidMoves, [{ op: 'set', config: 'wireless', section: 'iot_2g', values: { network: 'lan' } }]);
+
+  const del = deleteVlanChanges(net44, state);
+  const brLan = del.find((c) => c.op === 'set' && c.section === 'br_lan');
+  assert.ok(brLan?.op === 'set');
+  assert.ok((brLan.values['ports'] as string[]).includes('lan3'));
+  assert.ok((brLan.values['ports'] as string[]).includes('lan4'));
+  assert.ok(
+    del.some((c) => c.op === 'set' && c.config === 'wireless' && c.section === 'iot_2g' && c.values['network'] === 'lan'),
+  );
+  assert.ok(del.some((c) => c.op === 'delete' && c.config === 'network' && c.section === 'vlan44'));
+  assert.ok(del.some((c) => c.op === 'delete' && c.config === 'network' && c.section === 'br_vlan44'));
+  assert.ok(del.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === 'zone_vlan44'));
+});
+
+test('Internet portRoleChanges removes the new WAN port (untagged and tagged) from any custom VLAN bridge', () => {
+  const sections = [
+    section('interface', 'wan', { proto: 'dhcp', device: 'wan' }),
+    section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['sfp', 'lan2', 'lan5'] }),
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3', 'lan4', 'lan4.44'] }),
+  ];
+  const res = portRoleChanges(sections, 'lan4');
+  assert.equal(res.ok, true);
+  const vlan44Update = res.changes.find((c) => c.op === 'set' && c.config === 'network' && c.section === 'br_vlan44');
+  assert.ok(vlan44Update?.op === 'set');
+  assert.deepEqual(vlan44Update.values['ports'], ['lan3']);
+  const brLanUpdate = res.changes.find((c) => c.op === 'set' && c.config === 'network' && c.section === 'br_lan');
+  assert.ok(brLanUpdate?.op === 'set');
+  assert.ok((brLanUpdate.values['ports'] as string[]).includes('wan'));
+});
+
+test('parseVlanState reads list-form ipaddr and guards Guest Wi-Fi from direct deletion', () => {
+  const inputs = baseInputs();
+  inputs.network.push(
+    section('device', 'br_guest', { type: 'bridge', name: 'br-guest', bridge_empty: '1', ports: ['lan9'] }),
+    section('interface', 'guest', { proto: 'static', device: 'br-guest', ipaddr: ['192.168.9.1/24'] }),
+  );
+  inputs.dhcp.push(section('dhcp', 'guest', { interface: 'guest', start: '100', limit: '150', leasetime: '12h' }));
+  inputs.firewall.push(
+    section('zone', 'zone_guest', {
+      name: 'guest',
+      network: ['guest', 'guest2'],
+      input: 'REJECT',
+      output: 'ACCEPT',
+      forward: 'REJECT',
+    }),
+    section('rule', 'guest_dhcp', { name: 'Guest DHCP', src: 'guest', proto: 'udp', dest_port: '67-68', target: 'ACCEPT' }),
+    section('rule', 'guest_dns', { name: 'Guest DNS', src: 'guest', proto: 'tcp udp', dest_port: '53', target: 'ACCEPT' }),
+  );
+
+  const state = parseVlanState(inputs);
+  const guest = state.networks.find((n) => n.id === 'guest');
+  assert.ok(guest !== undefined);
+  assert.equal(guest.ipaddr, '192.168.9.1');
+  assert.equal(guest.prefix, 24);
+  assert.equal(guest.kind, 'guest');
+
+  // Guest deletion is refused so Guest Wi-Fi cannot be orphaned.
+  assert.deepEqual(deleteVlanChanges(guest, state), []);
+
+  // Saving Guest Wi-Fi preserves shared zone `network` members and reuses guest_dhcp/guest_dns rules.
+  const changes = saveVlanChanges(draftFromVlan(guest), state);
+  const zoneSet = changes.find((c) => c.op === 'set' && c.config === 'firewall' && c.section === 'zone_guest');
+  assert.ok(zoneSet?.op === 'set');
+  assert.deepEqual(zoneSet.values['network'], ['guest', 'guest2']);
+  assert.equal(
+    changes.some((c) => c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_dhcp_guest'),
+    false,
+  );
+  assert.equal(
+    changes.some((c) => c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_dns_guest'),
+    false,
+  );
+  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'milkflint' && c.type === 'guest_network' && c.name === 'guest'));
+});
+
+test('validateVlanDraft rejects non-contiguous masks, public IPs, DHCP overflow, leading zeros, and WAN subnet overlap', () => {
+  const inputs = baseInputs();
+  inputs.interfaces = [
+    {
+      interface: 'wan',
+      up: true,
+      proto: 'dhcp',
+      device: 'wan',
+      'ipv4-address': [{ address: '192.168.100.2', mask: 24 }],
+    },
+  ];
+  const state = parseVlanState(inputs);
+  const base = newVlanDraft(state);
+
+  assert.ok(validateVlanDraft({ ...base, netmask: '255.0.255.0' }, state).netmask !== undefined);
+  assert.ok(validateVlanDraft({ ...base, ipaddr: '8.8.8.1' }, state).ipaddr !== undefined);
+  assert.ok(validateVlanDraft({ ...base, ipaddr: '192.168.100.1' }, state).ipaddr !== undefined);
+  assert.ok(validateVlanDraft({ ...base, vid: '010' }, state).vid !== undefined);
+  assert.ok(validateVlanDraft({ ...base, start: '200', limit: '100' }, state).limit !== undefined);
+});
+
+test('deleteVlanChanges preserves raw tagged entries on br-lan and removes dest redirects', () => {
+  const inputs = baseInputs();
+  inputs.network = [
+    section('interface', 'loopback', { proto: 'static', device: 'lo', ipaddr: '127.0.0.1' }),
+    section('interface', 'wan', { proto: 'dhcp', device: 'wan' }),
+    section('device', 'br_lan', {
+      type: 'bridge',
+      name: 'br-lan',
+      ports: ['sfp', 'lan2', 'lan5.99', 'lan6', 'lan7', 'lan8', 'lan9'],
+    }),
+    section('interface', 'lan', { proto: 'static', device: 'br-lan', ipaddr: '192.168.8.1', netmask: '255.255.255.0' }),
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3', 'lan4'] }),
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  ];
+  inputs.firewall.push(
+    section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' }),
+    section('redirect', 'fwd_to_vlan44', { src: 'wan', dest: 'vlan44', src_dport: '8443', target: 'DNAT' }),
+  );
+  const state = parseVlanState(inputs);
+  const net44 = state.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net44 !== undefined);
+
+  const del = deleteVlanChanges(net44, state);
+  const brLan = del.find((c) => c.op === 'set' && c.section === 'br_lan');
+  assert.ok(brLan?.op === 'set');
+  assert.ok((brLan.values['ports'] as string[]).includes('lan5.99'));
+  assert.ok((brLan.values['ports'] as string[]).includes('lan3'));
+  assert.ok(del.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === 'fwd_to_vlan44'));
+});
+
+test('deleteVlanChanges detaches from shared firewall zone instead of deleting it', () => {
+  const inputs = baseInputs();
+  inputs.network.push(
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3'] }),
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+    section('device', 'br_vlan55', { type: 'bridge', name: 'br-vlan55', ports: ['lan4'] }),
+    section('interface', 'vlan55', { proto: 'static', device: 'br-vlan55', ipaddr: '192.168.55.1', netmask: '255.255.255.0' }),
+  );
+  inputs.firewall.push(
+    section('zone', 'zone_shared', {
+      name: 'lab',
+      network: ['vlan44', 'vlan55'],
+      input: 'REJECT',
+      output: 'ACCEPT',
+      forward: 'REJECT',
+    }),
+    section('forwarding', 'fwd_lab_wan', { src: 'lab', dest: 'wan' }),
+  );
+  const state = parseVlanState(inputs);
+  const net44 = state.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net44 !== undefined);
+
+  const del = deleteVlanChanges(net44, state);
+  const zoneUpdate = del.find((c) => c.op === 'set' && c.config === 'firewall' && c.section === 'zone_shared');
+  assert.ok(zoneUpdate?.op === 'set');
+  assert.deepEqual(zoneUpdate.values['network'], ['vlan55']);
+  assert.equal(
+    del.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === 'zone_shared'),
+    false,
+  );
+  assert.equal(
+    del.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === 'fwd_lab_wan'),
+    false,
+  );
+});
+
+test('portRoleChanges sets bridge_empty=1 when emptying a pre-existing bridge', () => {
+  const sections = [
+    section('interface', 'wan', { proto: 'dhcp', device: 'wan' }),
+    section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['sfp', 'lan2', 'lan5'] }),
+    section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan4'] }),
+  ];
+  const res = portRoleChanges(sections, 'lan4');
+  assert.equal(res.ok, true);
+  assert.ok(
+    res.changes.some(
+      (c) => c.op === 'set' && c.config === 'network' && c.section === 'br_vlan44' && c.values['bridge_empty'] === '1',
+    ),
+  );
+  assert.ok(
+    res.changes.some(
+      (c) => c.op === 'unset' && c.config === 'network' && c.section === 'br_vlan44' && c.options.includes('ports'),
+    ),
+  );
+});

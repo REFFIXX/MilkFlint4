@@ -24,6 +24,11 @@ export function interceptSection(zone: InterceptZone): string {
 /** Every section name an intercept can have. */
 export const INTERCEPT_SECTIONS: readonly string[] = (['lan', ...GUEST_IDS, SERVER] as const).map(interceptSection);
 
+/** True for built-in and custom-VLAN DNS intercept redirects (`milkflint_dns_intercept*`). */
+export function isInterceptSection(name: string): boolean {
+  return name === INTERCEPT || name.startsWith(`${INTERCEPT}_`);
+}
+
 /** The switch: the home network's redirect is there and on. */
 export function interceptOn(firewall: readonly Section[]): boolean {
   const s = firewall.find((x) => x['.name'] === INTERCEPT);
