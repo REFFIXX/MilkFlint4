@@ -92,7 +92,7 @@ test('shows live WAN port lock, VLAN cards, and queues port binding changes atom
   await expect.element(screen.getByRole('heading', { name: 'VLANs & ports', level: 1 })).toBeVisible();
   await expect.element(screen.getByText('Main Network')).toBeVisible();
   await expect.element(screen.getByText('Homelab Network')).toBeVisible();
-  await expect.element(screen.getByText('VLAN ID : 44')).toBeVisible();
+  await expect.element(screen.getByText(/VLAN ID\s*:\s*44/)).toBeVisible();
 
   // Move LAN 6 onto Homelab Network and save via SaveBar
   await screen.getByTitle('Click to bind LAN 6 to Homelab Network').click();

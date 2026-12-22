@@ -332,7 +332,7 @@ export function VlansPage(): ReactElement {
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
                             <Badge variant={isMain ? 'default' : 'warning'} className="font-mono tabular">
                               <LayersIcon className="size-3" />
-                              {net.vid !== null ? `VLAN ID : ${String(net.vid)}` : net.bridgeName}
+                              <span>{net.vid !== null ? `VLAN ID : ${String(net.vid)}` : net.bridgeName}</span>
                             </Badge>
                           </div>
                         </div>

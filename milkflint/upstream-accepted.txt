@@ -6,7 +6,7 @@
 # uci, netifd, and hostapd are newer on OpenWrt main than this tree. They stay
 # held: the firmware job does not rewrite them. mt76 on main (2026-12-18) is
 # newer than this tree (2026-10-28) and stays held for the same reason.
-# AdGuard Home 1.0.2, usteer e6549816 (16 December 2026), and mesh11sd 7.3.1
+# AdGuard Home 1.0.3 (GHSA-m4q5-2f42-6fcx), usteer e6549816 (16 December 2026), and mesh11sd 7.3.1
 # are the feed versions the next image is allowed to compile. usteer e6549816
 # rejects short remote messages on UDP 16720.
 
@@ -25,7 +25,7 @@ uci 74f6277aabffc943d026f406df57c22595134c42 hold
 netifd 9cc9a5aa75fb138de1a4663bf7352d5a51327371 hold
 hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 hold
 mt76 8ff5a5a13ace9dc7156bd53644243b30d9ef7df9 hold
-adguardhome 1.0.2 take
+adguardhome 1.0.3 take
 usteer e6549816573ec55f77aa5228db1d59db7299eb24 take
 mesh11sd 7.3.1 take
 security-openwrt GHSA-3367-p84m-h68p,GHSA-43f3-wqwg-9588,GHSA-78g5-4g76-r6jh,GHSA-7c3j-f7w2-p8f6,GHSA-8f8g-5c8x-8mhh,GHSA-9558-77jp-g3fw,GHSA-cp32-65v4-cp73,GHSA-fc92-h6gc-rjjx,GHSA-h427-frpr-7cqr,GHSA-hhmc-92hw-535f,GHSA-hrc2-34cc-g8m5,GHSA-j2f2-273j-r86h,GHSA-jw28-hxcm-j934,GHSA-jw5r-xhf5-2xcq,GHSA-mj72-jhc6-x82j,GHSA-mpgh-v658-jqv5,GHSA-mq4v-mf82-24rr,GHSA-prm4-4v9v-r56r,GHSA-q5gr-86pq-vvwr,GHSA-r2w2-q7cw-cfp2,GHSA-r59q-rcp6-w5j2,GHSA-rcc6-v4r6-gj4m,GHSA-w2jm-pvcf-5gwp,GHSA-wvhq-qmwj-grj2 seen
