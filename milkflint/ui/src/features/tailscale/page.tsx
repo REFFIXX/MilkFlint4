@@ -8,6 +8,7 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -99,7 +100,22 @@ export function TailscalePage(): ReactElement {
             </Card>
             <Card>
               <CardContent className="flex flex-col gap-3">
-                <h2 className="font-medium">{phaseText(data.state)}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-medium">{phaseText(data.state)}</h2>
+                  <Badge
+                    variant={
+                      data.state === 'connected'
+                        ? 'success'
+                        : data.state === 'login' || data.state === 'starting'
+                          ? 'warning'
+                          : data.state === 'stopped'
+                            ? 'destructive'
+                            : 'secondary'
+                    }
+                  >
+                    Live: {data.running ? data.state : 'off'}
+                  </Badge>
+                </div>
                 {data.state === 'off' && <p className="text-sm text-muted-foreground">Tailscale is off. Nothing is joined.</p>}
                 {data.state === 'starting' && <p className="text-sm text-muted-foreground">The daemon is starting.</p>}
                 {data.state === 'stopped' && (

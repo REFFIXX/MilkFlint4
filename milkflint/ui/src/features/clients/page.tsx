@@ -18,7 +18,7 @@ import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { DeviceSheet } from './device-sheet';
 import { ImportDialog } from './import-dialog';
 import { DevicesList } from './devices-list';
-import { type DeviceCounts, deviceCounts, matches } from './model';
+import { type DeviceCounts, deviceCounts, matches, placeLabel } from './model';
 import { useClients } from './use-clients';
 
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
@@ -60,8 +60,22 @@ export function ClientsPage(): ReactElement {
   const mode = useRouterMode();
   const [editing, setEditing] = useState<string>();
   const [query, setQuery] = useState('');
+  const [netFilter, setNetFilter] = useState<string>('all');
 
-  const shown = useMemo(() => (data?.devices ?? []).filter((d) => matches(d, query)), [data, query]);
+  const networkTabs = useMemo(() => {
+    const names = [
+      ...new Set((data?.devices ?? []).map((d) => d.network).filter((n): n is string => n !== undefined && n !== '')),
+    ];
+    names.sort((a, b) => (a === 'lan' ? -1 : b === 'lan' ? 1 : a.localeCompare(b)));
+    return names;
+  }, [data]);
+  const shown = useMemo(
+    () =>
+      (data?.devices ?? []).filter(
+        (d) => (netFilter === 'all' || d.network === netFilter) && matches(d, query, data?.vlanLabels),
+      ),
+    [data, query, netFilter],
+  );
   const counts = useMemo(() => (data === undefined ? undefined : deviceCounts(data.devices)), [data]);
   const editingDevice = data?.devices.find((d) => d.mac === editing);
   const close = useCallback(() => {
@@ -124,8 +138,33 @@ export function ClientsPage(): ReactElement {
                   />
                 </div>
               </div>
+              {networkTabs.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by network">
+                  <Button
+                    size="sm"
+                    variant={netFilter === 'all' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setNetFilter('all');
+                    }}
+                  >
+                    All networks
+                  </Button>
+                  {networkTabs.map((n) => (
+                    <Button
+                      key={n}
+                      size="sm"
+                      variant={netFilter === n ? 'default' : 'outline'}
+                      onClick={() => {
+                        setNetFilter(n);
+                      }}
+                    >
+                      {placeLabel(n, data.vlanLabels)}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {shown.length > 0 ? (
-                <DevicesList devices={shown} busy={state.phase === 'applying'} onEdit={setEditing} />
+                <DevicesList devices={shown} vlanLabels={data.vlanLabels} busy={state.phase === 'applying'} onEdit={setEditing} />
               ) : (
                 <Card className="items-start gap-3 px-5 py-6 text-sm">
                   {query.trim() === '' ? (

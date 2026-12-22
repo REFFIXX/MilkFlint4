@@ -499,13 +499,42 @@ test('their DNS: with Use VPN’s DNS on, through the tunnel to the VPN’s DNS;
 });
 
 test('who uses it, in a few words for the answer', () => {
-  const zones = { guestZones: [{ id: 'guest' as const, label: 'Guest Wi-Fi' }] };
+  const zones = {
+    guestZones: [{ id: 'guest' as const, label: 'Guest Wi-Fi' }],
+    vlanZones: [{ id: 'vlan44', label: 'Homelab Network' }],
+  };
   assert.equal(whoSummary(form(), zones), 'Every home device');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC] }), zones), 'Only 1 device');
   assert.equal(whoSummary(form({ who: 'except', macs: [MAC, 'aa:bb:cc:dd:ee:02'] }), zones), 'Every home device but 2 devices');
   assert.equal(whoSummary(form({ who: 'none', guests: ['guest'] }), zones), 'Guest Wi-Fi');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC], guests: ['guest'] }), zones), 'Only 1 device and Guest Wi-Fi');
+  assert.equal(whoSummary(form({ who: 'none', vlans: ['vlan44'] }), zones), 'Homelab Network');
   assert.equal(whoSummary(form({ who: 'none' }), zones), 'No one');
+});
+
+test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules for custom VLAN zones', () => {
+  const d = {
+    ...data(),
+    vlanZones: [{ id: 'vlan44', label: 'Homelab Network' }],
+  };
+  const f = form({ who: 'none', vlans: ['vlan44'], killSwitch: true });
+  assert.equal(validate(f, d)['who'], undefined);
+  const w = wanted(f, d);
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'forwarding' && s.name === 'wg_out_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'rule' && s.name === 'wg_out_mark_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
+  assert.ok(
+    w.some(
+      (s) => s.config === 'firewall' && s.type === 'rule' && s.name === 'wg_out_leak_vlan44' && s.values['src'] === 'vlan44',
+    ),
+  );
 });
 
 test('the devices to pick from: home-network ones, not the router’s own or what’s beyond it', () => {

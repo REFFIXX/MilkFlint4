@@ -16,7 +16,7 @@ import { DialogField, SwitchRow } from '../firewall/parts';
 import { GoLink } from '@/components/page-kit';
 import type { ClientsData, Device } from './api';
 import { formatFirstSeen } from './first-seen';
-import { connectionText, deviceLabel, editChanges, nameError, reservedIp, reserveError } from './model';
+import { connectionText, deviceLabel, editChanges, nameError, placeLabel, reservedIp, reserveError } from './model';
 import { formatLiveSpeed } from './speed';
 
 export function DeviceSheet({
@@ -66,7 +66,19 @@ export function DeviceSheet({
         <h3 id="dev-now" className="sr-only">
           Now
         </h3>
-        <InfoRow label="Connection">{connectionText(device)}</InfoRow>
+        <InfoRow label="Connection">{connectionText(device, data.vlanLabels)}</InfoRow>
+        {device.network !== undefined && (
+          <InfoRow label="Network / VLAN">
+            <span className="inline-flex items-center gap-2">
+              <span>{placeLabel(device.network, data.vlanLabels)}</span>
+              {links && (
+                <a href={href('vlans')} className="text-xs font-medium link">
+                  Manage
+                </a>
+              )}
+            </span>
+          </InfoRow>
+        )}
         <InfoRow label="Address">{device.ip === undefined ? 'None yet' : <span className="font-mono">{device.ip}</span>}</InfoRow>
         <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
         {(device.down !== undefined || device.up !== undefined) && (

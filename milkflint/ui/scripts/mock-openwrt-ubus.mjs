@@ -1079,6 +1079,7 @@ function milkflintStub(object, method, params = {}) {
       return { started: true };
     case 'milkflint.upnp mappings':
       return {
+        running: true,
         mappings: [
           {
             proto: 'UDP',
@@ -1200,12 +1201,67 @@ function milkflintStub(object, method, params = {}) {
             rx_crc_errors: 0,
           },
         ],
+        history: [
+          {
+            t: Math.floor(Date.now() / 1000) - 900,
+            port: 'wan',
+            link: true,
+            speed_mbps: 10000,
+            carrier_changes: 2,
+            rx_errors: 0,
+            tx_errors: 0,
+            rx_crc_errors: 0,
+          },
+          {
+            t: Math.floor(Date.now() / 1000) - 600,
+            port: 'wan',
+            link: true,
+            speed_mbps: 10000,
+            carrier_changes: 2,
+            rx_errors: 1,
+            tx_errors: 0,
+            rx_crc_errors: 0,
+          },
+          {
+            t: Math.floor(Date.now() / 1000) - 300,
+            port: 'wan',
+            link: true,
+            speed_mbps: 10000,
+            carrier_changes: 2,
+            rx_errors: 1,
+            tx_errors: 0,
+            rx_crc_errors: 0,
+          },
+        ],
       };
+    case 'milkflint.maintenance snapshots':
+      return {
+        snapshots: [
+          { id: '1766400000-a1b2', label: 'Before VLAN changes', created: Math.floor(Date.now() / 1000) - 3600, size: 18432 },
+        ],
+      };
+    case 'milkflint.maintenance snapshot_save':
+      return {
+        ok: true,
+        snapshots: [
+          {
+            id: `${Math.floor(Date.now() / 1000)}-c3d4`,
+            label: params.label || 'Manual checkpoint',
+            created: Math.floor(Date.now() / 1000),
+            size: 19200,
+          },
+          { id: '1766400000-a1b2', label: 'Before VLAN changes', created: Math.floor(Date.now() / 1000) - 3600, size: 18432 },
+        ],
+      };
+    case 'milkflint.maintenance snapshot_restore':
+      return { scheduled: true };
+    case 'milkflint.maintenance snapshot_delete':
+      return { ok: true, snapshots: [] };
     case 'milkflint.diagnostics bundle':
       return {
         generated_at: Math.floor(Date.now() / 1000),
         redacted: params.mask_network !== false,
-        board: { model: 'GL.iNet GL-BE14000', kernel: '6.18.66', release: { version: '3.0.0' } },
+        board: { model: 'GL.iNet GL-BE14000', kernel: '6.18.66', release: { version: '3.2.0' } },
         system: { uptime: 86400, load: [1000, 900, 800], memory: {} },
         mode: 'router',
         wan: {

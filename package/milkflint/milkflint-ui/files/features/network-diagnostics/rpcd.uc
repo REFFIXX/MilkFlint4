@@ -2,7 +2,7 @@
 // WAN/DNS health probes, active routes, and IPv4/IPv6 neighbour table.
 'use strict';
 
-import { lsdir, popen, readfile } from 'fs';
+import { chmod, lsdir, mkdir, popen, readfile, rename, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -23,6 +23,9 @@ catch (e) {
 }
 
 const MAX_OUTPUT = 12000;
+const WAN_HISTORY_PATH = '/etc/milkflint/wan-phy-history.json';
+const WAN_HISTORY_MAX = 72;
+const SAVE_EVERY = 300;
 
 function now_ms() {
 	const t = clock(true);
@@ -554,6 +557,52 @@ function build_bundle(mask_network) {
 	};
 }
 
+function record_wan_history(ports) {
+	const c = cursor();
+	const wanDevRaw = c.get('network', 'wan', 'device') ?? 'wan';
+	const wanBase = split(wanDevRaw, '.')[0] || 'wan';
+	const wan = filter(ports, (p) => p.name == wanBase)[0] ?? filter(ports, (p) => p.name == 'wan')[0];
+	if (!wan)
+		return [];
+	let items = [];
+	try {
+		const raw = readfile(WAN_HISTORY_PATH);
+		const parsed = raw ? json(raw) : [];
+		if (type(parsed) == 'array')
+			items = parsed;
+	}
+	catch (e) {
+		items = [];
+	}
+	const now = time();
+	const last = length(items) > 0 ? items[length(items) - 1] : null;
+	const changed = !last || last.link != wan.link || last.speed_mbps != wan.speed_mbps || last.carrier_changes != wan.carrier_changes;
+	if (!last || now - (last.t ?? 0) >= SAVE_EVERY || changed) {
+		push(items, {
+			t: now,
+			port: wan.name,
+			link: wan.link,
+			speed_mbps: wan.speed_mbps,
+			carrier_changes: wan.carrier_changes,
+			rx_errors: wan.rx_errors,
+			tx_errors: wan.tx_errors,
+			rx_crc_errors: wan.rx_crc_errors
+		});
+		if (length(items) > WAN_HISTORY_MAX)
+			items = slice(items, -WAN_HISTORY_MAX);
+		if (changed || !last || now - (last.t ?? 0) >= SAVE_EVERY) {
+			mkdir('/etc/milkflint', 0o700);
+			chmod('/etc/milkflint', 0o700);
+			const tmp = `${WAN_HISTORY_PATH}.tmp`;
+			if (writefile(tmp, sprintf('%J', items))) {
+				chmod(tmp, 0o600);
+				rename(tmp, WAN_HISTORY_PATH);
+			}
+		}
+	}
+	return items;
+}
+
 return {
 	'milkflint.diagnostics': {
 		run: {
@@ -569,7 +618,8 @@ return {
 		},
 		phy_health: {
 			call: function() {
-				return { ports: read_phy_ports() };
+				const ports = read_phy_ports();
+				return { ports, history: record_wan_history(ports) };
 			}
 		},
 		bundle: {

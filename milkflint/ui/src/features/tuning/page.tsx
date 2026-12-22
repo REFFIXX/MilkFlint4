@@ -10,9 +10,9 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { SaveBar } from '@/components/save-bar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -329,20 +329,27 @@ export function TuningPage(): ReactElement {
                   </Select>
                 </div>
               </Field>
-              <div className="flex justify-end pt-2">
-                <Button
-                  disabled={busy || edit === undefined}
-                  onClick={() => {
-                    void save();
-                  }}
-                >
-                  {busy ? 'Applying…' : 'Save & apply'}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <span className="text-xs text-muted-foreground">
+                  {edit !== undefined ? 'Unsaved changes — click Save & apply below.' : 'All values match the running router.'}
+                </span>
               </div>
             </CardContent>
           </Card>
         )}
       </div>
+      <SaveBar
+        visible={edit !== undefined}
+        busy={busy}
+        invalid={false}
+        onSave={() => {
+          void save();
+        }}
+        onRevert={() => {
+          setEdit(undefined);
+          setFailed(undefined);
+        }}
+      />
     </>
   );
 }

@@ -73,6 +73,59 @@ export async function restoreBackup(): Promise<void> {
   if (result.scheduled !== true) throw new Error('The router did not start the restore.');
 }
 
+export interface ConfigSnapshot {
+  id: string;
+  label: string;
+  created: number;
+  size: number;
+}
+
+const snapshotSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  created: z.number(),
+  size: z.number(),
+});
+
+export async function listSnapshots(): Promise<ConfigSnapshot[]> {
+  return call('milkflint.maintenance', 'snapshots', {}, z.object({ snapshots: z.array(snapshotSchema) })).then(
+    (r) => r.snapshots,
+  );
+}
+
+export async function saveSnapshot(label: string): Promise<ConfigSnapshot[]> {
+  const res = await call(
+    'milkflint.maintenance',
+    'snapshot_save',
+    { label: label.trim() },
+    z.object({ ok: z.boolean().optional(), snapshots: z.array(snapshotSchema).optional(), error: z.string().optional() }),
+  );
+  if (res.error !== undefined) throw new Error(res.error);
+  return res.snapshots ?? [];
+}
+
+export async function restoreSnapshot(id: string): Promise<void> {
+  const res = await call(
+    'milkflint.maintenance',
+    'snapshot_restore',
+    { id },
+    z.object({ scheduled: z.boolean().optional(), error: z.string().optional() }),
+  );
+  if (res.error !== undefined) throw new Error(res.error);
+  if (res.scheduled !== true) throw new Error('The router did not start restoring this snapshot.');
+}
+
+export async function deleteSnapshot(id: string): Promise<ConfigSnapshot[]> {
+  const res = await call(
+    'milkflint.maintenance',
+    'snapshot_delete',
+    { id },
+    z.object({ ok: z.boolean().optional(), snapshots: z.array(snapshotSchema).optional(), error: z.string().optional() }),
+  );
+  if (res.error !== undefined) throw new Error(res.error);
+  return res.snapshots ?? [];
+}
+
 /**
  * Erase all settings and restart. The router replies first, then resets
  * (milkflint.maintenance in this feature's rpcd plugin).

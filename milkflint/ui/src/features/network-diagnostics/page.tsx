@@ -39,6 +39,7 @@ import {
   loadPhyHealth,
   type PhyPort,
   runDiagnostic,
+  type WanHistoryEntry,
 } from './api';
 import {
   type AddressFamily,
@@ -535,11 +536,13 @@ function speedLabel(mbps: number | null): string {
 
 function PhyTab({
   ports,
+  history,
   loading,
   error,
   onRefresh,
 }: {
   ports: PhyPort[] | undefined;
+  history: WanHistoryEntry[] | undefined;
   loading: boolean;
   error: unknown;
   onRefresh: () => void;
@@ -696,6 +699,45 @@ function PhyTab({
           )}
         </div>
       </Card>
+
+      {(history?.length ?? 0) > 0 && (
+        <Card className="mt-4 pb-0">
+          <CardHeading
+            title="WAN link & error history"
+            description="Persisted across reboots and upgrades (sampled at most every 5 min, up to 72 checkpoints)."
+          />
+          <div className="flex flex-col gap-3 border-t px-6 py-4">
+            <div className="flex flex-wrap items-end gap-1" aria-label="WAN link state timeline">
+              {(history ?? []).map((h) => {
+                const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
+                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${h.link ? speedLabel(h.speed_mbps) : 'Down'} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                return (
+                  <span
+                    key={`${String(h.t)}-${h.port}`}
+                    title={title}
+                    className={cn(
+                      'h-7 w-2.5 rounded-sm transition-opacity hover:opacity-80',
+                      !h.link ? 'bg-destructive/80' : hasErr ? 'bg-warning/80' : 'bg-success/80',
+                    )}
+                  />
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-success/80" /> Link up (clean)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-warning/80" /> Link up (errors seen)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-destructive/80" /> Link down
+              </span>
+              <span className="ml-auto tabular">{history?.length ?? 0} samples</span>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Dialog
         open={confirmPort !== undefined}
@@ -1041,7 +1083,8 @@ export function NetworkDiagnosticsPage(): ReactElement {
 
         <TabPanel prefix="diag" id="phy" value={tab}>
           <PhyTab
-            ports={phy.data}
+            ports={phy.data?.ports}
+            history={phy.data?.history}
             loading={phy.loading}
             error={phy.error}
             onRefresh={() => {

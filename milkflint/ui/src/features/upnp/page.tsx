@@ -45,9 +45,9 @@ const mappingSchema = z.object({
 
 type Mapping = z.output<typeof mappingSchema> & { device: string | undefined };
 
-async function getMappings(): Promise<Mapping[]> {
-  const [{ mappings }, leases, hints] = await Promise.all([
-    call('milkflint.upnp', 'mappings', {}, z.object({ mappings: z.array(mappingSchema) })),
+async function getMappings(): Promise<{ mappings: Mapping[]; running: boolean | undefined }> {
+  const [res, leases, hints] = await Promise.all([
+    call('milkflint.upnp', 'mappings', {}, z.object({ mappings: z.array(mappingSchema), running: z.boolean().optional() })),
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
   ]);
@@ -58,7 +58,7 @@ async function getMappings(): Promise<Mapping[]> {
       if (!names.has(ip)) names.set(ip, hint.name);
     }
   }
-  return mappings.map((m) => ({ ...m, device: names.get(m.int_addr) }));
+  return { mappings: res.mappings.map((m) => ({ ...m, device: names.get(m.int_addr) })), running: res.running };
 }
 
 interface UpnpForm {
@@ -107,8 +107,16 @@ function Cell({ title, status, children }: { title: string; status: ReactNode; c
 
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
-/** The answer: on or off as saved, secure mode, and the ports devices have open now. */
-function Answer({ saved, mappings }: { saved: UpnpForm; mappings: readonly Mapping[] | undefined }): ReactElement {
+/** The answer: on or off as saved + live daemon state, secure mode, and open ports. */
+function Answer({
+  saved,
+  mappings,
+  running,
+}: {
+  saved: UpnpForm;
+  mappings: readonly Mapping[] | undefined;
+  running: boolean | undefined;
+}): ReactElement {
   const open = mappings?.length;
   const devices = new Set(mappings?.map((m) => m.int_addr)).size;
   return (
@@ -116,7 +124,23 @@ function Answer({ saved, mappings }: { saved: UpnpForm; mappings: readonly Mappi
       <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
         <Cell
           title="Automatic port opening"
-          status={saved.enabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
+          status={
+            <span className="flex flex-wrap items-center gap-1.5">
+              {running !== undefined ? (
+                running ? (
+                  <Badge variant="success">Live: running</Badge>
+                ) : saved.enabled ? (
+                  <Badge variant="destructive">Live: stopped</Badge>
+                ) : (
+                  <Badge variant="secondary">Live: off</Badge>
+                )
+              ) : saved.enabled ? (
+                <Badge variant="success">On</Badge>
+              ) : (
+                <Badge variant="secondary">Off</Badge>
+              )}
+            </span>
+          }
         >
           {saved.enabled
             ? 'Devices on your network can open ports on your internet address to themselves for a while; the router closes each when the device lets go of it or its time runs out.'
@@ -324,7 +348,7 @@ export function UpnpPage(): ReactElement {
           </Alert>
         ) : (
           <>
-            <Answer saved={data} mappings={mappings.data} />
+            <Answer saved={data} mappings={mappings.data?.mappings} running={mappings.data?.running} />
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
               <Card>
                 <CardHeading title="Settings" />
@@ -409,7 +433,7 @@ export function UpnpPage(): ReactElement {
                 </CardContent>
               </Card>
               <OpenPorts
-                mappings={mappings.data}
+                mappings={mappings.data?.mappings}
                 enabled={data.enabled}
                 onClear={() => {
                   setConfirmClear(true);

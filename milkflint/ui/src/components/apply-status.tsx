@@ -1,6 +1,7 @@
 import { CheckCircle2Icon, LoaderCircleIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import type { ApplyState } from '@/hooks/use-apply';
+import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 
 /** How long "Saved and applied" stays before it goes. Errors and moves stay until dismissed. */
@@ -105,7 +106,15 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
     case 'failed':
       toast = (
         <Toast tone="destructive" icon={<TriangleAlertIcon />} title="Couldn’t save" onClose={close}>
-          {state.message}
+          <div className="flex flex-col gap-1.5">
+            <span>{state.message}</span>
+            <span className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span>Your previous working config was kept.</span>
+              <a href={href('logs')} className="font-medium text-primary underline">
+                Open Logs
+              </a>
+            </span>
+          </div>
         </Toast>
       );
       break;

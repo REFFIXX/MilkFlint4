@@ -64,6 +64,8 @@ export interface ClientForm {
   /** the devices "only" or "except" means, by MAC (lower case) */
   macs: string[];
   guests: GuestId[];
+  /** Custom VLAN firewall zone names routed wholly through the VPN. */
+  vlans?: string[];
   killSwitch: boolean;
   /** whether the tunnel's devices use the VPN provider's DNS instead of the router's */
   useVpnDns: boolean;
@@ -140,6 +142,7 @@ export interface ClientData {
   wanZone: string;
   lanZone: string;
   guestZones: { id: GuestId; label: string }[];
+  vlanZones?: { id: string; label: string }[];
   devices: Device[];
   /** SQM is installed */
   sqm: boolean;
@@ -175,6 +178,7 @@ export function blankForm(d: Pick<ClientData, 'wanRates' | 'sqm'>): ClientForm {
     who: 'all',
     macs: [],
     guests: [],
+    vlans: [],
     killSwitch: true,
     useVpnDns: true,
     dns: [],
@@ -277,7 +281,8 @@ export function validate(f: ClientForm, d: ClientData): Errors {
   }
   if ((f.who === 'only' || f.who === 'except') && f.macs.length === 0) e['macs'] = 'Add at least one device.';
   if (f.macs.some((m) => !isMac(m))) e['macs'] = 'One of these isn’t a MAC address.';
-  if (f.who === 'none' && f.guests.length === 0) e['who'] = 'Pick who uses it: home-network devices, a guest network, or both.';
+  if (f.who === 'none' && f.guests.length === 0 && (f.vlans?.length ?? 0) === 0)
+    e['who'] = 'Pick who uses it: home-network devices, a guest network, a VLAN, or a combination.';
   if (f.shaper) {
     const rate = (v: string): boolean => /^\d+(\.\d+)?$/.test(v) && Number(v) > 0;
     if (!rate(f.downMbit) || !rate(f.upMbit)) e['shaper'] = 'Both rates, in Mbit/s.';
@@ -296,20 +301,21 @@ export function bypassOf(f: ClientForm): string[] {
 // ---- the sections ----
 
 function owned(d: ClientData): Owned[] {
+  const dynamicVlanFw = (d.vlanZones ?? []).flatMap((v) => [forwardSection(v.id), markSection(v.id), leakSection(v.id)]);
   return [
     { config: 'network', name: CLIENT },
     ...d.present.network.filter((s) => s['.type'] === CLIENT_PEER_TYPE).map((s) => ({ config: 'network', name: s['.name'] })),
     ...[...CLIENT_RULES, ...CLIENT_RULES6].map((name) => ({ config: 'network', name })),
-    ...CLIENT_FIREWALL.map((name) => ({ config: 'firewall', name })),
+    ...[...CLIENT_FIREWALL, ...dynamicVlanFw].map((name) => ({ config: 'firewall', name })),
     { config: 'dhcp', name: CLIENT_BYPASS_DHCP },
     ...(d.present.sqm === undefined ? [] : [{ config: 'sqm', name: CLIENT_QUEUE }]),
     { config: 'milkflint', name: CLIENT_META },
   ];
 }
 
-/** The zones whose devices use it, home network first. */
+/** The zones whose devices use it, home network first, then guest networks and custom VLANs. */
 export function sources(f: ClientForm): SourceZone[] {
-  return [...(f.who === 'none' ? [] : (['lan'] as const)), ...f.guests];
+  return [...(f.who === 'none' ? [] : (['lan'] as const)), ...f.guests, ...(f.vlans ?? [])];
 }
 
 /** Every section the settings need, as they need it. */
@@ -321,7 +327,12 @@ export function wanted(f: ClientForm, d: ClientData): Wanted[] {
   const v6 = hasIpv6(f);
   const zoneOf = (z: SourceZone): string => (z === 'lan' ? d.lanZone : z);
   const label = (z: SourceZone): string =>
-    z === 'lan' ? 'Home' : (d.guestZones.find((g) => g.id === z)?.label ?? z).replace(/[^A-Za-z0-9]+/g, '-');
+    z === 'lan'
+      ? 'Home'
+      : (d.guestZones.find((g) => g.id === z)?.label ?? d.vlanZones?.find((v) => v.id === z)?.label ?? z).replace(
+          /[^A-Za-z0-9]+/g,
+          '-',
+        );
   const rule = (name: string, type: 'rule' | 'rule6', values: Record<string, string>): Wanted => ({
     config: 'network',
     type,
@@ -607,17 +618,19 @@ function whoText(f: ClientForm, d: ClientData): string {
     none: '',
   }[f.who];
   const guests = f.guests.map((g) => `everything on ${d.guestZones.find((z) => z.id === g)?.label ?? g}`);
-  const parts = [home, ...guests].filter((x) => x !== '');
+  const vlans = (f.vlans ?? []).map((v) => `everything on ${d.vlanZones?.find((z) => z.id === v)?.label ?? v}`);
+  const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   return parts.length <= 1 ? (parts[0] ?? 'nothing') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
 }
 
 /** Who uses it, in a few words for the page's answer: "Every home device", "Only 2 devices and Guest Wi-Fi". */
-export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones'>): string {
+export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones' | 'vlanZones'>): string {
   const n = f.macs.length;
   const devices = `${String(n)} device${n === 1 ? '' : 's'}`;
   const home = { all: 'Every home device', only: `Only ${devices}`, except: `Every home device but ${devices}`, none: '' }[f.who];
   const guests = f.guests.map((g) => d.guestZones.find((z) => z.id === g)?.label ?? g);
-  const parts = [home, ...guests].filter((x) => x !== '');
+  const vlans = (f.vlans ?? []).map((v) => d.vlanZones?.find((z) => z.id === v)?.label ?? v);
+  const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   if (parts.length === 0) return 'No one';
   const text = parts.length === 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
   return text.charAt(0).toUpperCase() + text.slice(1);

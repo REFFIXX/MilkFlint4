@@ -6,7 +6,7 @@ import { getHostHints, getInterfaces, getLeases, ipToInt, type NetworkInterface,
 import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import { getWgStatus } from '@/lib/api/wireguard';
 import { lanZone, parseFirewall, wanZone } from '../firewall/model';
-import { GUEST_IDS, type GuestId, guestLabels, isGuestShaper } from '../wifi-guest/guest';
+import { GUEST_IDS, type GuestId, guestLabels, isGuestNetwork, isGuestShaper } from '../wifi-guest/guest';
 import { type AdGuardStatus, getAdGuardStatus } from '../adguardhome/api';
 import { blankForm, type ClientData, DEFAULT_KEEPALIVE, DEFAULT_PORT, homeDevices } from './model';
 import { ensureMigrated } from './profiles-api';
@@ -78,6 +78,26 @@ export async function loadClient(): Promise<ClientPageData> {
 
   const labels = guestLabels(milkflint);
   const guestZones = GUEST_IDS.filter((id) => cfg.zones.some((z) => z.name === id)).map((id) => ({ id, label: labels[id] }));
+  const wanName = wanZone(cfg)?.name ?? 'wan';
+  const lanName = lanZone(cfg)?.name ?? 'lan';
+  const vlanLabels = new Map<string, string>();
+  for (const s of milkflint) {
+    if (s['.type'] === 'vlan') {
+      const lbl = str(s, 'label');
+      if (lbl !== undefined && lbl.trim() !== '') vlanLabels.set(s['.name'], lbl.trim());
+    }
+  }
+  const vlanZones = cfg.zones
+    .filter((z) => z.name !== lanName && z.name !== wanName && z.name !== CLIENT && !isGuestNetwork(z.name))
+    .filter((z) => z.networks.some((n) => /^vlan\d{1,4}$/.test(n) || vlanLabels.has(n)))
+    .map((z) => {
+      const net = z.networks.find((n) => vlanLabels.has(n)) ?? z.networks[0] ?? z.name;
+      const vidMatch = /^vlan(\d+)$/.exec(net);
+      return {
+        id: z.name,
+        label: vlanLabels.get(net) ?? (vidMatch?.[1] !== undefined ? `VLAN ${vidMatch[1]}` : z.name),
+      };
+    });
 
   const lanSection = network.find((s) => s['.type'] === 'interface' && s['.name'] === 'lan');
   const [lanIp = '', lanCidr] = (list(lanSection, 'ipaddr')[0] ?? '').split('/');
@@ -108,9 +128,10 @@ export async function loadClient(): Promise<ClientPageData> {
     peerSection: peer?.['.name'] ?? CLIENT_PEER,
     present: { network, firewall, sqm, milkflint, ...(banip === undefined ? {} : { banip }) },
     presentDhcp: dhcp,
-    wanZone: wanZone(cfg)?.name ?? 'wan',
-    lanZone: lanZone(cfg)?.name ?? 'lan',
+    wanZone: wanName,
+    lanZone: lanName,
     guestZones,
+    vlanZones,
     devices: homeDevices(leases, hints, lan, own),
     sqm: sqm !== undefined,
     wanRates,
@@ -141,6 +162,7 @@ export async function loadClient(): Promise<ClientPageData> {
       who,
       macs: who === 'only' ? onlyMacs : who === 'except' ? list(skip, 'src_mac').map((m) => m.toLowerCase()) : [],
       guests: guestZones.map((g) => g.id).filter((id: GuestId) => hasFw(markSection(id))),
+      vlans: vlanZones.map((v) => v.id).filter((id) => hasFw(markSection(id))),
       killSwitch: hasRule(`${CLIENT}_kill`),
       // an existing tunnel created before this setting existed has no milkflint.vpn_client yet
       useVpnDns: meta !== undefined && bool(meta, 'use_vpn_dns', true),

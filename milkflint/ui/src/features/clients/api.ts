@@ -62,6 +62,8 @@ export interface ClientsData {
   devices: Device[];
   routerIp: string;
   prefix: number;
+  /** Friendly labels from milkflint vlan sections (e.g. `{ vlan44: 'Homelab Network' }`). */
+  vlanLabels: Record<string, string>;
 }
 
 export interface ClientsCounters {
@@ -92,16 +94,24 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
 }
 
 export async function loadClients(prev?: ClientsCounters): Promise<{ data: ClientsData; counters: ClientsCounters }> {
-  const [leases, hints, neighbors, aps, dhcp, network, interfaces, mesh] = await Promise.all([
+  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh] = await Promise.all([
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
     getNeighbors().catch(() => []),
     getAccessPoints().catch(() => []),
     getConfig('dhcp'),
     getConfig('network'),
+    getConfig('milkflint').catch(() => []),
     getInterfaces().catch(() => []),
     getMeshLinks(),
   ]);
+  const vlanLabels: Record<string, string> = {};
+  for (const s of milkflint) {
+    if (s['.type'] === 'vlan' || s['.type'] === 'guest_network') {
+      const label = str(s, 'label');
+      if (label !== undefined && label.trim() !== '') vlanLabels[s['.name']] = label.trim();
+    }
+  }
   const lan = network.find((s) => s['.name'] === 'lan');
   const routerIp = str(lan, 'ipaddr')?.split('/')[0] ?? '192.168.1.1';
   const prefix =
@@ -235,7 +245,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     return (ipToInt(a.ip ?? '') ?? 1e10) - (ipToInt(b.ip ?? '') ?? 1e10);
   });
   return {
-    data: { devices: sorted, routerIp, prefix },
+    data: { devices: sorted, routerIp, prefix, vlanLabels },
     counters: {
       at: now,
       stations: new Map(sorted.map((d) => [d.mac, { tx: d.wifi?.txBytes, rx: d.wifi?.rxBytes }])),

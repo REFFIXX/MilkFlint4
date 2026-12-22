@@ -933,6 +933,29 @@ export function VpnClientPage(): ReactElement {
                         ))}
                       </div>
                     )}
+                    {(data.vlanZones?.length ?? 0) > 0 && (
+                      <div className="divide-y border-t">
+                        {(data.vlanZones ?? []).map((vl) => {
+                          const curVlans = form.vlans ?? [];
+                          return (
+                            <Field
+                              key={vl.id}
+                              id={`vpn-vlan-${vl.id}`}
+                              label={`Everything on ${vl.label}`}
+                              hint="Routes every wired and Wi-Fi device on this VLAN through the VPN (with AdGuard Home DNS leak protection when enabled)."
+                            >
+                              <Switch
+                                id={`vpn-vlan-${vl.id}`}
+                                checked={curVlans.includes(vl.id)}
+                                onCheckedChange={(v) => {
+                                  set('vlans', v ? [...curVlans, vl.id] : curVlans.filter((x) => x !== vl.id));
+                                }}
+                              />
+                            </Field>
+                          );
+                        })}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 

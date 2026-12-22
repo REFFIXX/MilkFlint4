@@ -231,7 +231,7 @@ export function VlansPage(): ReactElement {
               <CardHeading
                 icon={EthernetPortIcon}
                 title="Physical port map"
-                description="Live view of the Flint 4 sockets (01–10). The active Internet (WAN) port follows whatever you picked on the Internet page."
+                description="Live view of the Flint 4 sockets (01–10). Each custom VLAN uses its own br-vlan<ID> bridge (with <port>.<ID> for tagged trunks) so br-lan, WAN port switching, Guest Wi-Fi, and upgrades stay safe. Prefer a single DSA bridge-vlan table? You can still configure that manually in LuCI/UCI."
                 action={<GoLink href={href('internet')}>Change Internet port</GoLink>}
               />
               <CardContent className="pt-3">
@@ -484,6 +484,9 @@ export function VlansPage(): ReactElement {
 
                       <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
                         <Badge variant={net.dhcpEnabled ? 'success' : 'outline'}>DHCP {net.dhcpEnabled ? 'on' : 'off'}</Badge>
+                        {!isMain && boundPorts.length === 0 && taggedSet.size === 0 && boundSsids.length === 0 && (
+                          <Badge variant="warning">No ports or Wi-Fi</Badge>
+                        )}
                         {!isMain && net.blockWanSubnet && (
                           <Badge variant="warning" className="gap-1">
                             <ShieldAlertIcon className="size-3" />

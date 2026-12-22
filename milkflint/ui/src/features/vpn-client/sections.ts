@@ -22,9 +22,9 @@ export const CLIENT_PEER = `${CLIENT}_server`;
 export const CLIENT_TABLE = '2100';
 export const CLIENT_MARK = '0x10000000/0xf0000000';
 
-/** The zones whose devices may use it: the home network and the guest networks. */
-export type SourceZone = 'lan' | GuestId;
-export const SOURCE_ZONES: readonly SourceZone[] = ['lan', ...GUEST_IDS];
+/** The zones whose devices may use it: the home network, guest networks, and custom VLAN zones. */
+export type SourceZone = 'lan' | GuestId | (string & {});
+export const SOURCE_ZONES: readonly ('lan' | GuestId)[] = ['lan', ...GUEST_IDS];
 
 /** wg_out_lan, wg_out_guest2…: the forwarding from a zone into the tunnel. */
 export function forwardSection(zone: SourceZone): string {

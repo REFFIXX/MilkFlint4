@@ -567,7 +567,16 @@ function Answer({
                     : `${String(connected)} of ${String(known.length)} ${known.length === 1 ? 'device' : 'devices'} connected`}
             </h2>
             {/* the heading already says when it isn't set up */}
-            {data.exists && (on ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>)}
+            {data.exists &&
+              (on ? (
+                running !== undefined ? (
+                  <Badge variant="success">Live: up</Badge>
+                ) : (
+                  <Badge variant="warning">Live: starting</Badge>
+                )
+              ) : (
+                <Badge variant="secondary">Live: off</Badge>
+              ))}
           </div>
           <Switch
             checked={form.enabled}
