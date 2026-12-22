@@ -707,7 +707,7 @@ function survey(req) {
 	if (index(map(b.sets(), (s) => s.name), set) < 0)
 		return fail('no_set');
 	const offset = +(req.args.offset ?? 0), limit = +(req.args.limit ?? 100);
-	if (offset < 0 || offset > 100000000 || limit < 1 || limit > 500)
+	if (offset != offset || limit != limit || offset < 0 || offset > 100000000 || limit < 1 || limit > 500)
 		return fail('range');
 	const q = req.args.filter ?? '';
 	if (!str(q, 64) || !match(q, /^[0-9A-Fa-f.:\/ -]*$/))
@@ -796,7 +796,7 @@ const DROP_FIELDS = [ 't', 'dir', 'kind', 'policy', 'set', 'in', 'out', 'src', '
 
 function drops(req) {
 	const offset = +(req.args.offset ?? 0), limit = +(req.args.limit ?? 50);
-	if (offset < 0 || offset > 1000000 || limit < 1 || limit > 500)
+	if (offset != offset || limit != limit || offset < 0 || offset > 1000000 || limit < 1 || limit > 500)
 		return fail('range');
 	const f = req.args.filter ?? {};
 	if (type(f) != 'object')
@@ -859,7 +859,7 @@ function drops(req) {
 // banIP's own lines in the system log (its processing log)
 function log(req) {
 	const n = +(req.args.lines ?? 200);
-	if (n < 1 || n > 2000)
+	if (n != n || n < 1 || n > 2000)
 		return fail('lines');
 	const out = b.cmd(`logread -e 'banIP-' | tail -n ${n}`) ?? '';
 	const lines = split(out, '\n');

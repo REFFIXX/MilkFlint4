@@ -30,6 +30,7 @@ milkflint-data-statistics on
 milkflint-device-control on
 milkflint-dns on
 milkflint-logs on
+milkflint-luci-access on
 milkflint-network-quality on
 milkflint-tuning on
 milkflint-vpn on

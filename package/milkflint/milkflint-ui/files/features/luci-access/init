@@ -1,0 +1,29 @@
+#!/bin/sh /etc/rc.common
+# Enforce milkflint.luci.until across reboots: if LuCI access was left on
+# with a maintenance timer that expired while offline, turn it back off and
+# restart uhttpd. If time remains, re-arm the background auto-off watcher.
+
+START=98
+
+PREFIX='/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc'
+
+start() {
+	[ "$(uci -q get milkflint.luci.access)" = "1" ] || return 0
+	until="$(uci -q get milkflint.luci.until)"
+	case "$until" in
+		''|*[!0-9]*) return 0 ;;
+	esac
+	[ "$until" -gt 0 ] || return 0
+	now="$(date +%s)"
+	if [ "$now" -ge "$until" ]; then
+		uci -q set milkflint.luci.access='0'
+		uci -q delete milkflint.luci.until
+		uci -q commit milkflint
+		uci -q del_list "uhttpd.main.ucode_prefix=${PREFIX}"
+		uci -q commit uhttpd
+		/etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+	else
+		delay=$((until - now))
+		(sleep "$delay"; [ "$(uci -q get milkflint.luci.until)" = "$until" ] && [ "$(uci -q get milkflint.luci.access)" = "1" ] && { uci -q set milkflint.luci.access='0'; uci -q delete milkflint.luci.until; uci -q commit milkflint; uci -q del_list "uhttpd.main.ucode_prefix=${PREFIX}"; uci -q commit uhttpd; /etc/init.d/uhttpd restart; }) >/dev/null 2>&1 &
+	fi
+}

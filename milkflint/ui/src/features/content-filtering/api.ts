@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { applyUnchecked, bool, type Change, getConfig, type Section, stage, str } from '@/lib/api/uci';
 import { call, exec } from '@/lib/ubus';
 import { type Person, parsePeople } from '../device-control/model';
-import { addIntercept, INTERCEPT_SECTIONS, type InterceptZone, interceptSection } from '../dns/intercept';
+import { addIntercept, isInterceptSection, isInterceptZone, type InterceptZone, interceptSection } from '../dns/intercept';
 import { type GlobalFilterConfig, parseGlobalConfig, parseProfiles, type ProfileFilterConfig } from './model';
 
 const readySchema = z.object({
@@ -131,12 +131,12 @@ export async function loadContentFiltering(): Promise<ContentFilteringData> {
   const global = parseGlobalConfig(milkflint);
   const profiles = parseProfiles(milkflint);
 
-  // Determine which inside zones do not yet have an active port-53 DNS intercept rule.
+  // Determine which inside zones (incl. custom VLANs) do not yet have an active port-53 DNS intercept rule.
   const interceptZones: InterceptZone[] = [];
   for (const z of firewall) {
     if (z['.type'] !== 'zone') continue;
     const zname = str(z, 'name');
-    if (zname === 'lan' || zname === 'guest' || zname === 'guest2' || zname === 'guest3' || zname === 'wg_in') {
+    if (isInterceptZone(zname)) {
       const secName = interceptSection(zname);
       const sec = firewall.find((r) => r['.name'] === secName && r['.type'] === 'redirect');
       const enabled = sec !== undefined && bool(sec, 'enabled', true);
@@ -177,7 +177,7 @@ export async function enableDnsIntercept(zones: readonly InterceptZone[]): Promi
   const changes: Change[] = [];
   for (const z of zones) {
     const secName = interceptSection(z);
-    if (!INTERCEPT_SECTIONS.includes(secName)) continue;
+    if (!isInterceptSection(secName)) continue;
     const existing = firewall.find((r) => r['.name'] === secName);
     if (existing !== undefined) {
       changes.push({ op: 'set', config: 'firewall', section: secName, values: { enabled: '1' } });

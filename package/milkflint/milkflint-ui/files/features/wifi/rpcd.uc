@@ -230,9 +230,26 @@ function twt(target) {
 	const policy_text = readfile(`${base}/mt76/twt_policy`);
 	const capable = [];
 	let stations = 0;
+	// Scope netdev inspection to the queried radio on multi-radio phys (e.g. MT7996 phy0).
+	const radio_ifnames = {};
+	if (target.radio != null) {
+		const c = cursor();
+		c.foreach('wireless', 'wifi-iface', function(s) {
+			if (type(s.ifname) == 'string' && type(s.device) == 'string') {
+				if (c.get('wireless', s.device, 'radio') == target.radio)
+					radio_ifnames[s.ifname] = true;
+			}
+		});
+	}
+	const radio_prefix = target.radio != null ? `netdev:${phy}.${target.radio}-` : null;
 	for (let dir in lsdir(base) ?? []) {
 		if (index(dir, 'netdev:') != 0)
 			continue;
+		if (radio_prefix != null) {
+			const ifn = substr(dir, 7);
+			if (index(dir, radio_prefix) != 0 && !radio_ifnames[ifn])
+				continue;
+		}
 		for (let mac in lsdir(`${base}/${dir}/stations`) ?? []) {
 			stations++;
 			if (index(readfile(`${base}/${dir}/stations/${mac}/he_capa`) ?? '', 'TWT-REQ') >= 0)

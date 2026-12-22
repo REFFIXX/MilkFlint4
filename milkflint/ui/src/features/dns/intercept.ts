@@ -9,19 +9,25 @@
 // DNS through to the router.
 import { bool, type Change, type Section } from '@/lib/api/uci';
 import { SERVER } from '../remote-access/sections';
-import { GUEST_IDS, type GuestId } from '../wifi-guest/guest';
+import { GUEST_IDS, type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 
 /** The home network's (its old name, kept so the switch reads what's there). */
 export const INTERCEPT = 'milkflint_dns_intercept';
 
-export type InterceptZone = 'lan' | GuestId | typeof SERVER;
+export type InterceptZone = 'lan' | GuestId | typeof SERVER | `vlan${number}`;
 
-/** milkflint_dns_intercept, milkflint_dns_intercept_guest2… */
+/** True for any zone name managed by DNS intercept (lan, guest*, wg_in, or custom vlan<ID>). */
+export function isInterceptZone(name: string | undefined): name is InterceptZone {
+  if (name === undefined) return false;
+  return name === 'lan' || isGuestNetwork(name) || name === SERVER || /^vlan\d{1,4}$/.test(name);
+}
+
+/** milkflint_dns_intercept, milkflint_dns_intercept_guest2, milkflint_dns_intercept_vlan44… */
 export function interceptSection(zone: InterceptZone): string {
   return zone === 'lan' ? INTERCEPT : `${INTERCEPT}_${zone}`;
 }
 
-/** Every section name an intercept can have. */
+/** Every built-in section name an intercept can have (custom VLANs match via isInterceptSection). */
 export const INTERCEPT_SECTIONS: readonly string[] = (['lan', ...GUEST_IDS, SERVER] as const).map(interceptSection);
 
 /** True for built-in and custom-VLAN DNS intercept redirects (`milkflint_dns_intercept*`). */
@@ -36,8 +42,15 @@ export function interceptOn(firewall: readonly Section[]): boolean {
 }
 
 export function addIntercept(zone: InterceptZone): Change {
-  // Intercept DNS (MilkFlint), Intercept DNS Guest2 (MilkFlint), Intercept DNS Remote access (MilkFlint)…
-  const which = zone === 'lan' ? '' : zone === SERVER ? ' Remote access' : ` ${zone.charAt(0).toUpperCase()}${zone.slice(1)}`;
+  // Intercept DNS (MilkFlint), Intercept DNS Guest2 (MilkFlint), Intercept DNS Remote access (MilkFlint), Intercept DNS VLAN 44 (MilkFlint)…
+  const which =
+    zone === 'lan'
+      ? ''
+      : zone === SERVER
+        ? ' Remote access'
+        : /^vlan\d{1,4}$/.test(zone)
+          ? ` VLAN ${zone.slice(4)}`
+          : ` ${zone.charAt(0).toUpperCase()}${zone.slice(1)}`;
   return {
     op: 'add',
     config: 'firewall',

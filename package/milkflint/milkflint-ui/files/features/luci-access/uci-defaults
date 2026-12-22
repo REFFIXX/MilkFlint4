@@ -14,4 +14,8 @@ if [ "$(uci -q get milkflint.luci.access)" != 1 ]; then
 	uci -q del_list uhttpd.main.ucode_prefix='/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc'
 	uci -q commit uhttpd
 fi
+if [ -x /etc/init.d/milkflint-luci-access ]; then
+	/etc/init.d/milkflint-luci-access enable >/dev/null 2>&1 || true
+	/etc/init.d/milkflint-luci-access start >/dev/null 2>&1 || true
+fi
 exit 0
