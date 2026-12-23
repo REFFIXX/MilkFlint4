@@ -4,8 +4,8 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'wifi-guest',
-  title: 'Guest & IoT Wi-Fi',
-  description: 'Separate networks for visitors and smart-home (IoT) devices: internet access, isolated from your devices.',
+  title: 'Guest Wi-Fi',
+  description: 'Isolated networks for visitors.',
   icon: UsersIcon,
   group: 'wifi',
   order: 20,

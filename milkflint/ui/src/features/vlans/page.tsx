@@ -368,12 +368,12 @@ export function VlansPage(): ReactElement {
                               className="size-8 text-muted-foreground hover:text-destructive"
                               aria-label={
                                 net.kind === 'guest'
-                                  ? `Delete ${net.label} (managed in Guest & IoT Wi-Fi)`
+                                  ? `Delete ${net.label} (managed in ${isIotNetwork(net.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'})`
                                   : `Delete ${net.label}`
                               }
                               title={
                                 net.kind === 'guest'
-                                  ? 'Manage or remove this network from the Guest & IoT Wi-Fi page.'
+                                  ? `Manage or remove this network from the ${isIotNetwork(net.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'} page.`
                                   : undefined
                               }
                               disabled={busy || net.kind === 'guest'}
@@ -582,8 +582,8 @@ export function VlansPage(): ReactElement {
                   ) : deleteTarget?.kind === 'guest' ? (
                     <>
                       {isIotNetwork(deleteTarget.label) ? 'IoT / Smart home' : 'Guest Wi-Fi'} networks are managed on the{' '}
-                      <a href={href('wifi-guest')} className="underline">
-                        Guest &amp; IoT Wi-Fi
+                      <a href={href(isIotNetwork(deleteTarget.label) ? 'wifi-iot' : 'wifi-guest')} className="underline">
+                        {isIotNetwork(deleteTarget.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'}
                       </a>{' '}
                       page. Its OpenWrt bridge (<code>{deleteTarget.bridgeName}</code>) is kept unchanged so existing devices and
                       firewall rules stay intact across upgrades.

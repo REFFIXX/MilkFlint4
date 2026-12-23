@@ -79,7 +79,8 @@ test('wifi and wi-fi find the Wi-Fi pages', async () => {
   const box = screen.getByRole('combobox', { name: 'Find a page' });
   for (const q of ['wifi', 'wi-fi']) {
     await box.fill(q);
-    await expect.element(screen.getByRole('option', { name: /^Guest & IoT Wi-Fi/ })).toBeVisible();
+    await expect.element(screen.getByRole('option', { name: /^Guest Wi-Fi/ })).toBeVisible();
+    await expect.element(screen.getByRole('option', { name: /^IoT Wi-Fi/ })).toBeVisible();
     await expect.element(screen.getByRole('option', { name: /^Networks & radios/ })).toBeVisible();
     await expect.element(screen.getByRole('option', { name: /^Wi-Fi log/ })).toBeVisible();
   }

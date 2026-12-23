@@ -8,7 +8,7 @@
 //   - recent blocked inbound probes from Firewall Log (/tmp/log-viewer/events.json if present)
 'use strict';
 
-import { access, mkdir, popen, readfile, rename, writefile } from 'fs';
+import { access, mkdir, open, popen, readfile, rename, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -193,17 +193,20 @@ function geo_source() {
 	return { mode: 'none', dir: '' };
 }
 
-function resolve_geo(ips, src, now) {
-	const cache = read_json(GEO_CACHE_FILE) ?? {};
+function resolve_geo(ips, src, now, shared_cache) {
+	const cache = shared_cache ?? (read_json(GEO_CACHE_FILE) ?? {});
 	const out = {};
 	const todo = [];
+	const todo_set = {};
+	let dirty = false;
 
 	for (let ip in ips) {
 		const hit = cache[ip];
 		if (type(hit) == 'object' && hit.ts != null && (now - hit.ts) < GEO_TTL) {
 			out[ip] = hit;
 		}
-		else if (src.mode != 'none' && is_valid_ip(ip) && length(todo) < MAX_GEO_BATCH) {
+		else if (src.mode != 'none' && is_valid_ip(ip) && length(todo) < MAX_GEO_BATCH && !todo_set[ip]) {
+			todo_set[ip] = true;
 			push(todo, ip);
 		}
 	}
@@ -212,7 +215,8 @@ function resolve_geo(ips, src, now) {
 		let args = '';
 		for (let ip in todo)
 			args += ` '${ip}'`;
-		const cmd = `GEOIP_DB_DIR='${src.dir}' /usr/bin/flint4-geoip --batch${args} 2>/dev/null`;
+		const cmd = `timeout 2 env GEOIP_DB_DIR='${src.dir}' /usr/bin/flint4-geoip --batch${args} 2>/dev/null`;
+		const returned = {};
 		for (let line in split(sh(cmd), '\n')) {
 			if (trim(line) == '')
 				continue;
@@ -234,26 +238,40 @@ function resolve_geo(ips, src, now) {
 			};
 			cache[obj.ip] = entry;
 			out[obj.ip] = entry;
+			returned[obj.ip] = true;
+			dirty = true;
 		}
 
-		// Bound cache size by evicting oldest entries first
-		const ckeys = keys(cache);
-		if (length(ckeys) > MAX_GEO_CACHE) {
-			const trimmed = {};
-			let kept = 0;
-			const by_age = sort(ckeys, function(a, b) {
-				return (cache[b].ts ?? 0) - (cache[a].ts ?? 0);
-			});
-			for (let k in by_age) {
-				if (cache[k].ts != null && (now - cache[k].ts) < GEO_TTL && kept < MAX_GEO_CACHE - 200) {
-					trimmed[k] = cache[k];
-					kept++;
-				}
+		// Negative-cache misses so unmapped/errored IPs do not re-spawn geoip every poll
+		for (let ip in todo) {
+			if (!returned[ip]) {
+				const miss = { cc: '', country: '', asn: '', org: '', ts: now };
+				cache[ip] = miss;
+				out[ip] = miss;
+				dirty = true;
 			}
-			save_json(GEO_CACHE_FILE, trimmed);
 		}
-		else {
-			save_json(GEO_CACHE_FILE, cache);
+
+		if (dirty) {
+			// Bound cache size by evicting oldest entries first
+			const ckeys = keys(cache);
+			if (length(ckeys) > MAX_GEO_CACHE) {
+				const trimmed = {};
+				let kept = 0;
+				const by_age = sort(ckeys, function(a, b) {
+					return (cache[b].ts ?? 0) - (cache[a].ts ?? 0);
+				});
+				for (let k in by_age) {
+					if (cache[k].ts != null && (now - cache[k].ts) < GEO_TTL && kept < MAX_GEO_CACHE - 200) {
+						trimmed[k] = cache[k];
+						kept++;
+					}
+				}
+				save_json(GEO_CACHE_FILE, trimmed);
+			}
+			else {
+				save_json(GEO_CACHE_FILE, cache);
+			}
 		}
 	}
 
@@ -370,7 +388,7 @@ function read_sqm(wan_dev) {
 	for (let dev in [iface, `ifb4${iface}`]) {
 		if (dev == '' || match(dev, /^[a-zA-Z0-9._-]+$/) == null)
 			continue;
-		const txt = sh(`tc -s qdisc show dev '${dev}' 2>/dev/null`);
+		const txt = sh(`timeout 2 tc -s qdisc show dev '${dev}' 2>/dev/null`);
 		const md = match(txt, /dropped[ \t]+([0-9]+)/);
 		if (md) drops += num(md[1]);
 		backlog += parse_backlog_bytes(txt);
@@ -489,7 +507,7 @@ function log_field(line, key) {
 	return m ? m[2] : '';
 }
 
-function read_blocked_probes(geo_src, now) {
+function read_blocked_probes(geo_src, now, shared_cache) {
 	const cached = read_json(PROBES_CACHE_FILE);
 	if (type(cached) == 'object' && cached.ts != null && (now - cached.ts) < PROBES_TTL && type(cached.rows) == 'array')
 		return cached.rows;
@@ -498,7 +516,7 @@ function read_blocked_probes(geo_src, now) {
 	const ips = [];
 	const picked = [];
 	if (access('/usr/sbin/log-viewer-query', 'x') == true) {
-		const raw = trim(sh('/usr/sbin/log-viewer-query --verdict blocked --limit 16 --sort time --order desc 2>/dev/null'));
+		const raw = trim(sh('timeout 2 /usr/sbin/log-viewer-query --verdict blocked --limit 16 --sort time --order desc 2>/dev/null'));
 		let page = null;
 		if (raw != '') {
 			try {
@@ -531,7 +549,7 @@ function read_blocked_probes(geo_src, now) {
 				break;
 		}
 	}
-	const geo = length(ips) > 0 ? resolve_geo(ips, geo_src, now) : {};
+	const geo = length(ips) > 0 ? resolve_geo(ips, geo_src, now, shared_cache) : {};
 	for (let p in picked) {
 		const g = geo[p.ip];
 		push(out, {
@@ -597,8 +615,7 @@ function snapshot() {
 	if (can_delta || prev.ts == null || prev.wan_dev != wan.dev)
 		save_json(PREV_FILE, { ts: now, cpu: cpu_now, wan: wan_now, wan_dev: wan.dev, cpu_total, cpu_cores, rx_bps, tx_bps });
 
-	// Parse /proc/net/nf_conntrack
-	const ct_raw = readfile('/proc/net/nf_conntrack') ?? '';
+	// Stream /proc/net/nf_conntrack line-by-line so busy routers never load/split the entire table
 	const flows = [];
 	const remote_ips = {};
 	const dev_stats = {};
@@ -608,12 +625,13 @@ function snapshot() {
 	let total_flows = 0;
 	let lines_read = 0;
 
-	for (let line in split(ct_raw, '\n')) {
-		if (lines_read >= MAX_CT_LINES)
-			break;
-		if (line == '')
-			continue;
-		lines_read++;
+	const ct = open('/proc/net/nf_conntrack', 'r');
+	if (ct) {
+		let line;
+		while (lines_read < MAX_CT_LINES && (line = ct.read('line')) != null) {
+			if (line == '' || line == '\n')
+				continue;
+			lines_read++;
 		const mp = match(line, /[ \t](tcp|udp|icmp|icmpv6)[ \t]/);
 		if (!mp)
 			continue;
@@ -693,16 +711,19 @@ function snapshot() {
 				bytesUp: tx_b
 			});
 		}
+		}
+		ct.close();
 	}
 
-	// Pick busiest unique public IPs for GeoIP/ASN lookup
+	// Pick busiest unique public IPs for GeoIP/ASN lookup (share one cache read per poll)
+	const geo_cache = read_json(GEO_CACHE_FILE) ?? {};
 	const ip_list = sort(keys(remote_ips), function(a, b) {
 		return (remote_ips[b].bytes - remote_ips[a].bytes) || (remote_ips[b].flows - remote_ips[a].flows);
 	});
 	const lookup_ips = slice(ip_list, 0, 80);
 	if (wan.ip != '' && !is_private_ip(wan.ip) && index(lookup_ips, wan.ip) < 0)
 		push(lookup_ips, wan.ip);
-	const geo = resolve_geo(lookup_ips, gsrc, now);
+	const geo = resolve_geo(lookup_ips, gsrc, now, geo_cache);
 
 	// Aggregate countries & ASNs
 	const country_map = {};
@@ -757,7 +778,7 @@ function snapshot() {
 	}), 0, 14);
 
 	const wan_geo = (wan.ip != '' && geo[wan.ip] != null) ? geo[wan.ip] : null;
-	const probes = read_blocked_probes(gsrc, now);
+	const probes = read_blocked_probes(gsrc, now, geo_cache);
 	const offload_on = cursor().get('firewall', '@defaults[0]', 'flow_offloading') == '1';
 
 	return {

@@ -72,6 +72,7 @@ export function GuestOverview({
   guests,
   selected,
   onSelect,
+  scope = 'guest',
 }: {
   /** As edited: new networks not saved yet among them. */
   forms: readonly NetForm[];
@@ -82,12 +83,21 @@ export function GuestOverview({
   guests: Record<GuestId, readonly Guest[]> | undefined;
   selected: GuestId | undefined;
   onSelect: (id: GuestId) => void;
+  scope?: 'guest' | 'iot';
 }): ReactElement {
   const choosing = forms.length > 1;
+  const heading =
+    scope === 'iot'
+      ? forms.length === 1
+        ? 'Your IoT network'
+        : 'Your IoT networks'
+      : forms.length === 1
+        ? 'Your guest network'
+        : 'Your guest networks';
   return (
     <Card className="gap-0 pb-0">
       <CardHeading
-        title={forms.length === 1 ? 'Your guest & IoT network' : 'Your guest & IoT networks'}
+        title={heading}
         description={
           choosing ? 'On the air now, with its devices. Pick one for its settings below.' : 'On the air now, with its devices.'
         }

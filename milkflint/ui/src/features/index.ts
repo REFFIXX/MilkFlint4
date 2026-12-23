@@ -54,6 +54,7 @@ import { feature as usbShare } from './usb-share/feature';
 import { feature as vpnClient } from './vpn-client/feature';
 import { feature as wifiDriver } from './wifi-driver/feature';
 import { feature as wifiGuest } from './wifi-guest/feature';
+import { feature as wifiIot } from './wifi-iot/feature';
 import { feature as wifiHealth } from './wifi-health/feature';
 import { feature as wifiRoaming } from './wifi-roaming/feature';
 import { feature as wifiScan } from './wifi-scan/feature';
@@ -66,6 +67,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   mode,
   wifi,
   'wifi-guest': wifiGuest,
+  'wifi-iot': wifiIot,
   'wifi-roaming': wifiRoaming,
   'wifi-health': wifiHealth,
   mesh,

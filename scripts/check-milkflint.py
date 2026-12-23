@@ -865,12 +865,15 @@ def check_flash_wear() -> None:
 
 def check_rpcd_no_self_call() -> None:
     """rpcd is single-threaded: calling rpcd-owned ubus objects from rpcd.uc deadlocks the UI."""
-    rpcd_owned = {"iwinfo", "file", "uci", "session", "luci", "luci-rpc", "milkflint"}
-    call_re = re.compile(r"\bcall\(\s*['\"]([^'\"]+)['\"]")
-    for path in sorted(PKG.rglob("rpcd.uc")):
+    rpcd_owned = {"iwinfo", "file", "uci", "session", "luci", "luci-rpc", "rc", "milkflint"}
+    call_re = re.compile(r"\b(?:ubus_call|call)\(\s*['\"`]([^'\"`]+)")
+    shell_re = re.compile(r"\bubus\s+call\s+['\"]?([A-Za-z0-9._-]+)")
+    for path in sorted(PKG.rglob("*.uc")):
+        if path.name != "rpcd.uc" and "/bin/" not in path.as_posix():
+            continue
         rel = path.relative_to(ROOT).as_posix()
         text = strip_comments(path.read_text(errors="replace"))
-        for obj in sorted(set(call_re.findall(text))):
+        for obj in sorted(set(call_re.findall(text)) | set(shell_re.findall(text))):
             if obj in rpcd_owned or obj.startswith("milkflint."):
                 fail(
                     f"{rel}: synchronous ubus call to rpcd-owned object '{obj}' deadlocks "

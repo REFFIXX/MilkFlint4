@@ -89,14 +89,19 @@ export function searchPages(
       terms,
       {
         title: feature.title,
-        near: groupWords,
+        near: [...groupWords, ...words(feature.id)],
         other: words(keywords[feature.id] ?? ''),
         weak: words(feature.description),
       },
       false,
     );
+    const idBoost = terms.length === 1 && flat(feature.id) === terms[0] ? 1 : 0;
     if (page !== undefined)
-      scored.push({ match: { feature, group, section: undefined, href: href(feature.id) }, title: feature.title, score: page });
+      scored.push({
+        match: { feature, group, section: undefined, href: href(feature.id) },
+        title: feature.title,
+        score: page + idBoost,
+      });
     for (const section of sections) {
       if (section.page !== feature.id) continue;
       const score = scoreOf(

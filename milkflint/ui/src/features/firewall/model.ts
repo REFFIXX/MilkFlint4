@@ -418,7 +418,7 @@ export function isBuiltIn(r: Rule): boolean {
 export const managedBy: Record<string, { page: FeatureId; title: string }> = {
   // every guest network's zone, forwarding and rules
   ...Object.fromEntries(
-    GUEST_IDS.flatMap(guestFirewallSections).map((section) => [section, { page: 'wifi-guest', title: 'Guest & IoT Wi-Fi' }]),
+    GUEST_IDS.flatMap(guestFirewallSections).map((section) => [section, { page: 'wifi-guest', title: 'Guest / IoT Wi-Fi' }]),
   ),
   // the DNS page's intercept, one per zone
   ...Object.fromEntries(INTERCEPT_SECTIONS.map((section) => [section, { page: 'dns', title: 'DNS' }])),

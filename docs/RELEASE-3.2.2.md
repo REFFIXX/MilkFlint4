@@ -6,12 +6,12 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 
 - **Fixes Live traffic freezing the entire admin panel (P0 hotfix)**
   - **Root cause:** `package/milkflint/milkflint-ui/files/features/traffic-flow/rpcd.uc` called `bus?.call('iwinfo', 'info', { device: ifname })` inside `rpcd`. Because `rpcd-mod-iwinfo` and `rpcd-mod-ucode` share the single-threaded `rpcd` event loop, that synchronous self-call deadlocked `rpcd` across every browser and tab until the libubus timeout elapsed per AP interface (leaving **Live traffic** stuck on its loading skeleton and the whole admin panel unresponsive).
-  - **Fix:** Reads live Wi-Fi interface frequencies directly in-kernel via `nl80211` (`NL80211_CMD_GET_INTERFACE`), matching `test-bench/rpcd.uc` — zero `ubus` self-call, zero `rpcd` deadlock. Also raises `PROBES_TTL` from `5` s to `10` s to keep fast `1.5s` polling gentle.
-  - **Guardrail:** Adds `check_rpcd_no_self_call()` to `scripts/check-milkflint.py`, failing CI if any `rpcd.uc` plugin calls an `rpcd`-owned ubus object (`iwinfo`, `file`, `uci`, `session`, `luci`, `luci-rpc`, `milkflint`, or `milkflint.*`).
-- **Clearer Guest & IoT Wi-Fi naming and VLAN badges (config-safe)**
-  - Renames the **Guest Wi-Fi** page, sidebar entry, widget, and firewall owner label to **Guest & IoT Wi-Fi** (keeping the `#/wifi-guest` URL intact).
-  - Adds per-row **IoT / Smart home** vs **Guest** badges in **Guest & IoT Wi-Fi** and updates **VLANs & ports** cards so networks labelled `Smart home` / `IoT` display an **IoT / Smart home** badge instead of **Guest Wi-Fi**.
-  - Keeps existing OpenWrt bridge names (`br-guest`, `br-guest2`, `br-guest3`) unchanged in this hotfix so live smart-home devices, DHCP pools, firewall zones, SQM queues, and VPN policy rules stay intact across keep-settings upgrades. A dedicated `br-iot` bridge / separate IoT page requires a full UCI migration and is deferred out of this hotfix.
+  - **Fix:** Reads live Wi-Fi interface frequencies directly in-kernel via `nl80211` (`NL80211_CMD_GET_INTERFACE`), matching `test-bench/rpcd.uc` — zero `ubus` self-call, zero `rpcd` deadlock. Streams `/proc/net/nf_conntrack` line-by-line instead of loading/splitting the whole table, negative-caches GeoIP misses and writes the cache only when dirty (reusing one cache read per poll), wraps `flint4-geoip`, `tc`, and `log-viewer-query` in `timeout 2`, raises `PROBES_TTL` from `5` s to `10` s, and fixes `TimelineStrip` scaling so the Probes line never clips above the SVG.
+  - **Guardrail:** Adds `check_rpcd_no_self_call()` to `scripts/check-milkflint.py`, failing CI if any `rpcd.uc` plugin or shared `/bin/*.uc` helper calls an `rpcd`-owned ubus object (`iwinfo`, `file`, `uci`, `session`, `luci`, `luci-rpc`, `rc`, `milkflint`, or `milkflint.*`) directly, via `ubus_call()`, or via shell `ubus call`.
+- **Dedicated IoT Wi-Fi page & clearer VLAN badges (config-safe)**
+  - Adds a dedicated **Wi-Fi → IoT Wi-Fi** (`#/wifi-iot`) page for smart-home networks (`Smart home` / `IoT` defaults: 2.4 GHz, WPA2-only, devices allowed to talk to each other, 12-hour lease), keeping **Wi-Fi → Guest Wi-Fi** (`#/wifi-guest`) focused on visitor networks.
+  - Updates **VLANs & ports** cards so networks labelled `Smart home` / `IoT` display an **IoT / Smart home** badge and link straight to **IoT Wi-Fi** (while visitor networks link to **Guest Wi-Fi**).
+  - Keeps existing OpenWrt bridge names (`br-guest`, `br-guest2`, `br-guest3`) intact so live smart-home devices, DHCP pools, firewall zones, SQM queues, and VPN policy rules stay working across keep-settings upgrades with zero drop.
 
 ## Held packages & driver firmware
 

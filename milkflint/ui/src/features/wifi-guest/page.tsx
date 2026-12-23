@@ -18,10 +18,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
+import { href } from '@/lib/router';
 import { withSqmSync } from '../sqm/sync';
 import { loadAllGuests, loadGuest } from './api';
-import { GUEST_IDS, type GuestId } from './guest';
-import { KindChoice } from './kind';
+import { GUEST_IDS, type GuestId, isIotNetwork } from './guest';
 import {
   blankNet,
   type Errors,
@@ -39,13 +39,13 @@ import { GuestOverview } from './overview';
 import { NetworkSettings } from './settings';
 import { ConnectedNow, WhatItGets } from './side';
 
-export function GuestWifiPage(): ReactElement {
+export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } = {}): ReactElement {
+  const isIot = scope === 'iot';
   const { data, error, loading, reload } = useLoad(loadGuest);
   const [edit, setEdit] = useState<NetForm[]>();
   const [selected, setSelected] = useState<GuestId>();
   // what each network added here and not saved yet is for: its kinds stay shown to switch
   const [kinds, setKinds] = useState<Partial<Record<GuestId, Kind>>>({});
-  const [adding, setAdding] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<NetData>();
   const onApplied = useCallback(() => {
     setEdit(undefined);
@@ -59,6 +59,14 @@ export function GuestWifiPage(): ReactElement {
 
   const saved = data?.nets.map((n) => n.form) ?? [];
   const forms = edit ?? saved;
+  // Filter by saved label while editing so renaming a network does not vanish mid-keystroke.
+  const belongsHere = (f: NetForm): boolean => {
+    const base = saved.find((s) => s.id === f.id) ?? f;
+    const k = kinds[f.id];
+    const iot = k !== undefined ? k === 'devices' : isIotNetwork(labelOf(base));
+    return isIot ? iot : !iot;
+  };
+  const visibleForms = forms.filter(belongsHere);
   const netOf = (f: NetForm): NetData | undefined =>
     data === undefined ? undefined : (data.nets.find((n) => n.id === f.id) ?? blankNet(f, data));
   const errorsOf = (f: NetForm): Errors => {
@@ -75,7 +83,7 @@ export function GuestWifiPage(): ReactElement {
   const changed = (f: NetForm): boolean => JSON.stringify(f) !== JSON.stringify(saved.find((s) => s.id === f.id));
   const dirty = edit !== undefined && (edit.length !== saved.length || edit.some(changed));
   const invalid = forms.some((f) => Object.keys(errorsOf(f)).length > 0);
-  const current = forms.find((f) => f.id === selected) ?? forms[0];
+  const current = visibleForms.find((f) => f.id === selected) ?? visibleForms[0];
   const currentNet = current === undefined ? undefined : netOf(current);
   const errors = current === undefined ? {} : errorsOf(current);
   const freeId = GUEST_IDS.find((id) => !forms.some((f) => f.id === id));
@@ -90,7 +98,6 @@ export function GuestWifiPage(): ReactElement {
     setEdit([...forms, f].sort((a, b) => GUEST_IDS.indexOf(a.id) - GUEST_IDS.indexOf(b.id)));
     setKinds((k) => ({ ...k, [f.id]: kind }));
     setSelected(f.id);
-    setAdding(false);
   };
   // a network not saved yet starts again from the other kind
   const switchKind = (f: NetForm, kind: Kind): void => {
@@ -118,20 +125,22 @@ export function GuestWifiPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Guest & IoT Wi-Fi"
-        description="Separate networks for visitors and smart-home (IoT) devices: internet access, isolated from your devices."
+        title={isIot ? 'IoT Wi-Fi' : 'Guest Wi-Fi'}
+        description={
+          isIot ? 'Isolated smart-home networks for plugs, bulbs, cameras, and hubs.' : 'Isolated networks for visitors.'
+        }
         actions={
           data !== undefined &&
-          forms.length > 0 &&
+          visibleForms.length > 0 &&
           freeId !== undefined && (
             <Button
               variant="outline"
               onClick={() => {
-                setAdding(true);
+                add(isIot ? 'devices' : 'visitors');
               }}
             >
               <PlusIcon />
-              Add a network
+              {isIot ? 'Add IoT network' : 'Add guest network'}
             </Button>
           )
         }
@@ -145,22 +154,42 @@ export function GuestWifiPage(): ReactElement {
         ) : current === undefined || currentNet === undefined ? (
           <Card>
             <CardHeading
-              title="No guest or IoT network yet"
-              description="Pick what it’s for: you can change every setting before saving, and add another later."
+              title={isIot ? 'No IoT network yet' : 'No guest network yet'}
+              description={
+                freeId === undefined
+                  ? `All ${String(GUEST_IDS.length)} guest & IoT slots are in use. Remove one on ${isIot ? 'Guest Wi-Fi' : 'IoT Wi-Fi'} to add another.`
+                  : isIot
+                    ? 'Starts with 2.4 GHz, WPA2-only, devices allowed to talk to each other, and a 12-hour lease.'
+                    : 'Starts with WPA2/WPA3, client isolation, and a 1-hour lease. You can adjust every setting before saving.'
+              }
             />
             <CardContent>
-              <KindChoice label="What it’s for" onPick={add} />
+              {freeId === undefined ? (
+                <Button variant="outline" asChild>
+                  <a href={href(isIot ? 'wifi-guest' : 'wifi-iot')}>{isIot ? 'Open Guest Wi-Fi' : 'Open IoT Wi-Fi'}</a>
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    add(isIot ? 'devices' : 'visitors');
+                  }}
+                >
+                  <PlusIcon />
+                  {isIot ? 'Add IoT network' : 'Add guest network'}
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
           <>
             <GuestOverview
-              forms={forms}
+              forms={visibleForms}
               saved={saved}
               radios={data.radios}
               guests={guests}
               selected={current.id}
               onSelect={setSelected}
+              scope={scope}
             />
             <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
               <NetworkSettings
@@ -208,19 +237,6 @@ export function GuestWifiPage(): ReactElement {
           setKinds({});
         }}
       />
-      <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add a guest or IoT network</DialogTitle>
-            <DialogDescription>
-              A separate network with its own Wi-Fi name and subnet: its devices reach the internet, isolated from your main
-              devices and other guest/IoT networks. Each one shares its bands’ airtime and adds its own beacons (about 0.5% of the
-              airtime per band), so there can be up to {String(GUEST_IDS.length)}.
-            </DialogDescription>
-          </DialogHeader>
-          <KindChoice label="What it’s for" onPick={add} />
-        </DialogContent>
-      </Dialog>
       <Dialog
         open={confirmRemove !== undefined}
         onOpenChange={(open) => {

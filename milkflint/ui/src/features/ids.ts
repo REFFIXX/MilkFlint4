@@ -7,6 +7,7 @@ export const featureIds = [
   'mode',
   'wifi',
   'wifi-guest',
+  'wifi-iot',
   'wifi-roaming',
   'wifi-health',
   'mesh',
