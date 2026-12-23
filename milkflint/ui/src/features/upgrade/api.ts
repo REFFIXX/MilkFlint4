@@ -13,6 +13,7 @@ export function uploadImage(file: File, onProgress: (fraction: number) => void):
     form.append('filedata', file);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/cgi-bin/cgi-upload');
+    xhr.timeout = 120_000;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     };
@@ -41,6 +42,12 @@ export function uploadImage(file: File, onProgress: (fraction: number) => void):
     };
     xhr.onerror = () => {
       reject(new Error('Upload failed: the router stopped responding.'));
+    };
+    xhr.ontimeout = () => {
+      reject(new Error('Upload timed out before the router finished receiving the image.'));
+    };
+    xhr.onabort = () => {
+      reject(new Error('Upload was cancelled.'));
     };
     xhr.send(form);
   });

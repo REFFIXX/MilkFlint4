@@ -34,6 +34,7 @@ function loadScript(path: string): Promise<void> {
       resolve();
     };
     script.onerror = () => {
+      script.remove();
       reject(new Error('Could not load Proton SRP support.'));
     };
     document.head.append(script);
@@ -43,10 +44,15 @@ function loadScript(path: string): Promise<void> {
 async function loadCrypto(): Promise<ProtonSrpLibrary> {
   if (window.ProtonSRP !== undefined) return window.ProtonSRP;
   cryptoLoad ??= (async () => {
-    await loadScript('vendor/proton-srp/bcrypt.js');
-    await loadScript('vendor/proton-srp/srp.js');
-    if (window.ProtonSRP === undefined) throw new Error('Proton SRP support did not initialize.');
-    return window.ProtonSRP;
+    try {
+      await loadScript('vendor/proton-srp/bcrypt.js');
+      await loadScript('vendor/proton-srp/srp.js');
+      if (window.ProtonSRP === undefined) throw new Error('Proton SRP support did not initialize.');
+      return window.ProtonSRP;
+    } catch (err) {
+      cryptoLoad = undefined;
+      throw err;
+    }
   })();
   return cryptoLoad;
 }

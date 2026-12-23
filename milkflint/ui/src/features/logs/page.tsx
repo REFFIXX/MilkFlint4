@@ -271,8 +271,9 @@ export function LogsPage(): ReactElement {
 
   const { data, error, refresh } = usePoll(
     () => (tab === 'firewall' ? Promise.resolve({ lines: [], truncated: false }) : readLog(kind, Number(lines))),
-    tab === 'firewall' ? 3_600_000 : follow ? 5000 : 3_600_000,
+    5000,
     `${tab}:${lines}`,
+    tab !== 'firewall' && follow,
   );
   const { data: status, refresh: refreshStatus } = usePoll(getLogStatus, 15_000);
   const parsedLines = useMemo(

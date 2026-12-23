@@ -232,6 +232,7 @@ export function TrafficFlowPage(): ReactElement {
                   <GlobeIcon className="size-3" /> {selectedCc}
                   <button
                     type="button"
+                    aria-label="Clear country filter"
                     className="ml-1 cursor-pointer hover:text-foreground"
                     onClick={() => {
                       setSelectedCc(undefined);

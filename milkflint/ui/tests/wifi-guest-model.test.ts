@@ -471,6 +471,12 @@ test('its label: written only when it isn’t the default', () => {
     toChanges(form({ label: ' ' }), net, data()).filter((c) => c.config === 'milkflint'),
     [{ op: 'unset', config: 'milkflint', section: 'guest', options: ['label'] }],
   );
+  // IoT role persists across renames so "Cameras" stays on IoT Wi-Fi
+  const iot = newForm('guest2', 'devices', data(), []);
+  assert.deepEqual(
+    toChanges({ ...iot, label: 'Cameras' }, blankNet(iot, data()), data()).filter((c) => c.config === 'milkflint'),
+    [{ op: 'add', config: 'milkflint', type: 'guest_network', name: 'guest2', values: { label: 'Cameras', kind: 'devices' } }],
+  );
 });
 
 test('Remove takes everything a network is made of, and nothing else', () => {

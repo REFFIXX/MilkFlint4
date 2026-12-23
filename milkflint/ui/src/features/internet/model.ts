@@ -226,9 +226,13 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
         ];
         if (unsetDev.length > 0) changes.push({ op: 'unset', config: 'network', section: before.vlanSection, options: unsetDev });
       }
-      // Move a custom MAC off the base port onto the VLAN device so a later Reset clears it completely.
-      if (before.vlan === '' && before.devSection !== undefined && mac !== '' && beforeMac !== '') {
-        changes.push({ op: 'unset', config: 'network', section: before.devSection, options: ['macaddr'] });
+      // Move a custom MAC/MTU off the base port onto the VLAN device so a later Reset clears it completely.
+      if (before.vlan === '' && before.devSection !== undefined) {
+        const moveOff = [
+          ...(mac !== '' && beforeMac !== '' ? ['macaddr'] : []),
+          ...(mtu !== '' && beforeMtu !== '' ? ['mtu'] : []),
+        ];
+        if (moveOff.length > 0) changes.push({ op: 'unset', config: 'network', section: before.devSection, options: moveOff });
       }
     } else if (before.vlanSection !== undefined) {
       changes.push({ op: 'delete', config: 'network', section: before.vlanSection });
@@ -263,24 +267,22 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
   }
 
   // Apply WAN MAC/MTU override to its `config device` section when VLAN didn't just write it (or VLAN was cleared).
+  const restoringBase = f.vlan !== before.vlan && f.vlan === '';
   const needsBaseDeviceUpdate =
     (f.vlan === before.vlan || f.vlan === '') &&
-    (macChanged ||
-      mtuChanged ||
-      (f.legacyWanMac === true && mac !== '') ||
-      (f.vlan !== before.vlan && f.vlan === '' && (mac !== '' || mtu !== '')));
+    (macChanged || mtuChanged || (f.legacyWanMac === true && mac !== '') || (restoringBase && (mac !== '' || mtu !== '')));
   if (needsBaseDeviceUpdate) {
     const targetSec = f.vlan !== '' ? f.vlanSection : before.devSection;
     if (targetSec !== undefined) {
       const setDev: Record<string, string> = {};
       const unsetDev: string[] = [];
       if (mac !== '') {
-        if (macChanged || f.legacyWanMac === true) setDev['macaddr'] = mac;
+        if (macChanged || f.legacyWanMac === true || restoringBase) setDev['macaddr'] = mac;
       } else if (beforeMac !== '') {
         unsetDev.push('macaddr');
       }
       if (mtu !== '') {
-        if (mtuChanged || f.legacyWanMtu === true) setDev['mtu'] = mtu;
+        if (mtuChanged || f.legacyWanMtu === true || restoringBase) setDev['mtu'] = mtu;
       } else if (beforeMtu !== '') {
         unsetDev.push('mtu');
       }
@@ -322,7 +324,7 @@ export function sqmQueueTo(f: InternetForm, before: InternetForm): string | unde
   if (before.proto === 'pppoe') {
     return isPppoeDevice(on) ? f.port : undefined;
   }
-  if (before.vlan !== '' && nextDevice !== wasDevice && on === wasDevice) {
+  if (nextDevice !== wasDevice && on === wasDevice) {
     return nextDevice;
   }
   return undefined;

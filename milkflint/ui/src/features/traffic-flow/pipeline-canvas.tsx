@@ -47,13 +47,16 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const snapRef = useRef(snapshot);
   const pausedRef = useRef(paused);
+  const wakeRef = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     snapRef.current = snapshot;
+    wakeRef.current?.();
   }, [snapshot]);
 
   useEffect(() => {
     pausedRef.current = paused;
+    wakeRef.current?.();
   }, [paused]);
 
   useEffect(() => {
@@ -413,12 +416,29 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.fillText('No active WAN flows yet', devX + devW / 2, midY);
       }
 
-      raf = window.requestAnimationFrame(render);
+      if (!pausedRef.current && !reduceMotion) {
+        raf = window.requestAnimationFrame(render);
+      } else {
+        raf = 0;
+      }
     };
+
+    const wake = (): void => {
+      if (raf === 0) {
+        last = performance.now();
+        raf = window.requestAnimationFrame(render);
+      }
+    };
+    wakeRef.current = wake;
+    const ro = new ResizeObserver(wake);
+    ro.observe(canvas);
 
     raf = window.requestAnimationFrame(render);
     return () => {
+      ro.disconnect();
       window.cancelAnimationFrame(raf);
+      raf = 0;
+      wakeRef.current = undefined;
     };
   }, []);
 

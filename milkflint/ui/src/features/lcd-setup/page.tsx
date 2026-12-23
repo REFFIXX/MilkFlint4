@@ -47,16 +47,8 @@ export function LcdSetupPage(): ReactElement {
 
   const onApplied = useCallback(() => {
     setEdit(undefined);
-    void (async () => {
-      try {
-        setReloadError(undefined);
-        await reloadLcd();
-      } catch (err) {
-        setReloadError(errorMessage(err));
-      } finally {
-        reload();
-      }
-    })();
+    setReloadError(undefined);
+    reload();
   }, [reload]);
   const { state, apply } = useApply(onApplied);
   const set = <K extends keyof LcdForm>(key: K, value: LcdForm[K]): void => {
@@ -590,7 +582,7 @@ export function LcdSetupPage(): ReactElement {
         invalid={validation !== undefined}
         onSave={() => {
           if (form === undefined || data === undefined || validation !== undefined) return;
-          void apply(toChanges(form, data.sections));
+          void apply(toChanges(form, data.sections), { after: reloadLcd });
         }}
         onRevert={() => {
           setEdit(undefined);

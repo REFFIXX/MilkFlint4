@@ -47,7 +47,7 @@ export function NotificationsPage(): ReactElement {
   const form = edit ?? saved;
   const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved);
   const serverOk = /^https?:\/\/[^/\s]+/i.test(form.server.trim());
-  const topicOk = form.topic.trim() !== '';
+  const topicOk = /^[A-Za-z0-9_-]{1,128}$/.test(form.topic.trim());
   const canTest = serverOk && topicOk;
   const invalid = form.enabled && (!serverOk || !topicOk);
 

@@ -9,7 +9,7 @@
 // lock the household out or leave the router short of memory.
 'use strict';
 
-import { readfile, writefile, rename, open, access, mkdir, unlink, stat, popen, lsdir, glob } from 'fs';
+import { readfile, writefile, rename, open, access, mkdir, chmod, unlink, stat, popen, lsdir, glob } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -387,7 +387,8 @@ export function sync_custom(force) {
 	if (want != text && !write_atomic(CUSTOM, want, 0o644))
 		return 'error';
 	own.hash = (want == '') ? null : hash(want);
-	mkdir('/etc/milkflint', 0o755);
+	mkdir('/etc/milkflint', 0o700);
+	chmod('/etc/milkflint', 0o700);
 	write_atomic(OWN_FEEDS, sprintf('%.J\n', own), 0o644);
 	return (want == '') ? 'builtin' : 'ours';
 };

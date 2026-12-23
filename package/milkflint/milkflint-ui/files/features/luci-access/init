@@ -23,7 +23,24 @@ start() {
 		uci -q commit uhttpd
 		/etc/init.d/uhttpd restart >/dev/null 2>&1 || true
 	else
-		delay=$((until - now))
-		(sleep "$delay"; [ "$(uci -q get milkflint.luci.until)" = "$until" ] && [ "$(uci -q get milkflint.luci.access)" = "1" ] && { uci -q set milkflint.luci.access='0'; uci -q delete milkflint.luci.until; uci -q commit milkflint; uci -q del_list "uhttpd.main.ucode_prefix=${PREFIX}"; uci -q commit uhttpd; /etc/init.d/uhttpd restart; }) >/dev/null 2>&1 &
+		(
+			while :; do
+				[ "$(uci -q get milkflint.luci.until)" = "$until" ] || exit 0
+				[ "$(uci -q get milkflint.luci.access)" = "1" ] || exit 0
+				now="$(date +%s)"
+				[ "$now" -ge "$until" ] && break
+				rem=$((until - now))
+				[ "$rem" -gt 30 ] && rem=30
+				sleep "$rem"
+			done
+			[ "$(uci -q get milkflint.luci.until)" = "$until" ] && [ "$(uci -q get milkflint.luci.access)" = "1" ] && {
+				uci -q set milkflint.luci.access='0'
+				uci -q delete milkflint.luci.until
+				uci -q commit milkflint
+				uci -q del_list "uhttpd.main.ucode_prefix=${PREFIX}"
+				uci -q commit uhttpd
+				/etc/init.d/uhttpd restart
+			}
+		) >/dev/null 2>&1 &
 	fi
 }

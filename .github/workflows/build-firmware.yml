@@ -110,7 +110,7 @@ jobs:
         run: |
           mkdir -p files/usr/share/milkflint/geoip
           cur_ym="$(date -u +%Y-%m)"
-          prev_ym="$(date -u -d 'last month' +%Y-%m)"
+          prev_ym="$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)"
           fetch_dbip() {
             local kind="$1" dest="$2"
             for ym in "$cur_ym" "$prev_ym"; do
@@ -146,7 +146,7 @@ jobs:
         run: |
           make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
-          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
+          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
               exit 1
@@ -157,8 +157,8 @@ jobs:
             echo "::error::Missing ${distfeeds}"
             exit 1
           fi
-          if grep -vE '^[[:space:]]*#' "$distfeeds" | grep -q '/burrow/packages.adb'; then
-            echo "::error::distfeeds.list still lists Burrow on the OpenWrt download server"
+          if grep -vE '^[[:space:]]*#' "$distfeeds" | grep -qE '/(burrow|logviewer)/packages\.adb'; then
+            echo "::error::distfeeds.list still lists a custom feed on the OpenWrt download server"
             exit 1
           fi
           if ! grep -q 'linux-vpn-gui@7.0.0' "${rootfs}/usr/share/ucode/burrow/provider/proton/api.uc"; then

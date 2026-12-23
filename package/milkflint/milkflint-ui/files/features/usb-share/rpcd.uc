@@ -178,14 +178,19 @@ return {
 				const dev = req.args.dev;
 				if (!safe_dev(dev))
 					return { ok: false, mount: '' };
-				const point = '/mnt/' + dev;
+				const point = req.args.on ? ('/mnt/' + dev) : (mount_of(dev) || ('/mnt/' + dev));
 				let rc = 0;
 				if (req.args.on) {
 					system(`mkdir -p '${point}'`);
 					rc = system(`mount /dev/${dev} '${point}' >/dev/null 2>&1`);
 				} else {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
+					system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
+					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
+					system('/etc/init.d/nfsd stop >/dev/null 2>&1');
 					rc = system(`umount '${point}' >/dev/null 2>&1`);
+					if (enabled())
+						service(true);
 				}
 				apply_dlna();
 				return { ok: rc == 0, mount: mount_of(dev) };
@@ -200,13 +205,20 @@ return {
 				if (req.args.remove) {
 					if (!match(req.args.section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
+					if (c.get('samba4', req.args.section) != 'sambashare')
+						return { ok: false };
 					c.delete('samba4', req.args.section);
 				} else {
 					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
 						return { ok: false };
 					let section = req.args.section;
-					if (!match(section, /^[A-Za-z0-9_]+$/))
+					if (match(section, /^[A-Za-z0-9_]+$/)) {
+						const existing = c.get('samba4', section);
+						if (existing != null && existing != 'sambashare')
+							return { ok: false };
+					} else {
 						section = c.add('samba4', 'sambashare');
+					}
 					if (!section || !match(section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
 					c.set('samba4', section, 'sambashare');

@@ -22,7 +22,7 @@ procd e9c33ebee813ec41021537ec912969db541d8665 taken
 iwinfo fddb86425d7ac61b7366a43236647ab7756768cc taken
 ustream-ssl 56be6cb483d6dc241a46a01b477e45af062123dd taken
 uci 74f6277aabffc943d026f406df57c22595134c42 hold
-netifd 9cc9a5aa75fb138de1a4663bf7352d5a51327371 hold
+netifd 58202c3dcd34f5dab9e9ecc60ef82adcbae29d36 hold
 hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 hold
 mt76 8ff5a5a13ace9dc7156bd53644243b30d9ef7df9 hold
 adguardhome 1.0.3 take

@@ -4,7 +4,7 @@
 // and calls sync.
 'use strict';
 
-import { access, chmod, open, popen, readfile, unlink, mkdir } from 'fs';
+import { access, chmod, open, popen, readfile, rename, unlink, mkdir } from 'fs';
 import { cursor } from 'uci';
 
 function sh(cmd) {
@@ -264,12 +264,14 @@ return {
 				}
 				if (!key_ok(key))
 					return { ok: false, error: 'key' };
-				const f = open(KEY, 'w', 0o600);
+				const tmp = KEY + '.tmp';
+				const f = open(tmp, 'w', 0o600);
 				if (!f)
 					return { ok: false, error: 'write' };
 				f.write(key + '\n');
 				f.close();
-				chmod(KEY, 0o600);
+				chmod(tmp, 0o600);
+				rename(tmp, KEY);
 				return { ok: true };
 			}
 		}

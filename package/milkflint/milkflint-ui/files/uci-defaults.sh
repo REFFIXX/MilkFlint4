@@ -236,10 +236,13 @@ fi
 # renewal. Once per install/upgrade, only filling unset options so explicit
 # user choices survive keep-settings upgrades.
 if [ -z "$(uci -q get milkflint.defaults.ipv6_ra_default)" ]; then
-	if uci -q get dhcp.lan > /dev/null 2>&1; then
+	if [ "$(uci -q get milkflint.mode.mode)" != "ap" ] && uci -q get dhcp.lan > /dev/null 2>&1; then
 		[ -n "$(uci -q get dhcp.lan.ra_default)" ] || uci set dhcp.lan.ra_default='1'
-		[ -n "$(uci -q get dhcp.lan.ra_maxinterval)" ] || uci set dhcp.lan.ra_maxinterval='60'
-		[ -n "$(uci -q get dhcp.lan.ra_mininterval)" ] || uci set dhcp.lan.ra_mininterval='20'
+		# Set interval options only as a pair when both are unset to avoid min > max
+		if [ -z "$(uci -q get dhcp.lan.ra_maxinterval)" ] && [ -z "$(uci -q get dhcp.lan.ra_mininterval)" ]; then
+			uci set dhcp.lan.ra_maxinterval='60'
+			uci set dhcp.lan.ra_mininterval='20'
+		fi
 		uci -q commit dhcp
 		uci -q batch <<-UCI
 			set milkflint.defaults=defaults

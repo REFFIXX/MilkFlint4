@@ -51,6 +51,7 @@ type RaDefault = keyof typeof raDefaults;
 const raIntervals = {
   fast: { label: 'Fast (20–60 s)', min: '20', max: '60' },
   standard: { label: 'Standard (200–600 s)', min: '200', max: '600' },
+  custom: { label: 'Custom (keep existing)', min: undefined, max: undefined },
 } as const;
 type RaInterval = keyof typeof raIntervals;
 
@@ -82,8 +83,14 @@ async function loadIpv6(): Promise<Ipv6Data> {
   const dhcpv6 = (str(lan, 'dhcpv6') ?? 'server') === 'server';
   const rawRaDef = str(lan, 'ra_default');
   const raDefault: RaDefault = rawRaDef === '0' || rawRaDef === '1' || rawRaDef === '2' ? rawRaDef : '1';
-  const rawMax = Number(str(lan, 'ra_maxinterval') ?? '60');
-  const raInterval: RaInterval = Number.isFinite(rawMax) && rawMax > 120 ? 'standard' : 'fast';
+  const rawMin = str(lan, 'ra_mininterval');
+  const rawMax = str(lan, 'ra_maxinterval');
+  const raInterval: RaInterval =
+    (rawMin === undefined && rawMax === undefined) || (rawMin === '20' && rawMax === '60')
+      ? 'fast'
+      : rawMin === '200' && rawMax === '600'
+        ? 'standard'
+        : 'custom';
   return {
     form: {
       mode,
@@ -136,20 +143,27 @@ function toChanges(f: Ipv6Form, data: Ipv6Data): Change[] {
         values: { ra: 'disabled', dhcpv6: 'disabled', ndp: 'disabled' },
       });
     } else {
+      const raValues: Record<string, string | string[]> = {
+        ra: 'server',
+        dhcpv6: f.addressing === 'slaac' ? 'disabled' : 'server',
+        ndp: 'disabled',
+        ra_slaac: f.addressing === 'dhcpv6' ? '0' : '1',
+        ra_flags: f.addressing === 'slaac' ? ['none'] : ['managed-config', 'other-config'],
+      };
+      const enteringNative = data.form.mode !== 'native';
+      if (enteringNative || f.raDefault !== data.form.raDefault) {
+        raValues['ra_default'] = f.raDefault;
+      }
+      if ((enteringNative || f.raInterval !== data.form.raInterval) && f.raInterval !== 'custom') {
+        const chosen = raIntervals[f.raInterval];
+        raValues['ra_mininterval'] = chosen.min;
+        raValues['ra_maxinterval'] = chosen.max;
+      }
       changes.push({
         op: 'set',
         config: 'dhcp',
         section: 'lan',
-        values: {
-          ra: 'server',
-          dhcpv6: f.addressing === 'slaac' ? 'disabled' : 'server',
-          ndp: 'disabled',
-          ra_slaac: f.addressing === 'dhcpv6' ? '0' : '1',
-          ra_flags: f.addressing === 'slaac' ? ['none'] : ['managed-config', 'other-config'],
-          ra_default: f.raDefault,
-          ra_mininterval: raIntervals[f.raInterval].min,
-          ra_maxinterval: raIntervals[f.raInterval].max,
-        },
+        values: raValues,
       });
     }
   }
@@ -437,11 +451,13 @@ export function Ipv6Page(): ReactElement {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {Object.entries(raIntervals).map(([k, item]) => (
-                              <SelectItem key={k} value={k}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
+                            {Object.entries(raIntervals)
+                              .filter(([k]) => k !== 'custom' || form.raInterval === 'custom')
+                              .map(([k, item]) => (
+                                <SelectItem key={k} value={k}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
                           </SelectContent>
                         </Select>
                       </Field>

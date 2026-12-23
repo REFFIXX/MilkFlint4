@@ -11,6 +11,7 @@ export function DialogContent({
   className,
   children,
   showClose = true,
+  onPointerDownOutside,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean }): ReactElement {
   return (
@@ -18,6 +19,13 @@ export function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-[mf-fade-in_var(--mf-duration-base)_var(--mf-ease-standard)]" />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onPointerDownOutside={(e) => {
+          if ((e.target as Element | null)?.closest('[data-apply-status]') !== null) {
+            e.preventDefault();
+            return;
+          }
+          onPointerDownOutside?.(e);
+        }}
         className={cn(
           'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-popover p-6 text-popover-foreground shadow-lg data-[state=open]:animate-[mf-pop-in_var(--mf-duration-base)_var(--mf-ease-enter)] sm:max-w-md',
           className,

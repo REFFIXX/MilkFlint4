@@ -141,6 +141,9 @@ export async function loadGuest(): Promise<GuestData> {
         form: {
           id,
           label: str(meta, 'label') ?? defaultGuestLabel(id),
+          ...(str(meta, 'kind') === 'devices' || str(meta, 'kind') === 'visitors'
+            ? { kind: str(meta, 'kind') as 'devices' | 'visitors' }
+            : {}),
           enabled,
           // while it's off every access point is, so it goes back on the bands it has one on
           bands: Object.fromEntries(

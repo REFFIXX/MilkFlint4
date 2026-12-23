@@ -110,6 +110,7 @@ async function flush(): Promise<void> {
     const res = await fetch('/ubus', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify(
         batch.map((p) => ({
           jsonrpc: '2.0',
@@ -165,6 +166,7 @@ async function settleDenied(denied: readonly Pending[]): Promise<void> {
     const res = await fetch('/ubus', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'call', params: [denied[0]?.session, 'session', 'access', {}] }),
     });
     alive = rpcResponse.safeParse(await res.json()).data?.result !== undefined;

@@ -244,8 +244,8 @@ function lines_of(text) {
 	for (let i, l in split(text ?? '', '\n')) {
 		if (match(l, /^[ ]*(#.*)?$/) || match(l, /^(---|\.\.\.)[ ]*$/))
 			continue;
-		const m = match(l, /^( *)(.*?)[ ]*$/);
-		push(out, { n: i, indent: length(m[1]), text: m[2] });
+		const m = match(l, /^( *)(.*)$/);
+		push(out, { n: i, indent: length(m[1]), text: replace(m[2], /[ ]+$/, '') });
 	}
 	return out;
 }

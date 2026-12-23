@@ -117,7 +117,16 @@ function buildPendingChanges(state: VlanState, pending: PendingMap): Change[] {
     const prevId = state.networks.find((n) => group.networks.includes(n.id))?.id;
     if (prevId === nextId) continue;
     for (const secName of group.sections) {
-      changes.push({ op: 'set', config: 'wireless', section: secName, values: { network: nextId } });
+      const sec = state.wirelessSections.find((s) => s['.name'] === secName);
+      const existing = list(sec, 'network');
+      const nextList =
+        existing.length > 1 && prevId !== undefined ? [...new Set(existing.map((n) => (n === prevId ? nextId : n)))] : [nextId];
+      changes.push({
+        op: 'set',
+        config: 'wireless',
+        section: secName,
+        values: { network: nextList.length === 1 ? (nextList[0] ?? nextId) : nextList },
+      });
     }
   }
 

@@ -299,7 +299,9 @@ test('Smart Queue stays where it is otherwise', () => {
     ),
     [],
   );
-  assert.deepEqual(sqmChanges(toChanges(form({ vlan: '911', sqmQueue: q }), form({ sqmQueue: q }))), []);
+  assert.deepEqual(sqmChanges(toChanges(form({ vlan: '911', sqmQueue: q }), form({ sqmQueue: q }))), [
+    { op: 'set', config: 'sqm', section: 'eth1', values: { interface: 'eth1.911' } },
+  ]);
   // PPPoE all along
   const p = form({
     proto: 'pppoe',

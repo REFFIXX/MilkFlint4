@@ -59,10 +59,10 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
 
   const saved = data?.nets.map((n) => n.form) ?? [];
   const forms = edit ?? saved;
-  // Filter by saved label while editing so renaming a network does not vanish mid-keystroke.
+  // Filter by persisted kind (or saved label for older configs) so renaming a network never jumps between pages.
   const belongsHere = (f: NetForm): boolean => {
     const base = saved.find((s) => s.id === f.id) ?? f;
-    const k = kinds[f.id];
+    const k = kinds[f.id] ?? base.kind;
     const iot = k !== undefined ? k === 'devices' : isIotNetwork(labelOf(base));
     return isIot ? iot : !iot;
   };
@@ -132,7 +132,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
         actions={
           data !== undefined &&
           visibleForms.length > 0 &&
-          freeId !== undefined && (
+          (freeId !== undefined ? (
             <Button
               variant="outline"
               onClick={() => {
@@ -142,7 +142,9 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               <PlusIcon />
               {isIot ? 'Add IoT network' : 'Add guest network'}
             </Button>
-          )
+          ) : (
+            <span className="text-xs text-muted-foreground">All {String(GUEST_IDS.length)} guest &amp; IoT slots in use</span>
+          ))
         }
       />
       <div className="flex flex-col gap-4">
@@ -198,7 +200,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                 net={currentNet}
                 data={data}
                 errors={errors}
-                kind={setUp ? undefined : kinds[current.id]}
+                kind={undefined}
                 setUp={setUp}
                 busy={state.phase === 'applying'}
                 onChange={update}
@@ -209,7 +211,12 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               />
               <div className="flex flex-col gap-4">
                 {setUp && <ConnectedNow guests={guests?.[current.id]} on={currentNet.form.enabled} />}
-                <WhatItGets form={current} access={currentNet.access} others={forms.filter((f) => f.id !== current.id)} />
+                <WhatItGets
+                  form={current}
+                  access={currentNet.access}
+                  others={forms.filter((f) => f.id !== current.id)}
+                  scope={scope}
+                />
               </div>
             </div>
           </>
@@ -228,7 +235,10 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
           if (data === undefined) return;
           const changes = forms.filter(changed).flatMap((f) => {
             const net = netOf(f);
-            return net === undefined ? [] : toChanges(f, net, data);
+            if (net === undefined) return [];
+            const base = saved.find((s) => s.id === f.id) ?? f;
+            const resolvedKind: Kind = f.kind ?? kinds[f.id] ?? (isIotNetwork(labelOf(base)) ? 'devices' : 'visitors');
+            return toChanges(net.meta === undefined && f.kind === undefined ? f : { ...f, kind: resolvedKind }, net, data);
           });
           void apply(changes, withSqmSync(changes));
         }}

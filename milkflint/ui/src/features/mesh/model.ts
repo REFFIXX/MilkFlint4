@@ -88,13 +88,16 @@ export function validateForm(form: MeshForm, hasMeshInterface = false): string |
     return 'Add a wireless interface in mesh mode or turn on Auto-config before enabling mesh11sd.';
   }
   if (form.autoMeshId.trim() === '') return 'Mesh ID is required on every node.';
+  const cleanGateSsid = form.gateSsid.replace(/\s+/g, '');
+  if (cleanGateSsid === '') return 'Gate SSID is required.';
   const maxSsid = form.ssidSuffix ? 22 : 30;
-  if (form.gateSsid.replace(/\s+/g, '').length > maxSsid) {
+  if (cleanGateSsid.length > maxSsid) {
     return `Gate SSID must be ≤${maxSsid} characters${form.ssidSuffix ? ' when the suffix is on' : ''}.`;
   }
   if (form.gateEncryption !== '0' && form.gateEncryption !== '4') {
     if (form.gateKey.trim() === '') return 'Gate key is required for this encryption mode.';
     if (form.gateKey.trim().length < 8) return 'Gate key must be at least 8 characters.';
+    if (form.gateKey.trim().length > 63) return 'Gate key must be 63 characters or fewer.';
   }
   return undefined;
 }

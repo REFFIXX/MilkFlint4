@@ -352,9 +352,9 @@ export function NetworkDevicesPage(): ReactElement {
                                   }}
                                 >
                                   <RefreshCwIcon
-                                    className={actionBusy === `iface:${row.name}:restart` ? 'size-3.5 animate-spin' : 'size-3.5'}
+                                    className={actionBusy === `${row.name}:restart` ? 'size-3.5 animate-spin' : 'size-3.5'}
                                   />
-                                  {actionBusy === `iface:${row.name}:restart` ? 'Restarting…' : 'Restart'}
+                                  {actionBusy === `${row.name}:restart` ? 'Restarting…' : 'Restart'}
                                 </Button>
                               )}
                               {row.name !== 'loopback' && (
@@ -371,7 +371,7 @@ export function NetworkDevicesPage(): ReactElement {
                                     }
                                   }}
                                 >
-                                  {actionBusy === `iface:${row.name}:${row.up ? 'down' : 'up'}`
+                                  {actionBusy === `${row.name}:${row.up ? 'down' : 'up'}`
                                     ? row.up
                                       ? 'Stopping…'
                                       : 'Starting…'

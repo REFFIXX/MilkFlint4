@@ -60,6 +60,9 @@ interface BurrowPageData {
   settings: Record<string, BurrowSettings>;
 }
 
+const lastSessions = new Map<string, Record<string, unknown>>();
+const lastSettings = new Map<string, BurrowSettings>();
+
 async function loadBurrowPage(): Promise<BurrowPageData> {
   const [accounts, instances, providers] = await Promise.all([getBurrowAccounts(), getBurrowInstances(), getBurrowProviders()]);
   const [sessionResults, settingsResults] = await Promise.all([
@@ -68,14 +71,38 @@ async function loadBurrowPage(): Promise<BurrowPageData> {
       instances.map(async (instance) => [instance.instance, await getBurrowInstanceSettings(instance.instance)] as const),
     ),
   ]);
+  const liveAccounts = new Set(accounts.map((a) => a.id));
+  for (const key of lastSessions.keys()) {
+    if (!liveAccounts.has(key)) lastSessions.delete(key);
+  }
   const sessions: Record<string, Record<string, unknown>> = {};
-  for (const res of sessionResults) {
-    if (res.status === 'fulfilled') sessions[res.value[0]] = res.value[1];
+  sessionResults.forEach((res, idx) => {
+    const id = accounts[idx]?.id;
+    if (id === undefined) return;
+    if (res.status === 'fulfilled') {
+      lastSessions.set(id, res.value[1]);
+      sessions[id] = res.value[1];
+    } else {
+      const prev = lastSessions.get(id);
+      if (prev !== undefined) sessions[id] = prev;
+    }
+  });
+  const liveInstances = new Set(instances.map((i) => i.instance));
+  for (const key of lastSettings.keys()) {
+    if (!liveInstances.has(key)) lastSettings.delete(key);
   }
   const settings: Record<string, BurrowSettings> = {};
-  for (const res of settingsResults) {
-    if (res.status === 'fulfilled') settings[res.value[0]] = res.value[1];
-  }
+  settingsResults.forEach((res, idx) => {
+    const id = instances[idx]?.instance;
+    if (id === undefined) return;
+    if (res.status === 'fulfilled') {
+      lastSettings.set(id, res.value[1]);
+      settings[id] = res.value[1];
+    } else {
+      const prev = lastSettings.get(id);
+      if (prev !== undefined) settings[id] = prev;
+    }
+  });
   return { accounts, instances, providers, sessions, settings };
 }
 
@@ -1081,7 +1108,8 @@ export function BurrowVpnPage(): ReactElement {
                             value={settings.rotation_interval}
                             onChange={(event) => {
                               const raw = event.target.value;
-                              const value = raw === '' ? 0 : Number(raw);
+                              if (raw === '') return;
+                              const value = Number(raw);
                               if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, rotation_interval: value }));
                             }}
@@ -1168,7 +1196,8 @@ export function BurrowVpnPage(): ReactElement {
                             value={settings.verify_timeout}
                             onChange={(event) => {
                               const raw = event.target.value;
-                              const value = raw === '' ? 0 : Number(raw);
+                              if (raw === '') return;
+                              const value = Number(raw);
                               if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, verify_timeout: value }));
                             }}
@@ -1187,7 +1216,8 @@ export function BurrowVpnPage(): ReactElement {
                             value={settings.max_retries}
                             onChange={(event) => {
                               const raw = event.target.value;
-                              const value = raw === '' ? 0 : Number(raw);
+                              if (raw === '') return;
+                              const value = Number(raw);
                               if (!Number.isFinite(value)) return;
                               updateSettings(tunnel.instance, settings, (current) => ({ ...current, max_retries: value }));
                             }}
@@ -1322,9 +1352,29 @@ export function BurrowVpnPage(): ReactElement {
                         Disconnect
                       </Button>
                     ) : connecting ? (
-                      <Button disabled>
-                        <LoaderCircleIcon className="animate-spin" /> Connecting…
-                      </Button>
+                      <>
+                        <Button disabled>
+                          <LoaderCircleIcon className="animate-spin" /> Connecting…
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={busy !== undefined}
+                          onClick={() =>
+                            void run(
+                              `disconnect:${tunnel.instance}`,
+                              () => disconnectBurrowInstance(tunnel.instance),
+                              'Connection cancelled.',
+                            )
+                          }
+                        >
+                          {busy === `disconnect:${tunnel.instance}` ? (
+                            <LoaderCircleIcon className="animate-spin" />
+                          ) : (
+                            <UnplugIcon />
+                          )}{' '}
+                          Cancel
+                        </Button>
+                      </>
                     ) : (
                       <Button
                         disabled={busy !== undefined || !canConnect}

@@ -8,12 +8,24 @@ import { cn } from '@/lib/utils';
 
 export const Sheet = DialogPrimitive.Root;
 
-export function SheetContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>): ReactElement {
+export function SheetContent({
+  className,
+  children,
+  onPointerDownOutside,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Content>): ReactElement {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-[mf-fade-in_var(--mf-duration-base)_var(--mf-ease-standard)]" />
       <DialogPrimitive.Content
         data-slot="sheet-content"
+        onPointerDownOutside={(e) => {
+          if ((e.target as Element | null)?.closest('[data-apply-status]') !== null) {
+            e.preventDefault();
+            return;
+          }
+          onPointerDownOutside?.(e);
+        }}
         className={cn(
           'fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-[mf-sheet-in_var(--mf-duration-slow)_var(--mf-ease-enter)] sm:max-w-xl',
           className,

@@ -61,6 +61,24 @@ function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
     };
   }
   const sinO = Math.sin(omega);
+  if (Math.abs(sinO) < 0.0001) {
+    // Antipodal fallback: route via an orthogonal great-circle axis to avoid NaN.
+    const ax = Math.abs(a.x) < 0.9 ? 1 : 0;
+    const ay = ax === 1 ? 0 : 1;
+    const perpX = a.y * 0 - a.z * ay;
+    const perpY = a.z * ax - a.x * 0;
+    const perpZ = a.x * ay - a.y * ax;
+    const rawLen = Math.hypot(perpX, perpY, perpZ);
+    const len = rawLen > 0 ? rawLen : 1;
+    const ang = t * Math.PI;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    return {
+      x: a.x * ca + (perpX / len) * sa,
+      y: a.y * ca + (perpY / len) * sa,
+      z: a.z * ca + (perpZ / len) * sa,
+    };
+  }
   const wa = Math.sin((1 - t) * omega) / sinO;
   const wb = Math.sin(t * omega) / sinO;
   return {
@@ -216,9 +234,15 @@ export function GlobeCanvas({
   });
 
   const pausedRef = useRef(paused);
+  const wakeRef = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     pausedRef.current = paused;
+    wakeRef.current?.();
   }, [paused]);
+
+  useEffect(() => {
+    wakeRef.current?.();
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -574,20 +598,41 @@ export function GlobeCanvas({
         }
       }
 
-      raf = window.requestAnimationFrame(render);
+      const spinning =
+        (!pausedRef.current && !reduceMotion) || rot.dragging || Math.abs(rot.vx) > 0.002 || Math.abs(rot.vy) > 0.002;
+      if (spinning) {
+        raf = window.requestAnimationFrame(render);
+      } else {
+        raf = 0;
+      }
     };
+
+    const wake = (): void => {
+      if (raf === 0) {
+        lastTime = performance.now();
+        raf = window.requestAnimationFrame(render);
+      }
+    };
+    wakeRef.current = wake;
+
+    const ro = new ResizeObserver(wake);
+    ro.observe(canvas);
 
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
       const r = rotRef.current;
       r.zoom = Math.max(0.75, Math.min(1.55, r.zoom - e.deltaY * 0.0008));
+      wake();
     };
 
     canvas.addEventListener('wheel', onWheel, { passive: false });
     raf = window.requestAnimationFrame(render);
     return () => {
+      ro.disconnect();
       canvas.removeEventListener('wheel', onWheel);
       window.cancelAnimationFrame(raf);
+      raf = 0;
+      wakeRef.current = undefined;
     };
   }, [homeVec]);
 
@@ -607,12 +652,16 @@ export function GlobeCanvas({
           r.lastX = e.clientX;
           r.lastY = e.clientY;
           e.currentTarget.setPointerCapture(e.pointerId);
+          wakeRef.current?.();
         }}
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
           const r = rotRef.current;
-          if (!r.dragging) return;
+          if (!r.dragging) {
+            wakeRef.current?.();
+            return;
+          }
           const dx = e.clientX - r.lastX;
           const dy = e.clientY - r.lastY;
           if (Math.hypot(dx, dy) > 2) r.moved = true;
@@ -622,6 +671,7 @@ export function GlobeCanvas({
           r.vy = dy * 0.35;
           r.lastX = e.clientX;
           r.lastY = e.clientY;
+          wakeRef.current?.();
         }}
         onPointerUp={(e) => {
           const r = rotRef.current;
@@ -652,6 +702,14 @@ export function GlobeCanvas({
           hoverKeyRef.current = undefined;
           setHover(undefined);
           rotRef.current.dragging = false;
+          wakeRef.current?.();
+        }}
+        onPointerCancel={() => {
+          pointerRef.current = undefined;
+          hoverKeyRef.current = undefined;
+          setHover(undefined);
+          rotRef.current.dragging = false;
+          wakeRef.current?.();
         }}
       />
 

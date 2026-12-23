@@ -185,6 +185,18 @@ log(`radar scan of ${length(req.blocks)} block(s), ${req.seconds} s each: ${req.
 
 let error = null, lost = null;
 const wiphy = +trim(readfile(`/sys/class/ieee80211/${req.phy}/index`) ?? '-1');
+if (stop_asked()) {
+	for (let b in state.blocks)
+		b.status = 'skipped';
+	state.state = 'done';
+	state.ended = time();
+	state.stopped = true;
+	state.restored = true;
+	save();
+	unlink(STOP);
+	log('radar scan cancelled before taking radio down');
+	exit(0);
+}
 try {
 	system([ 'wifi', 'down', req.radio ]);
 	for (let i = 0; i < 40 && ap_up(wiphy); i++)
@@ -252,7 +264,7 @@ if (!restored && readfile(`/sys/class/ieee80211/${req.phy}/index`) != null) {
 			system([ 'uci', 'commit', 'wireless' ]);
 			system([ 'wifi', 'up', req.radio ]);
 			restored = wait_ap(wiphy, 60);
-			channel_moved = { from: ch, to: '36' };
+			channel_moved = { from: ch == '' ? null : ch, to: '36' };
 		} else if (ch != '' && ch != 'auto' && dfs[+ch]?.state == 'usable') {
 			log(`${req.radio}: home channel ${ch} is waiting for DFS CAC; leaving channel setting unchanged`);
 		}

@@ -35,6 +35,7 @@ export function uploadBackup(file: File): Promise<void> {
     form.append('filedata', file);
     const request = new XMLHttpRequest();
     request.open('POST', '/cgi-bin/cgi-upload');
+    request.timeout = 60_000;
     request.onload = () => {
       if (request.status < 200 || request.status >= 300) {
         reject(new Error(`Upload failed (${String(request.status)}).`));
@@ -56,6 +57,12 @@ export function uploadBackup(file: File): Promise<void> {
     };
     request.onerror = () => {
       reject(new Error('Upload failed: the router stopped responding.'));
+    };
+    request.ontimeout = () => {
+      reject(new Error('Upload timed out before the router finished receiving the backup.'));
+    };
+    request.onabort = () => {
+      reject(new Error('Upload was cancelled.'));
     };
     request.send(form);
   });

@@ -20,6 +20,9 @@ while sleep 5; do
 	kill "$PID" 2> /dev/null
 	sleep 2
 	finished && exit 0
+	kill -9 "$PID" 2> /dev/null
+	sleep 1
+	finished && exit 0
 	ip link set radarscan0 down 2> /dev/null
 	iw dev radarscan0 del 2> /dev/null
 	wifi up "$RADIO"

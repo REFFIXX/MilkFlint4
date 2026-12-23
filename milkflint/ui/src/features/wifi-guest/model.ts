@@ -9,7 +9,7 @@ import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { addIntercept, interceptSection } from '../dns/intercept';
 import { keyError } from '../wifi/security';
-import { defaultGuestLabel, type GuestId, guestBridge } from './guest';
+import { defaultGuestLabel, type GuestId, guestBridge, isIotNetwork } from './guest';
 
 /** Where a new guest network's addresses start. */
 export const ADDRESSES = ['192.168.9.1', '192.168.10.1', '192.168.20.1', '192.168.99.1', '10.99.0.1', '10.98.0.1'];
@@ -50,6 +50,8 @@ export interface NetForm {
   id: GuestId;
   /** What the page calls it, e.g. "Smart home". */
   label: string;
+  /** Persisted role ('visitors' = Guest Wi-Fi, 'devices' = IoT Wi-Fi) so renames never move a network between pages. */
+  kind?: Kind;
   enabled: boolean;
   /** radio -> the network runs on it */
   bands: Record<string, boolean>;
@@ -230,6 +232,7 @@ export function newForm(id: GuestId, kind: Kind, d: GuestData, others: readonly 
   return {
     id,
     label,
+    kind,
     enabled: true,
     bands: Object.fromEntries(d.radios.map((r) => [r.name, chosen.includes(r)])),
     same: true,
@@ -333,16 +336,32 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   const bridge = guestBridge(id);
   // one added and turned off again before it was ever saved: nothing to make yet
   if (!f.enabled && net.iface === undefined && Object.keys(net.aps).length === 0) return changes;
-  // its label, where OpenWrt has none; a network's own default isn't written
+  // its label and role, where OpenWrt has none; defaults aren't written unnecessarily
   const label = f.label.trim();
-  if (label !== (str(net.meta, 'label') ?? '')) {
+  const prevLabel = str(net.meta, 'label') ?? '';
+  const isDefaultLabel = label === '' || label === defaultGuestLabel(id);
+  const labelChanged = prevLabel === '' ? !isDefaultLabel : label !== prevLabel;
+  const prevKind = str(net.meta, 'kind');
+  const shouldPersistKind = f.kind !== undefined && (f.kind === 'devices' || prevKind !== undefined || isIotNetwork(label));
+  const nextKind = shouldPersistKind && f.kind !== prevKind ? f.kind : undefined;
+  if (labelChanged || nextKind !== undefined) {
     if (net.meta === undefined) {
-      if (label !== '' && label !== defaultGuestLabel(id))
-        changes.push({ op: 'add', config: 'milkflint', type: 'guest_network', name: id, values: { label } });
-    } else if (label === '') {
-      changes.push({ op: 'unset', config: 'milkflint', section: net.meta['.name'], options: ['label'] });
+      const vals: Record<string, string> = {};
+      if (!isDefaultLabel) vals['label'] = label;
+      if (nextKind !== undefined) vals['kind'] = nextKind;
+      if (Object.keys(vals).length > 0) {
+        changes.push({ op: 'add', config: 'milkflint', type: 'guest_network', name: id, values: vals });
+      }
     } else {
-      changes.push({ op: 'set', config: 'milkflint', section: net.meta['.name'], values: { label } });
+      const setVals: Record<string, string> = {};
+      if (labelChanged && label !== '') setVals['label'] = label;
+      if (nextKind !== undefined) setVals['kind'] = nextKind;
+      if (Object.keys(setVals).length > 0) {
+        changes.push({ op: 'set', config: 'milkflint', section: net.meta['.name'], values: setVals });
+      }
+      if (labelChanged && label === '') {
+        changes.push({ op: 'unset', config: 'milkflint', section: net.meta['.name'], options: ['label'] });
+      }
     }
   }
 

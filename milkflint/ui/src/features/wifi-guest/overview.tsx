@@ -120,7 +120,9 @@ export function GuestOverview({
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{label}</span>
-                  <Badge variant="outline">{isIotNetwork(label) ? 'IoT / Smart home' : 'Guest'}</Badge>
+                  <Badge variant="outline">
+                    {(shown.kind !== undefined ? shown.kind === 'devices' : isIotNetwork(label)) ? 'IoT / Smart home' : 'Guest'}
+                  </Badge>
                   {status}
                 </span>
                 <span className="text-sm break-words text-muted-foreground sm:truncate">{networkSummary(shown, radios)}</span>
