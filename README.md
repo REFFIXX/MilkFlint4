@@ -22,14 +22,14 @@
 
 ---
 
-**MilkFlint4 3.2.1** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.2** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
 - **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
-> **Upgrading from 2.0.0–3.2.0?** Leave **Keep settings** ON.  
+> **Upgrading from 2.0.0–3.2.1?** Leave **Keep settings** ON.  
 > **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
@@ -112,6 +112,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 3.2.2
+
+Hotfix for **Live traffic** (`#/traffic-flow`) freezing the entire admin panel: removes the synchronous `bus.call('iwinfo', 'info', ...)` self-call inside `rpcd` (which deadlocked the single-threaded `rpcd` event loop across all browsers) and reads Wi-Fi band frequencies directly via `nl80211` instead, adds a permanent `check_rpcd_no_self_call()` guardrail in `scripts/check-milkflint.py`, and bumps blocked-probe cache TTL to `10` s. Also clarifies **Guest & IoT Wi-Fi** naming across the sidebar, page header, widget, and **VLANs & ports** cards (**IoT / Smart home** badge for smart-home/IoT networks, keeping existing `br-guest*` bridges intact for safe upgrades). Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.1.** See [`docs/RELEASE-3.2.2.md`](docs/RELEASE-3.2.2.md).
+
 ### 3.2.1
 
 Adds **Live traffic** (`#/traffic-flow`) with a theme-aware **3D spinning world globe** (offline Natural Earth coastlines + bundled **DB-IP Lite Country/ASN**, CC BY 4.0), live **Flint 4 device pipeline**, **Top countries / ASNs**, clickable **TCP & UDP Port Treemaps**, **Live streams**, **Blocked probes**, and a scrolling timeline. Also adds native **Burrow AirVPN** support (`burrow-airvpn`, API-key setup, **AirVPN devices** manager, exclusive per-tunnel device picker, and **Entry 1 / 3** + **Port 1637 / 47107 / 51820** rules). Declutters UI copy across **Home**, **All devices**, **Live traffic**, and network pages, and collapses advisory Home banners into a compact header **notices** pill. Fixes the ~45–50 min LAN IPv6 renewal drop (`dhcp.lan.ra_default='1'`, `20–60 s` RA intervals, configurable under **Network → IPv6**), duplicate `milkflint.traffic` ubus object collision (now `milkflint.trafficflow`), `ApplyStatus` toast stacking behind dialogs (`z-[60]`), `wifi_be` first-boot ordering, premature DFS fallback and `'lost'` status handling in **Radar scan**, `zone_vlan*` ownership badges on **Firewall → Zones**, modal apply-error visibility on **Static routes** &amp; **Multi-WAN**, stale `usePoll` errors, **Time** clock sync, multi-radio `phy0` guards on `wifi-muru`/`wifi-twt`/`wifi-spr`, **USB sharing** Edit/Delete confirmation &amp; per-action spinners, and UX/error-handling polish across **Burrow VPN**, **Tailscale**, **LuCI access**, **LCD Setup**, **Startup**, **All devices**, and **Data usage**. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.0.** See [`docs/RELEASE-3.2.1.md`](docs/RELEASE-3.2.1.md).
@@ -143,7 +147,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.1** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.0**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.2** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.1**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

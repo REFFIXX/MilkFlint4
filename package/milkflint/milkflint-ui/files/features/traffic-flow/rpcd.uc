@@ -16,7 +16,15 @@ const TMP_DIR = '/tmp/milkflint';
 const PREV_FILE = `${TMP_DIR}/traffic-prev.json`;
 const GEO_CACHE_FILE = `${TMP_DIR}/geoip-cache.json`;
 const PROBES_CACHE_FILE = `${TMP_DIR}/probes-cache.json`;
-const PROBES_TTL = 5;
+const PROBES_TTL = 10;
+
+let nl80211 = null;
+try {
+	nl80211 = require('nl80211');
+}
+catch (e) {
+	// Without ucode-mod-nl80211, Wi-Fi band attribution falls back to 5g.
+}
 const MAX_CT_LINES = 2200;
 const MAX_GEO_BATCH = 40;
 const MAX_GEO_CACHE = 1500;
@@ -379,20 +387,38 @@ function read_sqm(wan_dev) {
 	};
 }
 
+function read_wifi_bands() {
+	const out = {};
+	if (!nl80211)
+		return out;
+	try {
+		const nc = nl80211.const;
+		for (let i in nl80211.request(nc.NL80211_CMD_GET_INTERFACE, nc.NLM_F_DUMP) ?? []) {
+			if (!i?.ifname)
+				continue;
+			const freq = num(i.wiphy_freq);
+			if (freq >= 5900) out[i.ifname] = '6g';
+			else if (freq >= 4900) out[i.ifname] = '5g';
+			else if (freq > 0) out[i.ifname] = '2g';
+		}
+	}
+	catch (e) {}
+	return out;
+}
+
 function read_clients(bus) {
 	const by_ip = {};
 	const mac_band = {};
-	// Wi-Fi stations via hostapd.* get_clients
+	// Read band frequencies via nl80211 (never call ubus 'iwinfo' from inside
+	// rpcd: rpcd-mod-iwinfo shares the single-threaded rpcd event loop and a
+	// synchronous self-call deadlocks the entire admin panel).
+	const if_bands = read_wifi_bands();
+	// Wi-Fi stations via hostapd.* get_clients (separate daemon from rpcd).
 	try {
 		const objs = bus?.list('hostapd.*') ?? [];
 		for (let obj in objs) {
 			const ifname = replace(obj, /^hostapd\./, '');
-			let band = '5g';
-			const info = bus?.call('iwinfo', 'info', { device: ifname });
-			const freq = num(info?.frequency);
-			if (freq >= 5900) band = '6g';
-			else if (freq >= 4900) band = '5g';
-			else if (freq > 0) band = '2g';
+			const band = if_bands[ifname] ?? '5g';
 			const st = bus?.call(obj, 'get_clients', {});
 			for (let mac, c in (st?.clients ?? {})) {
 				mac_band[lc(mac)] = band;

@@ -238,8 +238,8 @@ export const widgets = {
     render: ({ d }) => <ScheduleCard d={d} />,
   },
   'guest-wifi': {
-    title: 'Guest Wi-Fi',
-    description: 'Your guest network, its devices, and its password and join code behind Show.',
+    title: 'Guest & IoT',
+    description: 'Your guest & smart-home networks, their devices, and their passwords and join codes behind Show.',
     icon: UsersIcon,
     group: 'Wi-Fi',
     sizes: [size(2, 1), size(1, 1)],

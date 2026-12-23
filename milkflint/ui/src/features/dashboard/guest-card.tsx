@@ -42,7 +42,7 @@ export function GuestCard(): ReactElement {
   const page = useWidgetInfo().size.w === 1 ? 1 : 2;
   const [start, setStart] = useState(0);
   const [joining, setJoining] = useState<{ label: string; code: Code }>();
-  const link = <WidgetLink href={href('wifi-guest')}>Guest Wi-Fi</WidgetLink>;
+  const link = <WidgetLink href={href('wifi-guest')}>Guest &amp; IoT</WidgetLink>;
   if (data === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>

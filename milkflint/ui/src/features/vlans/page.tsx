@@ -30,6 +30,7 @@ import { type Change, list, type Section, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { speedText } from '../dashboard/ports';
+import { isIotNetwork } from '../wifi-guest/guest';
 import { loadVlans } from './api';
 import {
   deleteVlanChanges,
@@ -335,7 +336,9 @@ export function VlansPage(): ReactElement {
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="truncate text-base font-semibold">{net.label}</h2>
                             {isMain && <Badge variant="secondary">Main</Badge>}
-                            {net.kind === 'guest' && <Badge variant="outline">Guest Wi-Fi</Badge>}
+                            {net.kind === 'guest' && (
+                              <Badge variant="outline">{isIotNetwork(net.label) ? 'IoT / Smart home' : 'Guest Wi-Fi'}</Badge>
+                            )}
                             {net.kind === 'external' && <Badge variant="outline">Custom bridge</Badge>}
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -364,9 +367,15 @@ export function VlansPage(): ReactElement {
                               size="icon"
                               className="size-8 text-muted-foreground hover:text-destructive"
                               aria-label={
-                                net.kind === 'guest' ? `Delete ${net.label} (managed in Guest Wi-Fi)` : `Delete ${net.label}`
+                                net.kind === 'guest'
+                                  ? `Delete ${net.label} (managed in Guest & IoT Wi-Fi)`
+                                  : `Delete ${net.label}`
                               }
-                              title={net.kind === 'guest' ? 'Manage or remove Guest Wi-Fi from the Guest Wi-Fi page.' : undefined}
+                              title={
+                                net.kind === 'guest'
+                                  ? 'Manage or remove this network from the Guest & IoT Wi-Fi page.'
+                                  : undefined
+                              }
                               disabled={busy || net.kind === 'guest'}
                               onClick={() => {
                                 setDeleteTarget(net);
@@ -572,11 +581,12 @@ export function VlansPage(): ReactElement {
                     </>
                   ) : deleteTarget?.kind === 'guest' ? (
                     <>
-                      Guest Wi-Fi networks are managed on the{' '}
+                      {isIotNetwork(deleteTarget.label) ? 'IoT / Smart home' : 'Guest Wi-Fi'} networks are managed on the{' '}
                       <a href={href('wifi-guest')} className="underline">
-                        Guest Wi-Fi
+                        Guest &amp; IoT Wi-Fi
                       </a>{' '}
-                      page.
+                      page. Its OpenWrt bridge (<code>{deleteTarget.bridgeName}</code>) is kept unchanged so existing devices and
+                      firewall rules stay intact across upgrades.
                     </>
                   ) : (
                     <>

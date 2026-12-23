@@ -28,6 +28,11 @@ export function defaultGuestLabel(id: GuestId): string {
   return n === 1 ? 'Guests' : `Guest network ${String(n)}`;
 }
 
+/** True when a network's friendly label identifies it as a smart-home / IoT network. */
+export function isIotNetwork(label: string | undefined): boolean {
+  return /\b(smart\s*home|iot)\b/i.test(label ?? '');
+}
+
 /** What the Guest Wi-Fi page calls each guest network: its label in /etc/config/milkflint, or the default. */
 export function guestLabels(milkflint: readonly Section[]): Record<GuestId, string> {
   const label = (id: GuestId): string => {

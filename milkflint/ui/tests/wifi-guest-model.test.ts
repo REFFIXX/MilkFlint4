@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cakeEffect } from '../src/features/sqm/advanced.ts';
+import { isIotNetwork } from '../src/features/wifi-guest/guest.ts';
 import {
   ADDRESSES,
   apSections,
@@ -625,4 +626,14 @@ test('what saving does to devices on networks on air now', () => {
   assert.deepEqual(saveWarnings([form({ downMbit: '20', label: 'Visitors' })], [on], radios), []);
   // one that was off has nobody to drop
   assert.deepEqual(saveWarnings([on], [form({ enabled: false })], radios), []);
+});
+
+test('isIotNetwork distinguishes smart-home and IoT labels from guest networks', () => {
+  assert.equal(isIotNetwork('Smart home'), true);
+  assert.equal(isIotNetwork('IoT'), true);
+  assert.equal(isIotNetwork('My SmartHome devices'), true);
+  assert.equal(isIotNetwork('Home IoT Wi-Fi'), true);
+  assert.equal(isIotNetwork('Guests'), false);
+  assert.equal(isIotNetwork('Guest network 2'), false);
+  assert.equal(isIotNetwork(undefined), false);
 });

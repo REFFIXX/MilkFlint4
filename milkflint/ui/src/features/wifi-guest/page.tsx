@@ -118,8 +118,8 @@ export function GuestWifiPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Guest Wi-Fi"
-        description="Networks of their own for visitors and smart-home devices: the internet, but none of your devices."
+        title="Guest & IoT Wi-Fi"
+        description="Separate networks for visitors and smart-home (IoT) devices: internet access, isolated from your devices."
         actions={
           data !== undefined &&
           forms.length > 0 &&
@@ -131,7 +131,7 @@ export function GuestWifiPage(): ReactElement {
               }}
             >
               <PlusIcon />
-              Add a guest network
+              Add a network
             </Button>
           )
         }
@@ -145,7 +145,7 @@ export function GuestWifiPage(): ReactElement {
         ) : current === undefined || currentNet === undefined ? (
           <Card>
             <CardHeading
-              title="No guest network yet"
+              title="No guest or IoT network yet"
               description="Pick what it’s for: you can change every setting before saving, and add another later."
             />
             <CardContent>
@@ -211,10 +211,10 @@ export function GuestWifiPage(): ReactElement {
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add a guest network</DialogTitle>
+            <DialogTitle>Add a guest or IoT network</DialogTitle>
             <DialogDescription>
-              A network of its own, with its own Wi-Fi name and addresses: its devices get the internet, but not your devices or
-              those on your other guest networks. Each one shares its bands’ airtime and adds its own beacons (about 0.5% of the
+              A separate network with its own Wi-Fi name and subnet: its devices reach the internet, isolated from your main
+              devices and other guest/IoT networks. Each one shares its bands’ airtime and adds its own beacons (about 0.5% of the
               airtime per band), so there can be up to {String(GUEST_IDS.length)}.
             </DialogDescription>
           </DialogHeader>

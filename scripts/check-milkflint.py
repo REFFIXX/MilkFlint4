@@ -863,11 +863,27 @@ def check_flash_wear() -> None:
             fail(f"{rel}: SAVE_EVERY must be defined and >= 300 seconds to protect flash wear")
 
 
+def check_rpcd_no_self_call() -> None:
+    """rpcd is single-threaded: calling rpcd-owned ubus objects from rpcd.uc deadlocks the UI."""
+    rpcd_owned = {"iwinfo", "file", "uci", "session", "luci", "luci-rpc", "milkflint"}
+    call_re = re.compile(r"\bcall\(\s*['\"]([^'\"]+)['\"]")
+    for path in sorted(PKG.rglob("rpcd.uc")):
+        rel = path.relative_to(ROOT).as_posix()
+        text = strip_comments(path.read_text(errors="replace"))
+        for obj in sorted(set(call_re.findall(text))):
+            if obj in rpcd_owned or obj.startswith("milkflint."):
+                fail(
+                    f"{rel}: synchronous ubus call to rpcd-owned object '{obj}' deadlocks "
+                    "single-threaded rpcd; read kernel/nl80211/uci/fs directly instead"
+                )
+
+
 def main() -> int:
     check_version()
     check_fs_imports()
     check_mkdir_parents()
     check_ubus()
+    check_rpcd_no_self_call()
     check_sqm_sync()
     check_contracts()
     check_boot_policy_rcd()
