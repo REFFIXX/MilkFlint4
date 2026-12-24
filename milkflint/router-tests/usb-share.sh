@@ -26,13 +26,15 @@ check "with the name of the disk" sda '@.disks[0].parts[*].name' status
 check "status shows the UUID of a file system" "$(blkid -o value -s UUID /dev/sda)" '@.disks[0].parts[0].uuid' status
 check "a disk that is not mounted has no free space" 0 '@.disks[0].parts[0].free' status
 check "a disk with no error count is not known to be healthy" false '@.disks[0].parts[0].healthy' status
-# run.sh puts an empty folder on /sys/fs/ext4. The kernel keeps the number of errors there.
-mkdir /sys/fs/ext4/sda
-echo 0 >/sys/fs/ext4/sda/errors_count
+# The kernel keeps the number of errors in /sys/fs/ext4. Docker on Linux does not let a test
+# write there, so sys-ext4/ has only a link, as sys-block/ does.
+errors=/devices/ext4/sda
+mkdir -p $errors
+echo 0 >$errors/errors_count
 check "an ext4 disk with no errors is healthy" true '@.disks[0].parts[0].healthy' status
-echo 3 >/sys/fs/ext4/sda/errors_count
+echo 3 >$errors/errors_count
 check "one with errors is not" false '@.disks[0].parts[0].healthy' status
-rm -r /sys/fs/ext4/sda
+rm -r $errors
 touch /etc/config/system
 uci add system system >/dev/null
 uci set system.@system[0].hostname=Flint4
