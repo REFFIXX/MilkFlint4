@@ -6,11 +6,13 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { UsbSharePage } from '@/features/usb-share/page';
 import type * as Ubus from '@/lib/ubus';
 
+const format = vi.hoisted(() => vi.fn());
+
 vi.mock('@/lib/ubus', async (importOriginal) => {
   const real = await importOriginal<typeof Ubus>();
   return {
     ...real,
-    call: (object: string, method: string, _params: Record<string, unknown>, schema: { parse: (v: unknown) => unknown }) => {
+    call: (object: string, method: string, params: Record<string, unknown>, schema: { parse: (v: unknown) => unknown }) => {
       if (object === 'milkflint.usb' && method === 'status') {
         return Promise.resolve(
           schema.parse({
@@ -20,20 +22,30 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
             disks: [
               {
                 name: 'sda',
+                id: '125000000 A1B2',
+                serial: 'A1B2',
+                label: '',
                 bytes: 64_000_000_000,
                 blank: false,
                 parts: [
                   { name: 'sda1', bytes: 63_000_000_000, mount: '/mnt/sda1', fstype: 'ext4', label: 'DATA', ready: 'ready' },
                 ],
               },
-              { name: 'sdb', bytes: 32_000_000_000, blank: false, parts: [] },
+              { name: 'sdb', id: '62500000', serial: '', label: 'STICK', bytes: 32_000_000_000, blank: false, parts: [] },
             ],
-            shares: [{ section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' }],
+            shares: [
+              { section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' },
+              { section: 'cfg2', name: 'old', path: '/mnt/', readOnly: true, guest: false, users: [], kind: 'share' },
+            ],
             accounts: [{ name: 'anna' }],
             dlna_path: '',
             format: { state: 'idle', message: '', mount: '' },
           }),
         );
+      }
+      if (object === 'milkflint.usb' && method === 'format') {
+        format(params);
+        return Promise.resolve(schema.parse({ ok: false, error: 'changed' }));
       }
       if (object === 'milkflint.usb' && method === 'folders') {
         return Promise.resolve(schema.parse({ folders: ['Photos', 'Backups'] }));
@@ -61,4 +73,37 @@ test('USB sharing shows disk state, accounts, and format', async () => {
   await expect.element(screen.getByText('Accounts that can open this share')).toBeVisible();
   await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();
   await expect.element(screen.getByLabelText('Share type')).toBeVisible();
+});
+
+test('format sends the disk that the dialog shows, and says when it changed', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <UsbSharePage />
+    </TooltipProvider>,
+  );
+  await screen.getByRole('button', { name: 'Format…' }).first().click();
+  await expect.element(screen.getByText('sda · 59.6 GB · DATA · serial number A1B2')).toBeVisible();
+  await screen.getByLabelText('Type sda to confirm').fill('sda');
+  await screen.getByRole('button', { name: 'Format disk' }).click();
+  await expect.element(screen.getByText(/Nothing was erased/)).toBeVisible();
+  await expect.element(screen.getByText('The disk is not formatted')).toBeVisible();
+  await expect.element(screen.getByText(/previous working config/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  expect(format).toHaveBeenCalledExactlyOnceWith({ dev: 'sda', fs: 'ext4', confirm: 'sda', id: '125000000 A1B2' });
+});
+
+test('a new share starts with no name and no folder, and an old share of every disk can be changed', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <UsbSharePage />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('');
+  await expect.element(screen.getByLabelText('Folder path')).toHaveValue('');
+  await expect.element(screen.getByRole('button', { name: 'Add share' })).toBeDisabled();
+  await screen.getByRole('button', { name: 'Edit' }).last().click();
+  await expect.element(screen.getByText(/This covers every disk/)).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeDisabled();
+  await screen.getByLabelText('Disk', { exact: true }).selectOptions('/mnt/sda1');
+  await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeEnabled();
 });

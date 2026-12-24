@@ -4,10 +4,11 @@ import {
   diskNote,
   diskState,
   diskStateLabel,
-  dlnaDirs,
+  diskSummary,
   accountError,
   folderNameOk,
   formatError,
+  formatRefusal,
   joinSharePath,
   sambaValues,
   shareError,
@@ -33,6 +34,17 @@ test('format needs a USB disk name typed back, and ext4 or exFAT', () => {
   assert.equal(formatError('sda', 'ext4', 'yes') !== undefined, true);
 });
 
+test('the format dialog names the disk by size, label and serial number', () => {
+  const disk = { name: 'sda', bytes: 64 * 1024 ** 3, serial: 'A1B2', label: '', parts: [{ label: 'PHOTOS' }, { label: '' }] };
+  assert.equal(diskSummary(disk), 'sda · 64 GB · PHOTOS · serial number A1B2');
+  assert.equal(diskSummary({ ...disk, serial: '', label: 'STICK', parts: [] }), 'sda · 64 GB · STICK');
+});
+
+test('a refused format says when another disk took the name', () => {
+  assert.match(formatRefusal('sda', 'changed'), /Nothing was erased.*Look at the list of disks again/);
+  assert.equal(formatRefusal('sda', 'busy'), 'Could not format sda.');
+});
+
 test('folder names stay on the disk, and join onto the mount point', () => {
   assert.equal(folderNameOk('Photos'), true);
   assert.equal(folderNameOk('..'), false);
@@ -46,15 +58,7 @@ test('a USB share must stay under /mnt with a plain name', () => {
   assert.equal(shareError({ name: 'my photos', path: '/mnt/sda1', readOnly: true, guest: false }) !== undefined, true);
   assert.equal(shareError({ name: 'photos', path: '/srv/adguardhome', readOnly: true, guest: false }) !== undefined, true);
   assert.equal(shareError({ name: 'photos', path: '/mnt/../etc', readOnly: true, guest: false }) !== undefined, true);
-});
-
-test('DLNA uses share folders under /mnt, else mounts, and skips paths that leave the disk', () => {
-  assert.deepEqual(
-    dlnaDirs([{ path: '/mnt/sda1' }, { path: '/mnt/sda1' }, { path: '/etc' }, { path: "/mnt/bad'path" }], ['/mnt/sdb1']),
-    ['/mnt/sda1'],
-  );
-  assert.deepEqual(dlnaDirs([{ path: '/tmp' }], ['/mnt/sdb1', '/mnt/../etc', '/mnt/sdb1']), ['/mnt/sdb1']);
-  assert.deepEqual(dlnaDirs([], []), []);
+  assert.match(shareError({ name: 'photos', path: '/mnt/', readOnly: true, guest: false }) ?? '', /covers every disk/);
 });
 
 test('share accounts need a safe name and a password of 8 characters', () => {

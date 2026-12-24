@@ -1,6 +1,6 @@
 {
 	"milkflint-usb": {
-		"description": "USB disks and Samba/NFS sharing",
+		"description": "USB disks and Samba sharing",
 		"read": {
 			"ubus": {
 				"milkflint.usb": [ "status", "folders", "format_status" ]

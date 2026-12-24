@@ -1,6 +1,8 @@
 // Share names and paths the USB page will write into samba4. Kept pure so
 // the rules can be tested without a router.
 
+import { formatBytes } from '@/lib/format';
+
 export interface UsbShare {
   name: string;
   path: string;
@@ -34,6 +36,26 @@ export function formatError(dev: string, fs: string, confirm: string): string | 
   return undefined;
 }
 
+/** The disk in words that help a person recognize it. */
+export function diskSummary(disk: {
+  name: string;
+  bytes: number;
+  serial: string;
+  label: string;
+  parts: readonly { label?: string | undefined }[];
+}): string {
+  const labels = [disk.label, ...disk.parts.map((part) => part.label ?? '')];
+  const serial = disk.serial === '' ? '' : `serial number ${disk.serial}`;
+  return [disk.name, formatBytes(disk.bytes), ...labels, serial].filter((word) => word !== '').join(' · ');
+}
+
+/** What the page says when the router does not start a format. */
+export function formatRefusal(dev: string, error: string | undefined): string {
+  if (error === 'changed')
+    return `Nothing was erased. ${dev} is no longer the disk that this page showed. Look at the list of disks again.`;
+  return `Could not format ${dev}.`;
+}
+
 export function diskStateLabel(state: DiskReady): string {
   if (state === 'blank') return 'Empty — format it before you use it';
   if (state === 'unreadable') return 'The router cannot read this format';
@@ -59,6 +81,7 @@ export function accountError(name: string, password: string): string | undefined
 export function shareError(share: UsbShare): string | undefined {
   if (!NAME.test(share.name)) return 'Use a short name: letters, numbers, dot, dash or underscore.';
   if (!share.path.startsWith('/mnt/')) return 'The folder has to be on a USB disk, under /mnt/.';
+  if (!/^\/mnt\/[^/.]/.test(share.path)) return 'This covers every disk. Choose one disk, or a folder on it.';
   if (share.path.includes('..')) return 'The folder cannot step out of /mnt/.';
   if (share.kind === 'timemachine' && (share.users === undefined || share.users.length === 0))
     return 'Time Machine needs at least one share account.';
@@ -78,14 +101,6 @@ export function joinSharePath(mount: string, folder: string): string {
   return `${mount.replace(/\/$/, '')}/${folder}`;
 }
 
-/** Folders MiniDLNA should publish: Samba paths under /mnt/ when any are valid, otherwise mounted paths under /mnt/. */
-export function dlnaDirs(shares: readonly { path: string }[], mounts: readonly string[]): string[] {
-  const ok = (path: string): boolean => path.startsWith('/mnt/') && !path.includes('..') && !path.includes("'");
-  const fromShares = [...new Set(shares.map((share) => share.path).filter(ok))];
-  if (fromShares.length > 0) return fromShares;
-  return [...new Set(mounts.filter(ok))];
-}
-
 /** OpenWrt samba4 options for one share. */
 export function sambaValues(share: UsbShare): Record<string, string> {
   const tm = share.kind === 'timemachine';
@@ -97,7 +112,8 @@ export function sambaValues(share: UsbShare): Record<string, string> {
     guest_ok: tm ? 'no' : share.guest ? 'yes' : 'no',
     create_mask: '0664',
     dir_mask: '0775',
-    ...(users.length > 0 ? { users: users.join(' '), write_list: users.join(' ') } : {}),
+    ...(users.length > 0 ? { users: users.join(' ') } : {}),
+    ...(users.length > 0 && (tm || !share.readOnly) ? { write_list: users.join(' ') } : {}),
     ...(tm ? { timemachine: '1' } : {}),
   };
 }
