@@ -41,7 +41,7 @@ expect "nothing of the disk is mounted" '' "$(grep '^/dev/sda[0-9]* ' /proc/moun
 expect "and the router has no folder for it" '' "$(ls -d $disk $part2 2>/dev/null)"
 check "the page knows that it can be unplugged" true '@.disks[0].ejected' status
 expect "the router still remembers the disk" $disk "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
-sleep 2
+samba_ready
 expect "the share on the ejected disk is closed" no "$(samba private "$anna" ls)"
 expect "the share on the other disk still works" yes "$(samba second "$anna" 'get two.txt /dev/null')"
 event remove sda1; event add sda1
@@ -53,14 +53,14 @@ check "then it is not ejected" false '@.disks[0].ejected' status
 rm -r $sda/sda2
 uci delete "fstab.mf_usb_${part2#/mnt/usb-}"
 uci commit fstab
-sleep 2
 
 check "anna gets the complete disk" true '@.ok' save_share "$(share "$section" private $disk false false anna)"
-sleep 2
+samba_ready
 expect "anna can save a file on the disk" yes "$(samba private "$anna" 'put /etc/passwd new.txt')"
 check "the disk can be unmounted" '' '@.mount' mount '{"dev":"sda1","on":false}'
-sleep 2
+samba_ready
 expect "then she cannot save a file on the router" no "$(samba private "$anna" 'put /etc/passwd lost.txt')"
+expect "while the share on the other disk opens" yes "$(samba second "$anna" ls)"
 expect "and the router has no folder for the disk" no "$([ -e $disk ] && echo yes || echo no)"
 check "the disk can be mounted again" $disk '@.mount' mount '{"dev":"sda1","on":true}'
 expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,1" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A3 Samsung | tr '\n' , | sed 's/,$//')"
@@ -71,7 +71,7 @@ check "TVs get a folder on the first disk" true '@.ready' set_dlna "{\"enabled\"
 expect "TVs find the music" yes "$(tv_music)"
 check "a share for the restart" true '@.ok' share_save '{"section":"","dev":"sda","id":"262144 99A1B2","path":"Public","type":"shared","name":"paused","access":"guests","people":[],"guestWrite":false,"show":true}'
 paused=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="paused"].section')
-sleep 2
+samba_ready
 expect "opens" yes "$(samba paused -N ls)"
 check "and can be paused" true '@.ok' share_pause "{\"section\":\"$paused\",\"paused\":true}"
 sync
