@@ -23,11 +23,12 @@ export interface DiskCardProps {
   working?: boolean;
   onAddShare: (disk: UsbDisk) => void;
   onFormat: (disk: UsbDisk) => void;
-  /** Answers with what stopped it, if the dialog must say so. */
+  /** Answers with what stopped it, if the dialog must say so. It never rejects. */
   onEject: (disk: UsbDisk) => Promise<'in_use' | 'changed' | undefined>;
   onForget: (disk: AbsentDisk) => void;
   onEdit: (share: SavedShare) => void;
   onDelete: (share: SavedShare) => void;
+  /** Read the disks again. */
   onCheckAgain: () => void;
 }
 
@@ -45,7 +46,7 @@ const STATE = {
 const lastFour = (serial: string): string => serial.slice(-4);
 
 export function DiskCard(props: DiskCardProps): ReactElement {
-  const { disk, sharing, locked = false, working = false, onAddShare, onFormat, onEject, onForget } = props;
+  const { disk, sharing, locked = false, working = false, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
   const [dialog, setDialog] = useState<OpenDialog>();
   const [ejecting, setEjecting] = useState(false);
   const titleId = useId();
@@ -65,6 +66,8 @@ export function DiskCard(props: DiskCardProps): ReactElement {
       : STATE[condition];
   const close = (): void => {
     setDialog(undefined);
+    // Only now, so that the person can read the message before the disk goes away.
+    if (dialog === 'changed') onCheckAgain();
   };
   const eject = async (): Promise<void> => {
     if (connected === undefined) return;
@@ -167,7 +170,7 @@ export function DiskCard(props: DiskCardProps): ReactElement {
               locked={locked}
               onAddShare={onAddShare}
               onFormat={onFormat}
-              onCheckAgain={props.onCheckAgain}
+              onCheckAgain={onCheckAgain}
             />
           )}
           {shared && !working && (

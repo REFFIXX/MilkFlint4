@@ -235,11 +235,16 @@ test('eject asks first, and says when a device uses the disk', async () => {
   expect(onEject).toHaveBeenLastCalledWith(shared);
 });
 
-test('eject says when the disk was disconnected', async () => {
-  const screen = await card(shared, { onEject: () => Promise.resolve('changed') });
+test('eject says when the disk was disconnected, and looks at the disks again after that', async () => {
+  const onCheckAgain = vi.fn();
+  const screen = await card(shared, { onEject: () => Promise.resolve('changed'), onCheckAgain });
   await screen.getByRole('button', { name: 'Eject Samsung T7' }).click();
   await screen.getByRole('button', { name: 'Eject', exact: true }).click();
   await expect.element(screen.getByText('The disk was disconnected. Connect it again to continue.')).toBeVisible();
+  expect(onCheckAgain).not.toHaveBeenCalled();
+  await screen.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  expect(onCheckAgain).toHaveBeenCalledOnce();
 });
 
 test('the technical names are only in the details', async () => {
