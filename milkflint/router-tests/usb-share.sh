@@ -18,8 +18,26 @@ new_disk() {
 
 new_disk
 check "a disk with nothing on it is empty" true '@.disks[0].blank' status
+check "and the page has no partition to use" '' '@.disks[0].part' status
 new_disk mkfs.ext4 -F
 check "a disk with ext4 and no partitions is not empty" false '@.disks[0].blank' status
+check "a file system without a partition table is a part of the disk" sda '@.disks[0].part' status
+check "with the name of the disk" sda '@.disks[0].parts[*].name' status
+check "status shows the UUID of a file system" "$(blkid -o value -s UUID /dev/sda)" '@.disks[0].parts[0].uuid' status
+check "a disk that is not mounted has no free space" 0 '@.disks[0].parts[0].free' status
+check "a disk with no error count is not known to be healthy" false '@.disks[0].parts[0].healthy' status
+# run.sh puts an empty folder on /sys/fs/ext4. The kernel keeps the number of errors there.
+mkdir /sys/fs/ext4/sda
+echo 0 >/sys/fs/ext4/sda/errors_count
+check "an ext4 disk with no errors is healthy" true '@.disks[0].parts[0].healthy' status
+echo 3 >/sys/fs/ext4/sda/errors_count
+check "one with errors is not" false '@.disks[0].parts[0].healthy' status
+rm -r /sys/fs/ext4/sda
+touch /etc/config/system
+uci add system system >/dev/null
+uci set system.@system[0].hostname=Flint4
+uci commit system
+check "status shows the name of the router" Flint4 '@.host' status
 new_disk mkfs.exfat
 check "a disk with exFAT and no partitions is not empty" false '@.disks[0].blank' status
 
@@ -47,6 +65,29 @@ check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' 
 check "folders lists a folder on the disk" Photos '@.folders[0]' folders '{"path":"/mnt/sda1"}'
 check "folders does not list /etc" '[ ]' '@.folders' folders '{"path":"/etc"}'
 check "folders does not leave /mnt with .." '[ ]' '@.folders' folders '{"path":"/mnt/../etc"}'
+
+# Three partitions: 100 MB of vfat, 900 MB of ext4 and 2 GB that the router cannot open.
+# The image cannot make vfat, so this writes only the first sector, which blkid reads.
+mkdir $sda/sda1 $sda/sda2 $sda/sda3
+echo 204800 >$sda/sda1/size
+echo 1843200 >$sda/sda2/size
+echo 4194304 >$sda/sda3/size
+dd if=/dev/zero of=/dev/sda1 bs=1M count=1 2>/dev/null
+# at OFFSET BYTES: write the bytes into the first sector of sda1.
+at() { printf "$2" | dd of=/dev/sda1 bs=1 seek="$1" conv=notrunc 2>/dev/null; }
+at 0 '\353\074\220mkfs.fat\000\002\004\001\000\002\000\002\000\200\370\040\000'
+at 54 'FAT16   '
+at 510 '\125\252'
+expect "the test made a vfat file system" vfat "$(blkid -o value -s TYPE /dev/sda1)"
+dd if=/dev/zero of=/dev/sda2 bs=1M count=8 2>/dev/null
+mkfs.ext4 -q -F /dev/sda2 || exit 1
+dd if=/dev/zero of=/dev/sda3 bs=1M count=1 2>/dev/null
+check "the page uses the largest partition that the router can open" sda2 '@.disks[0].part' status
+rm -r $sda/sda2
+check "vfat is a file system that the router can open" sda1 '@.disks[0].part' status
+rm -r $sda/sda1
+check "the page uses no partition that the router cannot open" '' '@.disks[0].part' status
+rm -r $sda/sda3 /dev/sda1 /dev/sda2 /dev/sda3
 
 mkdir $sda/sda1
 echo 63488 >$sda/sda1/size

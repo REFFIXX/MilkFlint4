@@ -48,6 +48,40 @@ function usb_port(name) {
 	return index(path, '/11190000.usb/') >= 0 ? 1 : index(path, '/11200000.usb/') >= 0 ? 2 : 0;
 }
 
+// A part of a disk: a partition, or the disk itself if it has no partition table.
+function part_of(dev, bytes) {
+	const fstype = blkid_field(dev, 'TYPE');
+	const mount = mount_of(dev);
+	const space = mount == '' ? null : statvfs(mount);
+	return {
+		name: dev,
+		bytes,
+		mount,
+		folder: mount || disk_folder(dev),
+		// All are 0 if the disk is not mounted.
+		used: space ? space.totalsize - space.freesize : 0,
+		total: space?.totalsize ?? 0,
+		// Less than total - used: ext4 keeps some blocks for root.
+		free: space ? space.bavail * space.frsize : 0,
+		uuid: blkid_field(dev, 'UUID'),
+		// Only ext4 counts its errors. For the other kinds the router does not know.
+		healthy: trim(readfile(`/sys/fs/ext4/${dev}/errors_count`) ?? '') == '0',
+		fstype,
+		label: blkid_field(dev, 'LABEL'),
+		ready: fstype == '' ? 'unreadable' : 'ready',
+	};
+}
+
+// The page shows one part of each disk: the largest that the kernel of the router can open.
+function main_part(parts) {
+	let best = null;
+	for (let part in parts) {
+		if (part.fstype in [ 'ext4', 'exfat', 'ntfs', 'vfat' ] && (!best || part.bytes > best.bytes))
+			best = part;
+	}
+	return best?.name ?? '';
+}
+
 function disks() {
 	const out = [];
 	for (let name in lsdir('/sys/block') ?? []) {
@@ -59,26 +93,13 @@ function disks() {
 		for (let part in lsdir(`/sys/block/${name}`) ?? []) {
 			if (!match(part, /^sd[a-z]+[0-9]+$/) || substr(part, 0, length(name)) != name)
 				continue;
-			const psize = +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512;
-			const fstype = blkid_field(part, 'TYPE');
-			const mount = mount_of(part);
-			const space = mount == '' ? null : statvfs(mount);
-			push(parts, {
-				name: part,
-				bytes: psize,
-				mount: mount,
-				folder: mount || disk_folder(part),
-				// Both are 0 if the disk is not mounted.
-				used: space ? space.totalsize - space.freesize : 0,
-				total: space?.totalsize ?? 0,
-				fstype: fstype,
-				label: blkid_field(part, 'LABEL'),
-				ready: fstype == '' ? 'unreadable' : 'ready',
-			});
+			push(parts, part_of(part, +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512));
 		}
 		// A file system can be on the disk itself, with no partition table.
-		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
-		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
+		if (length(parts) == 0 && blkid_field(name, 'TYPE') != '')
+			push(parts, part_of(name, size));
+		const blank = length(parts) == 0;
+		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part: main_part(parts), blank });
 	}
 	return out;
 }
@@ -361,6 +382,7 @@ return {
 		status: {
 			call: function() {
 				return {
+					host: cursor().get_first('system', 'system', 'hostname') ?? '',
 					enabled: enabled(),
 					dlna: dlna_on(),
 					folders: length(media_dirs()) > 0,
@@ -611,6 +633,8 @@ return {
 					'  name=${part##*/}\n' +
 					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
 					'done\n' +
+					// A disk without a partition table is mounted itself.
+					'umount /dev/$dev >/dev/null 2>&1 || true\n' +
 					'check_id\n' +
 					forget +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +

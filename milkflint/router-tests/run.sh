@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 features=$here/../../package/milkflint/milkflint-ui/files/features
 
 docker build -t milkflint-router-tests --target fast - <"$here/Dockerfile"
-docker run --rm --network none \
+docker run --rm --network none --tmpfs /sys/fs/ext4 \
 	-v "$here/sys-block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
 	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \

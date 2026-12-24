@@ -74,13 +74,13 @@ EOF
 # on_disk FILE: is it in the share of anna? smbclient does not say when a delete fails.
 on_disk() { [ -e "$disk/Private/$1" ] && echo yes || echo no; }
 
-# format FILE-SYSTEM: format the disk, and wait until all events are done.
+# format FILE-SYSTEM [NAME OF THE CASES]: format the disk, and wait until all events are done.
 format() {
-	check "$1: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"262144 99A1B2\"}"
+	check "${2:-$1}: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"262144 99A1B2\"}"
 	while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
-	check "$1: the format is complete" complete '@.state' format_status
+	check "${2:-$1}: the format is complete" complete '@.state' format_status
 	sleep 6
-	expect "$1: the disk is still mounted later" yes "$([ "$(mounted)" ] && echo yes)"
+	expect "${2:-$1}: the disk is still mounted later" yes "$([ "$(mounted)" ] && echo yes)"
 }
 
 check "anna gets an account before sharing was ever on" true '@.ok' save_account '{"name":"anna","password":"password1"}'
@@ -99,6 +99,17 @@ disk2=$(sed -n 's|^/dev/sdb1 \([^ ]*\).*|\1|p' /proc/mounts)
 echo two >$disk2/two.txt
 check "it can be shared" true '@.ok' save_share "$(share '' second "$disk2" false false anna)"
 
+# A disk with a file system and no partition table. The format must unmount the disk itself.
+rm -r $sda/sda1
+mkfs.ext4 -q -F /dev/sda || exit 1
+check "a disk with no partition table can be mounted" true '@.ok' mount '{"dev":"sda","on":true}'
+whole=$(sed -n 's|^/dev/sda \([^ ]*\).*|\1|p' /proc/mounts)
+format ext4 "no partition table"
+expect "no partition table: the disk itself is not mounted any more" '' "$(grep '^/dev/sda ' /proc/mounts)"
+expect "no partition table: the router forgets the old file system" '' "$(uci -q get "fstab.mf_usb_${whole#/mnt/usb-}")"
+mkdir $sda/sda1
+echo 258048 >$sda/sda1/size
+
 for fs in ext4 exfat; do
 	format $fs
 	# So that the later checks also run if the disk is not mounted.
@@ -108,6 +119,10 @@ for fs in ext4 exfat; do
 	mkdir $disk/Public $disk/Private
 	echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
 	check "$fs: status shows the partition" $disk '@.disks[0].parts[0].mount' status
+	check "$fs: the page uses this partition" sda1 '@.disks[0].part' status
+	free=$(($(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].free') / 1024))
+	available=$(df -P -k $disk | awk 'NR==2 {print $4}')
+	expect "$fs: the free space is what the disk can still take" yes "$([ $((free - available)) -gt -1024 ] && [ $((free - available)) -lt 1024 ] && echo yes)" "$free and $available kB"
 	total=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].total')
 	expect "$fs: status shows the space on the disk" yes "$([ "$total" -gt 90000000 ] && [ "$total" -le 132120576 ] && echo yes)" "$total"
 	used=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].used')
