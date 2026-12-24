@@ -141,21 +141,31 @@ check "a name from a deleted account can be used again" true '@.ok' share_save "
 samba_ready
 expect "and bob can open his share" yes "$(samba bobs "$bob" ls)"
 
-# An upgrade from version 3.2.5, where sharing was off for all shares.
+# An upgrade from version 3.2.4, where sharing was off for all shares. Its shares have no names
+# in samba4. One of them is for all disks.
 new_disk ext4
 mkdir "$disk/Old" "$disk/New"
-check "3.2.5: a share for guests" true '@.ok' save_share "$(share '' old "$disk/Old" false true '')"
-check "3.2.5: a share for anna" true '@.ok' save_share "$(share '' annas "$disk/Old" false false anna)"
-check "3.2.5: sharing is off" false '@.enabled' set_enabled '{"enabled":false}'
-uci set samba4.luci=sambashare
-uci set samba4.luci.name=luci
-uci commit samba4
+# old_share OPTION=VALUE ...: a share as version 3.2.4 wrote it.
+old_share() {
+	uci add samba4 sambashare >/dev/null
+	for option in "$@" create_mask=0664 dir_mask=0775; do uci set "samba4.@sambashare[-1].$option"; done
+	uci commit samba4
+}
+old_share name=old path=/mnt/ read_only=no guest_ok=yes
+old_share name=annas path="$disk/Old" read_only=no guest_ok=no users=anna write_list=anna
+check "3.2.4: sharing is on" true '@.enabled' set_enabled '{"enabled":true}'
+samba_ready
+expect "3.2.4: a guest can open all disks" yes "$(samba old -N ls)"
+uci -q delete milkflint.defaults.usb_pause_off_shares
+sh /etc/uci-defaults/90-milkflint-usb-share
+expect "sharing was on: the old shares do not change" 'sambashare sambashare' "$(uci -X show samba4 | sed -n "s/^samba4\.cfg[^.]*=\(.*share\)$/\1/p" | tr '\n' ' ' | sed 's/ $//')"
+check "3.2.4: sharing is off" false '@.enabled' set_enabled '{"enabled":false}'
 uci -q delete milkflint.defaults.usb_pause_off_shares
 uci commit milkflint
 sh /etc/uci-defaults/90-milkflint-usb-share
 old=$(section_of old)
-expect "sharing was off: old shares become paused" mf_paused "$(uci get "samba4.$old")"
-expect "a share that is not ours does not change" sambashare "$(uci get samba4.luci)"
+expect "sharing was off: no share is active" '' "$(uci show samba4 | grep =sambashare)"
+expect "the old shares get names that stay" 'mf_ mf_' "$(echo "$old $(section_of annas)" | tr -d 0-9)"
 expect "status shows since when" yes "$([ "$(as_json '@.shares[@.name="old"].paused')" -gt 1700000000 ] && echo yes)"
 check "status shows the choices of an old share for guests" guests '@.shares[@.name="old"].access' status
 check "that they can write" true '@.shares[@.name="old"].guestWrite' status
@@ -163,7 +173,7 @@ check "and of an old share with an account" '[ { "name": "anna", "write": true }
 check "a new share" true '@.ok' share_save "$(save '' New new guests '' true)"
 samba_ready
 expect "opens" yes "$(samba new -N ls)"
-expect "and does not open the old one" no "$(samba old -N ls)"
+expect "and does not open the old ones" 'no no' "$(samba old -N ls) $(samba annas "$anna" ls)"
 check "the old page can still change an old share" true '@.ok' save_share "$(share "$old" old "$disk/Old" true true '')"
 samba_ready
 expect "it stays paused" no "$(samba old -N ls)"

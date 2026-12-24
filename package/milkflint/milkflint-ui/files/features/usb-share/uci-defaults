@@ -25,10 +25,19 @@ if [ -z "$(uci -q get milkflint.defaults.usb_share_off)" ]; then
 	UCI
 fi
 # Sharing had one switch for all shares. Now sharing is on while a share is active, so a
-# new share would also open the old ones. If sharing was off, pause them one time.
+# new share would also open the old ones. If sharing was off, pause all of them one time.
 if [ -z "$(uci -q get milkflint.defaults.usb_pause_off_shares)" ]; then
 	if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
-		for section in $(uci -q show samba4 | sed -n 's/^samba4\.\(mf_[0-9]*\)=sambashare$/\1/p'); do
+		n=1
+		for section in $(uci -q -X show samba4 | sed -n 's/^samba4\.\([^.=]*\)=sambashare$/\1/p'); do
+			# Shares up to version 3.2.4 have automatic names, which can change after an edit.
+			case $section in
+			cfg*)
+				while uci -q get "samba4.mf_$n" >/dev/null; do n=$((n + 1)); done
+				uci rename "samba4.$section=mf_$n"
+				section=mf_$n
+				;;
+			esac
 			uci set "samba4.$section=mf_paused"
 			uci set "samba4.$section.mf_paused_at=$(date +%s)"
 		done
