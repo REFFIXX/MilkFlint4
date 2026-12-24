@@ -1,6 +1,6 @@
-// USB disks, Samba shares, and MiniDLNA. Samba stays off until
-// milkflint.usb.sharing is 1. MiniDLNA stays off until milkflint.usb.dlna
-// is 1 and there is a folder under /mnt/. The two switches are independent.
+// USB disks, Samba shares, and MiniDLNA. Samba runs while a share is active, and
+// milkflint.usb.sharing is then 1. MiniDLNA stays off until milkflint.usb.dlna
+// is 1 and there is a folder under /mnt/.
 // The NFS server is in the image too, but this page does not touch it.
 'use strict';
 
@@ -128,20 +128,11 @@ function shares() {
 	const out = [];
 	const all_accounts = map(accounts(), (account) => account.name);
 	each_share(function(s) {
-		const users = [];
-		for (let name in split(s.users ?? '', ' ')) {
-			if (name != '')
-				push(users, name);
-		}
 		const path = s.path ?? '';
 		push(out, {
 			section: s['.name'] ?? '',
 			name: s.name ?? '',
 			path,
-			readOnly: s.read_only != 'no',
-			guest: s.guest_ok == 'yes',
-			users: users,
-			kind: s.timemachine == '1' ? 'timemachine' : 'share',
 			...share_choices(s, all_accounts),
 			// The disk is there, but the folder is not.
 			missing: mounted_fs(path) != '' && stat(path)?.type != 'directory',
@@ -526,7 +517,6 @@ return {
 			call: function() {
 				return {
 					host: cursor().get_first('system', 'system', 'hostname') ?? '',
-					enabled: enabled(),
 					dlna: dlna_on(),
 					folders: length(media_dirs()) > 0,
 					disks: map(disks(), (disk) => ({ ...disk, shares: shares_on(disk) })),
@@ -536,24 +526,6 @@ return {
 					dlna_path: cursor().get('milkflint', 'usb', 'dlna_path') ?? '',
 					format: format_status(),
 				};
-			}
-		},
-		folders: {
-			args: { path: '' },
-			call: function(req) {
-				const path = req.args.path;
-				const out = [];
-				if (!safe_path(path))
-					return { folders: out };
-				for (let name in lsdir(path) ?? []) {
-					if (name == '.' || name == '..' || index(name, '/') >= 0)
-						continue;
-					const st = stat(path + '/' + name);
-					if (st?.type != 'directory')
-						continue;
-					push(out, name);
-				}
-				return { folders: out };
 			}
 		},
 		// The folders of a disk that can be shared. This mounts the disk if necessary.
@@ -567,27 +539,6 @@ return {
 					return { ok: false, error: found.error };
 				const list = folder_list(found.root, req.args.path);
 				return list ? { ok: true, ...list } : { ok: false, error: 'path' };
-			}
-		},
-		set_enabled: {
-			args: { enabled: false },
-			call: function(req) {
-				if (format_busy())
-					return { enabled: enabled(), error: 'busy' };
-				const c = cursor();
-				// An update can pause old shares. This switch is the only way to open them on the old page.
-				if (req.args.enabled) {
-					for (let share in filter(shares(), (s) => s.paused)) {
-						c.set('samba4', share.section, 'sambashare');
-						c.delete('samba4', share.section, 'mf_paused_at');
-					}
-					c.commit('samba4');
-				}
-				c.set('milkflint', 'usb', 'usb');
-				c.set('milkflint', 'usb', 'sharing', req.args.enabled ? '1' : '0');
-				c.commit('milkflint');
-				service(req.args.enabled);
-				return { enabled: enabled() };
 			}
 		},
 		mount: {
@@ -666,80 +617,8 @@ return {
 					c.delete('milkflint', 'usb', 'dlna_path');
 					c.commit('milkflint');
 				}
-				if (enabled())
-					service(true);
-				apply_dlna();
+				follow_shares();
 				return { ok: true };
-			}
-		},
-		save_share: {
-			args: { section: '', name: '', path: '', readOnly: true, guest: true, remove: false, users: '', kind: 'share' },
-			call: function(req) {
-				if (format_busy())
-					return { ok: false, error: 'busy' };
-				const name = req.args.name;
-				const path = req.args.path;
-				const c = cursor();
-				c.load('samba4');
-				if (req.args.remove) {
-					if (!is_share(req.args.section))
-						return { ok: false };
-					c.delete('samba4', req.args.section);
-				} else {
-					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
-						return { ok: false };
-					let section = req.args.section;
-					let kind = 'sambashare';
-					if (match(section, /^[A-Za-z0-9_]+$/)) {
-						const existing = c.get('samba4', section);
-						if (existing != null && !is_share(section))
-							return { ok: false };
-						kind = existing ?? kind;
-					} else {
-						section = new_section(c);
-					}
-					const tm = req.args.kind == 'timemachine';
-					const users = [];
-					for (let user in split(req.args.users ?? '', ' ')) {
-						if (match(user, /^[a-z_][a-z0-9_-]{0,31}$/) && !reserved_account(user))
-							push(users, user);
-					}
-					if (tm && length(users) == 0)
-						return { ok: false };
-					if (tm && mounted_fs(path) != 'ext4')
-						return { ok: false };
-					c.set('samba4', section, kind);
-					c.set('samba4', section, 'name', name);
-					c.set('samba4', section, 'path', path);
-					c.set('samba4', section, 'read_only', tm ? 'no' : (req.args.readOnly ? 'yes' : 'no'));
-					c.set('samba4', section, 'guest_ok', tm ? 'no' : (req.args.guest ? 'yes' : 'no'));
-					c.set('samba4', section, 'create_mask', '0664');
-					c.set('samba4', section, 'dir_mask', '0775');
-					// Samba checks the person, and then works on the disk as root. A new disk belongs to root.
-					c.set('samba4', section, 'force_root', '1');
-					if (length(users))
-						c.set('samba4', section, 'users', join(' ', users));
-					else
-						c.delete('samba4', section, 'users');
-					// write_list wins over read_only.
-					if (length(users) && (tm || !req.args.readOnly))
-						c.set('samba4', section, 'write_list', join(' ', users));
-					else
-						c.delete('samba4', section, 'write_list');
-					if (tm) {
-						c.set('samba4', section, 'timemachine', '1');
-						c.foreach('samba4', 'samba', function(s) {
-							c.set('samba4', s['.name'], 'macos', '1');
-						});
-					} else {
-						c.delete('samba4', section, 'timemachine');
-					}
-				}
-				c.commit('samba4');
-				if (enabled())
-					service(true);
-				apply_dlna();
-				return { ok: true, shares: shares() };
 			}
 		},
 		// Make a share, or change one. An empty section is a new share. With a section, an empty

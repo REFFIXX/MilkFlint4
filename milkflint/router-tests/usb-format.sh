@@ -40,5 +40,5 @@ for fs in ext4 exfat; do
 	more=$(($(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].used') - used))
 	expect "$fs: a file of 5 MB adds 5 MB to the used space" yes "$([ "$more" -ge 5000000 ] && [ "$more" -lt 6000000 ] && echo yes)" "$more"
 	rm $disk/big
-	check "$fs: a share for the next format to delete" true '@.ok' save_share "$(share '' public $disk/Public true true '')"
+	check "$fs: a share for the next format to delete" true '@.ok' share_save "$(save '' Public public guests '' false)"
 done
