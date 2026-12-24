@@ -16,15 +16,14 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
-import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
+import { UsbPortArt } from './art';
+import { DiskCard, type DiskCardProps } from './disk-card';
 import {
   type UsbShare,
   accountError,
-  diskNote,
-  diskState,
-  diskStateLabel,
+  diskName,
   diskSummary,
   folderNameOk,
   formatError,
@@ -32,7 +31,8 @@ import {
   joinSharePath,
   shareError,
 } from './model';
-import { type SavedShare, type UsbDisk, type UsbStatus, formatStatusSchema, statusSchema } from './schema';
+import { NetworkCard } from './network-card';
+import { type AbsentDisk, type SavedShare, type UsbDisk, type UsbStatus, formatStatusSchema, statusSchema } from './schema';
 
 /** The router started the format, but something failed. */
 class FormatFailedError extends Error {}
@@ -44,8 +44,7 @@ async function waitForFormat(): Promise<void> {
   for (let i = 0; i < 600; i++) {
     const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
     if (status.state === 'complete') return;
-    if (status.state === 'error' && status.message === 'mount')
-      throw new NotMountedError('Press Mount in the list of disks to use it.');
+    if (status.state === 'error' && status.message === 'mount') throw new NotMountedError('Add a share on its card to use it.');
     if (status.state === 'error')
       throw new FormatFailedError(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
     await new Promise((resolve) => {
@@ -62,7 +61,7 @@ function loadStatus(): Promise<UsbStatus> {
 const blank: UsbShare = { name: '', path: '', readOnly: true, guest: false };
 
 export function UsbSharePage(): ReactElement {
-  const { data, error, loading, reload } = useLoad(loadStatus);
+  const { data, error, reload } = useLoad(loadStatus);
   const [busyKey, setBusyKey] = useState<string>();
   const busy = busyKey !== undefined;
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
@@ -72,10 +71,14 @@ export function UsbSharePage(): ReactElement {
   const [formatDisk, setFormatDisk] = useState<UsbDisk>();
   const [formatFs, setFormatFs] = useState<'ext4' | 'exfat'>('ext4');
   const [formatConfirm, setFormatConfirm] = useState('');
+  /** The disk that this page formats now. */
+  const [workingDisk, setWorkingDisk] = useState('');
   const [shareFolders, setShareFolders] = useState<string[]>([]);
   const [shareMount, setShareMount] = useState('');
   const [shareFolder, setShareFolder] = useState('');
   const folderRequest = useRef(0);
+  const shareForm = useRef<HTMLElement>(null);
+  const shareName = useRef<HTMLInputElement>(null);
   const formatting = data?.format?.state === 'running';
   const locked = busy || formatting;
 
@@ -107,6 +110,30 @@ export function UsbSharePage(): ReactElement {
     setShareFolders([]);
   };
 
+  /** Choose the disk of the draft, and read its folders. */
+  const chooseMount = (mount: string): void => {
+    setShareMount(mount);
+    setShareFolder('');
+    setShareFolders([]);
+    const request = ++folderRequest.current;
+    if (mount === '') return;
+    setDraft((now) => ({ ...now, path: mount }));
+    void call('milkflint.usb', 'folders', { path: mount }, z.object({ folders: z.array(z.string()) }))
+      .then((res) => {
+        if (request !== folderRequest.current) return;
+        setShareFolders(res.folders.filter(folderNameOk).sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => {
+        if (request !== folderRequest.current) return;
+        setShareFolders([]);
+      });
+  };
+
+  const showShareForm = (): void => {
+    shareForm.current?.scrollIntoView({ block: 'start' });
+    shareName.current?.focus({ preventScroll: true });
+  };
+
   const run = async (key: string, fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
     setBusyKey(key);
     setToast({ phase: 'applying' });
@@ -128,15 +155,123 @@ export function UsbSharePage(): ReactElement {
       setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
     } finally {
       setBusyKey(undefined);
+      setWorkingDisk('');
     }
   };
 
+  const addShare = (disk: UsbDisk): void => {
+    const part = disk.parts.find((p) => p.name === disk.part);
+    if (part === undefined) return;
+    const open = (mount: string): void => {
+      startDraft(blank);
+      chooseMount(mount);
+      showShareForm();
+    };
+    if (part.mount !== '') {
+      open(part.mount);
+      return;
+    }
+    void run(`mount:${part.name}`, async () => {
+      const res = await call(
+        'milkflint.usb',
+        'mount',
+        { dev: part.name, on: true },
+        z.object({ ok: z.boolean(), mount: z.string(), error: z.string().optional() }),
+      );
+      if (res.error === 'busy') throw new Error('A disk format is still running.');
+      if (!res.ok) throw new Error(`Could not mount ${part.name}.`);
+      open(res.mount);
+    });
+  };
+
+  const eject: DiskCardProps['onEject'] = async (disk) => {
+    setBusyKey(`eject:${disk.name}`);
+    setToast({ phase: 'applying' });
+    try {
+      const res = await call(
+        'milkflint.usb',
+        'eject',
+        { dev: disk.name, id: disk.id },
+        z.object({ ok: z.boolean(), error: z.string().optional() }),
+      );
+      if (res.error === 'busy') throw new Error('A disk format is still running.');
+      if (!res.ok && res.error !== 'in_use' && res.error !== 'changed') throw new Error(`Could not eject ${diskName(disk)}.`);
+      setToast({ phase: 'idle' });
+      // The card reads the disks again after the person closes its message.
+      if (res.error === 'changed') return 'changed';
+      reload();
+      return res.error === 'in_use' ? 'in_use' : undefined;
+    } catch (err) {
+      setToast({ phase: 'failed', message: errorMessage(err) });
+      return undefined;
+    } finally {
+      setBusyKey(undefined);
+    }
+  };
+
+  const forget = (disk: AbsentDisk): void => {
+    void run(`forget:${disk.key}`, async () => {
+      const res = await call(
+        'milkflint.usb',
+        'forget',
+        { key: disk.key },
+        z.object({ ok: z.boolean(), error: z.string().optional() }),
+      );
+      if (res.error === 'busy') throw new Error('A disk format is still running.');
+      if (res.error === 'changed') reload();
+      if (!res.ok) throw new Error(`Could not forget ${diskName(disk)}.`);
+    });
+  };
+
+  const editShare = (share: SavedShare): void => {
+    startDraft(
+      {
+        name: share.name,
+        path: share.path,
+        readOnly: share.readOnly,
+        guest: share.guest,
+        users: share.users ?? [],
+        kind: share.kind ?? 'share',
+      },
+      share.section,
+    );
+    showShareForm();
+  };
+
+  const connected = data?.disks ?? [];
+  const absent = (data?.absent ?? []).filter((disk) => disk.shares.length > 0);
+  const onDisks = [...connected, ...absent].flatMap((disk) => disk.shares);
+  const otherShares = (data?.shares ?? []).filter((share) => !onDisks.includes(share.section ?? ''));
+  const cardProps = {
+    shares: data?.shares ?? [],
+    sharing: data?.enabled ?? false,
+    locked,
+    onAddShare: addShare,
+    onFormat: (disk) => {
+      setFormatDisk(disk);
+      setFormatFs('ext4');
+      setFormatConfirm('');
+    },
+    onEject: eject,
+    onForget: forget,
+    onEdit: editShare,
+    onDelete: setPendingDelete,
+    onCheckAgain: reload,
+  } satisfies Omit<DiskCardProps, 'disk'>;
+
   return (
     <>
-      <PageHeader title="USB sharing" description="Network shares and DLNA for attached USB drives." />
+      <PageHeader
+        title="USB sharing"
+        description={
+          data !== undefined && connected.length + absent.length === 0
+            ? 'Connect a USB disk to share it with the devices in your home.'
+            : 'Share your disks with the devices in your home.'
+        }
+      />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
-        {formatting && (
+        {(formatting || workingDisk !== '') && (
           <Alert>
             <AlertTitle>Formatting a USB disk</AlertTitle>
             <AlertDescription>
@@ -146,17 +281,34 @@ export function UsbSharePage(): ReactElement {
         )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
-        ) : loading || data === undefined ? (
+        ) : data === undefined ? (
           <FormSkeleton />
         ) : (
           <>
+            {connected.map((disk) => (
+              <DiskCard key={`${disk.name} ${disk.id}`} disk={disk} working={workingDisk === disk.name} {...cardProps} />
+            ))}
+            {absent.map((disk) => (
+              <DiskCard key={disk.key} disk={disk} {...cardProps} />
+            ))}
+            {connected.length < 2 && (
+              <div className="flex items-center gap-3.5 rounded-xl border-2 border-dashed border-rule px-5 py-4 text-sm text-muted-foreground">
+                <UsbPortArt className="size-4.5 shrink-0" />
+                <span>
+                  {connected.length === 1
+                    ? 'One USB port is free. Connect another disk and it shows here.'
+                    : 'No USB disk found. Connect one to the router and it shows here in a few seconds. Some large disks need their own power supply.'}
+                </span>
+              </div>
+            )}
+            <NetworkCard />
             <Card>
               <CardContent>
                 <Field
                   id="usb-on"
                   label="Network sharing"
                   {...explain(
-                    'Starts Samba so computers can open the shares below. Off on a new install: Samba does not run until you turn this on. Guest access lets anyone on the LAN in without a password, so leave it off unless you mean that.',
+                    'Starts Samba so computers can open the shares. Off on a new install: Samba does not run until you turn this on. Guest access lets anyone on the LAN in without a password, so leave it off unless you mean that.',
                     ['milkflint.usb.sharing', 'samba4.@sambashare[0].path'],
                   )}
                 >
@@ -267,221 +419,9 @@ export function UsbSharePage(): ReactElement {
                 </Field>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="flex flex-col gap-3">
-                <h2 className="font-medium">Disks</h2>
-                {data.disks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No USB disk is plugged in.</p>
-                ) : (
-                  data.disks.map((disk) => (
-                    <div key={disk.name} className="flex flex-col gap-2 border-t pt-3 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p>
-                          {disk.name} · {formatBytes(disk.bytes)}
-                          {diskNote(disk) !== '' ? ` · ${diskNote(disk)}` : ''}
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={locked}
-                          onClick={() => {
-                            setFormatDisk(disk);
-                            setFormatFs('ext4');
-                            setFormatConfirm('');
-                          }}
-                        >
-                          Format…
-                        </Button>
-                      </div>
-                      {disk.parts.map((part) => (
-                        <div key={part.name} className="flex items-center justify-between gap-3">
-                          <span>
-                            {part.name} · {formatBytes(part.bytes)}
-                            {part.fstype !== undefined && part.fstype !== '' ? ` · ${part.fstype}` : ''}
-                            {part.label !== undefined && part.label !== '' ? ` · ${part.label}` : ''}
-                            {` · ${diskStateLabel(diskState(part))}`}
-                            {part.mount !== '' ? ` · ${part.mount}` : ' · not mounted'}
-                          </span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={locked}
-                            onClick={() => {
-                              const mounting = part.mount === '';
-                              void run(
-                                `mount:${part.name}`,
-                                async () => {
-                                  const res = await call(
-                                    'milkflint.usb',
-                                    'mount',
-                                    { dev: part.name, on: mounting },
-                                    z.object({ ok: z.boolean(), mount: z.string(), error: z.string().optional() }),
-                                  );
-                                  if (res.error === 'busy') throw new Error('A disk format is still running.');
-                                  if (!res.ok) throw new Error(`Could not ${mounting ? 'mount' : 'unmount'} ${part.name}.`);
-                                },
-                                mounting ? `${part.name} mounted.` : `${part.name} unmounted.`,
-                              );
-                            }}
-                          >
-                            {busyKey === `mount:${part.name}` && <LoaderCircleIcon className="animate-spin" />}
-                            {busyKey === `mount:${part.name}`
-                              ? part.mount === ''
-                                ? 'Mounting…'
-                                : 'Unmounting…'
-                              : part.mount === ''
-                                ? 'Mount'
-                                : 'Unmount'}
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex flex-col gap-3">
-                <h2 className="font-medium">Share accounts</h2>
-                <p className="text-sm text-muted-foreground">
-                  People sign in with these names. Passwords stay on the router and are never shown again.
-                </p>
-                {(data.accounts ?? []).length === 0 && <p className="text-sm text-muted-foreground">No share account yet.</p>}
-                {(data.accounts ?? []).map((account) => (
-                  <div key={account.name} className="flex items-center justify-between gap-2 border-t pt-2 text-sm">
-                    <span>{account.name}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={locked}
-                      onClick={() => {
-                        void run(
-                          `account-del:${account.name}`,
-                          async () => {
-                            const res = await call(
-                              'milkflint.usb',
-                              'delete_account',
-                              { name: account.name },
-                              z.object({ ok: z.boolean(), error: z.string().optional() }),
-                            );
-                            if (res.error === 'busy') throw new Error('A disk format is still running.');
-                            if (!res.ok) throw new Error(`Could not remove ${account.name}.`);
-                          },
-                          `Account “${account.name}” removed.`,
-                        );
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-                <Field
-                  id="usb-account-name"
-                  label="Account name"
-                  {...explain('A short lowercase name, such as anna. This is not the router admin login.', ['samba4 smbpasswd'])}
-                >
-                  <Input
-                    id="usb-account-name"
-                    value={accountName}
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setAccountName(event.target.value);
-                    }}
-                  />
-                </Field>
-                <Field
-                  id="usb-account-password"
-                  label="Account password"
-                  {...explain('At least 8 characters. Do not reuse the router admin password.', ['samba4 smbpasswd'])}
-                >
-                  <Input
-                    id="usb-account-password"
-                    type="password"
-                    value={accountPassword}
-                    autoComplete="new-password"
-                    onChange={(event) => {
-                      setAccountPassword(event.target.value);
-                    }}
-                  />
-                </Field>
-                {accountProblem !== undefined && <p className="text-sm text-destructive">{accountProblem}</p>}
-                <Button
-                  className="w-fit"
-                  disabled={locked || accountProblem !== undefined || accountName === ''}
-                  onClick={() => {
-                    const name = accountName;
-                    void run(
-                      'account-save',
-                      async () => {
-                        const res = await call(
-                          'milkflint.usb',
-                          'save_account',
-                          { name, password: accountPassword },
-                          z.object({ ok: z.boolean(), error: z.string().optional() }),
-                        );
-                        if (res.error === 'busy') throw new Error('A disk format is still running.');
-                        if (!res.ok) throw new Error(`Could not save account “${name}”.`);
-                        setAccountName('');
-                        setAccountPassword('');
-                      },
-                      `Account “${name}” saved.`,
-                    );
-                  }}
-                >
-                  Save account
-                </Button>
-              </CardContent>
-            </Card>
-            <Card>
+            <Card ref={shareForm}>
               <CardContent className="flex flex-col gap-3">
                 <h2 className="font-medium">Samba shares</h2>
-                {data.shares.length === 0 && <p className="text-sm text-muted-foreground">No share yet.</p>}
-                {data.shares.map((share) => (
-                  <div
-                    key={share.section !== undefined && share.section !== '' ? share.section : `${share.name}-${share.path}`}
-                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm first:border-t-0 first:pt-0"
-                  >
-                    <span>
-                      {share.name} · {share.path} · {share.readOnly ? 'read only' : 'read and write'} ·{' '}
-                      {share.guest ? 'guests allowed' : 'account required'}
-                    </span>
-                    {share.section !== undefined && share.section !== '' && (
-                      <span className="flex gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={locked}
-                          onClick={() => {
-                            startDraft(
-                              {
-                                name: share.name,
-                                path: share.path,
-                                readOnly: share.readOnly,
-                                guest: share.guest,
-                                users: share.users ?? [],
-                                kind: share.kind ?? 'share',
-                              },
-                              share.section,
-                            );
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={locked}
-                          onClick={() => {
-                            setPendingDelete(share);
-                          }}
-                        >
-                          {busyKey === `delete:${share.section ?? ''}` && <LoaderCircleIcon className="animate-spin" />}
-                          {busyKey === `delete:${share.section ?? ''}` ? 'Deleting…' : 'Delete'}
-                        </Button>
-                      </span>
-                    )}
-                  </div>
-                ))}
                 <Field
                   id="usb-kind"
                   label="Share type"
@@ -514,6 +454,7 @@ export function UsbSharePage(): ReactElement {
                   {...explain('The name computers see on the network.', ['samba4.@sambashare[0].name'])}
                 >
                   <Input
+                    ref={shareName}
                     id="usb-name"
                     value={draft.name}
                     onChange={(e) => {
@@ -533,22 +474,7 @@ export function UsbSharePage(): ReactElement {
                     className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                     value={shareMount}
                     onChange={(event) => {
-                      const mount = event.target.value;
-                      setShareMount(mount);
-                      setShareFolder('');
-                      setShareFolders([]);
-                      if (mount !== '') setDraft({ ...draft, path: mount });
-                      if (mount === '') return;
-                      const request = ++folderRequest.current;
-                      void call('milkflint.usb', 'folders', { path: mount }, z.object({ folders: z.array(z.string()) }))
-                        .then((res) => {
-                          if (request !== folderRequest.current) return;
-                          setShareFolders(res.folders.filter(folderNameOk).sort((a, b) => a.localeCompare(b)));
-                        })
-                        .catch(() => {
-                          if (request !== folderRequest.current) return;
-                          setShareFolders([]);
-                        });
+                      chooseMount(event.target.value);
                     }}
                   >
                     <option value="">Choose a mounted disk</option>
@@ -716,12 +642,134 @@ export function UsbSharePage(): ReactElement {
                 </div>
               </CardContent>
             </Card>
-            <Alert>
-              <AlertTitle>Where the files live</AlertTitle>
-              <AlertDescription>
-                USB shares are separate from internal storage. AdGuard Home does not require a USB drive.
-              </AlertDescription>
-            </Alert>
+            <Card>
+              <CardContent className="flex flex-col gap-3">
+                <h2 className="font-medium">Share accounts</h2>
+                <p className="text-sm text-muted-foreground">
+                  People sign in with these names. Passwords stay on the router and are never shown again.
+                </p>
+                {(data.accounts ?? []).length === 0 && <p className="text-sm text-muted-foreground">No share account yet.</p>}
+                {(data.accounts ?? []).map((account) => (
+                  <div key={account.name} className="flex items-center justify-between gap-2 border-t pt-2 text-sm">
+                    <span>{account.name}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={locked}
+                      onClick={() => {
+                        void run(
+                          `account-del:${account.name}`,
+                          async () => {
+                            const res = await call(
+                              'milkflint.usb',
+                              'delete_account',
+                              { name: account.name },
+                              z.object({ ok: z.boolean(), error: z.string().optional() }),
+                            );
+                            if (res.error === 'busy') throw new Error('A disk format is still running.');
+                            if (!res.ok) throw new Error(`Could not remove ${account.name}.`);
+                          },
+                          `Account “${account.name}” removed.`,
+                        );
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+                <Field
+                  id="usb-account-name"
+                  label="Account name"
+                  {...explain('A short lowercase name, such as anna. This is not the router admin login.', ['samba4 smbpasswd'])}
+                >
+                  <Input
+                    id="usb-account-name"
+                    value={accountName}
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setAccountName(event.target.value);
+                    }}
+                  />
+                </Field>
+                <Field
+                  id="usb-account-password"
+                  label="Account password"
+                  {...explain('At least 8 characters. Do not reuse the router admin password.', ['samba4 smbpasswd'])}
+                >
+                  <Input
+                    id="usb-account-password"
+                    type="password"
+                    value={accountPassword}
+                    autoComplete="new-password"
+                    onChange={(event) => {
+                      setAccountPassword(event.target.value);
+                    }}
+                  />
+                </Field>
+                {accountProblem !== undefined && <p className="text-sm text-destructive">{accountProblem}</p>}
+                <Button
+                  className="w-fit"
+                  disabled={locked || accountProblem !== undefined || accountName === ''}
+                  onClick={() => {
+                    const name = accountName;
+                    void run(
+                      'account-save',
+                      async () => {
+                        const res = await call(
+                          'milkflint.usb',
+                          'save_account',
+                          { name, password: accountPassword },
+                          z.object({ ok: z.boolean(), error: z.string().optional() }),
+                        );
+                        if (res.error === 'busy') throw new Error('A disk format is still running.');
+                        if (!res.ok) throw new Error(`Could not save account “${name}”.`);
+                        setAccountName('');
+                        setAccountPassword('');
+                      },
+                      `Account “${name}” saved.`,
+                    );
+                  }}
+                >
+                  Save account
+                </Button>
+              </CardContent>
+            </Card>
+            {otherShares.length > 0 && (
+              <Card aria-labelledby="usb-other">
+                <CardContent className="flex flex-col gap-3">
+                  <h2 id="usb-other" className="font-medium">
+                    Other shares
+                  </h2>
+                  <ul className="flex flex-col gap-2 text-sm">
+                    {otherShares.map((share) => (
+                      <li
+                        key={`${share.section ?? ''} ${share.name} ${share.path}`}
+                        className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+                      >
+                        <div className="min-w-0">
+                          <b className="break-words">{share.name}</b>
+                          <span className="block break-words text-muted-foreground">{share.path}</span>
+                        </div>
+                        {(share.section ?? '') !== '' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Delete the share ${share.name}`}
+                            disabled={locked}
+                            onClick={() => {
+                              setPendingDelete(share);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+            <p className="text-sm text-muted-foreground">Only USB disks show here. The router’s own storage is never offered.</p>
             <Dialog
               open={formatDisk !== undefined}
               onOpenChange={(open) => {
@@ -807,6 +855,7 @@ export function UsbSharePage(): ReactElement {
                             reload();
                           }
                           if (!res.ok) throw new Error(formatRefusal(dev, res.error));
+                          setWorkingDisk(dev);
                           await waitForFormat();
                           setFormatDisk(undefined);
                         },

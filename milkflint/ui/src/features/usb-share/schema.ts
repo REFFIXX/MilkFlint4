@@ -42,7 +42,7 @@ const diskSchema = z.object({
   blank: z.boolean().optional(),
   /** The part that the page shows. Empty if the router can open none. */
   part: z.string(),
-  ejected: z.boolean().default(false),
+  ejected: z.boolean(),
   /** The sections of its shares, also if the disk is not mounted. */
   shares: z.array(z.string()),
   parts: z.array(partSchema),
