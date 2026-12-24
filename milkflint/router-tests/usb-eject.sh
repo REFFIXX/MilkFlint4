@@ -69,4 +69,9 @@ expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,
 { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100\037\0\0\001\0\010\0data\200\037\0\0'; head -c 8064 /dev/zero; } >$disk/Public/song.wav
 check "TVs get a folder on the first disk" true '@.ready' set_dlna "{\"enabled\":true,\"path\":\"$disk/Public\"}"
 expect "TVs find the music" yes "$(tv_music)"
+check "a share for the restart" true '@.ok' share_save '{"section":"","dev":"sda","id":"262144 99A1B2","path":"Public","type":"shared","name":"paused","access":"guests","people":[],"guestWrite":false,"show":true}'
+paused=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="paused"].section')
+sleep 2
+expect "opens" yes "$(samba paused -N ls)"
+check "and can be paused" true '@.ok' share_pause "{\"section\":\"$paused\",\"paused\":true}"
 sync

@@ -18,6 +18,8 @@ event add sda1
 expect "restart: anna can read the first disk in its share" yes "$(samba private "$anna" 'get Private/hello.txt /dev/null')"
 expect "restart: and the second disk in the other share" yes "$(samba second "$anna" 'get two.txt /dev/null')"
 expect "restart: anna can save a file on the first disk" yes "$(samba private "$anna" 'put /etc/passwd new2.txt')"
+expect "restart: a paused share is still paused" no "$(samba paused -N ls)"
+expect "restart: and status shows it" yes "$([ "$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="paused"].paused')" -gt 0 ] && echo yes)"
 expect "restart: TVs find the music again" yes "$(tv_music)"
 
 event remove sda1

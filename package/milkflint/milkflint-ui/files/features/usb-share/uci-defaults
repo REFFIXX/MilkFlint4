@@ -24,4 +24,20 @@ if [ -z "$(uci -q get milkflint.defaults.usb_share_off)" ]; then
 		commit milkflint
 	UCI
 fi
+# Sharing had one switch for all shares. Now sharing is on while a share is active, so a
+# new share would also open the old ones. If sharing was off, pause them one time.
+if [ -z "$(uci -q get milkflint.defaults.usb_pause_off_shares)" ]; then
+	if [ "$(uci -q get milkflint.usb.sharing)" != 1 ]; then
+		for section in $(uci -q show samba4 | sed -n 's/^samba4\.\(mf_[0-9]*\)=sambashare$/\1/p'); do
+			uci set "samba4.$section=mf_paused"
+			uci set "samba4.$section.mf_paused_at=$(date +%s)"
+		done
+		uci -q commit samba4
+	fi
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.usb_pause_off_shares='1'
+		commit milkflint
+	UCI
+fi
 exit 0

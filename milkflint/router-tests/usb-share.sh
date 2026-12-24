@@ -130,6 +130,35 @@ check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
 check "a person can choose a folder for TVs" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1/Photos"}'
 expect "TVs get only the chosen folder" /mnt/sda1/Photos "$(uci get minidlna.config.media_dir)"
 
+# Each reason to refuse a share. The disk has no file system here, so a correct request stops at the disk.
+# save NAME ACCESS PEOPLE [SECTION]: the arguments of share_save.
+save() {
+	printf '{"section":"%s","dev":"sda","id":"65536","path":"Photos","make":false,"type":"shared","name":"%s","access":"%s","people":[%s],"guestWrite":false,"show":true}' "$4" "$1" "$2" "$3"
+}
+new='{"name":"carl","write":true,"password":"password5"}'
+check "a correct share gets to the disk" mount '@.error' share_save "$(save family accounts "$new")"
+check "a share on a different disk is refused" changed '@.error' share_save "$(save family accounts "$new" | sed 's/65536/1000/')"
+check "a share that is not there cannot be changed" changed '@.error' share_save "$(save family accounts "$new" mf_99)"
+check "a name with a space is refused" name '@.error' share_save "$(save 'my family' accounts "$new")"
+check "the name of a different share is refused" name '@.error' share_save "$(save GUESTS accounts "$new")"
+check "a name that Samba uses is refused" name '@.error' share_save "$(save homes accounts "$new")"
+check "a share for accounts needs a person" people '@.error' share_save "$(save family accounts '')"
+check "the same person two times is refused" people '@.error' share_save "$(save family accounts "$new,$new")"
+check "an unknown choice is refused" people '@.error' share_save "$(save family all "$new")"
+check "a short password is refused" account '@.error' share_save "$(save family accounts '{"name":"carl","write":true,"password":"short"}')"
+check "a new account needs a password" account '@.error' share_save "$(save family accounts '{"name":"carl","write":true,"password":""}')"
+check "an account of the router is refused" account '@.error' share_save "$(save family accounts '{"name":"root","write":true,"password":"password5"}')"
+check "also one that is not in our list" account '@.error' share_save "$(save family accounts '{"name":"logd","write":true,"password":"password5"}')"
+expect "a refused share makes no account" '' "$(grep carl /etc/passwd)"
+check "a guest share needs no person" mount '@.error' share_save "$(save family guests '')"
+check "a share that is not there cannot be paused" false '@.ok' share_pause '{"section":"mf_99","paused":true}'
+check "or deleted" false '@.ok' share_delete '{"section":"mf_99","accounts":[]}'
+printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+check "no share_save while a format is running" busy '@.error' share_save "$(save family guests '')"
+check "no share_pause" busy '@.error' share_pause '{"section":"mf_1","paused":true}'
+check "no share_delete" busy '@.error' share_delete '{"section":"mf_1","accounts":[]}'
+rm -f /tmp/milkflint-usb-format.status
+
 # A share from an older version, which could be /mnt/.
 uci set samba4.old=sambashare
 uci set samba4.old.path=/mnt/
