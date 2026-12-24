@@ -1,0 +1,7 @@
+# USB sharing: OpenWrt leaves the folder of a disk when the router stops. Before
+# the disk is there again, Samba would save files in it, on the router itself.
+milkflint_usb_share_folders() {
+	rmdir /mnt/usb-* 2>/dev/null
+}
+
+boot_hook_add preinit_main milkflint_usb_share_folders

@@ -50,6 +50,8 @@ const diskSchema = z.object({
   label: z.string(),
   bytes: z.number(),
   blank: z.boolean().optional(),
+  /** The sections of its shares, also if the disk is not mounted. */
+  shares: z.array(z.string()),
   parts: z.array(
     z.object({
       name: z.string(),
@@ -85,8 +87,11 @@ const formatStatusSchema = z.object({
   mount: z.string(),
 });
 
+/** The router started the format, but something failed. */
+class FormatFailedError extends Error {}
+
 /** The format worked, but the router did not mount the disk. */
-class NotMountedError extends Error {}
+class NotMountedError extends FormatFailedError {}
 
 async function waitForFormat(): Promise<void> {
   for (let i = 0; i < 600; i++) {
@@ -94,7 +99,8 @@ async function waitForFormat(): Promise<void> {
     if (status.state === 'complete') return;
     if (status.state === 'error' && status.message === 'mount')
       throw new NotMountedError('Press Mount in the list of disks to use it.');
-    if (status.state === 'error') throw new Error(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
+    if (status.state === 'error')
+      throw new FormatFailedError(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
     await new Promise((resolve) => {
       window.setTimeout(resolve, 1000);
     });
@@ -145,6 +151,7 @@ export function UsbSharePage(): ReactElement {
   const [accountPassword, setAccountPassword] = useState('');
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);
   const problem = shareError(draft);
+  const formatShares = (data?.shares ?? []).filter((share) => (formatDisk?.shares ?? []).includes(share.section ?? ''));
   const formatProblem = formatDisk === undefined ? undefined : formatError(formatDisk.name, formatFs, formatConfirm);
 
   const startDraft = (share: UsbShare, section = ''): void => {
@@ -163,13 +170,16 @@ export function UsbSharePage(): ReactElement {
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       reload();
     } catch (err) {
-      const notMounted = err instanceof NotMountedError;
-      if (notMounted) {
+      const started = err instanceof FormatFailedError;
+      if (started) {
         setFormatDisk(undefined);
         reload();
       }
-      const title = notMounted ? 'The disk is formatted, but not mounted' : 'The disk is not formatted';
-      const format = { title, hint: 'The router settings did not change.' };
+      const title = err instanceof NotMountedError ? 'The disk is formatted, but not mounted' : 'The disk is not formatted';
+      const hint = started
+        ? 'Look at the list of shares. A format deletes the shares of the disk.'
+        : 'The router settings did not change.';
+      const format = { title, hint };
       setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
     } finally {
       setBusyKey(undefined);
@@ -781,6 +791,11 @@ export function UsbSharePage(): ReactElement {
                   </DialogDescription>
                 </DialogHeader>
                 {formatDisk !== undefined && <p className="text-sm break-words">{diskSummary(formatDisk)}</p>}
+                {formatShares.length > 0 && (
+                  <p className="text-sm break-words">
+                    This also deletes the shares of this disk: {formatShares.map((share) => share.name).join(', ')}.
+                  </p>
+                )}
                 <Field
                   id="usb-format-fs"
                   label="Format"

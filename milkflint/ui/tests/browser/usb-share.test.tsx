@@ -27,14 +27,33 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
                 label: '',
                 bytes: 64_000_000_000,
                 blank: false,
+                shares: ['mf_1', 'mf_2'],
                 parts: [
-                  { name: 'sda1', bytes: 63_000_000_000, mount: '/mnt/sda1', fstype: 'ext4', label: 'DATA', ready: 'ready' },
+                  { name: 'sda1', bytes: 63_000_000_000, mount: '/mnt/usb-3f2a', fstype: 'ext4', label: 'DATA', ready: 'ready' },
                 ],
               },
-              { name: 'sdb', id: '62500000', serial: '', label: 'STICK', bytes: 32_000_000_000, blank: false, parts: [] },
+              {
+                name: 'sdb',
+                id: '62500000',
+                serial: '',
+                label: 'STICK',
+                bytes: 32_000_000_000,
+                blank: false,
+                shares: [],
+                parts: [],
+              },
             ],
             shares: [
-              { section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' },
+              { section: 'mf_1', name: 'usb', path: '/mnt/usb-3f2a', readOnly: true, guest: false, users: [], kind: 'share' },
+              {
+                section: 'mf_2',
+                name: 'photos',
+                path: '/mnt/usb-3f2a/Photos',
+                readOnly: true,
+                guest: true,
+                users: [],
+                kind: 'share',
+              },
               { section: 'cfg2', name: 'old', path: '/mnt/', readOnly: true, guest: false, users: [], kind: 'share' },
             ],
             accounts: [{ name: 'anna' }],
@@ -86,9 +105,11 @@ test('format sends the disk that the dialog shows, and says when it changed', as
   );
   await screen.getByRole('button', { name: 'Format…' }).first().click();
   await expect.element(screen.getByText('sda · 59.6 GB · DATA · serial number A1B2')).toBeVisible();
+  await expect.element(screen.getByText('This also deletes the shares of this disk: usb, photos.')).toBeVisible();
   await screen.getByLabelText('Type sda to confirm').fill('sda');
   await screen.getByRole('button', { name: 'Format disk' }).click();
   await expect.element(screen.getByText(/Nothing was erased/)).toBeVisible();
+  await expect.element(screen.getByText(/The router settings did not change/)).toBeVisible();
   await expect.element(screen.getByText('The disk is not formatted')).toBeVisible();
   await expect.element(screen.getByText(/previous working config/)).not.toBeInTheDocument();
   await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
@@ -107,6 +128,7 @@ test('a format that worked is not called a failed format when only the mount fai
   await screen.getByRole('button', { name: 'Format disk' }).click();
   await expect.element(screen.getByText('The disk is formatted, but not mounted')).toBeVisible();
   await expect.element(screen.getByText('The disk is not formatted')).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/A format deletes the shares/)).toBeVisible();
   await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
 });
 
@@ -122,6 +144,6 @@ test('a new share starts with no name and no folder, and an old share of every d
   await screen.getByRole('button', { name: 'Edit' }).last().click();
   await expect.element(screen.getByText(/This covers every disk/)).toBeVisible();
   await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeDisabled();
-  await screen.getByLabelText('Disk', { exact: true }).selectOptions('/mnt/sda1');
+  await screen.getByLabelText('Disk', { exact: true }).selectOptions('/mnt/usb-3f2a');
   await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeEnabled();
 });

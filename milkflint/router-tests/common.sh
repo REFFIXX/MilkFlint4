@@ -6,7 +6,7 @@ usb=/devices/usb1/1-1
 sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
 sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
 mkdir -p $sda $sdb
-ln -s ../.. $sda/device
+ln -sfn ../.. $sda/device
 echo A1B2 >$usb/serial
 echo 65536 | tee $sda/size >$sdb/size
 

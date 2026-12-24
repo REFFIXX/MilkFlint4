@@ -1,0 +1,3 @@
+# USB sharing, after 10-mount: MiniDLNA looks for its folders only when it starts.
+[ "$ACTION" = add ] && grep -q "^/dev/$DEVNAME /mnt/usb-" /proc/mounts &&
+	/etc/init.d/minidlna running && /etc/init.d/minidlna restart
