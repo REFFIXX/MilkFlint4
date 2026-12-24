@@ -1,7 +1,7 @@
 // USB disks on either port, plus Samba shares.
 // Sharing stays off until the switch is on.
 import { LoaderCircleIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { explain } from '@/components/explain';
@@ -119,6 +119,9 @@ export function UsbSharePage(): ReactElement {
   const [shareFolders, setShareFolders] = useState<string[]>([]);
   const [shareMount, setShareMount] = useState('');
   const [shareFolder, setShareFolder] = useState('');
+  const folderRequest = useRef(0);
+  const formatting = data?.format?.state === 'running';
+  const locked = busy || formatting;
   const [accountName, setAccountName] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);
@@ -153,6 +156,14 @@ export function UsbSharePage(): ReactElement {
       <PageHeader title="USB sharing" description="Network shares and DLNA for attached USB drives." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
+        {formatting && (
+          <Alert>
+            <AlertTitle>Formatting a USB disk</AlertTitle>
+            <AlertDescription>
+              Wait until that finishes before mounting a disk, changing shares, or turning sharing on.
+            </AlertDescription>
+          </Alert>
+        )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined ? (
@@ -172,11 +183,19 @@ export function UsbSharePage(): ReactElement {
                   <Switch
                     id="usb-on"
                     checked={data.enabled}
-                    disabled={busy}
+                    disabled={locked}
                     onCheckedChange={(v) => {
                       void run(
                         'enabled',
-                        () => call('milkflint.usb', 'set_enabled', { enabled: v }, z.object({ enabled: z.boolean() })),
+                        async () => {
+                          const res = await call(
+                            'milkflint.usb',
+                            'set_enabled',
+                            { enabled: v },
+                            z.object({ enabled: z.boolean(), error: z.string().optional() }),
+                          );
+                          if (res.error === 'busy') throw new Error('A disk format is still running.');
+                        },
                         v ? 'Network sharing enabled.' : 'Network sharing turned off.',
                       );
                     }}
@@ -193,17 +212,19 @@ export function UsbSharePage(): ReactElement {
                   <Switch
                     id="usb-dlna"
                     checked={data.dlna}
-                    disabled={busy}
+                    disabled={locked}
                     onCheckedChange={(v) => {
                       void run(
                         'dlna',
-                        () =>
-                          call(
+                        async () => {
+                          const res = await call(
                             'milkflint.usb',
                             'set_dlna',
                             { enabled: v, path: data.dlna_path ?? '' },
-                            z.object({ dlna: z.boolean(), ready: z.boolean() }),
-                          ),
+                            z.object({ dlna: z.boolean(), ready: z.boolean(), error: z.string().optional() }),
+                          );
+                          if (res.error === 'busy') throw new Error('A disk format is still running.');
+                        },
                         v ? 'DLNA enabled.' : 'DLNA turned off.',
                       );
                     }}
@@ -229,18 +250,20 @@ export function UsbSharePage(): ReactElement {
                     id="usb-dlna-path"
                     className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
                     value={data.dlna_path ?? ''}
-                    disabled={busy}
+                    disabled={locked}
                     onChange={(event) => {
                       const path = event.target.value;
                       void run(
                         'dlna-path',
-                        () =>
-                          call(
+                        async () => {
+                          const res = await call(
                             'milkflint.usb',
                             'set_dlna',
                             { enabled: data.dlna, path },
-                            z.object({ dlna: z.boolean(), ready: z.boolean() }),
-                          ),
+                            z.object({ dlna: z.boolean(), ready: z.boolean(), error: z.string().optional() }),
+                          );
+                          if (res.error === 'busy') throw new Error('A disk format is still running.');
+                        },
                         path === '' ? 'TVs will use the shares that allow guests.' : `TVs will browse ${path}.`,
                       );
                     }}
@@ -280,7 +303,7 @@ export function UsbSharePage(): ReactElement {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={busy}
+                          disabled={locked}
                           onClick={() => {
                             setFormatDisk(disk);
                             setFormatFs('ext4');
@@ -302,7 +325,7 @@ export function UsbSharePage(): ReactElement {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={busy}
+                            disabled={locked}
                             onClick={() => {
                               const mounting = part.mount === '';
                               void run(
@@ -312,8 +335,9 @@ export function UsbSharePage(): ReactElement {
                                     'milkflint.usb',
                                     'mount',
                                     { dev: part.name, on: mounting },
-                                    z.object({ ok: z.boolean(), mount: z.string() }),
+                                    z.object({ ok: z.boolean(), mount: z.string(), error: z.string().optional() }),
                                   );
+                                  if (res.error === 'busy') throw new Error('A disk format is still running.');
                                   if (!res.ok) throw new Error(`Could not ${mounting ? 'mount' : 'unmount'} ${part.name}.`);
                                 },
                                 mounting ? `${part.name} mounted.` : `${part.name} unmounted.`,
@@ -349,7 +373,7 @@ export function UsbSharePage(): ReactElement {
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() => {
                         void run(
                           `account-del:${account.name}`,
@@ -358,8 +382,9 @@ export function UsbSharePage(): ReactElement {
                               'milkflint.usb',
                               'delete_account',
                               { name: account.name },
-                              z.object({ ok: z.boolean() }),
+                              z.object({ ok: z.boolean(), error: z.string().optional() }),
                             );
+                            if (res.error === 'busy') throw new Error('A disk format is still running.');
                             if (!res.ok) throw new Error(`Could not remove ${account.name}.`);
                           },
                           `Account “${account.name}” removed.`,
@@ -402,7 +427,7 @@ export function UsbSharePage(): ReactElement {
                 {accountProblem !== undefined && <p className="text-sm text-destructive">{accountProblem}</p>}
                 <Button
                   className="w-fit"
-                  disabled={busy || accountProblem !== undefined || accountName === ''}
+                  disabled={locked || accountProblem !== undefined || accountName === ''}
                   onClick={() => {
                     const name = accountName;
                     void run(
@@ -412,8 +437,9 @@ export function UsbSharePage(): ReactElement {
                           'milkflint.usb',
                           'save_account',
                           { name, password: accountPassword },
-                          z.object({ ok: z.boolean() }),
+                          z.object({ ok: z.boolean(), error: z.string().optional() }),
                         );
+                        if (res.error === 'busy') throw new Error('A disk format is still running.');
                         if (!res.ok) throw new Error(`Could not save account “${name}”.`);
                         setAccountName('');
                         setAccountPassword('');
@@ -444,7 +470,7 @@ export function UsbSharePage(): ReactElement {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={busy}
+                          disabled={locked}
                           onClick={() => {
                             startDraft(
                               {
@@ -464,7 +490,7 @@ export function UsbSharePage(): ReactElement {
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={busy}
+                          disabled={locked}
                           onClick={() => {
                             setPendingDelete(share);
                           }}
@@ -533,11 +559,14 @@ export function UsbSharePage(): ReactElement {
                       setShareFolders([]);
                       if (mount !== '') setDraft({ ...draft, path: mount });
                       if (mount === '') return;
+                      const request = ++folderRequest.current;
                       void call('milkflint.usb', 'folders', { path: mount }, z.object({ folders: z.array(z.string()) }))
                         .then((res) => {
+                          if (request !== folderRequest.current) return;
                           setShareFolders(res.folders.filter(folderNameOk).sort((a, b) => a.localeCompare(b)));
                         })
                         .catch(() => {
+                          if (request !== folderRequest.current) return;
                           setShareFolders([]);
                         });
                     }}
@@ -663,7 +692,7 @@ export function UsbSharePage(): ReactElement {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     className="w-fit"
-                    disabled={busy || problem !== undefined}
+                    disabled={locked || problem !== undefined}
                     onClick={() => {
                       const isEdit = editingSection !== '';
                       const savedName = draft.name;
@@ -680,8 +709,9 @@ export function UsbSharePage(): ReactElement {
                               users: (draft.users ?? []).join(' '),
                               kind: draft.kind ?? 'share',
                             },
-                            z.object({ ok: z.boolean() }),
+                            z.object({ ok: z.boolean(), error: z.string().optional() }),
                           );
+                          if (res.error === 'busy') throw new Error('A disk format is still running.');
                           if (!res.ok) throw new Error(`Could not save share “${savedName}”.`);
                           startDraft(blank);
                         },
@@ -695,7 +725,7 @@ export function UsbSharePage(): ReactElement {
                   {editingSection !== '' && (
                     <Button
                       variant="outline"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() => {
                         startDraft(blank);
                       }}
@@ -849,8 +879,9 @@ export function UsbSharePage(): ReactElement {
                               guest: share.guest,
                               remove: true,
                             },
-                            z.object({ ok: z.boolean() }),
+                            z.object({ ok: z.boolean(), error: z.string().optional() }),
                           );
+                          if (res.error === 'busy') throw new Error('A disk format is still running.');
                           if (!res.ok) throw new Error(`Could not remove share “${share.name}”.`);
                           if (editingSection === section) {
                             startDraft(blank);

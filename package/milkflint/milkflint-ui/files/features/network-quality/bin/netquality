@@ -20,7 +20,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { readfile, writefile, rename, mkdir, popen, open, lsdir, unlink } from 'fs';
+import { readfile, writefile, rename, mkdir, popen, open, lsdir, unlink, chmod } from 'fs';
 import * as dnspath from '/usr/libexec/milkflint/dns-path.uc';
 
 let resolv = null;
@@ -373,7 +373,8 @@ while (true) {
 	writefile(STATE + '.tmp', payload);
 	rename(STATE + '.tmp', STATE);
 	if (sample.t - saved_at >= SAVE_EVERY || sample.t < saved_at) {
-		mkdir('/etc/milkflint');
+		mkdir('/etc/milkflint', 0o700);
+		chmod('/etc/milkflint', 0o700);
 		writefile(SAVED_STATE + '.tmp', payload);
 		rename(SAVED_STATE + '.tmp', SAVED_STATE);
 		saved_at = sample.t;

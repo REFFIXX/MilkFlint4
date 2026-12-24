@@ -335,10 +335,15 @@ jobs:
       - name: Release metadata
         id: rel
         run: |
+          cfg=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             ver="${GITHUB_REF_NAME#v}"
+            if [[ "$ver" != "$cfg" ]]; then
+              echo "::error::Tag v${ver} does not match CONFIG_VERSION_NUMBER=${cfg} in milkflint/diffconfig"
+              exit 1
+            fi
           else
-            ver=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
+            ver="$cfg"
           fi
           notes="docs/RELEASE-${ver}.md"
           test -n "$ver"

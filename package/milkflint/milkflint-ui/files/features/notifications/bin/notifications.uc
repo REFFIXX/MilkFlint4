@@ -26,7 +26,8 @@ export function valid(c) {
 export function save(c) {
 	if (!valid(c))
 		return false;
-	mkdir('/etc/milkflint');
+	mkdir('/etc/milkflint', 0o700);
+	chmod('/etc/milkflint', 0o700);
 	const dir = mkdtemp('/etc/milkflint/.notifications.XXXXXX');
 	if (!dir || !chmod(dir, 0o700))
 		return false;

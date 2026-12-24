@@ -5,7 +5,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { lsdir, popen, readfile, readlink, stat, writefile } from 'fs';
+import { lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -146,8 +146,14 @@ function ensure_unix_user(name) {
 		passwd += '\n';
 	if (group != '' && substr(group, length(group) - 1, 1) != '\n')
 		group += '\n';
-	writefile('/etc/passwd', passwd + name + ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n');
-	writefile('/etc/group', group + name + ':x:' + uid + ':\n');
+	const passwd_tmp = '/etc/passwd.milkflint-usb';
+	const group_tmp = '/etc/group.milkflint-usb';
+	if (!writefile(passwd_tmp, passwd + name + ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n'))
+		return false;
+	if (!writefile(group_tmp, group + name + ':x:' + uid + ':\n'))
+		return false;
+	if (!rename(passwd_tmp, '/etc/passwd') || !rename(group_tmp, '/etc/group'))
+		return false;
 	return unix_user_exists(name);
 }
 
@@ -174,6 +180,10 @@ function format_status() {
 	} catch (e) {
 	}
 	return { state: 'idle', message: '', mount: '' };
+}
+
+function format_busy() {
+	return format_status().state == 'running';
 }
 
 function restore_share_services() {
@@ -233,7 +243,7 @@ function unmount_disk(name) {
 			continue;
 		const point = mount_of(part);
 		if (point != '')
-			system('umount ' + point + ' >/dev/null 2>&1');
+			system(`umount '${point}' >/dev/null 2>&1`);
 	}
 }
 
@@ -331,6 +341,8 @@ return {
 		set_enabled: {
 			args: { enabled: false },
 			call: function(req) {
+				if (format_busy())
+					return { enabled: enabled(), error: 'busy' };
 				const c = cursor();
 				c.set('milkflint', 'usb', 'usb');
 				c.set('milkflint', 'usb', 'sharing', req.args.enabled ? '1' : '0');
@@ -343,6 +355,8 @@ return {
 			args: { dev: '', on: true },
 			call: function(req) {
 				const dev = req.args.dev;
+				if (format_busy())
+					return { ok: false, mount: '', error: 'busy' };
 				if (!safe_dev(dev))
 					return { ok: false, mount: '' };
 				const point = req.args.on ? ('/mnt/' + dev) : (mount_of(dev) || ('/mnt/' + dev));
@@ -365,6 +379,8 @@ return {
 		save_share: {
 			args: { section: '', name: '', path: '', readOnly: true, guest: true, remove: false, users: '', kind: 'share' },
 			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
 				const name = req.args.name;
 				const path = req.args.path;
 				const c = cursor();
@@ -436,6 +452,8 @@ return {
 		set_dlna: {
 			args: { enabled: false, path: '' },
 			call: function(req) {
+				if (format_busy())
+					return { dlna: dlna_on(), ready: false, error: 'busy' };
 				const c = cursor();
 				c.set('milkflint', 'usb', 'usb');
 				c.set('milkflint', 'usb', 'dlna', req.args.enabled ? '1' : '0');
@@ -462,7 +480,7 @@ return {
 					return { ok: false, error: 'confirm' };
 				if (fs != 'ext4' && fs != 'exfat')
 					return { ok: false, error: 'fs' };
-				if (format_status().state == 'running')
+				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const id = disk_id(dev);
 				if (id == '' || req.args.id != id)
@@ -476,29 +494,42 @@ return {
 				writefile(script,
 					'#!/bin/sh\n' +
 					'status=/tmp/milkflint-usb-format.status\n' +
-					'fail() { printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
+					'dev=' + dev + '\n' +
+					'want=\'' + replace(id, "'", "'\\''") + '\'\n' +
+					'finished=0\n' +
+					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1; ' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
 					'exit 1; }\n' +
+					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
+					'size=\n' +
+					'serial=\n' +
+					'[ -r /sys/block/$dev/size ] && read size < /sys/block/$dev/size\n' +
+					'[ -r /sys/block/$dev/device/../../../../serial ] && read serial < /sys/block/$dev/device/../../../../serial\n' +
+					'now=$size\n' +
+					'[ -n "$serial" ] && now="$size $serial"\n' +
+					'[ "$now" = "$want" ] || fail changed\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/wsdd2 stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
-					'for part in /sys/block/' + dev + '/' + dev + '[0-9]*; do\n' +
+					'for part in /sys/block/$dev/${dev}[0-9]*; do\n' +
 					'  [ -e "$part" ] || continue\n' +
 					'  name=${part##*/}\n' +
 					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
 					'done\n' +
-					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-' + dev + '.sfdisk\n' +
-					'sfdisk --wipe always --wipe-partitions always /dev/' + dev + ' < /tmp/milkflint-usb-' + dev + '.sfdisk >/dev/null 2>&1 || fail partition\n' +
-					'rm -f /tmp/milkflint-usb-' + dev + '.sfdisk\n' +
-					'blockdev --rereadpt /dev/' + dev + ' >/dev/null 2>&1 || true\n' +
-					'i=0; while [ ! -b /dev/' + dev + '1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
-					'[ -b /dev/' + dev + '1 ] || fail partition\n' +
-					mkfs + ' /dev/' + dev + '1 >/dev/null 2>&1 || fail format\n' +
-					'mkdir -p /mnt/' + dev + '1\n' +
-					'mount /dev/' + dev + '1 /mnt/' + dev + '1 >/dev/null 2>&1 || fail mount\n' +
+					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
+					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
+					'rm -f /tmp/milkflint-usb-$dev.sfdisk\n' +
+					'blockdev --rereadpt /dev/$dev >/dev/null 2>&1 || true\n' +
+					'i=0; while [ ! -b /dev/${dev}1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
+					'[ -b /dev/${dev}1 ] || fail partition\n' +
+					mkfs + ' /dev/${dev}1 >/dev/null 2>&1 || fail format\n' +
+					'mkdir -p /mnt/${dev}1\n' +
+					'mount /dev/${dev}1 /mnt/${dev}1 >/dev/null 2>&1 || fail mount\n' +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1\n' : '') +
+					'finished=1\n' +
+					'trap - EXIT\n' +
 					'printf \'{"state":"complete","message":"Formatted","mount":"/mnt/' + dev + '1"}\\n\' > "$status"\n'
 				);
 				system('chmod 700 /tmp/milkflint-usb-format.sh; /tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &');
@@ -508,6 +539,8 @@ return {
 		save_account: {
 			args: { name: '', password: '' },
 			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
 				const name = req.args.name;
 				const password = req.args.password;
 				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
@@ -522,6 +555,8 @@ return {
 		delete_account: {
 			args: { name: '' },
 			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
 				const name = req.args.name;
 				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
 					return { ok: false };
