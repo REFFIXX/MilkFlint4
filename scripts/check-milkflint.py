@@ -18,6 +18,9 @@ Catches the misses that compiled and still shipped:
 - an init script marked off that prepare_rootfs still enables
 - an AP start that calls iface.prepare() before the interface knows its phy,
   so a BSSID the radio cannot answer is still beaconed
+- a truncated mt76 or hostapd Makefile, a pin that does not match
+  milkflint/upstream-accepted.txt, or a firmware diffconfig that drops
+  CONFIG_DEVEL / CONFIG_CCACHE / CONFIG_AUTOREMOVE
 
 The known 2.1.x fixes are locked as source contracts at the bottom.
 """
@@ -873,6 +876,96 @@ def check_flash_wear() -> None:
             fail(f"{rel}: SAVE_EVERY must be defined and >= 300 seconds to protect flash wear")
 
 
+def makefile_field(path: Path, key: str) -> str | None:
+    match = re.search(rf"^{re.escape(key)}:?=(.*)$", path.read_text(errors="replace"), re.M)
+    if match is None:
+        return None
+    return match.group(1).strip()
+
+
+def check_wifi_makefiles_and_pins() -> None:
+    """Catch a truncated mt76/hostapd refresh before defconfig drops the radio packages."""
+    mt76 = ROOT / "package/kernel/mt76/Makefile"
+    hostapd = ROOT / "package/network/services/hostapd/Makefile"
+    mt76_text = mt76.read_text(errors="replace")
+    hostapd_text = hostapd.read_text(errors="replace")
+    for needle in (
+        "define KernelPackage/mt7996e",
+        "define KernelPackage/mt7996-firmware",
+        "define KernelPackage/mt7996-233-firmware",
+        "define KernelPackage/mt7996-firmware-common",
+        "mt7996_wm_233.bin",
+        "PKG_MIRROR_HASH:=",
+    ):
+        if needle not in mt76_text:
+            fail(f"package/kernel/mt76/Makefile is missing {needle}")
+    for needle in (
+        "define Package/hostapd-common",
+        "PKG_MIRROR_HASH:=",
+        "$(eval $(call BuildPackage,hostapd-common))",
+    ):
+        if needle not in hostapd_text:
+            fail(f"package/network/services/hostapd/Makefile is missing {needle}")
+
+    accepted: dict[str, str] = {}
+    for raw in (ROOT / "milkflint" / "upstream-accepted.txt").read_text().splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) == 3:
+            accepted[parts[0]] = parts[1]
+    pins = {
+        "mt76": mt76,
+        "hostapd": hostapd,
+        "netifd": ROOT / "package/network/config/netifd/Makefile",
+        "uci": ROOT / "package/system/uci/Makefile",
+        "ubus": ROOT / "package/system/ubus/Makefile",
+    }
+    for name, path in pins.items():
+        version = makefile_field(path, "PKG_SOURCE_VERSION")
+        recorded = accepted.get(name)
+        if not version:
+            fail(f"{path.relative_to(ROOT)} has no PKG_SOURCE_VERSION")
+        elif recorded and recorded != version:
+            fail(
+                f"{path.relative_to(ROOT)} PKG_SOURCE_VERSION={version} does not match "
+                f"milkflint/upstream-accepted.txt {name} {recorded}"
+            )
+
+
+def check_firmware_build_config() -> None:
+    diff = (ROOT / "milkflint" / "diffconfig").read_text()
+    for opt in (
+        "CONFIG_DEVEL=y",
+        "CONFIG_AUTOREMOVE=y",
+        "CONFIG_CCACHE=y",
+        "CONFIG_DRIVER_11AX_SUPPORT=y",
+        "CONFIG_DRIVER_11BE_SUPPORT=y",
+        "CONFIG_PACKAGE_kmod-mt7996e=y",
+        "CONFIG_PACKAGE_kmod-mt7996-firmware=y",
+        "CONFIG_PACKAGE_kmod-mt7996-233-firmware=y",
+        "CONFIG_PACKAGE_kmod-mt7996-firmware-common=y",
+        "CONFIG_PACKAGE_wpad-mbedtls=y",
+    ):
+        if opt not in diff.splitlines():
+            fail(f"milkflint/diffconfig must set {opt}")
+    workflow = (ROOT / ".github/workflows/build-firmware.yml").read_text()
+    if "path: .ccache" not in workflow:
+        fail(".github/workflows/build-firmware.yml must cache OpenWrt's .ccache directory")
+    if "actions/cache/save@v4" not in workflow:
+        fail(".github/workflows/build-firmware.yml must save the ccache and download caches after the build")
+    if "~/.cache/ccache" in workflow:
+        fail(".github/workflows/build-firmware.yml still caches ~/.cache/ccache, which OpenWrt does not use")
+    if "for opt in DEVEL AUTOREMOVE CCACHE" not in workflow:
+        fail(".github/workflows/build-firmware.yml must fail if CONFIG_CCACHE did not survive defconfig")
+    agh = (ROOT / "package/milkflint/adguardhome/Makefile").read_text()
+    if "PKG_VERSION:=1.0.3" in agh and "$(PKG_BUILD_DIR)/client_v2" not in agh:
+        fail("package/milkflint/adguardhome/Makefile must build AdGuard Home 1.0.3 from client_v2/")
+    if "$(PKG_BUILD_DIR)/client &&" in agh:
+        fail("package/milkflint/adguardhome/Makefile still builds from client/, which AdGuard Home 1.0.3 no longer ships")
+
+
 def check_rpcd_no_self_call() -> None:
     """rpcd is single-threaded: calling rpcd-owned ubus objects from rpcd.uc deadlocks the UI."""
     rpcd_owned = {"iwinfo", "file", "uci", "session", "luci", "luci-rpc", "rc", "milkflint"}
@@ -908,6 +1001,8 @@ def main() -> int:
     check_persistence_keepd()
     check_luci_exits()
     check_flash_wear()
+    check_wifi_makefiles_and_pins()
+    check_firmware_build_config()
     check_image_packages()
     if errors:
         print(f"check-milkflint: {len(errors)} problem(s)")

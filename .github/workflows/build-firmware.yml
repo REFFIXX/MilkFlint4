@@ -35,6 +35,11 @@ jobs:
   build:
     name: Build glinet_gl-be14000 (kernel 6.18)
     runs-on: ubuntu-latest
+    env:
+      # OpenWrt's host ccache writes here by default. Cap the cache so the
+      # GitHub 10 GB repository cache still has room for downloaded sources.
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -56,12 +61,23 @@ jobs:
             python3 python3-setuptools rsync unzip zlib1g-dev file wget cpio \
             nodejs npm
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - name: Restore OpenWrt downloads
+        id: dl-cache
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/ccache
-          key: ccache-firmware-${{ github.sha }}
-          restore-keys: ccache-firmware-
+          path: dl
+          key: dl-firmware-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            dl-firmware-${{ runner.os }}-
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-firmware-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-firmware-${{ runner.os }}-
 
       - name: Upstream packages, drivers, and security advisories
         env:
@@ -151,7 +167,14 @@ jobs:
         run: |
           cp milkflint/diffconfig .config
           make defconfig
-          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb blkid sfdisk blockdev e2fsprogs exfat-mkfs; do
+          for opt in DEVEL AUTOREMOVE CCACHE DRIVER_11AX_SUPPORT DRIVER_11BE_SUPPORT; do
+            if ! grep -qx "CONFIG_${opt}=y" .config; then
+              echo "::error::Missing CONFIG_${opt}=y in .config after make defconfig"
+              grep -E "CONFIG_${opt}(=| )" .config || true
+              exit 1
+            fi
+          done
+          for pkg in kmod-mt7996e kmod-mt7996-firmware kmod-mt7996-233-firmware kmod-mt7996-firmware-common wpad-mbedtls hostapd-common glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb blkid sfdisk blockdev e2fsprogs exfat-mkfs; do
             if ! grep -qx "CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "::error::Missing CONFIG_PACKAGE_${pkg}=y in .config after make defconfig"
               grep -E "CONFIG_PACKAGE_${pkg}(=| )" .config || true
@@ -162,8 +185,11 @@ jobs:
       - name: Build
         run: |
           make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
+          test -x staging_dir/host/bin/ccache
+          staging_dir/host/bin/ccache -s
+          du -sh .ccache || true
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
-          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/sbin/mkfs.ext4 usr/sbin/mkfs.exfat usr/sbin/sfdisk usr/sbin/blkid usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
+          for f in lib/modules/*/mt7996e.ko lib/firmware/mediatek/mt7996/mt7996_dsp.bin lib/firmware/mediatek/mt7996/mt7996_wm.bin lib/firmware/mediatek/mt7996/mt7996_wm_233.bin lib/firmware/mediatek/mt7996/mt7996_wa_233.bin lib/firmware/mediatek/mt7996/mt7996_rom_patch_233.bin lib/firmware/mediatek/mt7996/mt7996_eeprom_233.bin lib/firmware/mediatek/mt7996/mt7996_eeprom_233_2i5i6i.bin usr/sbin/wpad lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/sbin/mkfs.ext4 usr/sbin/mkfs.exfat usr/sbin/sfdisk usr/sbin/blkid usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
               exit 1
@@ -263,6 +289,30 @@ jobs:
           name: gl-be14000-firmware
           path: out/*
           if-no-files-found: error
+
+      - name: ccache stats
+        if: always()
+        run: |
+          if [ -x staging_dir/host/bin/ccache ]; then
+            staging_dir/host/bin/ccache -s
+            du -sh .ccache dl 2>/dev/null || true
+          else
+            echo "OpenWrt host ccache was not built"
+          fi
+
+      - name: Save OpenWrt downloads
+        if: always() && hashFiles('dl/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: dl
+          key: ${{ steps.dl-cache.outputs.cache-primary-key }}
+
+      - name: Save ccache
+        if: always() && hashFiles('.ccache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
 
   publish:
     name: Publish release

@@ -6,6 +6,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 
 - Carries forward the **3.2.4 VLAN DNS fixes**: per-VLAN DHCP DNS servers, including a DNS server on another subnet when routing and firewall rules permit it.
 - Keeps the bundled **AdGuard Home v1.0.3** server and redesigned web interface.
+- Builds that AdGuard Home web interface from `client_v2/`, which is the frontend tree the 1.0.3 source tarball actually ships.
 - Updates the upstream `mt76`, `hostapd`, `netifd`, `uci`, `odhcpd`, `ubox`, and `firewall4` source pins.
 - Drops MilkFlint mt76 patches whose fixes are now present in upstream mt76.
 - Updates Burrow VPN to upstream **v0.4.1** while retaining MilkFlint's native settings RPC, Proton error details, IVPN integration, and provider package wiring.
