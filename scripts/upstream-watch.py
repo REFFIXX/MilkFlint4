@@ -9,10 +9,12 @@ ubus, uci, and netifd are not rewritten by this script.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -20,6 +22,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / "milkflint" / "upstream-watch.txt"
 ACCEPTED = ROOT / "milkflint" / "upstream-accepted.txt"
+
+
+# Seconds between tries when an upstream server is busy.
+RETRY_WAITS = (5, 15, 45)
 
 
 def fail(message: str) -> None:
@@ -108,6 +114,25 @@ def judge(
     return f"unknown policy {policy}"
 
 
+def read_url(request: urllib.request.Request, waits: tuple[int, ...] = RETRY_WAITS) -> tuple[int, str]:
+    """Read a URL, and try again when the server is busy. Any other HTTP error is raised at once."""
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, response.read().decode()
+        except urllib.error.HTTPError as exc:
+            if wait is None or (exc.code != 429 and exc.code < 500):
+                raise
+            reason: object = f"HTTP {exc.code}"
+        except OSError as exc:
+            if wait is None:
+                raise
+            reason = exc
+        print(f"{request.full_url}: {reason}, trying again in {wait} s", file=sys.stderr)
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def api(url: str, token: str) -> tuple[int, object]:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -118,9 +143,8 @@ def api(url: str, token: str) -> tuple[int, object]:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            raw = response.read().decode()
-            return response.status, json.loads(raw) if raw else []
+        status, raw = read_url(request)
+        return status, json.loads(raw) if raw else []
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode(errors="replace")
         try:
@@ -139,8 +163,7 @@ def field(text: str, key: str, label: str) -> str:
 
 def fetch_text(url: str) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": "milkflint-upstream-watch"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode()
+    return read_url(request)[1]
 
 
 def live_version(row: dict[str, str]) -> str:
@@ -200,6 +223,35 @@ def suggest(policy: str, tree: str | None, live: str) -> str:
     return "taken" if tree == live else "hold"
 
 
+def retry_self_test() -> bool:
+    """A busy server is tried again, a missing page is not, and a server that stays busy fails."""
+    real = urllib.request.urlopen
+    request = urllib.request.Request("https://example.invalid/")
+    try:
+        for codes, want, want_calls in (([503, 200], 200, 2), ([404], 404, 1), ([503] * 3, 503, 3)):
+            left = list(codes)
+
+            def fake(_request: object, timeout: int = 0) -> object:
+                code = left.pop(0)
+                if code != 200:
+                    raise urllib.error.HTTPError("https://example.invalid/", code, "", None, io.BytesIO(b""))
+                reply = io.BytesIO(b"ok")
+                reply.status = code
+                return reply
+
+            urllib.request.urlopen = fake
+            try:
+                got = read_url(request, (0, 0))[0]
+            except urllib.error.HTTPError as exc:
+                got = exc.code
+            if got != want or len(codes) - len(left) != want_calls:
+                print("self-test retry", codes, got)
+                return False
+    finally:
+        urllib.request.urlopen = real
+    return True
+
+
 def self_test() -> int:
     cases = [
         ("take", "1.0.2", "1.0.2", "take", None, None),
@@ -213,7 +265,7 @@ def self_test() -> int:
         ("security", "GHSA-1,GHSA-2", "GHSA-1", "seen", None, "new advisory"),
         ("hold", "abc", None, None, "abc", "no decision"),
     ]
-    ok = True
+    ok = retry_self_test()
     for policy, live, recorded, decision, tree, needle in cases:
         problem = judge(policy, live, recorded, decision, tree)
         if needle is None and problem is not None:

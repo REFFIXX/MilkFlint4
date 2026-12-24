@@ -100,7 +100,7 @@ jobs:
 
       - name: Feeds (packages / luci / …)
         run: |
-          ./scripts/feeds update -a
+          ./scripts/feeds update -a || { sleep 30; ./scripts/feeds update -a; }
           # MilkFlint patches on the pinned Burrow tree: native settings methods,
           # and the Proton client version Proton currently accepts.
           for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-burrow/*.patch; do
