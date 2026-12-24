@@ -50,6 +50,13 @@ check "folders does not leave /mnt with .." '[ ]' '@.folders' folders '{"path":"
 
 mkdir $sda/sda1
 echo 63488 >$sda/sda1/size
+check "status shows the USB port of the disk" 1 '@.disks[0].port' status
+check "a disk that does not rotate is an SSD" true '@.disks[0].ssd' status
+mkdir -p $sda/queue
+echo 1 >$sda/queue/rotational
+check "a disk that rotates is not" false '@.disks[0].ssd' status
+echo 1 >$sda/removable
+check "a USB stick is, also if it says that it rotates" true '@.disks[0].ssd' status
 check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' status
 
 check "a share cannot cover all disks" false '@.ok' save_share "$(share '' all /mnt/ true true '')"
@@ -94,6 +101,7 @@ remember() {
 		set fstab.mf_usb_$1.disk_name='WD Elements'
 		set fstab.mf_usb_$1.disk_size='2000398934016'
 		set fstab.mf_usb_$1.disk_serial='7788'
+		set fstab.mf_usb_$1.disk_ssd='0'
 		commit fstab
 	UCI
 }
@@ -109,6 +117,7 @@ check "status shows only our absent disk" 1111222233334444 '@.absent[*].key' sta
 check "with its name" 'WD Elements' '@.absent[0].model' status
 check "its size" 2000398934016 '@.absent[0].bytes' status
 check "the end of its serial number" 7788 '@.absent[0].serial' status
+check "its kind" false '@.absent[0].ssd' status
 check "and its shares" "$films" '@.absent[0].shares[*]' status
 
 check "a connected disk cannot be forgotten" changed '@.error' forget "{\"key\":\"${disk#/mnt/usb-}\"}"

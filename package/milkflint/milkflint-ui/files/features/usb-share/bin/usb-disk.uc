@@ -31,6 +31,13 @@ export function disk_name(name) {
 	return trim(word('vendor') + ' ' + word('model'));
 };
 
+// Which drawing the page shows: a small disk with no moving parts, or a hard disk. Many
+// USB sticks say that they rotate, but they also say that they are removable.
+export function disk_ssd(name) {
+	const word = (file) => trim(readfile(`/sys/block/${name}/${file}`) ?? '');
+	return word('queue/rotational') != '1' || word('removable') == '1';
+};
+
 // The part of the UUID that names the folder of a disk and its entry in fstab.
 export function disk_key(dev) {
 	return substr(replace(blkid_field(dev, 'UUID'), /[^A-Za-z0-9]/g, ''), 0, 16);
@@ -60,6 +67,7 @@ export function mount_disk(dev) {
 	c.set('fstab', entry, 'disk_name', disk_name(name));
 	c.set('fstab', entry, 'disk_size', '' + sectors * 512);
 	c.set('fstab', entry, 'disk_serial', substr(disk_serial(name), -4));
+	c.set('fstab', entry, 'disk_ssd', disk_ssd(name) ? '1' : '0');
 	c.commit('fstab');
 	return true;
 };

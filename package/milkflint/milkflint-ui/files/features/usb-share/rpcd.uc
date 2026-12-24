@@ -6,7 +6,7 @@
 
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -42,6 +42,12 @@ function mount_of(dev) {
 	return '';
 }
 
+// The router has one USB controller for each port. 0 if the port is not known.
+function usb_port(name) {
+	const path = readlink(`/sys/block/${name}`) ?? '';
+	return index(path, '/11190000.usb/') >= 0 ? 1 : index(path, '/11200000.usb/') >= 0 ? 2 : 0;
+}
+
 function disks() {
 	const out = [];
 	for (let name in lsdir('/sys/block') ?? []) {
@@ -72,7 +78,7 @@ function disks() {
 		}
 		// A file system can be on the disk itself, with no partition table.
 		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
-		push(out, { name, id, model: disk_name(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
+		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
 	}
 	return out;
 }
@@ -124,6 +130,7 @@ function absent() {
 			model: s.disk_name ?? '',
 			bytes: +(s.disk_size ?? '0'),
 			serial: s.disk_serial ?? '',
+			ssd: s.disk_ssd != '0',
 			folder,
 			shares: shares_on({ parts: [ { folder } ] }),
 		});

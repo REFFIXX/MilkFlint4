@@ -2,7 +2,7 @@
 
 # sys-block/ is /sys/block: as on the router, it has only links, and the folders
 # are made here. sda is a USB disk and sdb is not.
-usb=/devices/usb1/1-1
+usb=/devices/11190000.usb/usb1/1-1
 sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
 sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
 mkdir -p $sda $sdb

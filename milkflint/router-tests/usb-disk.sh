@@ -151,7 +151,7 @@ sleep 2
 expect "then she cannot save a file on the router" no "$(samba private "$anna" 'put /etc/passwd lost.txt')"
 expect "and the router has no folder for the disk" no "$([ -e $disk ] && echo yes || echo no)"
 check "the disk can be mounted again" $disk '@.mount' mount '{"dev":"sda1","on":true}'
-expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A2 Samsung | tr '\n' , | sed 's/,$//')"
+expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,1" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A3 Samsung | tr '\n' , | sed 's/,$//')"
 
 # One second of silence, for the TVs.
 { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100\037\0\0\001\0\010\0data\200\037\0\0'; head -c 8064 /dev/zero; } >$disk/Public/song.wav
