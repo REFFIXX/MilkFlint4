@@ -48,7 +48,9 @@ function disks() {
 				ready: fstype == '' ? 'unreadable' : 'ready',
 			});
 		}
-		push(out, { name, bytes: size, parts, blank: length(parts) == 0 });
+		// A file system can be on the disk itself, with no partition table.
+		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
+		push(out, { name, bytes: size, parts, blank });
 	}
 	return out;
 }
