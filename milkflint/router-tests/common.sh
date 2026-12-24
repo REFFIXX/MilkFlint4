@@ -27,3 +27,8 @@ check() {
 	answer=$(ubus call milkflint.usb "$4" ${5:+"$5"} 2>&1 | tr -d '\n\t')
 	expect "$1" "$2" "$(echo "$answer" | jsonfilter -e "$3" 2>/dev/null)" "$3 of $answer"
 }
+
+# share SECTION NAME PATH READ-ONLY GUEST ACCOUNTS: the arguments of save_share. A new share has no section.
+share() {
+	printf '{"section":"%s","name":"%s","path":"%s","readOnly":%s,"guest":%s,"users":"%s","kind":"share","remove":false}' "$@"
+}

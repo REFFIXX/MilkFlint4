@@ -39,4 +39,27 @@ check "folders lists a folder on the disk" Photos '@.folders[0]' folders '{"path
 check "folders does not list /etc" '[ ]' '@.folders' folders '{"path":"/etc"}'
 check "folders does not leave /mnt with .." '[ ]' '@.folders' folders '{"path":"/mnt/../etc"}'
 
+mkdir $sda/sda1
+echo 63488 >$sda/sda1/size
+check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' status
+
+check "a share cannot cover all disks" false '@.ok' save_share "$(share '' all /mnt/ true true '')"
+check "a share with an account can be added" true '@.ok' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
+check "a share for guests that also names an account can be added" true '@.ok' save_share "$(share '' both /mnt/sda1/Both true true anna)"
+expect "a read-only share gives no account the right to write" '' "$(uci show samba4 | grep write_list)"
+check "TVs get nothing if no share is for guests" false '@.ready' set_dlna '{"enabled":true,"path":""}'
+check "a share for guests can be added" true '@.ok' save_share "$(share '' guests /mnt/sda1/Guests true true '')"
+expect "TVs get only the share for guests" /mnt/sda1/Guests "$(uci get minidlna.config.media_dir)"
+check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
+check "a person can choose a folder for TVs" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1/Photos"}'
+expect "TVs get only the chosen folder" /mnt/sda1/Photos "$(uci get minidlna.config.media_dir)"
+
+# A share from an older version, which could be /mnt/.
+uci set samba4.old=sambashare
+uci set samba4.old.path=/mnt/
+uci commit samba4
+check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
+check "it can be changed to one disk" true '@.ok' save_share "$(share old old /mnt/sda1 true true '')"
+check "it can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
+
 exit $failed
