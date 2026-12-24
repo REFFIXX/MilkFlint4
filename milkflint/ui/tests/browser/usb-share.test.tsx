@@ -26,6 +26,7 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
                   { name: 'sda1', bytes: 63_000_000_000, mount: '/mnt/sda1', fstype: 'ext4', label: 'DATA', ready: 'ready' },
                 ],
               },
+              { name: 'sdb', bytes: 32_000_000_000, blank: false, parts: [] },
             ],
             shares: [{ section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' }],
             accounts: [{ name: 'anna' }],
@@ -54,7 +55,8 @@ test('USB sharing shows disk state, accounts, and format', async () => {
   );
   await expect.element(screen.getByRole('heading', { name: 'USB sharing', level: 1 })).toBeVisible();
   await expect.element(screen.getByText(/sda1 · .*ext4 · DATA · Ready/)).toBeVisible();
-  await expect.element(screen.getByRole('button', { name: 'Format…' })).toBeVisible();
+  await expect.element(screen.getByText(/sdb · .* · Not empty/)).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Format…' }).first()).toBeVisible();
   await expect.element(screen.getByRole('button', { name: 'Remove' })).toBeVisible();
   await expect.element(screen.getByText('Accounts that can open this share')).toBeVisible();
   await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();

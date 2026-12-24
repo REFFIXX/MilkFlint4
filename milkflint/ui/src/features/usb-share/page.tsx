@@ -22,6 +22,7 @@ import { errorMessage } from '@/lib/utils';
 import {
   type UsbShare,
   accountError,
+  diskNote,
   diskState,
   diskStateLabel,
   folderNameOk,
@@ -260,7 +261,7 @@ export function UsbSharePage(): ReactElement {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p>
                           {disk.name} · {formatBytes(disk.bytes)}
-                          {disk.blank === true ? ` · ${diskStateLabel('blank')}` : ''}
+                          {diskNote(disk) !== '' ? ` · ${diskNote(disk)}` : ''}
                         </p>
                         <Button
                           size="sm"

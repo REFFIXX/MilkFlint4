@@ -27,6 +27,10 @@ new_disk() {
 
 new_disk
 check "a disk with nothing on it is empty" true '@.disks[0].blank' status
+new_disk mkfs.ext4 -F
+check "a disk with ext4 and no partitions is not empty" false '@.disks[0].blank' status
+new_disk mkfs.exfat
+check "a disk with exFAT and no partitions is not empty" false '@.disks[0].blank' status
 
 check "format refuses a wrong confirmation" confirm '@.error' format '{"dev":"sda","fs":"ext4","confirm":"yes"}'
 check "format refuses a partition" confirm '@.error' format '{"dev":"sda1","fs":"ext4","confirm":"sda1"}'

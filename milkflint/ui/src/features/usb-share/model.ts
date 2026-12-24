@@ -40,6 +40,13 @@ export function diskStateLabel(state: DiskReady): string {
   return 'Ready';
 }
 
+/** What the page says next to the disk itself. Empty when its partitions tell the rest. */
+export function diskNote(disk: { blank?: boolean | undefined; parts: readonly unknown[] }): string {
+  if (disk.blank === true) return diskStateLabel('blank');
+  if (disk.parts.length === 0) return 'Not empty — it may have files, but it has no partition to mount';
+  return '';
+}
+
 export function accountError(name: string, password: string): string | undefined {
   if (!ACCOUNT.test(name) || RESERVED_ACCOUNTS.has(name))
     return 'Use a short lowercase name: letters, numbers, dash or underscore.';
