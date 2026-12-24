@@ -7,8 +7,8 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Carries forward the **3.2.4 VLAN DNS fixes**: per-VLAN DHCP DNS servers, including a DNS server on another subnet when routing and firewall rules permit it.
 - Keeps the bundled **AdGuard Home v1.0.3** server and redesigned web interface.
 - Builds that AdGuard Home web interface from `client_v2/`, which is the frontend tree the 1.0.3 source tarball actually ships.
-- Updates the upstream `mt76`, `hostapd`, `netifd`, `uci`, `odhcpd`, `ubox`, and `firewall4` source pins.
-- Drops MilkFlint mt76 patches whose fixes are now present in upstream mt76.
+- Updates `odhcpd` (neighbour discovery relay fixes) and `ubox` (`logread` no longer hangs when the log service or a remote log server does not answer).
+- Keeps the Wi-Fi driver and core network packages of 3.2.3: `mt76`, `hostapd`, `netifd`, `uci`, and `firewall4`, with the three MilkFlint mt76 fixes.
 - Updates Burrow VPN to upstream **v0.4.1** while retaining MilkFlint's native settings RPC, Proton error details, IVPN integration, and provider package wiring.
 - **USB sharing**
   - A partitioned disk can be shared. Turning sharing on starts Samba, and a share can be added.
@@ -29,7 +29,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - A release tag must match `CONFIG_VERSION_NUMBER` in `milkflint/diffconfig` before the firmware publish step runs.
   - dnsproxy builds with the pinned Go 1.27 toolchain, the same host compiler AdGuard Home uses.
 - **Firmware build**
-  - Enables OpenWrt host ccache in `.ccache`, and keeps `CONFIG_DEVEL`, `CONFIG_AUTOREMOVE`, and `CONFIG_CCACHE` through `make defconfig`.
+  - Caches downloads and compiler output between firmware builds, and keeps `CONFIG_DEVEL`, `CONFIG_AUTOREMOVE`, and `CONFIG_CCACHE` through `make defconfig`.
   - Installs the feed host tools AdGuard Home and the Go toolchain need, including `node` and `golang-bootstrap`.
   - Leaves the unused video feed out, so its Qt Kconfig cycle does not break `defconfig`.
 - Keeps the GL-BE14000 board configuration, kernel 6.18, firewall/UI integration, and config-preserving upgrade path.

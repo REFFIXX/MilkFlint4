@@ -18,8 +18,8 @@ Catches the misses that compiled and still shipped:
 - an init script marked off that prepare_rootfs still enables
 - an AP start that calls iface.prepare() before the interface knows its phy,
   so a BSSID the radio cannot answer is still beaconed
-- a truncated mt76 or hostapd Makefile, a pin that does not match
-  milkflint/upstream-accepted.txt, or a firmware diffconfig that drops
+- a truncated mt76 or hostapd Makefile, a held Wi-Fi or network pin that
+  moved without mac80211, or a firmware diffconfig that drops
   CONFIG_DEVEL / CONFIG_CCACHE / CONFIG_AUTOREMOVE
 
 The known 2.1.x fixes are locked as source contracts at the bottom.
@@ -893,6 +893,21 @@ def makefile_field(path: Path, key: str) -> str | None:
     return match.group(1).strip()
 
 
+# The revisions of 3.2.3, the last image that was built and flashed.
+HELD_PINS = {
+    "mt76": ("package/kernel/mt76/Makefile", "0936617dc529ff9da0385221d3fa6de732231177"),
+    "hostapd": ("package/network/services/hostapd/Makefile", "831364bf02710ad09c2f27d3efa92abeeb5634c0"),
+    "netifd": ("package/network/config/netifd/Makefile", "bd6f4d48123b8056edbe93819bd398d52035cc7e"),
+    "uci": ("package/system/uci/Makefile", "66127cd76c5d0bd46d5a90302cc6110f53a4e2f8"),
+    "firewall4": ("package/network/config/firewall4/Makefile", "3722eadc088c3ab81389596ca9796112b436583a"),
+}
+MT76_LOCAL_PATCHES = (
+    "102-wifi-mt76-mt7996-vht-mcs10-11-power.patch",
+    "103-wifi-mt76-mt7996-tx-free-short-event.patch",
+    "104-wifi-mt76-mt7996-init-before-register.patch",
+)
+
+
 def check_wifi_makefiles_and_pins() -> None:
     """Catch a truncated mt76/hostapd refresh before defconfig drops the radio packages."""
     mt76 = ROOT / "package/kernel/mt76/Makefile"
@@ -917,31 +932,28 @@ def check_wifi_makefiles_and_pins() -> None:
         if needle not in hostapd_text:
             fail(f"package/network/services/hostapd/Makefile is missing {needle}")
 
-    accepted: dict[str, str] = {}
+    for patch in MT76_LOCAL_PATCHES:
+        if not (ROOT / "package/kernel/mt76/patches" / patch).is_file():
+            fail(f"package/kernel/mt76/patches/{patch} is missing; the held mt76 needs it")
+
+    accepted: dict[str, tuple[str, str]] = {}
     for raw in (ROOT / "milkflint" / "upstream-accepted.txt").read_text().splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
+        parts = raw.split("#", 1)[0].split()
         if len(parts) == 3:
-            accepted[parts[0]] = parts[1]
-    pins = {
-        "mt76": mt76,
-        "hostapd": hostapd,
-        "netifd": ROOT / "package/network/config/netifd/Makefile",
-        "uci": ROOT / "package/system/uci/Makefile",
-        "ubus": ROOT / "package/system/ubus/Makefile",
-    }
-    for name, path in pins.items():
-        version = makefile_field(path, "PKG_SOURCE_VERSION")
-        recorded = accepted.get(name)
-        if not version:
-            fail(f"{path.relative_to(ROOT)} has no PKG_SOURCE_VERSION")
-        elif recorded and recorded != version:
+            accepted[parts[0]] = (parts[1], parts[2])
+    for name, (rel, held) in HELD_PINS.items():
+        version = makefile_field(ROOT / rel, "PKG_SOURCE_VERSION")
+        if version != held:
             fail(
-                f"{path.relative_to(ROOT)} PKG_SOURCE_VERSION={version} does not match "
-                f"milkflint/upstream-accepted.txt {name} {recorded}"
+                f"{rel} PKG_SOURCE_VERSION={version} but {name} is held at {held}. mt76, hostapd, "
+                "netifd, uci, and firewall4 move only together with mac80211 and wifi-scripts"
             )
+        if name in accepted and accepted[name][1] != "hold":
+            fail(f"milkflint/upstream-accepted.txt must record {name} as hold")
+    ubus = makefile_field(ROOT / "package/system/ubus/Makefile", "PKG_SOURCE_VERSION")
+    recorded, decision = accepted.get("ubus", ("", ""))
+    if decision == "taken" and recorded != ubus:
+        fail(f"package/system/ubus/Makefile PKG_SOURCE_VERSION={ubus} does not match the recorded {recorded}")
 
 
 def check_firmware_build_config() -> None:

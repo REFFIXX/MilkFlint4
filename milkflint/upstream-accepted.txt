@@ -3,8 +3,12 @@
 # take: the packages feed id the next image is allowed to compile.
 # seen: those advisory ids are already reviewed. "-" means none were published.
 #
-# The accepted OpenWrt main pins below are taken into this tree. Flint 4
-# patches remain local and are checked against these exact upstream revisions.
+# uci, netifd, hostapd, and mt76 are newer on OpenWrt main than this tree and
+# stay held at the 3.2.3 revisions. The December mt76 and hostapd need the
+# mac80211 and wifi-scripts changes of the same weeks (broadcast TWT, EPCS,
+# TTLM), which this tree does not have, so taking them alone does not compile.
+# firewall4 is held with netifd: its newer init script waits for an event that
+# only the newer netifd sends. scripts/check-milkflint.py locks these pins.
 # AdGuard Home 1.0.3 (GHSA-m4q5-2f42-6fcx), usteer e6549816 (16 December 2026), and mesh11sd 7.3.1
 # are the feed versions the next image is allowed to compile. usteer e6549816
 # rejects short remote messages on UDP 16720.
@@ -20,10 +24,10 @@ ubus faa929a7e720815e972768ce1bb04c4e572a1332 taken
 procd e9c33ebee813ec41021537ec912969db541d8665 taken
 iwinfo fddb86425d7ac61b7366a43236647ab7756768cc taken
 ustream-ssl 56be6cb483d6dc241a46a01b477e45af062123dd taken
-uci 74f6277aabffc943d026f406df57c22595134c42 taken
-netifd 58202c3dcd34f5dab9e9ecc60ef82adcbae29d36 taken
-hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 taken
-mt76 8ff5a5a13ace9dc7156bd53644243b30d9ef7df9 taken
+uci 74f6277aabffc943d026f406df57c22595134c42 hold
+netifd 58202c3dcd34f5dab9e9ecc60ef82adcbae29d36 hold
+hostapd 96e58eab7e597c0e4ba5cc5a931df9b4b20057e6 hold
+mt76 8ff5a5a13ace9dc7156bd53644243b30d9ef7df9 hold
 adguardhome 1.0.3 take
 usteer e6549816573ec55f77aa5228db1d59db7299eb24 take
 mesh11sd 7.3.1 take
