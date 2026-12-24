@@ -19,6 +19,7 @@ docker run -d --name $name --network none --cap-add SYS_ADMIN --cap-add NET_ADMI
 	--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' --tmpfs /tmp \
 	-v "$here/sys-block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
+	-v "$features/usb-share/bin/usb-folders.uc:/usr/libexec/milkflint/usb-folders.uc:ro" \
 	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \
 	-v "$features/usb-share/uci-defaults:/etc/uci-defaults/90-milkflint-usb-share:ro" \
 	-v "$features/usb-share/preinit:/lib/preinit/81_milkflint-usb-share:ro" \
