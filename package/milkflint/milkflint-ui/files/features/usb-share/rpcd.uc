@@ -7,7 +7,8 @@
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
 import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
-import { folder_list } from '/usr/libexec/milkflint/usb-folders.uc';
+import { folder_list, share_folder } from '/usr/libexec/milkflint/usb-folders.uc';
+import { set_share, share_choices, share_uses } from '/usr/libexec/milkflint/usb-samba.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -105,25 +106,53 @@ function disks() {
 	return out;
 }
 
+function accounts() {
+	const out = [];
+	for (let line in split(readfile('/etc/samba/smbpasswd') ?? '', '\n')) {
+		const name = split(line, ':')[0] ?? '';
+		if (match(name, /^[a-z_][a-z0-9_-]{0,31}$/))
+			push(out, { name: name });
+	}
+	return out;
+}
+
+// All shares, also the paused ones.
+function each_share(fn) {
+	cursor().foreach('samba4', null, function(s) {
+		if (s['.type'] == 'sambashare' || s['.type'] == 'mf_paused')
+			fn(s);
+	});
+}
+
 function shares() {
 	const out = [];
-	cursor().foreach('samba4', 'sambashare', function(s) {
+	const all_accounts = map(accounts(), (account) => account.name);
+	each_share(function(s) {
 		const users = [];
 		for (let name in split(s.users ?? '', ' ')) {
 			if (name != '')
 				push(users, name);
 		}
+		const path = s.path ?? '';
 		push(out, {
 			section: s['.name'] ?? '',
 			name: s.name ?? '',
-			path: s.path ?? '',
+			path,
 			readOnly: s.read_only != 'no',
 			guest: s.guest_ok == 'yes',
 			users: users,
 			kind: s.timemachine == '1' ? 'timemachine' : 'share',
+			...share_choices(s, all_accounts),
+			// The disk is there, but the folder is not.
+			missing: mounted_fs(path) != '' && stat(path)?.type != 'directory',
 		});
 	});
 	return out;
+}
+
+// Is this the section of a share, active or paused?
+function is_share(section) {
+	return match(section, /^[A-Za-z0-9_]+$/) && cursor().get('samba4', section) in [ 'sambashare', 'mf_paused' ];
 }
 
 // Is this folder on the disk? Also true for a disk that is not mounted now.
@@ -160,16 +189,6 @@ function absent() {
 	return out;
 }
 
-function accounts() {
-	const out = [];
-	for (let line in split(readfile('/etc/samba/smbpasswd') ?? '', '\n')) {
-		const name = split(line, ':')[0] ?? '';
-		if (match(name, /^[a-z_][a-z0-9_-]{0,31}$/))
-			push(out, { name: name });
-	}
-	return out;
-}
-
 function reserved_account(name) {
 	return name == 'root' || name == 'daemon' || name == 'admin' || name == 'nobody' ||
 		name == 'ftp' || name == 'network' || name == 'dnsmasq' || name == 'ntp' || name == 'ubus';
@@ -199,6 +218,23 @@ function next_uid() {
 	return 0;
 }
 
+// The part of a line in /etc/passwd after the name, for a user that this page makes.
+function user_line(uid) {
+	return ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n';
+}
+
+// Replace /etc/passwd and /etc/group.
+function write_users(passwd, group) {
+	const passwd_tmp = '/etc/passwd.milkflint-usb';
+	const group_tmp = '/etc/group.milkflint-usb';
+	if (!writefile(passwd_tmp, passwd) || !writefile(group_tmp, group))
+		return false;
+	// writefile creates 0600 files. ubusd runs as ubus and must keep reading these.
+	if (!chmod(passwd_tmp, 0o644) || !chmod(group_tmp, 0o644))
+		return false;
+	return rename(passwd_tmp, '/etc/passwd') && rename(group_tmp, '/etc/group');
+}
+
 function ensure_unix_user(name) {
 	if (unix_user_exists(name))
 		return true;
@@ -211,20 +247,25 @@ function ensure_unix_user(name) {
 		passwd += '\n';
 	if (group != '' && substr(group, length(group) - 1, 1) != '\n')
 		group += '\n';
-	const passwd_tmp = '/etc/passwd.milkflint-usb';
-	const group_tmp = '/etc/group.milkflint-usb';
 	if (uid < 1000)
 		return false;
-	if (!writefile(passwd_tmp, passwd + name + ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n'))
-		return false;
-	if (!writefile(group_tmp, group + name + ':x:' + uid + ':\n'))
-		return false;
-	// writefile creates 0600 files. ubusd runs as ubus and must keep reading these.
-	if (!chmod(passwd_tmp, 0o644) || !chmod(group_tmp, 0o644))
-		return false;
-	if (!rename(passwd_tmp, '/etc/passwd') || !rename(group_tmp, '/etc/group'))
-		return false;
-	return unix_user_exists(name);
+	return write_users(passwd + name + user_line(uid), group + name + ':x:' + uid + ':\n') && unix_user_exists(name);
+}
+
+// The id of a user that ensure_unix_user made, or '' for each other user.
+function share_uid(name) {
+	const line = filter(split(readfile('/etc/passwd') ?? '', '\n'), (l) => split(l, ':')[0] == name)[0];
+	const uid = split(line ?? '', ':')[2] ?? '';
+	return line + '\n' == name + user_line(uid) ? uid : '';
+}
+
+// Remove a user that ensure_unix_user made, and no other user.
+function remove_unix_user(name) {
+	const uid = share_uid(name);
+	if (uid == '')
+		return;
+	const without = (file, gone) => join('\n', filter(split(readfile(file) ?? '', '\n'), (l) => l != gone));
+	write_users(without('/etc/passwd', trim(name + user_line(uid))), without('/etc/group', name + ':x:' + uid + ':'));
 }
 
 // Samba makes its settings file when it starts. An account can be made before
@@ -237,6 +278,32 @@ function smbpasswd(args, input) {
 		return false;
 	p.write(input);
 	return p.close() == 0;
+}
+
+function account_name(name) {
+	return type(name) == 'string' && match(name, /^[a-z_][a-z0-9_-]{0,31}$/) && !reserved_account(name);
+}
+
+function account_password(password) {
+	return type(password) == 'string' && length(password) >= 8 && index(password, '\n') < 0;
+}
+
+function make_account(name, password) {
+	return ensure_unix_user(name) && smbpasswd('-a -s ' + name, password + '\n' + password + '\n');
+}
+
+function remove_account(name) {
+	smbpasswd('-x ' + name, '');
+	remove_unix_user(name);
+}
+
+function account_used(name) {
+	let used = false;
+	each_share((s) => {
+		if (share_uses(s, name))
+			used = true;
+	});
+	return used;
 }
 
 function format_status() {
@@ -407,6 +474,52 @@ function mounted_disk(dev, id) {
 	return { root: mount_of(part) };
 }
 
+// After a change of a share: sharing is on while a share is active, and the servers follow it.
+function follow_shares() {
+	const active = length(filter(shares(), (share) => !share.paused)) > 0;
+	const c = cursor();
+	c.set('milkflint', 'usb', 'usb');
+	c.set('milkflint', 'usb', 'sharing', active ? '1' : '0');
+	c.commit('milkflint');
+	service(active);
+	apply_dlna();
+}
+
+// OpenWrt can change an automatic name after an edit. This one stays.
+function new_section(c) {
+	let n = 1;
+	while (c.get('samba4', 'mf_' + n) != null)
+		n++;
+	return 'mf_' + n;
+}
+
+// Why the router refuses these choices for a share, or ''. This changes nothing.
+function share_error(a) {
+	const old = a.section == '' ? null : filter(shares(), (share) => share.section == a.section)[0];
+	if (a.section != '' && !old)
+		return 'changed';
+	const same_name = (share) => share.section != a.section && lc(share.name) == lc(a.name);
+	if (!match(a.name, /^[A-Za-z0-9._-]{1,32}$/) || lc(a.name) in [ 'global', 'homes', 'printers' ] || length(filter(shares(), same_name)))
+		return 'name';
+	if (!(a.type in [ 'shared', 'tm' ]) || !(a.access in [ 'accounts', 'both', 'guests' ]))
+		return 'people';
+	const known = map(accounts(), (account) => account.name);
+	const seen = {};
+	for (let p in a.people) {
+		if (type(p) != 'object' || seen[p.name])
+			return 'people';
+		seen[p.name] = true;
+		if (!account_name(p.name))
+			return 'account';
+		// An empty password keeps the present one. A new account must not take over a user of the router.
+		if (p.password ? !account_password(p.password) : !(p.name in known))
+			return 'account';
+		if (!(p.name in known) && unix_user_exists(p.name) && share_uid(p.name) == '')
+			return 'account';
+	}
+	return length(a.people) || a.access == 'guests' ? '' : 'people';
+}
+
 return {
 	'milkflint.usb': {
 		status: {
@@ -462,6 +575,14 @@ return {
 				if (format_busy())
 					return { enabled: enabled(), error: 'busy' };
 				const c = cursor();
+				// An update can pause old shares. This switch is the only way to open them on the old page.
+				if (req.args.enabled) {
+					for (let share in filter(shares(), (s) => s.paused)) {
+						c.set('samba4', share.section, 'sambashare');
+						c.delete('samba4', share.section, 'mf_paused_at');
+					}
+					c.commit('samba4');
+				}
 				c.set('milkflint', 'usb', 'usb');
 				c.set('milkflint', 'usb', 'sharing', req.args.enabled ? '1' : '0');
 				c.commit('milkflint');
@@ -561,25 +682,21 @@ return {
 				const c = cursor();
 				c.load('samba4');
 				if (req.args.remove) {
-					if (!match(req.args.section, /^[A-Za-z0-9_]+$/))
-						return { ok: false };
-					if (c.get('samba4', req.args.section) != 'sambashare')
+					if (!is_share(req.args.section))
 						return { ok: false };
 					c.delete('samba4', req.args.section);
 				} else {
 					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
 						return { ok: false };
 					let section = req.args.section;
+					let kind = 'sambashare';
 					if (match(section, /^[A-Za-z0-9_]+$/)) {
 						const existing = c.get('samba4', section);
-						if (existing != null && existing != 'sambashare')
+						if (existing != null && !is_share(section))
 							return { ok: false };
+						kind = existing ?? kind;
 					} else {
-						// OpenWrt can change an automatic name after an edit. This one stays.
-						let n = 1;
-						while (c.get('samba4', 'mf_' + n) != null)
-							n++;
-						section = 'mf_' + n;
+						section = new_section(c);
 					}
 					const tm = req.args.kind == 'timemachine';
 					const users = [];
@@ -591,7 +708,7 @@ return {
 						return { ok: false };
 					if (tm && mounted_fs(path) != 'ext4')
 						return { ok: false };
-					c.set('samba4', section, 'sambashare');
+					c.set('samba4', section, kind);
 					c.set('samba4', section, 'name', name);
 					c.set('samba4', section, 'path', path);
 					c.set('samba4', section, 'read_only', tm ? 'no' : (req.args.readOnly ? 'yes' : 'no'));
@@ -623,6 +740,89 @@ return {
 					service(true);
 				apply_dlna();
 				return { ok: true, shares: shares() };
+			}
+		},
+		// Make a share, or change one. An empty section is a new share. With a section, an empty
+		// dev keeps the folder.
+		share_save: {
+			args: { section: '', dev: '', id: '', path: '', make: false, type: 'shared', name: '', access: '', people: [], guestWrite: false, show: true },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const a = { path: '', make: false, dev: '', id: '', guestWrite: false, ...req.args };
+				a.section ??= '';
+				a.show ??= true;
+				// Guests need no account, and backups are never for guests.
+				a.people = a.access == 'guests' && a.type != 'tm' ? [] : a.people ?? [];
+				a.access = a.type == 'tm' ? 'accounts' : a.access;
+				const error = share_error(a);
+				if (error)
+					return { ok: false, error };
+				const old = filter(shares(), (share) => share.section == a.section)[0];
+				const keep = old && a.dev == '';
+				const found = keep ? { root: old.path } : mounted_disk(a.dev, a.id);
+				if (found.error)
+					return { ok: false, error: found.error };
+				// The disk of a present backup share can be absent.
+				if (a.type == 'tm' && mounted_fs(found.root) != 'ext4' && !(keep && old.type == 'tm'))
+					return { ok: false, error: 'format' };
+				const path = keep ? old.path : share_folder(found.root, a.path, a.make);
+				if (path == '')
+					return { ok: false, error: 'path' };
+				for (let p in a.people) {
+					if (p.password && !make_account(p.name, p.password))
+						return { ok: false, error: 'account' };
+				}
+				const c = cursor();
+				c.load('samba4');
+				const section = old ? a.section : new_section(c);
+				if (!old)
+					c.set('samba4', section, 'sambashare');
+				set_share(c, section, { ...a, path });
+				c.commit('samba4');
+				follow_shares();
+				return { ok: true, section };
+			}
+		},
+		// A paused share keeps its settings, and nobody can open it.
+		share_pause: {
+			args: { section: '', paused: true },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const section = req.args.section;
+				if (!is_share(section))
+					return { ok: false };
+				const c = cursor();
+				c.load('samba4');
+				c.set('samba4', section, req.args.paused ? 'mf_paused' : 'sambashare');
+				if (req.args.paused)
+					c.set('samba4', section, 'mf_paused_at', '' + time());
+				else
+					c.delete('samba4', section, 'mf_paused_at');
+				c.commit('samba4');
+				follow_shares();
+				return { ok: true };
+			}
+		},
+		// Delete a share, and those of the accounts that no other share uses. The files stay.
+		share_delete: {
+			args: { section: '', accounts: [] },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				if (!is_share(req.args.section))
+					return { ok: false };
+				const c = cursor();
+				c.load('samba4');
+				c.delete('samba4', req.args.section);
+				c.commit('samba4');
+				for (let name in req.args.accounts ?? []) {
+					if (account_name(name) && !account_used(name))
+						remove_account(name);
+				}
+				follow_shares();
+				return { ok: true };
 			}
 		},
 		set_dlna: {
@@ -738,11 +938,7 @@ return {
 					return { ok: false, error: 'busy' };
 				const name = req.args.name;
 				const password = req.args.password;
-				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
-					return { ok: false };
-				if (type(password) != 'string' || length(password) < 8 || index(password, '\n') >= 0)
-					return { ok: false };
-				if (!ensure_unix_user(name) || !smbpasswd('-a -s ' + name, password + '\n' + password + '\n'))
+				if (!account_name(name) || !account_password(password) || !make_account(name, password))
 					return { ok: false };
 				return { ok: true, accounts: accounts() };
 			}
@@ -753,9 +949,11 @@ return {
 				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const name = req.args.name;
-				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
+				if (!account_name(name))
 					return { ok: false };
-				smbpasswd('-x ' + name, '');
+				if (account_used(name))
+					return { ok: false, error: 'in_use' };
+				remove_account(name);
 				return { ok: true, accounts: accounts() };
 			}
 		}
