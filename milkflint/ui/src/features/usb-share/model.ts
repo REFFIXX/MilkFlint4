@@ -112,6 +112,7 @@ export function sambaValues(share: UsbShare): Record<string, string> {
     guest_ok: tm ? 'no' : share.guest ? 'yes' : 'no',
     create_mask: '0664',
     dir_mask: '0775',
+    force_root: '1',
     ...(users.length > 0 ? { users: users.join(' ') } : {}),
     ...(users.length > 0 && (tm || !share.readOnly) ? { write_list: users.join(' ') } : {}),
     ...(tm ? { timemachine: '1' } : {}),

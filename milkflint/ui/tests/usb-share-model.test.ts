@@ -75,6 +75,7 @@ test('samba options follow read-only and guest', () => {
     guest_ok: 'yes',
     create_mask: '0664',
     dir_mask: '0775',
+    force_root: '1',
   });
 });
 
@@ -100,6 +101,7 @@ test('Time Machine shares are writeable, need an account, and set the Samba flag
       guest_ok: 'no',
       create_mask: '0664',
       dir_mask: '0775',
+      force_root: '1',
       users: 'anna',
       write_list: 'anna',
       timemachine: '1',
