@@ -10,5 +10,6 @@ docker run --rm --network none --tmpfs /sys/fs/ext4 \
 	-v "$here/sys-block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
 	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \
+	-v "$features/usb-share/hotplug.d/block/20-milkflint-usb-share:/etc/hotplug.d/block/20-milkflint-usb-share:ro" \
 	-v "$here:/tests:ro" \
 	milkflint-router-tests ash /tests/usb-share.sh

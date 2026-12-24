@@ -38,6 +38,9 @@ tv_music() {
 	echo no
 }
 
+# event ACTION PARTITION: what OpenWrt runs when a disk comes or goes.
+event() { ACTION=$1 DEVTYPE=partition DEVNAME=$2 /sbin/hotplug-call block; }
+
 [ "$1" = restart ] && . /tests/usb-restart.sh
 
 dd if=/dev/zero of=/disk.img bs=1M count=0 seek=128 2>/dev/null
@@ -157,6 +160,42 @@ for fs in ext4 exfat; do
 	expect "$fs: anna can delete it" no "$(on_disk new.txt)"
 	expect "$fs: bob still cannot open the share of anna" no "$(samba private "$bob" ls)"
 done
+
+# Eject, with a second partition on the disk: a loop device of its own file.
+dd if=/dev/zero of=/disk3.img bs=1M count=0 seek=32 2>/dev/null
+loop_disk /dev/sda2 /disk3.img
+exec 5</dev/sda2
+losetup -d "$loop"
+mkfs.ext4 -q /dev/sda2 || exit 1
+mkdir $sda/sda2
+echo 65536 >$sda/sda2/size
+eject='{"dev":"sda","id":"262144 99A1B2"}'
+check "a second partition can be mounted" true '@.ok' mount '{"dev":"sda2","on":true}'
+part2=$(sed -n 's|^/dev/sda2 \([^ ]*\).*|\1|p' /proc/mounts)
+check "the page uses the larger partition" sda1 '@.disks[0].part' status
+exec 6<$disk/Public/hello.txt
+check "eject says when a file on the disk is open" in_use '@.error' eject "$eject"
+check "then the disk is not ejected" false '@.disks[0].ejected' status
+exec 6<&-
+check "the second partition can be mounted again" true '@.ok' mount '{"dev":"sda2","on":true}'
+check "eject unmounts the disk" true '@.ok' eject "$eject"
+expect "nothing of the disk is mounted" '' "$(grep '^/dev/sda[0-9]* ' /proc/mounts)"
+expect "and the router has no folder for it" '' "$(ls -d $disk $part2 2>/dev/null)"
+check "the page knows that it can be unplugged" true '@.disks[0].ejected' status
+expect "the router still remembers the disk" $disk "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
+sleep 2
+expect "the share on the ejected disk is closed" no "$(samba private "$anna" ls)"
+expect "the share on the other disk still works" yes "$(samba second "$anna" 'get two.txt /dev/null')"
+event remove sda1; event add sda1
+check "after it is connected again, it is not ejected" false '@.disks[0].ejected' status
+expect "and it is mounted again" $disk "$(mounted)"
+check "it can be ejected again" true '@.ok' eject "$eject"
+check "and mounted on the page" $disk '@.mount' mount '{"dev":"sda1","on":true}'
+check "then it is not ejected" false '@.disks[0].ejected' status
+rm -r $sda/sda2
+uci delete "fstab.mf_usb_${part2#/mnt/usb-}"
+uci commit fstab
+sleep 2
 
 check "anna gets the complete disk" true '@.ok' save_share "$(share "$section" private $disk false false anna)"
 sleep 2

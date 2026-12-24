@@ -6,7 +6,7 @@
 
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -99,7 +99,7 @@ function disks() {
 		if (length(parts) == 0 && blkid_field(name, 'TYPE') != '')
 			push(parts, part_of(name, size));
 		const blank = length(parts) == 0;
-		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part: main_part(parts), blank });
+		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part: main_part(parts), blank, ejected: trim(readfile(ejected_mark(name)) ?? '') == id });
 	}
 	return out;
 }
@@ -451,6 +451,37 @@ return {
 				}
 				apply_dlna();
 				return { ok, mount: mount_of(dev) };
+			}
+		},
+		// Unmount all of a disk, so that a person can unplug it. The entries in fstab stay.
+		eject: {
+			args: { dev: '', id: '' },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const dev = req.args.dev;
+				const id = disk_id(dev);
+				if (id == '' || req.args.id != id)
+					return { ok: false, error: 'changed' };
+				const disk = filter(disks(), (d) => d.name == dev)[0];
+				stop_share_daemons();
+				let ok = true;
+				for (let part in disk.parts) {
+					const point = mount_of(part.name);
+					if (point == '')
+						continue;
+					// If the empty folder stays, Samba saves files in it, on the router itself.
+					if (system(`umount '${point}' >/dev/null 2>&1`) == 0)
+						system(`rmdir '${point}' >/dev/null 2>&1`);
+					else
+						ok = false;
+				}
+				if (ok)
+					writefile(ejected_mark(dev), id);
+				if (enabled())
+					service(true);
+				apply_dlna();
+				return ok ? { ok } : { ok, error: 'in_use' };
 			}
 		},
 		// Remove an absent disk and its shares from the settings. The files stay on the disk.

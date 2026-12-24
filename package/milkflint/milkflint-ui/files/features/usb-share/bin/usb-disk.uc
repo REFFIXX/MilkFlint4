@@ -3,7 +3,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { popen, readfile } from 'fs';
+import { popen, readfile, unlink } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -48,6 +48,12 @@ export function disk_folder(dev) {
 	return '/mnt/usb-' + disk_key(dev);
 };
 
+// Holds the id of a disk that a person ejected, so the page can say that it can be
+// unplugged. The hotplug script removes it when the disk is removed.
+export function ejected_mark(name) {
+	return '/tmp/milkflint-usb-ejected-' + name;
+};
+
 // Mount a partition. With its entry in fstab, OpenWrt mounts it again each time it
 // appears. OpenWrt ignores the disk_ options: they name a disk that is not connected.
 export function mount_disk(dev) {
@@ -56,6 +62,7 @@ export function mount_disk(dev) {
 	if (key == '' || system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0)
 		return false;
 	const name = replace(dev, /[0-9]+$/, '');
+	unlink(ejected_mark(name));
 	const sectors = +trim(readfile(`/sys/block/${name}/size`) ?? '0');
 	const entry = 'mf_usb_' + key;
 	const c = cursor();

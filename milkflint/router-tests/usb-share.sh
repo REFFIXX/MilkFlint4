@@ -38,6 +38,26 @@ uci add system system >/dev/null
 uci set system.@system[0].hostname=Flint4
 uci commit system
 check "status shows the name of the router" Flint4 '@.host' status
+
+# event ACTION NAME: run our hotplug script, as OpenWrt does when a disk comes or goes.
+event() { ACTION=$1 DEVNAME=$2 sh /etc/hotplug.d/block/20-milkflint-usb-share; }
+eject='{"dev":"sda","id":"65536 A1B2"}'
+check "eject refuses a different disk" changed '@.error' eject '{"dev":"sda","id":"1000 X"}'
+check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":""}'
+printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+check "a disk cannot be ejected while a format is running" busy '@.error' eject "$eject"
+rm -f /tmp/milkflint-usb-format.status
+check "a disk is not ejected before somebody does it" false '@.disks[0].ejected' status
+check "a disk with nothing mounted can be ejected" true '@.ok' eject "$eject"
+check "then the page knows it" true '@.disks[0].ejected' status
+echo C3D4 >$usb/serial
+check "a different disk with the same name is not ejected" false '@.disks[0].ejected' status
+echo A1B2 >$usb/serial
+event remove sda
+check "when the disk is removed, the router forgets that it was ejected" false '@.disks[0].ejected' status
+check "eject again" true '@.ok' eject "$eject"
+event remove sda1
+check "also when the event names a partition" false '@.disks[0].ejected' status
 new_disk mkfs.exfat
 check "a disk with exFAT and no partitions is not empty" false '@.disks[0].blank' status
 
