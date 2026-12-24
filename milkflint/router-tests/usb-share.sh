@@ -26,15 +26,6 @@ check "with the name of the disk" sda '@.disks[0].parts[*].name' status
 check "status shows the UUID of a file system" "$(blkid -o value -s UUID /dev/sda)" '@.disks[0].parts[0].uuid' status
 check "a disk that is not mounted has no free space" 0 '@.disks[0].parts[0].free' status
 check "a disk with no error count is not known to be healthy" false '@.disks[0].parts[0].healthy' status
-# The kernel keeps the number of errors in /sys/fs/ext4. Docker on Linux does not let a test
-# write there, so sys-ext4/ has only a link, as sys-block/ does.
-errors=/devices/ext4/sda
-mkdir -p $errors
-echo 0 >$errors/errors_count
-check "an ext4 disk with no errors is healthy" true '@.disks[0].parts[0].healthy' status
-echo 3 >$errors/errors_count
-check "one with errors is not" false '@.disks[0].parts[0].healthy' status
-rm -r $errors
 touch /etc/config/system
 uci add system system >/dev/null
 uci set system.@system[0].hostname=Flint4
@@ -45,7 +36,7 @@ check "status shows the name of the router" Flint4 '@.host' status
 event() { ACTION=$1 DEVNAME=$2 sh /etc/hotplug.d/block/20-milkflint-usb-share; }
 eject='{"dev":"sda","id":"65536 A1B2"}'
 check "eject refuses a different disk" changed '@.error' eject '{"dev":"sda","id":"1000 X"}'
-check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":""}'
+check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":"65536"}'
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
 check "a disk cannot be ejected while a format is running" busy '@.error' eject "$eject"
 rm -f /tmp/milkflint-usb-format.status

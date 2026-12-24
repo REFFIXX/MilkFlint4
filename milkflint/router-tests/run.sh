@@ -7,7 +7,6 @@ features=$here/../../package/milkflint/milkflint-ui/files/features
 
 docker build -t milkflint-router-tests --target fast - <"$here/Dockerfile"
 docker run --rm --network none \
-	-v "$here/sys-ext4:/sys/fs/ext4:ro" \
 	-v "$here/sys-block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
 	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \

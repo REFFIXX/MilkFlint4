@@ -166,18 +166,30 @@ dd if=/dev/zero of=/disk3.img bs=1M count=0 seek=32 2>/dev/null
 loop_disk /dev/sda2 /disk3.img
 exec 5</dev/sda2
 losetup -d "$loop"
-mkfs.ext4 -q /dev/sda2 || exit 1
+# Without metadata_csum, so that the test can write an error count.
+mkfs.ext4 -q -O ^metadata_csum /dev/sda2 || exit 1
+# The kernel counts the errors in /sys/fs/ext4, in a folder with the name of the loop device.
+# On the router the folder is sda2. This link gives it that name here.
+mkdir /kernel-ext4
+mount -o bind /sys/fs/ext4 /kernel-ext4 && mount -t tmpfs tmpfs /sys/fs/ext4 || exit 1
+ln -s "/kernel-ext4/${loop#/dev/}" /sys/fs/ext4/sda2
 mkdir $sda/sda2
 echo 65536 >$sda/sda2/size
 eject='{"dev":"sda","id":"262144 99A1B2"}'
 check "a second partition can be mounted" true '@.ok' mount '{"dev":"sda2","on":true}'
 part2=$(sed -n 's|^/dev/sda2 \([^ ]*\).*|\1|p' /proc/mounts)
+healthy='@.disks[0].parts[@.name="sda2"].healthy'
+check "an ext4 partition with no errors is healthy" true "$healthy" status
 check "the page uses the larger partition" sda1 '@.disks[0].part' status
 exec 6<$disk/Public/hello.txt
 check "eject says when a file on the disk is open" in_use '@.error' eject "$eject"
 check "then the disk is not ejected" false '@.disks[0].ejected' status
 exec 6<&-
+# Eject unmounted the second partition. Write 3 errors into its superblock: s_error_count is at 1024 + 404.
+printf '\003' | dd of=/dev/sda2 bs=1 seek=1428 conv=notrunc 2>/dev/null
 check "the second partition can be mounted again" true '@.ok' mount '{"dev":"sda2","on":true}'
+expect "the kernel reads the errors" 3 "$(cat /sys/fs/ext4/sda2/errors_count)"
+check "an ext4 partition with errors is not healthy" false "$healthy" status
 check "eject unmounts the disk" true '@.ok' eject "$eject"
 expect "nothing of the disk is mounted" '' "$(grep '^/dev/sda[0-9]* ' /proc/mounts)"
 expect "and the router has no folder for it" '' "$(ls -d $disk $part2 2>/dev/null)"
