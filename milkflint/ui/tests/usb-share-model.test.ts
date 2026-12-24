@@ -8,10 +8,14 @@ import {
   accountError,
   folderNameOk,
   formatError,
+  formatFailure,
   formatRefusal,
   joinSharePath,
+  mountRefusal,
   sambaValues,
   shareError,
+  shareRefusal,
+  tvFolders,
 } from '@/features/usb-share/model';
 
 test('disk state: empty, readable, or a format the router cannot open', () => {
@@ -45,10 +49,33 @@ test('a refused format says when another disk took the name', () => {
   assert.equal(formatRefusal('sda', 'busy'), 'Could not format sda.');
 });
 
+test('a failure says what a person can do', () => {
+  assert.match(formatFailure('busy'), /Nothing was erased/);
+  assert.equal(formatFailure('partition'), 'Format failed: partition.');
+  assert.match(mountRefusal('sda1', true, 'ntfs'), /Windows/);
+  assert.equal(mountRefusal('sda1', true, ''), 'Could not mount sda1.');
+  assert.match(mountRefusal('sda1', false, ''), /still uses it/);
+  assert.match(shareRefusal('photos', 'name'), /already has the name/);
+});
+
+test('the saved folder for TVs stays in the list when its share or disk is gone', () => {
+  const shares = [
+    { name: 'all', path: '/mnt/' },
+    { name: 'usb', path: '/mnt/usb-1' },
+    { name: 'photos', path: '/mnt/usb-1/Photos' },
+  ];
+  assert.deepEqual(
+    tvFolders('/mnt/usb-2/Private', ['/mnt/usb-1'], shares).map((item) => item.path),
+    ['/mnt/usb-1', '/mnt/usb-1/Photos', '/mnt/usb-2/Private'],
+  );
+  assert.equal(tvFolders('/mnt/usb-1', ['/mnt/usb-1'], shares).length, 2);
+});
+
 test('folder names stay on the disk, and join onto the mount point', () => {
   assert.equal(folderNameOk('Photos'), true);
   assert.equal(folderNameOk('..'), false);
   assert.equal(folderNameOk('a/b'), false);
+  assert.equal(folderNameOk("Mum's photos"), false);
   assert.equal(joinSharePath('/mnt/sda1', ''), '/mnt/sda1');
   assert.equal(joinSharePath('/mnt/sda1', 'Photos'), '/mnt/sda1/Photos');
 });

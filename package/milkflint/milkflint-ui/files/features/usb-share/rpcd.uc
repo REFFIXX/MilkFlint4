@@ -5,22 +5,22 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { chmod, lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { chmod, lsdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
+import { blkid_field, disk_folder, disk_key, disk_mark, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
 }
 
-// Tells one connected USB disk from the next one that gets the same name: its
-// size in sectors, and its serial number if it has one. Empty if this is not a USB disk.
+// Tells one connected USB disk from the next one that gets the same name: its size in sectors,
+// its serial number if it has one, and what is on it. Empty if this is not a USB disk.
 function disk_id(name) {
 	if (!match(name, /^sd[a-z]+$/))
 		return '';
 	if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
 		return '';
 	const size = trim(readfile(`/sys/block/${name}/size`) ?? '');
-	return size == '' ? '' : trim(size + ' ' + disk_serial(name));
+	return size == '' ? '' : join(' ', filter([ size, disk_serial(name), disk_mark(name) ], (word) => word != ''));
 }
 
 // The file system of the mounted USB disk that has this folder.
@@ -188,6 +188,9 @@ function format_status() {
 		return { state: 'idle', message: '', mount: '' };
 	try {
 		const obj = json(raw);
+		// The script did not get the chance to say that it stopped.
+		if (type(obj) == 'object' && obj.state == 'running' && type(obj.pid) == 'int' && !stat('/proc/' + obj.pid))
+			return { state: 'error', message: 'interrupted', mount: '' };
 		if (type(obj) == 'object')
 			return {
 				state: type(obj.state) == 'string' ? obj.state : 'idle',
@@ -209,18 +212,32 @@ function restore_share_services() {
 	apply_dlna();
 }
 
+// wsdd2 shows the router to Windows. It does not know the shares and has no file open on a
+// disk, so it only starts and stops with sharing. Its start script sleeps 5 seconds, and
+// rpcd answers nobody while it waits, so this runs in the background. Each job waits for
+// the one before it, and then reads the saved switch. So the last change wins.
+function follow_wsdd2() {
+	system(`(
+		flock 9
+		if [ "$(uci -q get milkflint.usb.sharing)" = 1 ]; then
+			/etc/init.d/wsdd2 enable
+			/etc/init.d/wsdd2 running || /etc/init.d/wsdd2 start
+		else
+			/etc/init.d/wsdd2 stop
+			/etc/init.d/wsdd2 disable
+		fi
+	) 9>/tmp/milkflint-usb-wsdd2.lock >/dev/null 2>&1 &`);
+}
+
 function service(on) {
 	if (on) {
 		system('/etc/init.d/samba4 enable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 restart >/dev/null 2>&1');
-		// The start script sleeps for 5 seconds, and rpcd answers nobody while it waits.
-		system('(/etc/init.d/wsdd2 enable; /etc/init.d/wsdd2 restart) >/dev/null 2>&1 &');
 	} else {
-		system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
-		system('/etc/init.d/wsdd2 disable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 	}
+	follow_wsdd2();
 }
 
 // A disk under /mnt/, or a folder on it. /mnt/ itself is every disk, so it is refused.
@@ -271,6 +288,50 @@ function wait_part(disk, part) {
 		system('sleep 1');
 	}
 	return false;
+}
+
+// The two names that Samba gives its own sections, and the name of another share, are taken.
+function name_taken(name, section) {
+	const want = lc(name);
+	return want == 'global' || want == 'homes' || want == 'printers' ||
+		length(filter(shares(), (share) => share.section != section && lc(share.name) == want)) > 0;
+}
+
+// Up to 3.2.4 a disk was at /mnt/sda1, and its shares have that path. Now the folder has
+// the name of the file system, so the first Mount of a disk moves its old shares there.
+function move_old_shares(dev, folder) {
+	const old = '/mnt/' + dev;
+	const moved = (path) => index((path ?? '') + '/', old + '/') == 0 ? folder + substr(path, length(old)) : null;
+	const c = cursor();
+	c.load('samba4');
+	const found = [];
+	c.foreach('samba4', 'sambashare', (s) => { push(found, s); });
+	for (let s in found) {
+		const path = moved(s.path);
+		if (path == null)
+			continue;
+		c.set('samba4', s['.name'], 'path', path);
+		c.set('samba4', s['.name'], 'force_root', '1');
+		// The page wrote this for each account. It lets them change files in a read-only share.
+		if (s.read_only != 'no' && s.write_list != null && s.write_list == s.users)
+			c.delete('samba4', s['.name'], 'write_list');
+	}
+	c.commit('samba4');
+	const tv = moved(c.get('milkflint', 'usb', 'dlna_path'));
+	if (tv != null) {
+		c.set('milkflint', 'usb', 'dlna_path', tv);
+		c.commit('milkflint');
+	}
+}
+
+// Without its share, the folder for TVs must not stay open to everybody.
+function forget_tv_folder(path) {
+	const c = cursor();
+	if (path == '' || c.get('milkflint', 'usb', 'dlna_path') != path ||
+	    length(filter(shares(), (share) => share.path == path)))
+		return;
+	c.delete('milkflint', 'usb', 'dlna_path');
+	c.commit('milkflint');
 }
 
 function dlna_on() {
@@ -378,13 +439,22 @@ return {
 					return { ok: false, mount: '' };
 				const point = mount_of(dev);
 				let ok = false;
+				let error = '';
 				if (req.args.on) {
-					ok = mount_disk(dev);
+					const first = cursor().get('fstab', 'mf_usb_' + disk_key(dev)) == null;
+					ok = point != '' || mount_disk(dev);
+					if (!ok && blkid_field(dev, 'TYPE') == 'ntfs')
+						error = 'ntfs';
+					if (ok && point == '' && first) {
+						move_old_shares(dev, disk_folder(dev));
+						if (enabled())
+							service(true);
+					}
 				} else {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
-					system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
-					ok = system(`umount '${point}' >/dev/null 2>&1`) == 0;
+					// procd does not wait until Samba has closed its files.
+					ok = point != '' && system(`for i in 1 2 3 4; do umount '${point}' && exit 0; sleep 1; done >/dev/null 2>&1; exit 1`) == 0;
 					// If the empty folder stays, Samba saves files in it, on the router itself.
 					if (ok)
 						system(`rmdir '${point}' >/dev/null 2>&1`);
@@ -392,7 +462,7 @@ return {
 						service(true);
 				}
 				apply_dlna();
-				return { ok, mount: mount_of(dev) };
+				return { ok, mount: mount_of(dev), error };
 			}
 		},
 		save_share: {
@@ -404,6 +474,7 @@ return {
 				const path = req.args.path;
 				const c = cursor();
 				c.load('samba4');
+				const old_path = filter(shares(), (share) => share.section == req.args.section)[0]?.path ?? '';
 				if (req.args.remove) {
 					if (!match(req.args.section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
@@ -413,6 +484,8 @@ return {
 				} else {
 					if (!match(name, /^[A-Za-z0-9._-]{1,32}$/) || !safe_path(path))
 						return { ok: false };
+					if (name_taken(name, req.args.section))
+						return { ok: false, error: 'name' };
 					let section = req.args.section;
 					if (match(section, /^[A-Za-z0-9_]+$/)) {
 						const existing = c.get('samba4', section);
@@ -463,6 +536,7 @@ return {
 					}
 				}
 				c.commit('samba4');
+				forget_tv_folder(old_path);
 				if (enabled())
 					service(true);
 				apply_dlna();
@@ -474,12 +548,14 @@ return {
 			call: function(req) {
 				if (format_busy())
 					return { dlna: dlna_on(), ready: false, error: 'busy' };
+				if (req.args.path != '' && !safe_path(req.args.path))
+					return { dlna: dlna_on(), ready: false, error: 'path' };
 				const c = cursor();
 				c.set('milkflint', 'usb', 'usb');
 				c.set('milkflint', 'usb', 'dlna', req.args.enabled ? '1' : '0');
 				if (req.args.path == '')
 					c.delete('milkflint', 'usb', 'dlna_path');
-				else if (safe_path(req.args.path))
+				else
 					c.set('milkflint', 'usb', 'dlna_path', req.args.path);
 				c.commit('milkflint');
 				const running = apply_dlna();
@@ -511,27 +587,33 @@ return {
 				const dlna = dlna_on() ? '1' : '0';
 				// The new file system gets a new UUID, so the old entry and the old shares cannot work.
 				const disk = filter(disks(), (d) => d.name == dev)[0];
-				let forget = '';
+				let unplan = '';
 				for (let part in disk.parts)
-					forget += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
+					unplan += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
+				unplan += 'uci -q commit fstab\n';
+				let forget = '';
 				for (let section in shares_on(disk))
 					forget += `uci -q delete samba4.${section}\n`;
 				if (on_disk(disk, cursor().get('milkflint', 'usb', 'dlna_path') ?? ''))
 					forget += 'uci -q delete milkflint.usb.dlna_path\n';
-				forget += 'for file in fstab samba4 milkflint; do uci -q commit $file; done\n';
+				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
 				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
 				const script = '/tmp/milkflint-usb-format.sh';
-				writefile(script,
+				const quote = (word) => "'" + replace(word, /'/g, "'\\''") + "'";
+				const written = writefile(script,
 					'#!/bin/sh\n' +
 					'status=/tmp/milkflint-usb-format.status\n' +
+					'printf \'{"state":"running","message":"Formatting","mount":"","pid":%d}\\n\' $$ > "$status"\n' +
 					'dev=' + dev + '\n' +
-					'want=\'' + replace(id, "'", "'\\''") + '\'\n' +
+					'want=' + quote(trim(trim(readfile(`/sys/block/${dev}/size`) ?? '') + ' ' + disk_serial(dev))) + '\n' +
+					'want_mark=' + quote(disk_mark(dev)) + '\n' +
 					'finished=0\n' +
 					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1; ' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; ' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
 					'exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
+					'trap \'exit 1\' TERM INT HUP\n' +
 					'check_id() {\n' +
 					'  size=\n' +
 					'  serial=\n' +
@@ -541,19 +623,30 @@ return {
 					'  [ -n "$serial" ] && now="$size $serial"\n' +
 					'  [ "$now" = "$want" ] || fail changed\n' +
 					'}\n' +
+					// Only before the erase: a new partition table is a new mark.
+					'check_mark() {\n' +
+					'  mark=$(blkid -p -o value -s PTUUID -s UUID /dev/$dev 2>/dev/null | tr -s "\\n" " " | sed "s/ *$//")\n' +
+					'  [ "$mark" = "$want_mark" ] || fail changed\n' +
+					'}\n' +
 					'check_id\n' +
+					'check_mark\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
-					'/etc/init.d/wsdd2 stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
-					'for part in /sys/block/$dev/${dev}[0-9]*; do\n' +
-					'  [ -e "$part" ] || continue\n' +
-					'  name=${part##*/}\n' +
-					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
+					// procd does not wait until Samba has closed its files, so try for 10 seconds.
+					'mounts() { sed -n "s|^/dev/$dev[0-9]* \\([^ ]*\\) .*|\\1|p" /proc/mounts; }\n' +
+					'i=0; while [ -n "$(mounts)" ] && [ "$i" -lt 10 ]; do\n' +
+					'  [ "$i" = 0 ] || sleep 1\n' +
+					'  i=$((i+1))\n' +
+					'  for point in $(mounts); do umount "$point" >/dev/null 2>&1 && rmdir "$point" >/dev/null 2>&1; done\n' +
 					'done\n' +
+					'[ -z "$(mounts)" ] || fail busy\n' +
 					'check_id\n' +
-					forget +
+					'check_mark\n' +
+					unplan +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
+					// The old files are gone only now, so a format that stops earlier keeps the shares.
+					forget +
 					'rm -f /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'blockdev --rereadpt /dev/$dev >/dev/null 2>&1 || true\n' +
 					'i=0; while [ ! -b /dev/${dev}1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
@@ -564,12 +657,16 @@ return {
 					// hotplug-call for each event, so wait until there is none two times in sequence.
 					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
 					`ucode -e 'import { mount_disk } from "/usr/libexec/milkflint/usb-disk.uc"; exit(mount_disk("${dev}1") ? 0 : 1);' || fail mount\n` +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1\n' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1\n' : '') +
 					'finished=1\n' +
 					'trap - EXIT\n' +
 					'printf \'{"state":"complete","message":"Formatted","mount":""}\\n\' > "$status"\n'
 				);
+				if (!written) {
+					unlink('/tmp/milkflint-usb-format.status');
+					return { ok: false, error: 'start' };
+				}
 				system('chmod 700 /tmp/milkflint-usb-format.sh; /tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &');
 				return { ok: true, started: true };
 			}
@@ -598,8 +695,9 @@ return {
 				const name = req.args.name;
 				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
 					return { ok: false };
-				smbpasswd('-x ' + name, '');
-				return { ok: true, accounts: accounts() };
+				if (length(filter(shares(), (share) => name in share.users)))
+					return { ok: false, error: 'used' };
+				return { ok: smbpasswd('-x ' + name, ''), accounts: accounts() };
 			}
 		}
 	}

@@ -13,6 +13,8 @@ export interface UsbShare {
 }
 
 const NAME = /^[A-Za-z0-9._-]{1,32}$/;
+/** A disk under /mnt/, or a folder on it, but not /mnt/ itself. */
+const ONE_DISK = /^\/mnt\/[^/.]/;
 const ACCOUNT = /^[a-z_][a-z0-9_-]{0,31}$/;
 const RESERVED_ACCOUNTS = new Set(['root', 'daemon', 'admin', 'nobody', 'ftp', 'network', 'dnsmasq', 'ntp', 'ubus']);
 
@@ -56,6 +58,43 @@ export function formatRefusal(dev: string, error: string | undefined): string {
   return `Could not format ${dev}.`;
 }
 
+/** Why a format that started has stopped, from the word that the router saved. */
+export function formatFailure(message: string): string {
+  if (message === 'busy')
+    return 'Something still uses the disk, for example an open SSH session. Nothing was erased. Close it and try again.';
+  if (message === 'changed') return 'Nothing more was written, because another disk took its place.';
+  return message === '' ? 'Format failed.' : `Format failed: ${message}.`;
+}
+
+/** What the page says when the router cannot mount or unmount a partition. */
+export function mountRefusal(part: string, mounting: boolean, error: string | undefined): string {
+  if (error === 'ntfs')
+    return `Could not mount ${part}. Windows did not close this disk. Connect it to a Windows PC, eject it there, and try again.`;
+  if (!mounting) return `Could not unmount ${part}. Something still uses it. Close open files and try again.`;
+  return `Could not mount ${part}.`;
+}
+
+/** What the page says when the router refuses to save a share. */
+export function shareRefusal(name: string, error: string | undefined): string {
+  if (error === 'name') return `Another share already has the name “${name}”, or Samba needs that name. Choose a different one.`;
+  return `Could not save share “${name}”.`;
+}
+
+/** The folders that DLNA can use. The saved one stays in the list if its disk or share is gone. */
+export function tvFolders(
+  saved: string,
+  mounts: readonly string[],
+  shares: readonly { name: string; path: string }[],
+): { path: string; label: string }[] {
+  const found = [
+    ...mounts.map((path) => ({ path, label: path })),
+    ...shares.filter((share) => ONE_DISK.test(share.path)).map(({ name, path }) => ({ path, label: `${name} · ${path}` })),
+  ];
+  const list = found.filter((item, at) => found.findIndex((other) => other.path === item.path) === at);
+  if (saved !== '' && !list.some((item) => item.path === saved)) list.push({ path: saved, label: `${saved} · not connected` });
+  return list;
+}
+
 export function diskStateLabel(state: DiskReady): string {
   if (state === 'blank') return 'Empty — format it before you use it';
   if (state === 'unreadable') return 'The router cannot read this format';
@@ -81,8 +120,9 @@ export function accountError(name: string, password: string): string | undefined
 export function shareError(share: UsbShare): string | undefined {
   if (!NAME.test(share.name)) return 'Use a short name: letters, numbers, dot, dash or underscore.';
   if (!share.path.startsWith('/mnt/')) return 'The folder has to be on a USB disk, under /mnt/.';
-  if (!/^\/mnt\/[^/.]/.test(share.path)) return 'This covers every disk. Choose one disk, or a folder on it.';
+  if (!ONE_DISK.test(share.path)) return 'This covers every disk. Choose one disk, or a folder on it.';
   if (share.path.includes('..')) return 'The folder cannot step out of /mnt/.';
+  if (/['"]/.test(share.path)) return 'The folder name cannot have a quote or an apostrophe.';
   if (share.kind === 'timemachine' && (share.users === undefined || share.users.length === 0))
     return 'Time Machine needs at least one share account.';
   if (share.kind === 'timemachine' && share.guest) return 'Time Machine cannot allow guests.';
@@ -91,7 +131,7 @@ export function shareError(share: UsbShare): string | undefined {
 
 /** A folder name the share picker may offer. */
 export function folderNameOk(name: string): boolean {
-  if (name === '' || name === '.' || name === '..') return false;
+  if (name === '' || name === '.' || name.includes('..') || /['"]/.test(name)) return false;
   if (name.includes('/') || name.includes('\\') || name.includes('\0')) return false;
   return true;
 }

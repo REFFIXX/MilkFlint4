@@ -76,7 +76,7 @@ on_disk() { [ -e "$disk/Private/$1" ] && echo yes || echo no; }
 
 # format FILE-SYSTEM: format the disk, and wait until all events are done.
 format() {
-	check "$1: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"262144 99A1B2\"}"
+	check "$1: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
 	while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
 	check "$1: the format is complete" complete '@.state' format_status
 	sleep 6
@@ -145,6 +145,39 @@ expect "then she cannot save a file on the router" no "$(samba private "$anna" '
 expect "and the router has no folder for the disk" no "$([ -e $disk ] && echo yes || echo no)"
 check "the disk can be mounted again" $disk '@.mount' mount '{"dev":"sda1","on":true}'
 expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A2 Samsung | tr '\n' , | sed 's/,$//')"
+
+# A person has a file of the disk open, so the format must stop and keep everything.
+exec 6<$disk/Private/hello.txt
+check "a format of a busy disk starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
+while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
+check "it stops because something uses the disk" busy '@.message' format_status
+expect "then the disk is still mounted" $disk "$(mounted)"
+expect "and its share is still there" private "$(uci get "samba4.$section.name")"
+exec 6<&-
+
+# Version 3.2.4 had the disk at /mnt/sda1. The first Mount moves its shares to the new folder.
+check "the disk can be unmounted for the upgrade" '' '@.mount' mount '{"dev":"sda1","on":false}'
+uci -q delete "fstab.mf_usb_${disk#/mnt/usb-}"
+uci set samba4.old=sambashare
+uci set samba4.old.name=old
+uci set samba4.old.path=/mnt/sda1/Private
+uci set samba4.old.read_only=yes
+uci set samba4.old.guest_ok=no
+uci set samba4.old.users=anna
+uci set samba4.old.write_list=anna
+uci commit
+check "after an upgrade the disk can be mounted" $disk '@.mount' mount '{"dev":"sda1","on":true}'
+expect "and the old share has the new folder" $disk/Private "$(uci get samba4.old.path)"
+sleep 2
+expect "anna can read the old share" yes "$(samba old "$anna" 'get hello.txt /dev/null')"
+expect "and still cannot write to it, because it is read-only" no "$(samba old "$anna" 'put /etc/passwd new.txt')"
+check "the old share can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
+
+# A disk that does not mount must not leave a folder: Samba would save files in it, on the router.
+mkdir -p /mnt/usb-gone
+ACTION=add DEVTYPE=partition DEVNAME=none /sbin/hotplug-call block
+expect "a folder with no disk goes away" no "$([ -e /mnt/usb-gone ] && echo yes || echo no)"
+expect "and the folder of the mounted disk stays" $disk "$(mounted)"
 
 # One second of silence, for the TVs.
 { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100\037\0\0\001\0\010\0data\200\037\0\0'; head -c 8064 /dev/zero; } >$disk/Public/song.wav
