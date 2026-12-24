@@ -18,8 +18,10 @@ import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
+import { AddShare } from './add-share';
 import { UsbPortArt } from './art';
-import { DiskCard, type DiskCardProps } from './disk-card';
+import { DiskCard, type DiskCardProps, type ShareJob } from './disk-card';
+import type { SaveRequest } from './draft';
 import {
   type UsbShare,
   accountError,
@@ -31,7 +33,15 @@ import {
   joinSharePath,
   shareError,
 } from './model';
-import { type AbsentDisk, type SavedShare, type UsbDisk, type UsbStatus, formatStatusSchema, statusSchema } from './schema';
+import {
+  type AbsentDisk,
+  type SavedShare,
+  type UsbDisk,
+  type UsbStatus,
+  formatStatusSchema,
+  shareSaveSchema,
+  statusSchema,
+} from './schema';
 
 /** The router started the format, but something failed. */
 class FormatFailedError extends Error {}
@@ -68,10 +78,14 @@ export function UsbSharePage(): ReactElement {
   /** Why the page does not read the disks now: a format runs, or a card shows a message about a disk that is gone. */
   const [waitFor, setWaitFor] = useState<'format' | 'message'>();
   const { data, error, refresh: reload } = usePoll(loadStatus, READ_EVERY_MS, '', !busy && waitFor === undefined);
+  /** The disk that gets a new share, as it was when the dialog opened. */
+  const [addTo, setAddTo] = useState<UsbDisk>();
+  const [job, setJob] = useState<ShareJob & { disk: string; done: boolean }>();
   const [lastData, setLastData] = useState(data);
   if (data !== lastData) {
     setLastData(data);
     if (data?.format?.state === 'running') setWaitFor('format');
+    if (job?.done === true) setJob(undefined);
   }
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
@@ -89,7 +103,7 @@ export function UsbSharePage(): ReactElement {
   const shareForm = useRef<HTMLElement>(null);
   const shareName = useRef<HTMLInputElement>(null);
   const formatting = data?.format?.state === 'running';
-  const locked = busy || formatting;
+  const locked = busy || formatting || job !== undefined;
 
   useEffect(() => {
     if (waitFor !== 'format') return;
@@ -169,29 +183,23 @@ export function UsbSharePage(): ReactElement {
     }
   };
 
-  const addShare = (disk: UsbDisk): void => {
-    const part = disk.parts.find((p) => p.name === disk.part);
-    if (part === undefined) return;
-    const open = (mount: string): void => {
-      startDraft(blank);
-      chooseMount(mount);
-      showShareForm();
-    };
-    if (part.mount !== '') {
-      open(part.mount);
-      return;
+  /** Make a share. Answers with why the router refused, or ''. */
+  const saveNewShare = async (request: SaveRequest): Promise<string> => {
+    setBusyKey('share_save');
+    setToast({ phase: 'idle' });
+    setJob({ disk: request.id, makesFolder: request.make, startedAt: Date.now(), done: false });
+    let refused = '';
+    try {
+      const res = await call('milkflint.usb', 'share_save', { ...request }, shareSaveSchema);
+      if (!res.ok) refused = res.error ?? 'Could not save the share.';
+    } catch (err) {
+      refused = errorMessage(err);
     }
-    void run(`mount:${part.name}`, async () => {
-      const res = await call(
-        'milkflint.usb',
-        'mount',
-        { dev: part.name, on: true },
-        z.object({ ok: z.boolean(), mount: z.string(), error: z.string().optional() }),
-      );
-      if (res.error === 'busy') throw new Error('A disk format is still running.');
-      if (!res.ok) throw new Error(`Could not mount ${part.name}.`);
-      open(res.mount);
-    });
+    if (refused === '') setAddTo(undefined);
+    // The card shows the job until the page has read the new share.
+    setJob((now) => (refused === '' && now !== undefined ? { ...now, done: true } : undefined));
+    setBusyKey(undefined);
+    return refused;
   };
 
   const eject: DiskCardProps['onEject'] = async (disk) => {
@@ -252,6 +260,8 @@ export function UsbSharePage(): ReactElement {
   };
 
   const connected = data?.disks ?? [];
+  /** The same disk can get another name when it is connected again. */
+  const addToNow = connected.find((disk) => disk.id === addTo?.id && !disk.ejected);
   const absent = (data?.absent ?? []).filter((disk) => disk.shares.length > 0);
   const onDisks = [...connected, ...absent].flatMap((disk) => disk.shares);
   const otherShares = (data?.shares ?? []).filter((share) => !onDisks.includes(share.section ?? ''));
@@ -259,7 +269,7 @@ export function UsbSharePage(): ReactElement {
     shares: data?.shares ?? [],
     sharing: data?.enabled ?? false,
     locked,
-    onAddShare: addShare,
+    onAddShare: setAddTo,
     onFormat: (disk) => {
       setFormatDisk(disk);
       setFormatFs('ext4');
@@ -302,7 +312,13 @@ export function UsbSharePage(): ReactElement {
         ) : (
           <>
             {connected.map((disk) => (
-              <DiskCard key={`${disk.name} ${disk.id}`} disk={disk} working={workingDisk === disk.name} {...cardProps} />
+              <DiskCard
+                key={`${disk.name} ${disk.id}`}
+                disk={disk}
+                working={workingDisk === disk.name}
+                job={job?.disk === disk.id ? job : undefined}
+                {...cardProps}
+              />
             ))}
             {absent.map((disk) => (
               <DiskCard key={disk.key} disk={disk} {...cardProps} />
@@ -785,6 +801,17 @@ export function UsbSharePage(): ReactElement {
               </Card>
             )}
             <p className="text-sm text-muted-foreground">Only USB disks show here. The router’s own storage is never offered.</p>
+            {addTo !== undefined && (
+              <AddShare
+                disk={addToNow ?? addTo}
+                connected={addToNow !== undefined}
+                status={data}
+                onSave={saveNewShare}
+                onClose={() => {
+                  setAddTo(undefined);
+                }}
+              />
+            )}
             <Dialog
               open={formatDisk !== undefined}
               onOpenChange={(open) => {
