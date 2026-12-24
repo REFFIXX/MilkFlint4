@@ -108,6 +108,13 @@ for fs in ext4 exfat; do
 	mkdir $disk/Public $disk/Private
 	echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
 	check "$fs: status shows the partition" $disk '@.disks[0].parts[0].mount' status
+	total=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].total')
+	expect "$fs: status shows the space on the disk" yes "$([ "$total" -gt 90000000 ] && [ "$total" -le 132120576 ] && echo yes)" "$total"
+	used=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].used')
+	head -c 5000000 /dev/urandom >$disk/big && sync
+	more=$(($(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].used') - used))
+	expect "$fs: a file of 5 MB adds 5 MB to the used space" yes "$([ "$more" -ge 5000000 ] && [ "$more" -lt 6000000 ] && echo yes)" "$more"
+	rm $disk/big
 	check "$fs: folders lists the folders on the disk" Private '@.folders[0]' folders "{\"path\":\"$disk\"}"
 	check "$fs: a share for guests can be added" true '@.ok' save_share "$(share '' public $disk/Public true true '')"
 	check "$fs: a read-only share for anna can be added" true '@.ok' save_share "$(share '' private $disk/Private true false anna)"

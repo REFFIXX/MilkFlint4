@@ -85,4 +85,30 @@ while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
 check "it stops when the disk changes before the erase" changed '@.message' format_status
 expect "then the shares of the disk stay" kept "$(uci get "samba4.$kept.name")"
 
+# A disk that the router remembers, but that is not connected.
+touch /etc/config/fstab
+remember() {
+	uci -q batch <<-UCI
+		set fstab.mf_usb_$1=mount
+		set fstab.mf_usb_$1.target='$2'
+		set fstab.mf_usb_$1.disk_name='WD Elements'
+		set fstab.mf_usb_$1.disk_size='2000398934016'
+		set fstab.mf_usb_$1.disk_serial='7788'
+		commit fstab
+	UCI
+}
+remember ${disk#/mnt/usb-} "$disk"
+check "a connected disk is not absent" '[ ]' '@.absent' status
+remember 1111222233334444 /mnt/usb-1111222233334444
+uci set fstab.other=mount
+uci set fstab.other.target=/mnt/other
+uci commit fstab
+check "a share on the absent disk is still possible" true '@.ok' save_share "$(share '' films /mnt/usb-1111222233334444/Films true true '')"
+films=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="films"].section')
+check "status shows only our absent disk" 1111222233334444 '@.absent[*].key' status
+check "with its name" 'WD Elements' '@.absent[0].model' status
+check "its size" 2000398934016 '@.absent[0].bytes' status
+check "the end of its serial number" 7788 '@.absent[0].serial' status
+check "and its shares" "$films" '@.absent[0].shares[*]' status
+
 exit $failed

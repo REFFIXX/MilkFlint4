@@ -5,8 +5,8 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { chmod, lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
+import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -56,11 +56,15 @@ function disks() {
 			const psize = +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512;
 			const fstype = blkid_field(part, 'TYPE');
 			const mount = mount_of(part);
+			const space = mount == '' ? null : statvfs(mount);
 			push(parts, {
 				name: part,
 				bytes: psize,
 				mount: mount,
 				folder: mount || disk_folder(part),
+				// Both are 0 if the disk is not mounted.
+				used: space ? space.totalsize - space.freesize : 0,
+				total: space?.totalsize ?? 0,
 				fstype: fstype,
 				label: blkid_field(part, 'LABEL'),
 				ready: fstype == '' ? 'unreadable' : 'ready',
@@ -68,7 +72,7 @@ function disks() {
 		}
 		// A file system can be on the disk itself, with no partition table.
 		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
-		push(out, { name, id, serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
+		push(out, { name, id, model: disk_name(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
 	}
 	return out;
 }
@@ -101,6 +105,30 @@ function on_disk(disk, path) {
 
 function shares_on(disk) {
 	return map(filter(shares(), (share) => on_disk(disk, share.path)), (share) => share.section);
+}
+
+// The disks that the router remembers and that are not connected now.
+function absent() {
+	const connected = {};
+	for (let disk in disks()) {
+		for (let part in disk.parts)
+			connected['mf_usb_' + disk_key(part.name)] = true;
+	}
+	const out = [];
+	cursor().foreach('fstab', 'mount', function(s) {
+		if (index(s['.name'], 'mf_usb_') != 0 || connected[s['.name']])
+			return;
+		const folder = s.target ?? '';
+		push(out, {
+			key: substr(s['.name'], length('mf_usb_')),
+			model: s.disk_name ?? '',
+			bytes: +(s.disk_size ?? '0'),
+			serial: s.disk_serial ?? '',
+			folder,
+			shares: shares_on({ parts: [ { folder } ] }),
+		});
+	});
+	return out;
 }
 
 function accounts() {
@@ -330,6 +358,7 @@ return {
 					dlna: dlna_on(),
 					folders: length(media_dirs()) > 0,
 					disks: map(disks(), (disk) => ({ ...disk, shares: shares_on(disk) })),
+					absent: absent(),
 					shares: shares(),
 					accounts: accounts(),
 					dlna_path: cursor().get('milkflint', 'usb', 'dlna_path') ?? '',

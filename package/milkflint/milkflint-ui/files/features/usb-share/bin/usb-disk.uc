@@ -25,6 +25,12 @@ export function disk_serial(name) {
 	return trim(readfile(`/sys/block/${name}/device/../../../../serial`) ?? '');
 };
 
+// The maker and the model, for example "Samsung SSD T7".
+export function disk_name(name) {
+	const word = (file) => trim(readfile(`/sys/block/${name}/device/${file}`) ?? '');
+	return trim(word('vendor') + ' ' + word('model'));
+};
+
 // The part of the UUID that names the folder of a disk and its entry in fstab.
 export function disk_key(dev) {
 	return substr(replace(blkid_field(dev, 'UUID'), /[^A-Za-z0-9]/g, ''), 0, 16);
@@ -43,7 +49,7 @@ export function mount_disk(dev) {
 	if (key == '' || system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0)
 		return false;
 	const name = replace(dev, /[0-9]+$/, '');
-	const word = (file) => trim(readfile(`/sys/block/${name}/${file}`) ?? '');
+	const sectors = +trim(readfile(`/sys/block/${name}/size`) ?? '0');
 	const entry = 'mf_usb_' + key;
 	const c = cursor();
 	c.load('fstab');
@@ -51,8 +57,8 @@ export function mount_disk(dev) {
 	c.set('fstab', entry, 'enabled', '1');
 	c.set('fstab', entry, 'uuid', blkid_field(dev, 'UUID'));
 	c.set('fstab', entry, 'target', folder);
-	c.set('fstab', entry, 'disk_name', trim(word('device/vendor') + ' ' + word('device/model')));
-	c.set('fstab', entry, 'disk_size', '' + +word('size') * 512);
+	c.set('fstab', entry, 'disk_name', disk_name(name));
+	c.set('fstab', entry, 'disk_size', '' + sectors * 512);
 	c.set('fstab', entry, 'disk_serial', substr(disk_serial(name), -4));
 	c.commit('fstab');
 	return true;
