@@ -85,10 +85,15 @@ const formatStatusSchema = z.object({
   mount: z.string(),
 });
 
+/** The format worked, but the router did not mount the disk. */
+class NotMountedError extends Error {}
+
 async function waitForFormat(): Promise<void> {
   for (let i = 0; i < 600; i++) {
     const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
     if (status.state === 'complete') return;
+    if (status.state === 'error' && status.message === 'mount')
+      throw new NotMountedError('Press Mount in the list of disks to use it.');
     if (status.state === 'error') throw new Error(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
     await new Promise((resolve) => {
       window.setTimeout(resolve, 1000);
@@ -158,7 +163,13 @@ export function UsbSharePage(): ReactElement {
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       reload();
     } catch (err) {
-      const format = { title: 'The disk is not formatted', hint: 'The router settings did not change.' };
+      const notMounted = err instanceof NotMountedError;
+      if (notMounted) {
+        setFormatDisk(undefined);
+        reload();
+      }
+      const title = notMounted ? 'The disk is formatted, but not mounted' : 'The disk is not formatted';
+      const format = { title, hint: 'The router settings did not change.' };
       setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
     } finally {
       setBusyKey(undefined);
