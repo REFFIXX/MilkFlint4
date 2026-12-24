@@ -16,6 +16,7 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
       if (object === 'milkflint.usb' && method === 'status') {
         return Promise.resolve(
           schema.parse({
+            host: 'MilkFlint4',
             enabled: false,
             dlna: false,
             folders: true,
@@ -23,18 +24,39 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
               {
                 name: 'sda',
                 id: '125000000 A1B2',
+                model: 'Samsung T7',
+                ssd: true,
+                port: 1,
+                part: 'sda1',
                 serial: 'A1B2',
                 label: '',
                 bytes: 64_000_000_000,
                 blank: false,
                 shares: ['mf_1', 'mf_2'],
                 parts: [
-                  { name: 'sda1', bytes: 63_000_000_000, mount: '/mnt/usb-3f2a', fstype: 'ext4', label: 'DATA', ready: 'ready' },
+                  {
+                    name: 'sda1',
+                    bytes: 63_000_000_000,
+                    mount: '/mnt/usb-3f2a',
+                    folder: '/mnt/usb-3f2a',
+                    used: 20_000_000_000,
+                    total: 62_000_000_000,
+                    free: 39_000_000_000,
+                    fstype: 'ext4',
+                    label: 'DATA',
+                    uuid: '3f2a91c0-5b1e-4c77-9a0d-2e6f8b41d3aa',
+                    healthy: true,
+                    ready: 'ready',
+                  },
                 ],
               },
               {
                 name: 'sdb',
                 id: '62500000',
+                model: '',
+                ssd: false,
+                port: 2,
+                part: '',
                 serial: '',
                 label: 'STICK',
                 bytes: 32_000_000_000,
@@ -43,6 +65,7 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
                 parts: [],
               },
             ],
+            absent: [],
             shares: [
               { section: 'mf_1', name: 'usb', path: '/mnt/usb-3f2a', readOnly: true, guest: false, users: [], kind: 'share' },
               {

@@ -32,60 +32,7 @@ import {
   joinSharePath,
   shareError,
 } from './model';
-
-const shareSchema = z.object({
-  section: z.string().optional(),
-  name: z.string(),
-  path: z.string(),
-  readOnly: z.boolean(),
-  guest: z.boolean(),
-  users: z.array(z.string()).optional(),
-  kind: z.enum(['share', 'timemachine']).optional(),
-});
-
-const diskSchema = z.object({
-  name: z.string(),
-  id: z.string(),
-  serial: z.string(),
-  label: z.string(),
-  bytes: z.number(),
-  blank: z.boolean().optional(),
-  /** The sections of its shares, also if the disk is not mounted. */
-  shares: z.array(z.string()),
-  parts: z.array(
-    z.object({
-      name: z.string(),
-      bytes: z.number(),
-      mount: z.string(),
-      fstype: z.string().optional(),
-      label: z.string().optional(),
-      ready: z.string().optional(),
-    }),
-  ),
-});
-
-const statusSchema = z.object({
-  enabled: z.boolean(),
-  dlna: z.boolean(),
-  folders: z.boolean(),
-  disks: z.array(diskSchema),
-  shares: z.array(shareSchema),
-  accounts: z.array(z.object({ name: z.string() })).optional(),
-  dlna_path: z.string().optional(),
-  format: z
-    .object({
-      state: z.string(),
-      message: z.string(),
-      mount: z.string(),
-    })
-    .optional(),
-});
-
-const formatStatusSchema = z.object({
-  state: z.string(),
-  message: z.string(),
-  mount: z.string(),
-});
+import { type SavedShare, type UsbDisk, type UsbStatus, formatStatusSchema, statusSchema } from './schema';
 
 /** The router started the format, but something failed. */
 class FormatFailedError extends Error {}
@@ -108,8 +55,6 @@ async function waitForFormat(): Promise<void> {
   throw new Error('Format is still running. Refresh the page in a minute.');
 }
 
-type UsbStatus = z.output<typeof statusSchema>;
-
 function loadStatus(): Promise<UsbStatus> {
   return call('milkflint.usb', 'status', {}, statusSchema);
 }
@@ -123,8 +68,8 @@ export function UsbSharePage(): ReactElement {
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
   const [editingSection, setEditingSection] = useState('');
-  const [pendingDelete, setPendingDelete] = useState<z.output<typeof shareSchema>>();
-  const [formatDisk, setFormatDisk] = useState<z.output<typeof diskSchema>>();
+  const [pendingDelete, setPendingDelete] = useState<SavedShare>();
+  const [formatDisk, setFormatDisk] = useState<UsbDisk>();
   const [formatFs, setFormatFs] = useState<'ext4' | 'exfat'>('ext4');
   const [formatConfirm, setFormatConfirm] = useState('');
   const [shareFolders, setShareFolders] = useState<string[]>([]);
