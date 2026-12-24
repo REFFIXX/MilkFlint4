@@ -51,6 +51,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Version, notes, and tag agree
+        run: |
+          python3 scripts/release-prep.py --check
+          cfg=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$cfg" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match CONFIG_VERSION_NUMBER=${cfg} in milkflint/diffconfig"
+            exit 1
+          fi
+
       - name: Free runner disk
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android || true
@@ -390,6 +399,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.rel.outputs.version }}
+          # Without this, a dispatch tags whatever main is when the build ends.
+          target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
           name: MilkFlint4 ${{ steps.rel.outputs.version }}

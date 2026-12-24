@@ -986,6 +986,10 @@ def check_firmware_build_config() -> None:
     agh = (ROOT / "package/milkflint/adguardhome/Makefile").read_text()
     if "PKG_VERSION:=1.0.3" in agh and "$(PKG_BUILD_DIR)/client_v2" not in agh:
         fail("package/milkflint/adguardhome/Makefile must build AdGuard Home 1.0.3 from client_v2/")
+    golang = ROOT / "package/milkflint/golang1.27/Makefile"
+    patch = makefile_field(golang, "GO_VERSION_PATCH") or "0"
+    if "PKG_VERSION:=1.0.3" in agh and int(patch) < 5:
+        fail(f"package/milkflint/golang1.27 is Go 1.27.{patch}, but AdGuard Home 1.0.3 needs 1.27.5 or later")
     if "$(PKG_BUILD_DIR)/client &&" in agh:
         fail("package/milkflint/adguardhome/Makefile still builds from client/, which AdGuard Home 1.0.3 no longer ships")
 
