@@ -61,6 +61,7 @@ export interface VlanNetwork {
   start: string;
   limit: string;
   leasetime: string;
+  dnsServers: string;
   /** Plain physical devices bound untagged to this bridge (e.g. ['lan3', 'lan4']). */
   untaggedPorts: string[];
   /** Tagged 802.1Q trunk ports bound to this bridge (e.g. ['lan2'] for `lan2.44`). */
@@ -84,6 +85,7 @@ export interface VlanDraft {
   start: string;
   limit: string;
   leasetime: string;
+  dnsServers: string;
   untaggedPorts: string[];
   taggedPorts: string[];
   ssids: string[];
@@ -427,6 +429,10 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
       start: str(dhcp, 'start') ?? '100',
       limit: str(dhcp, 'limit') ?? '150',
       leasetime: str(dhcp, 'leasetime') ?? '12h',
+      dnsServers: list(dhcp, 'dhcp_option')
+        .flatMap((option) => /^\s*(?:6|option:dns-server)\s*,(.*)$/i.exec(option)?.[1]?.split(/[\s,]+/) ?? [])
+        .filter((ip) => ip !== '')
+        .join(', '),
       untaggedPorts: untagged.filter((p) => p !== liveWan.port),
       taggedPorts: tagged.filter((p) => p !== liveWan.port),
       ssids: boundSsids,
@@ -514,6 +520,7 @@ export function newVlanDraft(state: VlanState): VlanDraft {
     start: '100',
     limit: '150',
     leasetime: '12h',
+    dnsServers: '',
     untaggedPorts: [],
     taggedPorts: [],
     ssids: [],
@@ -537,6 +544,7 @@ export function draftFromVlan(net: VlanNetwork, state?: VlanState): VlanDraft {
     start: net.start,
     limit: net.limit,
     leasetime: net.leasetime,
+    dnsServers: net.dnsServers,
     untaggedPorts: [...net.untaggedPorts],
     taggedPorts: [...net.taggedPorts],
     ssids,
@@ -631,6 +639,8 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         errors.limit = `Exceeds /${String(prefix)} subnet (${String(Math.max(1, size - 2))} usable hosts).`;
       }
     }
+    const dns = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
+    if (dns.some((ip) => ipToInt(ip) === undefined)) errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
   }
 
   const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) => p === state.wanPort);
@@ -941,15 +951,27 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
   }
 
   // 3. DHCP pool
-  const dhcpValues: Record<string, string> = {
+  const dhcpValues: Record<string, string | string[]> = {
     interface: id,
     start: d.start.trim() === '' ? '100' : d.start.trim(),
     limit: d.limit.trim() === '' ? '150' : d.limit.trim(),
     leasetime: d.leasetime.trim() === '' ? '12h' : d.leasetime.trim(),
     ignore: d.dhcpEnabled ? '0' : '1',
   };
+  const existingDhcp =
+    current?.dhcpSection === undefined
+      ? undefined
+      : state.dhcpSections.find((section) => section['.name'] === current.dhcpSection);
+  const dnsOption = /^\s*(?:6|option:dns-server)\s*,/i;
+  const dhcpOptions = list(existingDhcp, 'dhcp_option').filter((option) => !dnsOption.test(option));
+  const dnsServers = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
+  if (dnsServers.length > 0) dhcpOptions.push(`6,${[...new Set(dnsServers)].join(',')}`);
+  if (dhcpOptions.length > 0) dhcpValues['dhcp_option'] = dhcpOptions;
   if (current?.dhcpSection !== undefined) {
     changes.push({ op: 'set', config: 'dhcp', section: current.dhcpSection, values: dhcpValues });
+    if (dhcpOptions.length === 0 && list(existingDhcp, 'dhcp_option').length > 0) {
+      changes.push({ op: 'unset', config: 'dhcp', section: current.dhcpSection, options: ['dhcp_option'] });
+    }
   } else {
     changes.push({ op: 'add', config: 'dhcp', type: 'dhcp', name: id, values: dhcpValues });
   }

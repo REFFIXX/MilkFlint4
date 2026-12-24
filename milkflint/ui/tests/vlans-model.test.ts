@@ -98,6 +98,7 @@ test('saveVlanChanges creates bridge, tagged trunk entry, interface, DHCP, firew
     isolateFromLans: true,
     blockRouterAdmin: true,
     internetAccess: true,
+    dnsServers: '192.168.44.153, 1.1.1.1',
   };
   const changes = saveVlanChanges(draft, state);
 
@@ -117,7 +118,9 @@ test('saveVlanChanges creates bridge, tagged trunk entry, interface, DHCP, firew
 
   // Network interface, DHCP, metadata, SSID move, and Block WAN subnet rule created
   assert.ok(changes.some((c) => c.op === 'add' && c.config === 'network' && c.type === 'interface' && c.name === 'vlan44'));
-  assert.ok(changes.some((c) => c.op === 'add' && c.config === 'dhcp' && c.name === 'vlan44'));
+  const dhcp = changes.find((c) => c.op === 'add' && c.config === 'dhcp' && c.name === 'vlan44');
+  assert.ok(dhcp?.op === 'add');
+  assert.deepEqual(dhcp.values['dhcp_option'], ['6,192.168.44.153,1.1.1.1']);
   assert.ok(changes.some((c) => c.op === 'add' && c.config === 'milkflint' && c.name === 'vlan44'));
   assert.ok(
     changes.some((c) => c.op === 'set' && c.config === 'wireless' && c.section === 'iot_2g' && c.values['network'] === 'vlan44'),

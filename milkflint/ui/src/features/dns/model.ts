@@ -125,7 +125,7 @@ const ADDRESS_LIST = 'One or more IP addresses, separated by commas.';
 const ENCRYPTED_URL = 'An address starting https://, tls://, quic:// or sdns://.';
 
 export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records: Record<string, string> } {
-  const own = validateDeviceDns(f.devices, data.routerIp, data.prefix);
+  const own = validateDeviceDns(f.devices, data.routerIp);
   const form: FormErrors = {
     ...(own.ipv4 === undefined ? {} : { ownIpv4: own.ipv4 }),
     ...(own.ipv6 === undefined ? {} : { ownIpv6: own.ipv6 }),

@@ -9,7 +9,7 @@
 //   server off): otherwise odhcpd announces the router, and devices that
 //   prefer IPv6 skip the other server.
 // Other DHCP options, and DNS options with a tag (tag:guest,6,…), stay.
-import { inSubnet, ipToInt } from '@/lib/api/network';
+import { ipToInt } from '@/lib/api/network';
 import { type Change, list, type Section, str } from '@/lib/api/uci';
 
 export interface DeviceDns {
@@ -45,7 +45,7 @@ export function readDeviceDns(lan: Section | undefined): DeviceDns {
   return { own: ipv4.length > 0 || ipv6.length > 0, ipv4: [...new Set(ipv4)].join(', '), ipv6: ipv6.join(', ') };
 }
 
-export function validateDeviceDns(d: DeviceDns, routerIp: string, prefix: number): Partial<Record<'ipv4' | 'ipv6', string>> {
+export function validateDeviceDns(d: DeviceDns, routerIp: string): Partial<Record<'ipv4' | 'ipv6', string>> {
   if (!d.own) return {};
   const e: Partial<Record<'ipv4' | 'ipv6', string>> = {};
   const v4 = splitAddresses(d.ipv4);
@@ -53,9 +53,9 @@ export function validateDeviceDns(d: DeviceDns, routerIp: string, prefix: number
   if (v4.length === 0 && v6.length === 0) e.ipv4 = 'Enter your DNS server’s address.';
   else if (v4.some((ip) => ipToInt(ip) === undefined)) e.ipv4 = 'IPv4 addresses, separated by commas.';
   else if (v4.includes(routerIp)) e.ipv4 = 'That’s the router: choose This router above instead.';
-  else if (!v4.every((ip) => inSubnet(ip, routerIp, prefix))) {
-    e.ipv4 = `An address on your home network (the router is ${routerIp}). For a DNS service on the internet, use DNS servers above.`;
-  }
+  // A DNS server may sit behind another routed subnet (for example a Pi-hole
+  // on a homelab VLAN). Reachability is controlled by routing/firewall policy,
+  // not by requiring the server to share the router's LAN prefix.
   if (v6.some((ip) => !isIpv6(ip))) e.ipv6 = 'IPv6 addresses, separated by commas.';
   return e;
 }

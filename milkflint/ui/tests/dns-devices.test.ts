@@ -92,15 +92,15 @@ test('unchanged, nothing is written', () => {
   assert.deepEqual(deviceDnsChanges('lan', before, readDeviceDns(before)), []);
 });
 
-test('addresses: on the home network, not the router, at least one', () => {
-  assert.deepEqual(validateDeviceDns(own('192.168.1.53'), '192.168.1.1', 24), {});
-  assert.deepEqual(validateDeviceDns(own('', 'fd00::53'), '192.168.1.1', 24), {});
-  assert.ok(validateDeviceDns(own(''), '192.168.1.1', 24).ipv4 !== undefined);
-  assert.ok(validateDeviceDns(own('192.168.1.1'), '192.168.1.1', 24).ipv4?.includes('router') === true);
-  assert.ok(validateDeviceDns(own('8.8.8.8'), '192.168.1.1', 24).ipv4?.includes('home network') === true);
-  assert.ok(validateDeviceDns(own('192.168.1.300'), '192.168.1.1', 24).ipv4 !== undefined);
-  assert.ok(validateDeviceDns(own('192.168.1.53', '192.168.1.54'), '192.168.1.1', 24).ipv6 !== undefined);
-  assert.deepEqual(validateDeviceDns(router, '192.168.1.1', 24), {});
+test('addresses: routed servers are accepted, not the router, at least one', () => {
+  assert.deepEqual(validateDeviceDns(own('192.168.1.53'), '192.168.1.1'), {});
+  assert.deepEqual(validateDeviceDns(own('', 'fd00::53'), '192.168.1.1'), {});
+  assert.ok(validateDeviceDns(own(''), '192.168.1.1').ipv4 !== undefined);
+  assert.ok(validateDeviceDns(own('192.168.1.1'), '192.168.1.1').ipv4?.includes('router') === true);
+  assert.deepEqual(validateDeviceDns(own('192.168.44.153'), '192.168.1.1'), {});
+  assert.ok(validateDeviceDns(own('192.168.1.300'), '192.168.1.1').ipv4 !== undefined);
+  assert.ok(validateDeviceDns(own('192.168.1.53', '192.168.1.54'), '192.168.1.1').ipv6 !== undefined);
+  assert.deepEqual(validateDeviceDns(router, '192.168.1.1'), {});
 });
 
 test('a loop: the router’s plain DNS server is the devices’ server', () => {
