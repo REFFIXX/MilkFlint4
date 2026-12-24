@@ -86,6 +86,8 @@ export interface DnsData {
   intercepts: { section: string; enabled: boolean }[];
   /** Where the switch catches devices: the home network and each guest network's zone. */
   interceptZones: InterceptZone[];
+  /** Networks whose DHCP settings name their own DNS server: a redirect would catch its lookups. */
+  ownDnsZones: InterceptZone[];
   proxyInstalled: boolean;
   proxyEnabled: boolean;
   /** The home network's DHCP section, where the devices' DNS server is set. */
@@ -270,6 +272,7 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
   // one redirect per zone: the home network's and each guest network's; none
   // while devices use another server, whose own lookups it would catch too
   const wanted = f.intercept && !f.devices.own ? data.interceptZones : [];
+  const ownDns = new Set(data.ownDnsZones.map(interceptSection));
   for (const zone of wanted) {
     const s = data.intercepts.find((x) => x.section === interceptSection(zone));
     if (s === undefined) changes.push(addIntercept(zone));
@@ -279,7 +282,7 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
   const keep = new Set(wanted.map(interceptSection));
   for (const s of data.intercepts) {
     const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
-    if (f.intercept && !f.devices.own && isCustomVlanIntercept) {
+    if (f.intercept && !f.devices.own && isCustomVlanIntercept && !ownDns.has(s.section)) {
       if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
       continue;
     }

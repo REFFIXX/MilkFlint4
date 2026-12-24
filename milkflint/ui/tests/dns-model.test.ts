@@ -41,6 +41,7 @@ const data = (f: DnsForm = form(), over: Partial<DnsData> = {}): DnsData => ({
   hasStaleCache: false,
   intercepts: [],
   interceptZones: ['lan', 'guest', 'guest2', 'wg_in'],
+  ownDnsZones: [],
   proxyInstalled: true,
   proxyEnabled: false,
   lanDhcp: section('dhcp', 'lan', { interface: 'lan' }),
@@ -104,6 +105,17 @@ test('back from the Pi-hole with the switch on: the redirects return', () => {
   const back = form({ intercept: true });
   const d = data(form({ intercept: true, devices: { own: true, ipv4: '192.168.1.53', ipv6: '' } }));
   assert.equal(redirects(toChanges(back, d)).length, 4);
+});
+
+test('a VLAN with its own DNS server loses its redirect, and the others keep theirs', () => {
+  const d = data(form(), {
+    intercepts: on('lan', 'vlan44', 'vlan50'),
+    interceptZones: ['lan', 'vlan50'],
+    ownDnsZones: ['vlan44'],
+  });
+  assert.deepEqual(redirects(toChanges(form({ intercept: true }), d)), [
+    { op: 'delete', config: 'firewall', section: named('vlan44') },
+  ]);
 });
 
 test('a redirect whose guest network is gone is taken out', () => {

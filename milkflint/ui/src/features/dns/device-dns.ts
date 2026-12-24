@@ -24,6 +24,19 @@ export interface DeviceDns {
 /** An untagged DNS server option, as dnsmasq takes it: 6,a,b or option:dns-server,a,b. */
 const DNS_OPTION = /^\s*(?:6|option:dns-server)\s*,(.*)$/i;
 
+export const isDnsOption = (option: string): boolean => DNS_OPTION.test(option);
+
+/**
+ * The DHCP server of this network tells its devices to use another DNS server,
+ * not the router at `routerIp`. A redirect of port 53 to the router would catch
+ * their lookups, so such a network gets none.
+ */
+export function usesOwnDns(dhcp: Section | undefined, routerIp: string | undefined): boolean {
+  if (dhcp === undefined || str(dhcp, 'ignore') === '1') return false;
+  const servers = splitAddresses(readDeviceDns(dhcp).ipv4);
+  return servers.some((ip) => ip !== routerIp);
+}
+
 export const splitAddresses = (v: string): string[] => v.split(/[\s,]+/).filter((s) => s !== '');
 
 const isIpv6 = (v: string): boolean => /^[0-9a-f:.]+$/i.test(v) && v.includes(':');

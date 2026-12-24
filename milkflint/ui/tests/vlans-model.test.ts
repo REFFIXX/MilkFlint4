@@ -422,3 +422,58 @@ test('saveVlanChanges preserves AP mode DHCP addressing on Main Network and dete
     false,
   );
 });
+
+test('a VLAN with its own DNS server gets no redirect of port 53, and gets it back without that server', () => {
+  const name = 'milkflint_dns_intercept_vlan44';
+  const inputs = baseInputs();
+  inputs.firewall.push(section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT' }));
+  const draft = { ...newVlanDraft(parseVlanState(inputs)), label: 'Lab', vid: '44', ipaddr: '192.168.44.1' };
+  const redirect = (d: typeof draft, state = parseVlanState(inputs)): string[] =>
+    saveVlanChanges(d, state).flatMap((c) =>
+      c.config === 'firewall' && ((c.op === 'add' && c.name === name) || (c.op === 'delete' && c.section === name)) ? [c.op] : [],
+    );
+  assert.deepEqual(redirect(draft), ['add']);
+  assert.deepEqual(redirect({ ...draft, dnsServers: '192.168.8.53' }), []);
+  // the router itself is not another server
+  assert.deepEqual(redirect({ ...draft, dnsServers: '192.168.44.1' }), ['add']);
+
+  inputs.network.push(
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  );
+  inputs.milkflint.push(section('vlan', 'vlan44', { label: 'Lab', vid: '44' }));
+  const saved = (options: Record<string, string | string[]>, extra: ReturnType<typeof section>[] = []) =>
+    parseVlanState({
+      ...inputs,
+      dhcp: [...inputs.dhcp, section('dhcp', 'vlan44', { interface: 'vlan44', ...options })],
+      firewall: [...inputs.firewall, ...extra],
+    });
+  const edit = (state: ReturnType<typeof saved>): typeof draft => {
+    const net = state.networks.find((n) => n.id === 'vlan44');
+    assert.ok(net !== undefined);
+    return draftFromVlan(net, state);
+  };
+  const caught = saved({}, [section('redirect', name, { src: 'vlan44', src_dport: '53', target: 'DNAT' })]);
+  assert.deepEqual(redirect({ ...edit(caught), dnsServers: '192.168.8.53' }, caught), ['delete']);
+  const own = saved({ dhcp_option: ['6,192.168.8.53'] });
+  assert.deepEqual(redirect({ ...edit(own), dnsServers: '' }, own), ['add']);
+});
+
+test('the VLAN dialog leaves the DNS server of the main network, and one behind DHCP that is off', () => {
+  const inputs = baseInputs();
+  inputs.dhcp = [
+    section('dhcp', 'lan', { interface: 'lan', dhcp_option: ['6,192.168.8.53', '42,192.168.8.2'], dns_service: '0' }),
+  ];
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  const set = saveVlanChanges({ ...draftFromVlan(main, state), dnsServers: '' }, state).find(
+    (c) => c.op === 'set' && c.config === 'dhcp',
+  );
+  assert.ok(set?.op === 'set');
+  assert.deepEqual(set.values['dhcp_option'], ['6,192.168.8.53', '42,192.168.8.2']);
+
+  const off = { ...newVlanDraft(state), label: 'Lab', vid: '44', dhcpEnabled: false, dnsServers: 'foo' };
+  const pool = saveVlanChanges(off, state).find((c) => c.op === 'add' && c.config === 'dhcp');
+  assert.ok(pool?.op === 'add');
+  assert.equal(pool.values['dhcp_option'], undefined);
+});

@@ -362,23 +362,25 @@ export function VlanDialog({
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field
-                  id="vlan-dns"
-                  label="DNS servers for this VLAN"
-                  hint="Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another subnet works when routing and firewall rules allow DNS (TCP/UDP 53)."
-                  error={errors.dnsServers}
-                >
-                  <Input
+                {!isMain && (
+                  <Field
                     id="vlan-dns"
-                    className="font-mono tabular"
-                    placeholder="192.168.44.153, 1.1.1.1"
-                    value={draft.dnsServers}
-                    aria-invalid={errors.dnsServers !== undefined}
-                    onChange={(e) => {
-                      set('dnsServers', e.target.value);
-                    }}
-                  />
-                </Field>
+                    label="DNS servers for this VLAN"
+                    hint="Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another subnet works when routing and firewall rules allow DNS (TCP/UDP 53). The DNS page then does not catch this VLAN’s lookups."
+                    error={errors.dnsServers}
+                  >
+                    <Input
+                      id="vlan-dns"
+                      className="font-mono tabular"
+                      placeholder="192.168.44.153, 1.1.1.1"
+                      value={draft.dnsServers}
+                      aria-invalid={errors.dnsServers !== undefined}
+                      onChange={(e) => {
+                        set('dnsServers', e.target.value);
+                      }}
+                    />
+                  </Field>
+                )}
               </div>
             )}
 

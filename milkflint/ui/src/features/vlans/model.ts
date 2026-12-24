@@ -8,6 +8,7 @@
 import { type BuiltinPort, intToIp, ipToInt, type NetworkDevice, type NetworkInterface, prefixLength } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { BOARD_PORTS, boardPort, FLINT4_PORTS, linkSpeed, portList, ratedMbit, fastest } from '../dashboard/ports';
+import { isDnsOption, splitAddresses } from '../dns/device-dns';
 import { addIntercept, interceptOn } from '../dns/intercept';
 import { wanPort } from '../internet/model';
 
@@ -639,8 +640,8 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         errors.limit = `Exceeds /${String(prefix)} subnet (${String(Math.max(1, size - 2))} usable hosts).`;
       }
     }
-    const dns = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
-    if (dns.some((ip) => ipToInt(ip) === undefined)) errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
+    if (!isMain && splitAddresses(d.dnsServers).some((ip) => ipToInt(ip) === undefined))
+      errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
   }
 
   const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) => p === state.wanPort);
@@ -898,11 +899,17 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
   }
 
   // Mirror DNS intercept redirect if the user enabled DNS interception on the DNS page.
-  if (d.isNew && state.dnsIntercept && (id === 'guest' || id === 'guest2' || id === 'guest3')) {
-    changes.push(addIntercept(id));
-  } else if (d.isNew && state.dnsIntercept) {
-    const intName = `${DNS_INT_PREFIX}${id}`;
-    if (!state.firewallSections.some((s) => s['.name'] === intName)) {
+  // Not for a network with its own DNS server: the redirect would send its lookups back to the router.
+  const intName = `${DNS_INT_PREFIX}${id}`;
+  const hasIntercept = state.firewallSections.some((s) => s['.name'] === intName);
+  const ownDns = d.dhcpEnabled && splitAddresses(d.dnsServers).some((ip) => ip !== d.ipaddr.trim());
+  const hadOwnDns = (state.networks.find((n) => n.id === d.id)?.dnsServers ?? '') !== '';
+  if (ownDns) {
+    if (hasIntercept) changes.push({ op: 'delete', config: 'firewall', section: intName });
+  } else if ((d.isNew || hadOwnDns) && state.dnsIntercept && (id === 'guest' || id === 'guest2' || id === 'guest3')) {
+    if (!hasIntercept) changes.push(addIntercept(id));
+  } else if ((d.isNew || hadOwnDns) && state.dnsIntercept) {
+    if (!hasIntercept) {
       changes.push({
         op: 'add',
         config: 'firewall',
@@ -962,9 +969,12 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
     current?.dhcpSection === undefined
       ? undefined
       : state.dhcpSections.find((section) => section['.name'] === current.dhcpSection);
-  const dnsOption = /^\s*(?:6|option:dns-server)\s*,/i;
-  const dhcpOptions = list(existingDhcp, 'dhcp_option').filter((option) => !dnsOption.test(option));
-  const dnsServers = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
+  // The DNS page sets the server of the main network, for IPv6 devices too. With DHCP off, the
+  // dialog does not show the servers, so what is saved stays.
+  const editsDns = !isMain && d.dhcpEnabled;
+  const savedOptions = list(existingDhcp, 'dhcp_option');
+  const dhcpOptions = editsDns ? savedOptions.filter((option) => !isDnsOption(option)) : savedOptions;
+  const dnsServers = editsDns ? splitAddresses(d.dnsServers) : [];
   if (dnsServers.length > 0) dhcpOptions.push(`6,${[...new Set(dnsServers)].join(',')}`);
   if (dhcpOptions.length > 0) dhcpValues['dhcp_option'] = dhcpOptions;
   if (current?.dhcpSection !== undefined) {
