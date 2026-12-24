@@ -833,6 +833,16 @@ def check_security_hygiene() -> None:
     vpn = (base / "vpn/rpcd.uc").read_text(errors="replace")
     if "0o700" not in vpn or "0o600" not in vpn:
         fail("features/vpn/rpcd.uc must enforce 0o700 on /etc/milkflint and 0o600 on vpn-profiles.json")
+    files_root = ROOT / "package/milkflint/milkflint-ui/files"
+    for path in sorted(files_root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(errors="replace")
+        if re.search(r"""mkdir\(\s*['"]/etc/milkflint['"]\s*\)""", text):
+            fail(f"{rel}: mkdir('/etc/milkflint') must use mode 0o700")
+        if re.search(r"mkdir\s+-p\s+/etc/milkflint\b", text) and "-m 700" not in text and "chmod 700 /etc/milkflint" not in text:
+            fail(f"{rel}: mkdir -p /etc/milkflint must set mode 700")
 
 
 def check_persistence_keepd() -> None:
@@ -959,6 +969,8 @@ def check_firmware_build_config() -> None:
         fail(".github/workflows/build-firmware.yml still caches ~/.cache/ccache, which OpenWrt does not use")
     if "for opt in DEVEL AUTOREMOVE CCACHE" not in workflow:
         fail(".github/workflows/build-firmware.yml must fail if CONFIG_CCACHE did not survive defconfig")
+    if "does not match CONFIG_VERSION_NUMBER" not in workflow:
+        fail(".github/workflows/build-firmware.yml must refuse a tag that does not match CONFIG_VERSION_NUMBER")
     agh = (ROOT / "package/milkflint/adguardhome/Makefile").read_text()
     if "PKG_VERSION:=1.0.3" in agh and "$(PKG_BUILD_DIR)/client_v2" not in agh:
         fail("package/milkflint/adguardhome/Makefile must build AdGuard Home 1.0.3 from client_v2/")

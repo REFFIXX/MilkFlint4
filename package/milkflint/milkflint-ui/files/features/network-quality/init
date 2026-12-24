@@ -15,7 +15,8 @@ start_service() {
 
 stop_service() {
 	if [ -s /tmp/milkflint/netquality.json ]; then
-		mkdir -p /etc/milkflint
+		mkdir -p -m 700 /etc/milkflint
+		chmod 700 /etc/milkflint
 		cp -f /tmp/milkflint/netquality.json /etc/milkflint/netquality.json.tmp 2>/dev/null \
 			&& mv -f /etc/milkflint/netquality.json.tmp /etc/milkflint/netquality.json 2>/dev/null || true
 	fi

@@ -44,7 +44,8 @@ start_service() {
 
 stop_service() {
 	if [ "$(uci -q get milkflint.datastats.history)" = "1" ] && [ -s "$HISTORY_STATE" ]; then
-		mkdir -p /etc/milkflint
+		mkdir -p -m 700 /etc/milkflint
+		chmod 700 /etc/milkflint
 		cp -f "$HISTORY_STATE" "$SAVED_HISTORY.tmp" 2>/dev/null \
 			&& mv -f "$SAVED_HISTORY.tmp" "$SAVED_HISTORY" 2>/dev/null || true
 	elif [ "$(uci -q get milkflint.datastats.history)" != "1" ]; then

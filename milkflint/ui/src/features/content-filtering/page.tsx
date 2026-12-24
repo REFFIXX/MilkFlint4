@@ -117,6 +117,7 @@ export function ContentFilteringPage(): ReactElement {
   const form = draft ?? data?.global;
 
   const updateForm = (updater: (cur: GlobalFilterConfig) => GlobalFilterConfig): void => {
+    setSaveMsg(undefined);
     setDraft((prev) => {
       const base = prev ?? (data !== undefined ? cloneGlobal(data.global) : undefined);
       return base === undefined ? undefined : updater(base);

@@ -32,6 +32,15 @@ check "format refuses a disk that is not USB" changed '@.error' format '{"dev":"
 check "a refused format does not start" idle '@.state' format_status
 # The image has no sfdisk, so this format starts and then stops with an error.
 check "format starts on the disk that the page showed" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
+i=0
+while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = running ] && [ "$i" -lt 30 ]; do
+	i=$((i + 1))
+	sleep 1
+done
+printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+check "a share cannot be saved while a format is running" busy '@.error' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
+check "sharing cannot change while a format is running" busy '@.error' set_enabled '{"enabled":true}'
+rm -f /tmp/milkflint-usb-format.status
 rm $usb/serial
 check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' status
 

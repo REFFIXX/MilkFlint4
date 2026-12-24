@@ -12,7 +12,7 @@
 // STATE either way.
 'use strict';
 
-import { readfile, writefile, open, rename, mkdir, popen } from 'fs';
+import { readfile, writefile, open, rename, mkdir, popen, chmod } from 'fs';
 import { cursor } from 'uci';
 
 export const STATE = '/etc/milkflint/device-control.json';
@@ -98,7 +98,8 @@ export function load_state(now) {
 };
 
 export function save_state(st) {
-	mkdir('/etc/milkflint');
+	mkdir('/etc/milkflint', 0o700);
+	chmod('/etc/milkflint', 0o700);
 	return write_atomic(STATE, sprintf('%J\n', { paused: st.paused, extra: st.extra }), 0o600);
 };
 
@@ -404,7 +405,8 @@ export function load_usage() {
 }
 
 export function save_usage(u) {
-	mkdir('/etc/milkflint');
+	mkdir('/etc/milkflint', 0o700);
+	chmod('/etc/milkflint', 0o700);
 	return write_atomic(USAGE, sprintf('%J\n', { day: u.day, bytes: u.bytes, minutes: u.minutes }), 0o600);
 }
 
