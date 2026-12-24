@@ -1,14 +1,16 @@
 // One USB disk: its drawing, its space and its shares, or what to do next with it.
 import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { DiskArt } from './art';
+import { DISCONNECTED } from './draft';
 import { conditionOf, diskName, freeText, gb, shareLine, spaceOf } from './model';
+import { Actions, CardDialog, Note, TechnicalDetails } from './parts';
 import type { AbsentDisk, DiskPart, SavedShare, UsbDisk } from './schema';
 
 export interface DiskCardProps {
@@ -21,6 +23,8 @@ export interface DiskCardProps {
   locked?: boolean;
   /** The router formats this disk. */
   working?: boolean;
+  /** The router makes a share on this disk. */
+  job?: ShareJob | undefined;
   onAddShare: (disk: UsbDisk) => void;
   onFormat: (disk: UsbDisk) => void;
   /** Answers with what stopped it, if the dialog must say so. It never rejects. */
@@ -30,6 +34,13 @@ export interface DiskCardProps {
   onDelete: (share: SavedShare) => void;
   /** Read the disks again. */
   onCheckAgain: () => void;
+}
+
+export interface ShareJob {
+  /** The router also makes its folder. */
+  makesFolder: boolean;
+  /** In milliseconds since 1970. */
+  startedAt: number;
 }
 
 type OpenDialog = 'eject' | 'in-use' | 'changed' | 'details' | 'forget';
@@ -46,7 +57,8 @@ const STATE = {
 const lastFour = (serial: string): string => serial.slice(-4);
 
 export function DiskCard(props: DiskCardProps): ReactElement {
-  const { disk, sharing, locked = false, working = false, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
+  const { disk, sharing, locked = false, job, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
+  const working = props.working === true || job !== undefined;
   const [dialog, setDialog] = useState<OpenDialog>();
   const [ejecting, setEjecting] = useState(false);
   const titleId = useId();
@@ -152,16 +164,16 @@ export function DiskCard(props: DiskCardProps): ReactElement {
             <Badge variant={state.variant}>{state.badge}</Badge>
           </div>
           {(working || !shared) && plugged && <Steps name={name} prepared={condition === 'ready' && !working} />}
+          {job !== undefined && <JobProgress name={name} job={job} />}
           {condition === 'ready' && shared && !working && part !== undefined && part.mount !== '' && (
             <SpaceBar name={name} part={part} shares={shares} />
           )}
           {condition === 'ejected' && (
-            <div className="flex gap-2.5 rounded-lg bg-success-subtle px-3.5 py-3">
-              <CheckIcon aria-hidden className="mt-0.5 size-4.5 shrink-0 text-success" />
+            <Note tone="success">
               <p>
                 <b>You can unplug {name} now.</b> To use it again, unplug it and plug it in.
               </p>
-            </div>
+            </Note>
           )}
           {connected !== undefined && plugged && !working && !(condition === 'ready' && shared) && (
             <NextStep
@@ -211,10 +223,9 @@ export function DiskCard(props: DiskCardProps): ReactElement {
       <CardDialog open={dialog === 'eject' || dialog === 'changed'} onClose={close} title={`Eject ${name}?`} described>
         <DialogDescription className="text-foreground">Its files will not be available on the network.</DialogDescription>
         {dialog === 'changed' && (
-          <div role="alert" className="flex gap-2.5 rounded-lg bg-warning-subtle px-3.5 py-3 text-sm">
-            <TriangleAlertIcon aria-hidden className="mt-0.5 size-4.5 shrink-0 text-warning" />
-            <p>The disk was disconnected. Connect it again to continue.</p>
-          </div>
+          <Note tone="warning" role="alert">
+            <p>{DISCONNECTED}</p>
+          </Note>
         )}
         <Actions>
           <Button variant="outline" disabled={ejecting} onClick={close}>
@@ -347,6 +358,55 @@ function Steps({ name, prepared }: { name: string; prepared: boolean }): ReactEl
         </li>
       ))}
     </ol>
+  );
+}
+
+/** What the router does now. It answers only at the end, so the steps after the first one stay open. */
+function JobProgress({ name, job }: { name: string; job: ShareJob }): ReactElement {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    heading.current?.focus();
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - job.startedAt) / 1000));
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [job.startedAt]);
+  const steps = [...(job.makesFolder ? ['Make the folder'] : []), 'Start sharing'];
+  return (
+    <>
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
+        Setting up {name}
+      </h3>
+      <ol className="grid gap-2.5">
+        <li className="flex items-center gap-2.5">
+          <CheckIcon aria-hidden className="size-4.5 shrink-0 text-success" />
+          Checked the disk
+        </li>
+        {steps.map((step, i) => (
+          <li key={step} className={cn('flex items-center gap-2.5', i === 0 ? 'font-semibold' : 'text-muted-foreground')}>
+            <span
+              className={cn(
+                'size-4.5 shrink-0 rounded-full border-2',
+                i === 0 ? 'animate-spin border-primary border-r-transparent' : 'border-rule',
+              )}
+            />
+            {step}
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">
+        Time: {Math.floor(seconds / 60)} min {String(seconds % 60).padStart(2, '0')} s
+      </p>
+      <Note tone="warning">
+        <p>
+          <b>Do not disconnect the disk or turn off the router.</b>
+        </p>
+        <p>You can close this page. The router continues.</p>
+      </Note>
+    </>
   );
 }
 
@@ -568,53 +628,7 @@ function Details({ disk, part }: { disk: UsbDisk | AbsentDisk; part: DiskPart | 
           </div>
         ))}
       </dl>
-      {technical.length > 0 && (
-        <details className="text-xs">
-          <summary className="w-fit cursor-pointer py-1.5 font-medium text-muted-foreground hover:text-foreground">
-            Technical details
-          </summary>
-          <pre className="mt-1 rounded-lg bg-muted px-3.5 py-3 font-mono text-xs/4.5 [overflow-wrap:anywhere] whitespace-pre-wrap">
-            {technical.join('\n')}
-          </pre>
-        </details>
-      )}
+      {technical.length > 0 && <TechnicalDetails lines={technical} />}
     </>
   );
-}
-
-function CardDialog({
-  open,
-  onClose,
-  title,
-  described = false,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  /** It has a DialogDescription. */
-  described?: boolean;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent
-        showClose={false}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4.5 min-[701px]:p-6 sm:max-w-lg"
-        {...(described ? {} : { 'aria-describedby': undefined })}
-      >
-        <DialogTitle className="pr-0">{title}</DialogTitle>
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Actions({ children }: { children: ReactNode }): ReactElement {
-  return <div className="flex flex-wrap justify-end gap-2 max-[701px]:*:flex-auto">{children}</div>;
 }
