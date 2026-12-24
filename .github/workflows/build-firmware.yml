@@ -140,7 +140,7 @@ jobs:
         run: |
           cp milkflint/diffconfig .config
           make defconfig
-          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb; do
+          for pkg in kmod-mt7996e kmod-mt7996-233-firmware glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb blkid sfdisk blockdev e2fsprogs exfat-mkfs; do
             if ! grep -qx "CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "::error::Missing CONFIG_PACKAGE_${pkg}=y in .config after make defconfig"
               grep -E "CONFIG_PACKAGE_${pkg}(=| )" .config || true
@@ -152,7 +152,7 @@ jobs:
         run: |
           make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
-          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
+          for f in lib/modules/*/mt7996e.ko lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/sbin/mkfs.ext4 usr/sbin/mkfs.exfat usr/sbin/sfdisk usr/sbin/blkid usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
               exit 1

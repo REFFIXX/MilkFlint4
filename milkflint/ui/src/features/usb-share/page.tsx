@@ -64,7 +64,32 @@ const statusSchema = z.object({
   shares: z.array(shareSchema),
   accounts: z.array(z.object({ name: z.string() })).optional(),
   dlna_path: z.string().optional(),
+  format: z
+    .object({
+      state: z.string(),
+      message: z.string(),
+      mount: z.string(),
+    })
+    .optional(),
 });
+
+const formatStatusSchema = z.object({
+  state: z.string(),
+  message: z.string(),
+  mount: z.string(),
+});
+
+async function waitForFormat(): Promise<void> {
+  for (let i = 0; i < 600; i++) {
+    const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
+    if (status.state === 'complete') return;
+    if (status.state === 'error') throw new Error(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, 1000);
+    });
+  }
+  throw new Error('Format is still running. Refresh the page in a minute.');
+}
 
 type UsbStatus = z.output<typeof statusSchema>;
 
@@ -740,9 +765,14 @@ export function UsbSharePage(): ReactElement {
                             'milkflint.usb',
                             'format',
                             { dev, fs: formatFs, confirm: formatConfirm },
-                            z.object({ ok: z.boolean(), mount: z.string().optional(), error: z.string().optional() }),
+                            z.object({
+                              ok: z.boolean(),
+                              started: z.boolean().optional(),
+                              error: z.string().optional(),
+                            }),
                           );
                           if (!res.ok) throw new Error(`Could not format ${dev}.`);
+                          await waitForFormat();
                           setFormatDisk(undefined);
                         },
                         `${dev} formatted and mounted.`,

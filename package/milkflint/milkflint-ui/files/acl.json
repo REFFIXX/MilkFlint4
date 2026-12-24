@@ -6,7 +6,7 @@
 				"milkflint": [ "stats", "sqm_status", "neighbors", "pipeline", "processes", "packages" ],
 				"milkflint.luci": [ "status", "apps" ],
 				"milkflint.tuning": [ "status" ],
-				"milkflint.usb": [ "status", "folders" ],
+				"milkflint.usb": [ "status", "folders", "format_status" ],
 				"milkflint.firewalllog": [ "status", "events" ],
 				"milkflint.dynamic_dns": [ "get" ],
 				"burrow": [ "instances" ],

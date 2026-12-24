@@ -3,7 +3,7 @@
 		"description": "USB disks and Samba/NFS sharing",
 		"read": {
 			"ubus": {
-				"milkflint.usb": [ "status", "folders" ]
+				"milkflint.usb": [ "status", "folders", "format_status" ]
 			}
 		},
 		"write": {
