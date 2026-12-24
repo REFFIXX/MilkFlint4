@@ -1,5 +1,5 @@
 // What a person chooses for a share, before the router saves it.
-import { type FolderChoice, NEW_FOLDER, targetOf } from './folders';
+import { type FolderChoice, NEW_FOLDER, NOT_FOUND, NOT_MADE, targetOf } from './folders';
 import type { SavedShare } from './schema';
 
 export type ShareType = SavedShare['type'];
@@ -12,6 +12,10 @@ export interface DraftPerson {
   isNew: boolean;
   password: string;
   write: boolean;
+  /** This person is on the share now. */
+  present?: boolean;
+  /** This present account gets the password. */
+  renew?: boolean;
 }
 
 export interface ShareDraft {
@@ -62,9 +66,34 @@ const ROUTER_USERS = ['root', 'daemon', 'nobody', 'network', 'ftp', 'admin', 'dn
 
 export const DISCONNECTED = 'The disk was disconnected. Connect it again to continue.';
 export const CANNOT_OPEN = 'The router cannot open this disk now. Connect it again to continue.';
-export const NAME_USED = 'Another share has this name. It can be paused. Choose another.';
-export const ACCOUNT_REFUSED = 'The router already uses this name. Choose another.';
-export const NOBODY = 'Choose at least one person.';
+const NAME_USED = 'Another share has this name. It can be paused. Choose another.';
+const ACCOUNT_REFUSED = 'The router already uses this name. Choose another.';
+
+export const TM_NEEDS_EXT4 = 'Backups need a disk with the ext4 format.';
+
+const nobody = (draft: Pick<ShareDraft, 'section'>): string =>
+  `Choose at least one person.${draft.section === '' ? '' : ' Or pause the share.'}`;
+
+/** Why the router refused a change, if it is not about one field. */
+export function refusalText(error: string): string {
+  const texts: Partial<Record<string, string>> = {
+    changed: DISCONNECTED,
+    mount: CANNOT_OPEN,
+    busy: 'A disk format is still running.',
+    format: TM_NEEDS_EXT4,
+  };
+  return texts[error] ?? error;
+}
+
+/** Why the router did not save the share, at the field that it is about. */
+export function refusal(error: string, draft: ShareDraft): Mistakes {
+  const person = draft.people.findIndex((p) => p.isNew);
+  if (error === 'path') return { folder: draft.folder?.kind === 'new' ? NOT_MADE : NOT_FOUND };
+  if (error === 'name') return { name: NAME_USED };
+  if (error === 'people') return { nobody: nobody(draft) };
+  if (error === 'account') return { [person < 0 ? 'other' : (`user${person}` as const)]: ACCOUNT_REFUSED };
+  return { other: refusalText(error) };
+}
 
 export function newPerson(key: number): DraftPerson {
   return { key, name: '', isNew: true, password: madeUpPassword(), write: true };
@@ -132,10 +161,14 @@ export function draftErrors(
       const password = passwordError(person.password);
       if (password !== '') errors[`pw${i}`] = password;
     }
+    if (person.renew === true) {
+      const password = passwordError(person.password);
+      if (password !== '') errors[`chg${i}`] = password;
+    }
     if (person.name !== '' && seen.has(person.name)) errors[field] = 'This person is in the list already.';
     seen.add(person.name);
   });
-  if (draft.people.length === 0) errors.nobody = NOBODY;
+  if (draft.people.length === 0) errors.nobody = nobody(draft);
   return errors;
 }
 
@@ -155,10 +188,23 @@ export function saveRequest(draft: ShareDraft, disk: { name: string; id: string 
           name: person.name,
           write: allWrite(draft) || person.write,
           // An empty password keeps the present one.
-          password: person.isNew ? person.password : '',
+          password: person.isNew || person.renew === true ? person.password : '',
         }))
       : [],
     guestWrite: type === 'shared' && draft.access !== 'accounts' && draft.guestWrite,
     show,
   };
+}
+
+/** The choices of a present share. */
+export function draftOf(share: SavedShare): ShareDraft {
+  const { section = '', type, name, access, guestWrite, show } = share;
+  const people = share.people.map((p, key) => ({ ...p, key, isNew: false, password: '', present: true }));
+  return { section, type, folder: undefined, name, access, people, guestWrite, show };
+}
+
+/** Would saving this change nothing? */
+export function isSame(draft: ShareDraft, share: SavedShare): boolean {
+  const request = (of: ShareDraft): string => JSON.stringify(saveRequest(of, { name: '', id: '' }));
+  return draft.folder === undefined && request(draft) === request(draftOf(share));
 }

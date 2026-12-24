@@ -4,7 +4,9 @@ import { type ReactElement, useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { type DraftPerson, type Mistakes, type ShareDraft, allWrite, newPerson } from './draft';
+import { usersOf } from './model';
 import { LinkButton, Mistake, Note, PasswordField, RadioCard, SelectField, TextField } from './parts';
+import type { SavedShare } from './schema';
 
 type Change = (more: Partial<ShareDraft>) => void;
 
@@ -83,12 +85,18 @@ export function ShowQuestion({ draft, onChange }: { draft: ShareDraft; onChange:
 
 export function PeopleFields({
   draft,
+  present,
   accounts,
+  shares,
   errors,
   onChange,
 }: {
   draft: ShareDraft;
+  /** The share as it is now, if this changes one. */
+  present?: SavedShare;
   accounts: readonly string[];
+  /** All shares of the router. */
+  shares: readonly SavedShare[];
   errors: Mistakes;
   onChange: Change;
 }): ReactElement {
@@ -96,13 +104,14 @@ export function PeopleFields({
   const { people } = draft;
   const sameForAll = allWrite(draft);
   const box = useRef<HTMLDivElement>(null);
-  /** What gets the focus after a person is added or removed. */
-  const focus = useRef<'person' | 'add'>(undefined);
+  /** What gets the focus after the next change of the people. */
+  const focus = useRef<'person' | 'add' | `password${number}`>(undefined);
   useEffect(() => {
+    if (focus.current?.startsWith('password') === true) document.getElementById(`${id}-${focus.current}`)?.focus();
     const fields = box.current?.querySelectorAll<HTMLElement>('fieldset:last-of-type :is(select, input), [data-add]') ?? [];
     if (focus.current !== undefined) (focus.current === 'person' ? fields[0] : [...fields].at(-1))?.focus();
     focus.current = undefined;
-  }, [people.length]);
+  }, [people, id]);
 
   const change = (person: DraftPerson, more: Partial<DraftPerson>): void => {
     onChange({ people: people.map((p) => (p === person ? { ...p, ...more } : p)) });
@@ -114,10 +123,105 @@ export function PeopleFields({
 
   return (
     <div ref={box} className="contents">
+      {people.some((person) => person.present === true) && (
+        <ul className="grid gap-3">
+          {people.map(
+            (person, i) =>
+              person.present === true && (
+                <li
+                  key={person.key}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 min-[701px]:grid-cols-[5.5em_minmax(0,1fr)_auto]"
+                >
+                  <b className="[overflow-wrap:anywhere]">{person.name}</b>
+                  <div className="max-w-[448px] max-[701px]:col-span-full max-[701px]:row-start-2">
+                    {sameForAll ? (
+                      <span className="text-muted-foreground">Can change files</span>
+                    ) : (
+                      <SelectField
+                        id={`${id}-level${person.key}`}
+                        label={`Access for ${person.name}`}
+                        labelHidden
+                        value={person.write ? '1' : '0'}
+                        onValue={(level) => {
+                          change(person, { write: level === '1' });
+                        }}
+                      >
+                        <option value="1">Can change files</option>
+                        <option value="0">Can only read</option>
+                      </SelectField>
+                    )}
+                  </div>
+                  <span className="flex flex-wrap items-center gap-x-3.5">
+                    {person.renew !== true && (
+                      <LinkButton
+                        aria-label={`Change the password of ${person.name}`}
+                        onClick={() => {
+                          focus.current = `password${person.key}`;
+                          change(person, { renew: true, password: '' });
+                        }}
+                      >
+                        Password
+                      </LinkButton>
+                    )}
+                    <LinkButton
+                      aria-label={`Remove ${person.name} from this share`}
+                      onClick={() => {
+                        remove(person);
+                      }}
+                    >
+                      Remove
+                    </LinkButton>
+                  </span>
+                  {person.renew === true && (
+                    <div className="col-span-full grid justify-items-start gap-2 border-l-3 border-rule pl-3.5">
+                      <PasswordField
+                        id={`${id}-password${person.key}`}
+                        label={`New password for ${person.name}`}
+                        whose={` for ${person.name}`}
+                        error={errors[`chg${i}`]}
+                        value={person.password}
+                        onValue={(password) => {
+                          change(person, { password });
+                        }}
+                      />
+                      <p className="text-sm/4.5 text-muted-foreground">
+                        {person.name} uses this account for:{' '}
+                        {usersOf(shares, person.name)
+                          .map((share) => share.name)
+                          .join(', ')}
+                        . Devices must sign in again with the new password.
+                      </p>
+                      <LinkButton
+                        aria-label={`Keep the old password of ${person.name}`}
+                        onClick={() => {
+                          change(person, { renew: false, password: '' });
+                        }}
+                      >
+                        Keep the old password
+                      </LinkButton>
+                    </div>
+                  )}
+                </li>
+              ),
+          )}
+        </ul>
+      )}
+      {present !== undefined &&
+        draft.access === 'accounts' &&
+        present.people
+          .filter((old) => !people.some((person) => person.name === old.name))
+          .map((old) => (
+            <Note key={old.name} tone="info">
+              <p>
+                {old.name} cannot open “{present.name}” after you save.
+              </p>
+            </Note>
+          ))}
       {people.map((person, i) => {
+        if (person.present === true) return null;
         const free = accounts.filter((name) => !people.some((p) => p !== person && !p.isNew && p.name === name));
         return (
-          <fieldset key={person.key} className={i > 0 ? 'grid gap-3 border-t pt-3.5' : 'grid gap-3'}>
+          <fieldset key={person.key} className={i > 0 || present !== undefined ? 'grid gap-3 border-t pt-3.5' : 'grid gap-3'}>
             <legend className="sr-only">Person {i + 1}</legend>
             {free.length > 0 && (
               <SelectField
@@ -200,7 +304,7 @@ export function PeopleFields({
         }}
       >
         <PlusIcon />
-        {people.length === 0 ? 'Add a person' : 'Add another person'}
+        {present !== undefined || people.length === 0 ? 'Add a person' : 'Add another person'}
       </Button>
       {errors.nobody !== undefined && <Mistake>{errors.nobody}</Mistake>}
     </div>

@@ -5,10 +5,6 @@ const shareSchema = z.object({
   section: z.string().optional(),
   name: z.string(),
   path: z.string(),
-  readOnly: z.boolean(),
-  guest: z.boolean(),
-  users: z.array(z.string()).optional(),
-  kind: z.enum(['share', 'timemachine']).optional(),
   type: z.enum(['shared', 'tm']),
   access: z.enum(['accounts', 'both', 'guests']),
   people: z.array(z.object({ name: z.string(), write: z.boolean() })),
@@ -87,11 +83,11 @@ export const folderListSchema = z.object({
   skipped: z.boolean().default(false),
 });
 
-export const shareSaveSchema = z.object({ ok: z.boolean(), section: z.string().optional(), error: z.string().optional() });
+/** The answer of a method that changes a share or an account. */
+export const changeSchema = z.object({ ok: z.boolean(), section: z.string().optional(), error: z.string().optional() });
 
 export const statusSchema = z.object({
   host: z.string(),
-  enabled: z.boolean(),
   dlna: z.boolean(),
   folders: z.boolean(),
   disks: z.array(diskSchema),
