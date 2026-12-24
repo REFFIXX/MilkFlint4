@@ -54,6 +54,7 @@ check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' sta
 
 check "a share cannot cover all disks" false '@.ok' save_share "$(share '' all /mnt/ true true '')"
 check "a share with an account can be added" true '@.ok' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
+check "its section has a name that stays" mf_1 '@.shares[0].section' status
 check "a share for guests that also names an account can be added" true '@.ok' save_share "$(share '' both /mnt/sda1/Both true true anna)"
 expect "a read-only share gives no account the right to write" '' "$(uci show samba4 | grep write_list)"
 check "TVs get nothing if no share is for guests" false '@.ready' set_dlna '{"enabled":true,"path":""}'
@@ -70,5 +71,18 @@ uci commit samba4
 check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
 check "it can be changed to one disk" true '@.ok' save_share "$(share old old /mnt/sda1 true true '')"
 check "it can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
+
+# The format stops MiniDLNA before the erase. Here, that puts another disk in the port.
+mkfs.ext4 -F /dev/sda1 32M >/dev/null 2>&1
+disk=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].folder')
+check "a disk that is not mounted has a folder for its shares" true '@.ok' save_share "$(share '' kept "$disk/Kept" true false anna)"
+kept=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="kept"].section')
+check "status names the shares of a disk that is not mounted" "$kept" '@.disks[0].shares[*]' status
+printf '#!/bin/sh\necho C3D4 >%s/serial\n' $usb >/etc/init.d/minidlna
+chmod +x /etc/init.d/minidlna
+check "a format starts" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536"}'
+while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
+check "it stops when the disk changes before the erase" changed '@.message' format_status
+expect "then the shares of the disk stay" kept "$(uci get "samba4.$kept.name")"
 
 exit $failed
