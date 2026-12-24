@@ -1,6 +1,7 @@
-// USB disks, Samba shares, and MiniDLNA. Samba and NFS stay off until
+// USB disks, Samba shares, and MiniDLNA. Samba stays off until
 // milkflint.usb.sharing is 1. MiniDLNA stays off until milkflint.usb.dlna
 // is 1 and there is a folder under /mnt/. The two switches are independent.
+// The NFS server is in the image too, but this page does not touch it.
 'use strict';
 
 import { cursor } from 'uci';
@@ -41,6 +42,15 @@ function disk_id(name) {
 	return size == '' ? '' : trim(size + ' ' + disk_serial(name));
 }
 
+function mount_of(dev) {
+	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
+		const f = split(line, ' ');
+		if (f[0] == '/dev/' + dev)
+			return f[1];
+	}
+	return '';
+}
+
 function disks() {
 	const out = [];
 	for (let name in lsdir('/sys/block') ?? []) {
@@ -68,15 +78,6 @@ function disks() {
 		push(out, { name, id, serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
 	}
 	return out;
-}
-
-function mount_of(dev) {
-	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
-		const f = split(line, ' ');
-		if (f[0] == '/dev/' + dev)
-			return f[1];
-	}
-	return '';
 }
 
 function shares() {
@@ -185,24 +186,20 @@ function service(on) {
 	if (on) {
 		system('/etc/init.d/samba4 enable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 restart >/dev/null 2>&1');
-		write_exports();
-		system('/etc/init.d/nfsd enable >/dev/null 2>&1');
-		system('/etc/init.d/nfsd restart >/dev/null 2>&1');
-		system('/etc/init.d/wsdd2 enable >/dev/null 2>&1');
-		system('/etc/init.d/wsdd2 restart >/dev/null 2>&1');
+		// The start script sleeps for 5 seconds, and rpcd answers nobody while it waits.
+		system('(/etc/init.d/wsdd2 enable; /etc/init.d/wsdd2 restart) >/dev/null 2>&1 &');
 	} else {
 		system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 		system('/etc/init.d/wsdd2 disable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
-		system('/etc/init.d/nfsd stop >/dev/null 2>&1');
-		system('/etc/init.d/nfsd disable >/dev/null 2>&1');
 	}
 }
 
+// A disk under /mnt/, or a folder on it. /mnt/ itself is every disk, so it is refused.
 function safe_path(path) {
 	return type(path) == 'string' &&
-		substr(path, 0, 5) == '/mnt/' &&
+		match(path, /^\/mnt\/[^\/.]/) &&
 		index(path, '..') < 0 &&
 		index(path, "'") < 0 &&
 		index(path, '"') < 0 &&
@@ -211,17 +208,9 @@ function safe_path(path) {
 		index(path, '\0') < 0;
 }
 
-function write_exports() {
-	let text = '# MilkFlint USB shares. Rewritten when sharing is saved.\n';
-	cursor().foreach('samba4', 'sambashare', function(s) {
-		const path = s.path ?? '';
-		if (!safe_path(path))
-			return;
-		const mode = s.read_only == 'no' ? 'rw' : 'ro';
-		const quoted = (index(path, ' ') >= 0 || index(path, '\t') >= 0) ? `"${path}"` : path;
-		text += `${quoted} *(${mode},sync,no_subtree_check,insecure)\n`;
-	});
-	writefile('/etc/exports', text);
+// DLNA asks for no account. It gets only shares that Samba opens without one.
+function for_guests(share) {
+	return share.guest_ok == 'yes' && (share.users ?? '') == '';
 }
 
 function safe_dev(name) {
@@ -236,7 +225,6 @@ function stop_share_daemons() {
 	system('/etc/init.d/minidlna stop >/dev/null 2>&1');
 	system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 	system('/etc/init.d/samba4 stop >/dev/null 2>&1');
-	system('/etc/init.d/nfsd stop >/dev/null 2>&1');
 }
 
 function unmount_disk(name) {
@@ -274,20 +262,11 @@ function media_dirs() {
 	const seen = {};
 	cursor().foreach('samba4', 'sambashare', function(s) {
 		const path = s.path ?? '';
-		if (!safe_media(path) || seen[path])
+		if (!for_guests(s) || !safe_media(path) || seen[path])
 			return;
 		seen[path] = true;
 		push(out, path);
 	});
-	if (length(out))
-		return out;
-	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
-		const path = split(line, ' ')[1] ?? '';
-		if (!safe_media(path) || seen[path])
-			continue;
-		seen[path] = true;
-		push(out, path);
-	}
 	return out;
 }
 
@@ -375,7 +354,6 @@ return {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
 					system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
-					system('/etc/init.d/nfsd stop >/dev/null 2>&1');
 					rc = system(`umount '${point}' >/dev/null 2>&1`);
 					if (enabled())
 						service(true);
@@ -390,6 +368,7 @@ return {
 				const name = req.args.name;
 				const path = req.args.path;
 				const c = cursor();
+				c.load('samba4');
 				if (req.args.remove) {
 					if (!match(req.args.section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
@@ -429,13 +408,15 @@ return {
 					c.set('samba4', section, 'guest_ok', tm ? 'no' : (req.args.guest ? 'yes' : 'no'));
 					c.set('samba4', section, 'create_mask', '0664');
 					c.set('samba4', section, 'dir_mask', '0775');
-					if (length(users)) {
+					if (length(users))
 						c.set('samba4', section, 'users', join(' ', users));
-						c.set('samba4', section, 'write_list', join(' ', users));
-					} else {
+					else
 						c.delete('samba4', section, 'users');
+					// write_list wins over read_only.
+					if (length(users) && (tm || !req.args.readOnly))
+						c.set('samba4', section, 'write_list', join(' ', users));
+					else
 						c.delete('samba4', section, 'write_list');
-					}
 					if (tm) {
 						c.set('samba4', section, 'timemachine', '1');
 						c.foreach('samba4', 'samba', function(s) {
@@ -496,13 +477,12 @@ return {
 					'#!/bin/sh\n' +
 					'status=/tmp/milkflint-usb-format.status\n' +
 					'fail() { printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/nfsd restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1; ' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1; ' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
 					'exit 1; }\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/wsdd2 stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
-					'/etc/init.d/nfsd stop >/dev/null 2>&1\n' +
 					'for part in /sys/block/' + dev + '/' + dev + '[0-9]*; do\n' +
 					'  [ -e "$part" ] || continue\n' +
 					'  name=${part##*/}\n' +
@@ -517,7 +497,7 @@ return {
 					mkfs + ' /dev/' + dev + '1 >/dev/null 2>&1 || fail format\n' +
 					'mkdir -p /mnt/' + dev + '1\n' +
 					'mount /dev/' + dev + '1 /mnt/' + dev + '1 >/dev/null 2>&1 || fail mount\n' +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/nfsd restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1\n' : '') +
 					'printf \'{"state":"complete","message":"Formatted","mount":"/mnt/' + dev + '1"}\\n\' > "$status"\n'
 				);

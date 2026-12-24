@@ -1,4 +1,4 @@
-// USB disks on either port, plus Samba (and matching NFS) shares.
+// USB disks on either port, plus Samba shares.
 // Sharing stays off until the switch is on.
 import { LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
@@ -103,7 +103,7 @@ function loadStatus(): Promise<UsbStatus> {
   return call('milkflint.usb', 'status', {}, statusSchema);
 }
 
-const blank: UsbShare = { name: 'usb', path: '/mnt/', readOnly: true, guest: false };
+const blank: UsbShare = { name: '', path: '', readOnly: true, guest: false };
 
 export function UsbSharePage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadStatus);
@@ -124,6 +124,14 @@ export function UsbSharePage(): ReactElement {
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);
   const problem = shareError(draft);
   const formatProblem = formatDisk === undefined ? undefined : formatError(formatDisk.name, formatFs, formatConfirm);
+
+  const startDraft = (share: UsbShare, section = ''): void => {
+    setDraft(share);
+    setEditingSection(section);
+    setShareMount('');
+    setShareFolder('');
+    setShareFolders([]);
+  };
 
   const run = async (key: string, fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
     setBusyKey(key);
@@ -157,7 +165,7 @@ export function UsbSharePage(): ReactElement {
                   id="usb-on"
                   label="Network sharing"
                   {...explain(
-                    'Starts Samba so computers can open the shares below, and exports the same folders with NFS. Off on a new install: neither service runs until you turn this on. Guest access lets anyone on the LAN in without a password, so leave it off unless you mean that.',
+                    'Starts Samba so computers can open the shares below. Off on a new install: Samba does not run until you turn this on. Guest access lets anyone on the LAN in without a password, so leave it off unless you mean that.',
                     ['milkflint.usb.sharing', 'samba4.@sambashare[0].path'],
                   )}
                 >
@@ -178,7 +186,7 @@ export function UsbSharePage(): ReactElement {
                   id="usb-dlna"
                   label="DLNA for TVs"
                   {...explain(
-                    'Starts MiniDLNA so a TV, including a Tizen TV with a community media app, can browse the USB folders. Computers keep using Samba above. Off until you turn this on. It needs a folder under /mnt/, from a share or a mounted disk. With no folder it stays stopped, so it does not advertise an empty library. The name TVs see is MilkFlint.',
+                    'Starts MiniDLNA so a TV, including a Tizen TV with a community media app, can browse the USB folders. Computers keep using Samba above. Off until you turn this on. It asks for no account, so it uses only shares that allow guests, or the folder that you choose below. With no folder it stays stopped, so it does not advertise an empty library. The name TVs see is MilkFlint.',
                     ['milkflint.usb.dlna'],
                   )}
                 >
@@ -203,7 +211,7 @@ export function UsbSharePage(): ReactElement {
                 </Field>
                 {data.dlna && !data.folders && (
                   <p className="text-sm text-warning">
-                    DLNA is on, but there is no folder under /mnt/ yet. Mount a disk or add a share, then it starts.
+                    DLNA is on, but no share allows guests. Add one, or choose a folder for TVs, then it starts.
                   </p>
                 )}
                 {data.dlna && data.folders && (
@@ -213,7 +221,7 @@ export function UsbSharePage(): ReactElement {
                   id="usb-dlna-path"
                   label="Folder for TVs"
                   {...explain(
-                    'MiniDLNA publishes this folder. Leave it empty to use the Samba shares, or a mounted disk if there is no share yet.',
+                    'MiniDLNA publishes this folder. Every device on the network can then read it. Leave it empty to use the shares that allow guests.',
                     ['milkflint.usb.dlna_path', 'minidlna.config.media_dir'],
                   )}
                 >
@@ -233,11 +241,11 @@ export function UsbSharePage(): ReactElement {
                             { enabled: data.dlna, path },
                             z.object({ dlna: z.boolean(), ready: z.boolean() }),
                           ),
-                        path === '' ? 'TVs will use the shared folders.' : `TVs will browse ${path}.`,
+                        path === '' ? 'TVs will use the shares that allow guests.' : `TVs will browse ${path}.`,
                       );
                     }}
                   >
-                    <option value="">Shares, or a mounted disk</option>
+                    <option value="">Shares that allow guests</option>
                     {data.disks.flatMap((disk) =>
                       disk.parts
                         .filter((part) => part.mount !== '')
@@ -438,15 +446,17 @@ export function UsbSharePage(): ReactElement {
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            setEditingSection(share.section ?? '');
-                            setDraft({
-                              name: share.name,
-                              path: share.path,
-                              readOnly: share.readOnly,
-                              guest: share.guest,
-                              users: share.users ?? [],
-                              kind: share.kind ?? 'share',
-                            });
+                            startDraft(
+                              {
+                                name: share.name,
+                                path: share.path,
+                                readOnly: share.readOnly,
+                                guest: share.guest,
+                                users: share.users ?? [],
+                                kind: share.kind ?? 'share',
+                              },
+                              share.section,
+                            );
                           }}
                         >
                           Edit
@@ -649,7 +659,7 @@ export function UsbSharePage(): ReactElement {
                     Machine needs an ext4 disk.
                   </p>
                 )}
-                {problem !== undefined && <p className="text-sm text-destructive">{problem}</p>}
+                {problem !== undefined && draft !== blank && <p className="text-sm text-destructive">{problem}</p>}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     className="w-fit"
@@ -673,8 +683,7 @@ export function UsbSharePage(): ReactElement {
                             z.object({ ok: z.boolean() }),
                           );
                           if (!res.ok) throw new Error(`Could not save share “${savedName}”.`);
-                          setEditingSection('');
-                          setDraft(blank);
+                          startDraft(blank);
                         },
                         isEdit ? `Share “${savedName}” updated.` : `Share “${savedName}” added.`,
                       );
@@ -688,8 +697,7 @@ export function UsbSharePage(): ReactElement {
                       variant="outline"
                       disabled={busy}
                       onClick={() => {
-                        setEditingSection('');
-                        setDraft(blank);
+                        startDraft(blank);
                       }}
                     >
                       Cancel
@@ -845,8 +853,7 @@ export function UsbSharePage(): ReactElement {
                           );
                           if (!res.ok) throw new Error(`Could not remove share “${share.name}”.`);
                           if (editingSection === section) {
-                            setEditingSection('');
-                            setDraft(blank);
+                            startDraft(blank);
                           }
                         },
                         `Share “${share.name}” removed.`,

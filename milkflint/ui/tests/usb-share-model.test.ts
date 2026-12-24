@@ -5,7 +5,6 @@ import {
   diskState,
   diskStateLabel,
   diskSummary,
-  dlnaDirs,
   accountError,
   folderNameOk,
   formatError,
@@ -59,15 +58,7 @@ test('a USB share must stay under /mnt with a plain name', () => {
   assert.equal(shareError({ name: 'my photos', path: '/mnt/sda1', readOnly: true, guest: false }) !== undefined, true);
   assert.equal(shareError({ name: 'photos', path: '/srv/adguardhome', readOnly: true, guest: false }) !== undefined, true);
   assert.equal(shareError({ name: 'photos', path: '/mnt/../etc', readOnly: true, guest: false }) !== undefined, true);
-});
-
-test('DLNA uses share folders under /mnt, else mounts, and skips paths that leave the disk', () => {
-  assert.deepEqual(
-    dlnaDirs([{ path: '/mnt/sda1' }, { path: '/mnt/sda1' }, { path: '/etc' }, { path: "/mnt/bad'path" }], ['/mnt/sdb1']),
-    ['/mnt/sda1'],
-  );
-  assert.deepEqual(dlnaDirs([{ path: '/tmp' }], ['/mnt/sdb1', '/mnt/../etc', '/mnt/sdb1']), ['/mnt/sdb1']);
-  assert.deepEqual(dlnaDirs([], []), []);
+  assert.match(shareError({ name: 'photos', path: '/mnt/', readOnly: true, guest: false }) ?? '', /covers every disk/);
 });
 
 test('share accounts need a safe name and a password of 8 characters', () => {

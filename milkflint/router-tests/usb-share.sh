@@ -1,30 +1,13 @@
 #!/bin/sh
 # Calls the real USB sharing plugin. run.sh starts this in a container.
-# The disk sda is a plain file at /dev/sda. sys-block/ is /sys/block: as on the
-# router, it has only links, and the folders are made here. sdb is not a USB disk.
-usb=/devices/usb1/1-1
-sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
-sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
-mkdir -p /var/run/ubus /mnt/sda1/Photos $sda $sdb
-ln -s ../.. $sda/device
-echo A1B2 >$usb/serial
-echo 65536 | tee $sda/size >$sdb/size
+# The disk sda is a plain file at /dev/sda.
+. /tests/common.sh
+mkdir -p /var/run/ubus /mnt/sda1/Photos
 
 ubusd &
 until ubus list >/dev/null 2>&1; do sleep 1; done
 rpcd &
 ubus -t 10 wait_for milkflint.usb || { echo "The plugin did not load."; exit 1; }
-
-failed=0
-# check NAME WANT FIELD METHOD [ARGUMENTS]
-check() {
-	answer=$(ubus call milkflint.usb "$4" ${5:+"$5"} 2>&1 | tr -d '\n\t')
-	got=$(echo "$answer" | jsonfilter -e "$3" 2>/dev/null)
-	[ "$got" = "$2" ] && { echo "ok   $1"; return; }
-	failed=1
-	echo "FAIL $1"
-	echo "     $3 is '$got', not '$2', in: $answer"
-}
 
 # new_disk [MKFS COMMAND]: an empty 32 MB disk, or one with a file system and no partitions.
 # $sda/size is the same size in sectors of 512 bytes.
@@ -55,5 +38,28 @@ check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' 
 check "folders lists a folder on the disk" Photos '@.folders[0]' folders '{"path":"/mnt/sda1"}'
 check "folders does not list /etc" '[ ]' '@.folders' folders '{"path":"/etc"}'
 check "folders does not leave /mnt with .." '[ ]' '@.folders' folders '{"path":"/mnt/../etc"}'
+
+mkdir $sda/sda1
+echo 63488 >$sda/sda1/size
+check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' status
+
+check "a share cannot cover all disks" false '@.ok' save_share "$(share '' all /mnt/ true true '')"
+check "a share with an account can be added" true '@.ok' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
+check "a share for guests that also names an account can be added" true '@.ok' save_share "$(share '' both /mnt/sda1/Both true true anna)"
+expect "a read-only share gives no account the right to write" '' "$(uci show samba4 | grep write_list)"
+check "TVs get nothing if no share is for guests" false '@.ready' set_dlna '{"enabled":true,"path":""}'
+check "a share for guests can be added" true '@.ok' save_share "$(share '' guests /mnt/sda1/Guests true true '')"
+expect "TVs get only the share for guests" /mnt/sda1/Guests "$(uci get minidlna.config.media_dir)"
+check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
+check "a person can choose a folder for TVs" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1/Photos"}'
+expect "TVs get only the chosen folder" /mnt/sda1/Photos "$(uci get minidlna.config.media_dir)"
+
+# A share from an older version, which could be /mnt/.
+uci set samba4.old=sambashare
+uci set samba4.old.path=/mnt/
+uci commit samba4
+check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
+check "it can be changed to one disk" true '@.ok' save_share "$(share old old /mnt/sda1 true true '')"
+check "it can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
 
 exit $failed

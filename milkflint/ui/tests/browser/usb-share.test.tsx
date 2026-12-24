@@ -33,7 +33,10 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
               },
               { name: 'sdb', id: '62500000', serial: '', label: 'STICK', bytes: 32_000_000_000, blank: false, parts: [] },
             ],
-            shares: [{ section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' }],
+            shares: [
+              { section: 'cfg1', name: 'usb', path: '/mnt/sda1', readOnly: true, guest: false, users: [], kind: 'share' },
+              { section: 'cfg2', name: 'old', path: '/mnt/', readOnly: true, guest: false, users: [], kind: 'share' },
+            ],
             accounts: [{ name: 'anna' }],
             dlna_path: '',
             format: { state: 'idle', message: '', mount: '' },
@@ -87,4 +90,20 @@ test('format sends the disk that the dialog shows, and says when it changed', as
   await expect.element(screen.getByText(/previous working config/)).not.toBeInTheDocument();
   await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   expect(format).toHaveBeenCalledExactlyOnceWith({ dev: 'sda', fs: 'ext4', confirm: 'sda', id: '125000000 A1B2' });
+});
+
+test('a new share starts with no name and no folder, and an old share of every disk can be changed', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <UsbSharePage />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('');
+  await expect.element(screen.getByLabelText('Folder path')).toHaveValue('');
+  await expect.element(screen.getByRole('button', { name: 'Add share' })).toBeDisabled();
+  await screen.getByRole('button', { name: 'Edit' }).last().click();
+  await expect.element(screen.getByText(/This covers every disk/)).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeDisabled();
+  await screen.getByLabelText('Disk', { exact: true }).selectOptions('/mnt/sda1');
+  await expect.element(screen.getByRole('button', { name: 'Save share' })).toBeEnabled();
 });
