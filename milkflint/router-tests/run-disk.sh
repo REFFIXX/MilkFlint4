@@ -20,7 +20,8 @@ trap '[ -z "$box" ] || docker rm -f $box >/dev/null 2>&1' EXIT
 failed=0
 for set in ${*:-format folders shares people eject}; do
 	echo "== $set"
-	box=$name-$set
+	# With the number of this run, so that two runs of a set do not use the same container.
+	box=$name-$set-$$
 	docker run -d --name $box --network none --cap-add SYS_ADMIN --cap-add NET_ADMIN \
 		--security-opt apparmor=unconfined --security-opt seccomp=unconfined \
 		--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' --tmpfs /tmp \
