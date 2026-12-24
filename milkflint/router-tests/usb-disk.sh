@@ -88,6 +88,7 @@ exec 7</dev/sdb1
 losetup -d "$loop"
 mkfs.ext4 -q /dev/sdb1 || exit 1
 echo 262144 >$sda/size
+id="262144 99A1B2"
 echo 99A1B2 >$usb/serial
 echo "Samsung " >$sda/device/vendor
 echo "SSD T7  " >$sda/device/model
@@ -108,17 +109,17 @@ check "anna gets an account before sharing was ever on" true '@.ok' save_account
 check "eve gets an account" true '@.ok' save_account '{"name":"eve","password":"password3"}'
 check "eve can be removed before sharing was ever on" '[ { "name": "anna" } ]' '@.accounts' delete_account '{"name":"eve"}'
 
-start=$(date +%s)
-check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
-expect "sharing turns on in less than 4 seconds" yes "$([ $(($(date +%s) - start)) -lt 4 ] && echo yes)"
-samba_ready
 check "bob gets an account" true '@.ok' save_account '{"name":"bob","password":"password2"}'
 
 # The second disk. Its share must stay when the first disk is formatted.
 check "the second disk can be mounted" true '@.ok' mount '{"dev":"sdb1","on":true}'
 disk2=$(sed -n 's|^/dev/sdb1 \([^ ]*\).*|\1|p' /proc/mounts)
 echo two >$disk2/two.txt
-check "it can be shared" true '@.ok' save_share "$(share '' second "$disk2" false false anna)"
+stored_share second second "$disk2" users=anna write_list=anna force_root=1
+start=$(date +%s)
+check "sharing turns on with the first active share" true '@.ok' share_pause '{"section":"second","paused":false}'
+expect "in less than 4 seconds" yes "$([ $(($(date +%s) - start)) -lt 4 ] && echo yes)"
+samba_ready
 
 # new_disk FILE-SYSTEM: put an empty file system on the first disk, and mount it as $disk.
 # This is faster than a format on the page.

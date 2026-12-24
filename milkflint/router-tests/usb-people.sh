@@ -1,18 +1,10 @@
 # Shares with people, guests and pause. usb-disk.sh starts this. ben is a new account on the
 # first file system.
 ben='-U ben%password4'
-can_change='{"name":"anna","write":true,"password":""}'
-can_read='{"name":"ben","write":false,"password":"password4"}'
+can_change=$(person anna true)
+can_read=$(person ben false password4)
 people="$can_change,$can_read"
 as_json() { ubus call milkflint.usb status | jsonfilter -e "$1"; }
-section_of() { as_json "@.shares[@.name=\"$1\"].section"; }
-
-# save SECTION PATH NAME ACCESS PEOPLE GUESTS-CAN-WRITE [SHOW [MAKE [TYPE]]]: the arguments of share_save.
-save() {
-	printf '{"section":"%s","dev":"sda","id":"262144 99A1B2","path":"%s","name":"%s","access":"%s","people":[%s],"guestWrite":%s,"show":%s,"make":%s,"type":"%s"}' \
-		"$1" "$2" "$3" "$4" "$5" "$6" "${7:-true}" "${8:-false}" "${9:-shared}"
-}
-
 # who_can_open NAME-OF-THE-CASES: read and write each share with the real Samba.
 who_can_open() {
 	rm -f "${disk:?}"/*/[a-g].txt
@@ -57,6 +49,13 @@ for fs in ext4 exfat; do
 	who_can_open "$fs"
 
 	fam=$(section_of fam)
+	expect "$fs: a share gets a section with a name that stays" mf_ "$(echo "$fam" | tr -d 0-9)"
+	[ $fs = ext4 ] && {
+		# TVs ask for no account. They get the shares that guests can open, also those with people.
+		check "$fs: TVs can use the shares for guests" true '@.ready' set_dlna '{"enabled":true,"path":""}'
+		expect "$fs: and no other share" "$disk/Public $disk/All $disk/Open" "$(uci get minidlna.config.media_dir)"
+		check "$fs: TVs get nothing again" false '@.dlna' set_dlna '{"enabled":false,"path":""}'
+	}
 	check "$fs: status shows the people" '[ { "name": "anna", "write": true }, { "name": "ben", "write": false } ]' '@.shares[@.name="fam"].people' status
 	check "$fs: and also when guests can open the share" '[ { "name": "anna", "write": true }, { "name": "ben", "write": false } ]' '@.shares[@.name="both"].people' status
 	check "$fs: status shows who can open a share" both '@.shares[@.name="both"].access' status
@@ -137,7 +136,7 @@ expect "and no other share" no "$(samba look -N ls)"
 
 # Version 3.2.5 deleted an account, but not its user in /etc/passwd.
 smbpasswd -x bob >/dev/null
-check "a name from a deleted account can be used again" true '@.ok' share_save "$(save '' Open bobs accounts '{"name":"bob","write":true,"password":"password2"}' false)"
+check "a name from a deleted account can be used again" true '@.ok' share_save "$(save '' Open bobs accounts "$(person bob true password2)" false)"
 samba_ready
 expect "and bob can open his share" yes "$(samba bobs "$bob" ls)"
 
@@ -153,13 +152,15 @@ old_share() {
 }
 old_share name=old path=/mnt/ read_only=no guest_ok=yes
 old_share name=annas path="$disk/Old" read_only=no guest_ok=no users=anna write_list=anna
-check "3.2.4: sharing is on" true '@.enabled' set_enabled '{"enabled":true}'
+uci set milkflint.usb.sharing=1
+uci commit milkflint
+/etc/init.d/samba4 restart
 samba_ready
 expect "3.2.4: a guest can open all disks" yes "$(samba old -N ls)"
 uci -q delete milkflint.defaults.usb_pause_off_shares
 sh /etc/uci-defaults/90-milkflint-usb-share
 expect "sharing was on: the old shares do not change" 'sambashare sambashare' "$(uci -X show samba4 | sed -n "s/^samba4\.cfg[^.]*=\(.*share\)$/\1/p" | tr '\n' ' ' | sed 's/ $//')"
-check "3.2.4: sharing is off" false '@.enabled' set_enabled '{"enabled":false}'
+uci set milkflint.usb.sharing=0
 uci -q delete milkflint.defaults.usb_pause_off_shares
 uci commit milkflint
 sh /etc/uci-defaults/90-milkflint-usb-share
@@ -174,13 +175,9 @@ check "a new share" true '@.ok' share_save "$(save '' New new guests '' true)"
 samba_ready
 expect "opens" yes "$(samba new -N ls)"
 expect "and does not open the old ones" 'no no' "$(samba old -N ls) $(samba annas "$anna" ls)"
-check "the old page can still change an old share" true '@.ok' save_share "$(share "$old" old "$disk/Old" true true '')"
+check "an old share can be resumed" true '@.ok' share_pause "{\"section\":\"$old\",\"paused\":false}"
 samba_ready
-expect "it stays paused" no "$(samba old -N ls)"
-expect "while the new share opens" yes "$(samba new -N ls)"
-check "the sharing switch of the old page" true '@.enabled' set_enabled '{"enabled":true}'
-samba_ready
-expect "opens it" yes "$(samba old -N ls)"
+expect "then it opens" yes "$(samba old -N ls)"
 uci set milkflint.usb.sharing=0
 sh /etc/uci-defaults/90-milkflint-usb-share
 expect "the change of old shares comes only one time" sambashare "$(uci get "samba4.$old")"

@@ -69,9 +69,7 @@ while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = r
 	sleep 1
 done
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
-check "a share cannot be saved while a format is running" busy '@.error' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
 check "folders cannot be listed while a format is running" busy '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
-check "sharing cannot change while a format is running" busy '@.error' set_enabled '{"enabled":true}'
 rm -f /tmp/milkflint-usb-format.status
 check "folders cannot be listed on a different disk" changed '@.error' folder_list '{"dev":"sda","id":"1000 X","path":""}'
 check "or on a disk that is not USB" changed '@.error' folder_list '{"dev":"sdb","id":"65536","path":""}'
@@ -79,10 +77,6 @@ new_disk
 check "or on a disk with no file system" mount '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm $usb/serial
 check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' status
-
-check "folders lists a folder on the disk" Photos '@.folders[0]' folders '{"path":"/mnt/sda1"}'
-check "folders does not list /etc" '[ ]' '@.folders' folders '{"path":"/etc"}'
-check "folders does not leave /mnt with .." '[ ]' '@.folders' folders '{"path":"/mnt/../etc"}'
 
 # Three partitions: 100 MB of vfat, 900 MB of ext4 and 2 GB that the router cannot open.
 # The image cannot make vfat, so this writes only the first sector, which blkid reads.
@@ -118,43 +112,37 @@ echo 1 >$sda/removable
 check "a USB stick is, also if it says that it rotates" true '@.disks[0].ssd' status
 check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' status
 
-check "a share cannot cover all disks" false '@.ok' save_share "$(share '' all /mnt/ true true '')"
-check "a share with an account can be added" true '@.ok' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
-check "its section has a name that stays" mf_1 '@.shares[0].section' status
-check "a share for guests that also names an account can be added" true '@.ok' save_share "$(share '' both /mnt/sda1/Both true true anna)"
-expect "a read-only share gives no account the right to write" '' "$(uci show samba4 | grep write_list)"
+# The disk has no file system that can be mounted here, so the shares come from the settings.
+stored_share mf_1 anna /mnt/sda1/Anna users=anna
 check "TVs get nothing if no share is for guests" false '@.ready' set_dlna '{"enabled":true,"path":""}'
-check "a share for guests can be added" true '@.ok' save_share "$(share '' guests /mnt/sda1/Guests true true '')"
+stored_share mf_2 guests /mnt/sda1/Guests guest_ok=yes
+check "with a share for guests, TVs get something" true '@.ready' set_dlna '{"enabled":true,"path":""}'
 expect "TVs get only the share for guests" /mnt/sda1/Guests "$(uci get minidlna.config.media_dir)"
-check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
 check "a person can choose a folder for TVs" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1/Photos"}'
 expect "TVs get only the chosen folder" /mnt/sda1/Photos "$(uci get minidlna.config.media_dir)"
 
 # Each reason to refuse a share. The disk has no file system here, so a correct request stops at the disk.
-# save NAME ACCESS PEOPLE [SECTION]: the arguments of share_save.
-save() {
-	printf '{"section":"%s","dev":"sda","id":"65536","path":"Photos","make":false,"type":"shared","name":"%s","access":"%s","people":[%s],"guestWrite":false,"show":true}' "$4" "$1" "$2" "$3"
-}
-new='{"name":"carl","write":true,"password":"password5"}'
-check "a correct share gets to the disk" mount '@.error' share_save "$(save family accounts "$new")"
-check "a share on a different disk is refused" changed '@.error' share_save "$(save family accounts "$new" | sed 's/65536/1000/')"
-check "a share that is not there cannot be changed" changed '@.error' share_save "$(save family accounts "$new" mf_99)"
-check "a name with a space is refused" name '@.error' share_save "$(save 'my family' accounts "$new")"
-check "the name of a different share is refused" name '@.error' share_save "$(save GUESTS accounts "$new")"
-check "a name that Samba uses is refused" name '@.error' share_save "$(save homes accounts "$new")"
-check "a share for accounts needs a person" people '@.error' share_save "$(save family accounts '')"
-check "the same person two times is refused" people '@.error' share_save "$(save family accounts "$new,$new")"
-check "an unknown choice is refused" people '@.error' share_save "$(save family all "$new")"
-check "a short password is refused" account '@.error' share_save "$(save family accounts '{"name":"carl","write":true,"password":"short"}')"
-check "a new account needs a password" account '@.error' share_save "$(save family accounts '{"name":"carl","write":true,"password":""}')"
-check "an account of the router is refused" account '@.error' share_save "$(save family accounts '{"name":"root","write":true,"password":"password5"}')"
-check "also one that is not in our list" account '@.error' share_save "$(save family accounts '{"name":"logd","write":true,"password":"password5"}')"
+id=65536
+new=$(person carl true password5)
+check "a correct share gets to the disk" mount '@.error' share_save "$(save '' Photos family accounts "$new" false)"
+check "a share on a different disk is refused" changed '@.error' share_save "$(save '' Photos family accounts "$new" false | sed 's/65536/1000/')"
+check "a share that is not there cannot be changed" changed '@.error' share_save "$(save mf_99 Photos family accounts "$new" false)"
+check "a name with a space is refused" name '@.error' share_save "$(save '' Photos 'my family' accounts "$new" false)"
+check "the name of a different share is refused" name '@.error' share_save "$(save '' Photos GUESTS accounts "$new" false)"
+check "a name that Samba uses is refused" name '@.error' share_save "$(save '' Photos homes accounts "$new" false)"
+check "a share for accounts needs a person" people '@.error' share_save "$(save '' Photos family accounts '' false)"
+check "the same person two times is refused" people '@.error' share_save "$(save '' Photos family accounts "$new,$new" false)"
+check "an unknown choice is refused" people '@.error' share_save "$(save '' Photos family all "$new" false)"
+check "a short password is refused" account '@.error' share_save "$(save '' Photos family accounts "$(person carl true short)" false)"
+check "a new account needs a password" account '@.error' share_save "$(save '' Photos family accounts "$(person carl true)" false)"
+check "an account of the router is refused" account '@.error' share_save "$(save '' Photos family accounts "$(person root true password5)" false)"
+check "also one that is not in our list" account '@.error' share_save "$(save '' Photos family accounts "$(person logd true password5)" false)"
 expect "a refused share makes no account" '' "$(grep carl /etc/passwd)"
-check "a guest share needs no person" mount '@.error' share_save "$(save family guests '')"
+check "a guest share needs no person" mount '@.error' share_save "$(save '' Photos family guests '' false)"
 check "a share that is not there cannot be paused" false '@.ok' share_pause '{"section":"mf_99","paused":true}'
 check "or deleted" false '@.ok' share_delete '{"section":"mf_99","accounts":[]}'
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
-check "no share_save while a format is running" busy '@.error' share_save "$(save family guests '')"
+check "no share_save while a format is running" busy '@.error' share_save "$(save '' Photos family guests '' false)"
 check "no share_pause" busy '@.error' share_pause '{"section":"mf_1","paused":true}'
 check "no share_delete" busy '@.error' share_delete '{"section":"mf_1","accounts":[]}'
 rm -f /tmp/milkflint-usb-format.status
@@ -164,14 +152,14 @@ uci set samba4.old=sambashare
 uci set samba4.old.path=/mnt/
 uci commit samba4
 check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
-check "it can be changed to one disk" true '@.ok' save_share "$(share old old /mnt/sda1 true true '')"
-check "it can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
+check "it can be deleted" true '@.ok' share_delete '{"section":"old","accounts":[]}'
+expect "then it is gone" '' "$(uci -q get samba4.old)"
 
 # The format stops MiniDLNA before the erase. Here, that puts another disk in the port.
 mkfs.ext4 -F /dev/sda1 32M >/dev/null 2>&1
 disk=$(ubus call milkflint.usb status | jsonfilter -e '@.disks[0].parts[0].folder')
-check "a disk that is not mounted has a folder for its shares" true '@.ok' save_share "$(share '' kept "$disk/Kept" true false anna)"
-kept=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="kept"].section')
+kept=mf_3
+stored_share $kept kept "$disk/Kept" users=anna
 check "status names the shares of a disk that is not mounted" "$kept" '@.disks[0].shares[*]' status
 printf '#!/bin/sh\necho C3D4 >%s/serial\n' $usb >/etc/init.d/minidlna
 chmod +x /etc/init.d/minidlna
@@ -199,8 +187,8 @@ remember 1111222233334444 /mnt/usb-1111222233334444
 uci set fstab.other=mount
 uci set fstab.other.target=/mnt/other
 uci commit fstab
-check "a share on the absent disk is still possible" true '@.ok' save_share "$(share '' films /mnt/usb-1111222233334444/Films true true '')"
-films=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="films"].section')
+films=mf_4
+stored_share $films films /mnt/usb-1111222233334444/Films guest_ok=yes
 check "status shows only our absent disk" 1111222233334444 '@.absent[*].key' status
 check "with its name" 'WD Elements' '@.absent[0].model' status
 check "its size" 2000398934016 '@.absent[0].bytes' status
@@ -215,8 +203,13 @@ uci commit milkflint
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
 check "a disk cannot be forgotten while a format is running" busy '@.error' forget '{"key":"1111222233334444"}'
 rm -f /tmp/milkflint-usb-format.status
+for section in mf_1 mf_2 $kept; do uci set samba4.$section=mf_paused; done
+uci commit samba4
+uci set milkflint.usb.sharing=1
+uci commit milkflint
 check "an absent disk can be forgotten" true '@.ok' forget '{"key":"1111222233334444"}'
 check "then it is not in the list" '[ ]' '@.absent' status
+expect "with its active share, sharing goes off" 0 "$(uci get milkflint.usb.sharing)"
 expect "its share is gone" '' "$(uci -q get "samba4.$films")"
 expect "its folder for TVs is gone" '' "$(uci -q get milkflint.usb.dlna_path)"
 expect "the share on the other disk stays" kept "$(uci get "samba4.$kept.name")"

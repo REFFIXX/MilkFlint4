@@ -7,9 +7,8 @@ for fs in ext4 exfat; do
 	new_disk $fs
 	mkdir $disk/Public $disk/Private
 	echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
-	check "$fs: folders lists the folders on the disk" Private '@.folders[0]' folders "{\"path\":\"$disk\"}"
-	check "$fs: a share for guests can be added" true '@.ok' save_share "$(share '' public $disk/Public true true '')"
-	check "$fs: a read-only share for anna can be added" true '@.ok' save_share "$(share '' private $disk/Private true false anna)"
+	check "$fs: a share for guests can be added" true '@.ok' share_save "$(save '' Public public guests '' false)"
+	check "$fs: a read-only share for anna can be added" true '@.ok' share_save "$(save '' Private private accounts "$(person anna false)" false)"
 	samba_ready
 	expect "$fs: a guest can read the share for guests" yes "$(samba public -N 'get hello.txt /dev/null')"
 	expect "$fs: a guest cannot write to it" no "$(samba public -N 'put /etc/passwd new.txt')"
@@ -20,11 +19,7 @@ for fs in ext4 exfat; do
 	samba private "$anna" 'rm hello.txt' >/dev/null
 	expect "$fs: anna cannot delete from her read-only share" yes "$(on_disk hello.txt)"
 
-	check "$fs: Time Machine is possible only on ext4" $([ $fs = ext4 ] && echo true || echo false) '@.ok' \
-		save_share "$(share '' mac $disk/Mac false false anna | sed 's/"share"/"timemachine"/')"
-
-	section=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="private"].section')
-	check "$fs: the share of anna can be made writable" true '@.ok' save_share "$(share "$section" private $disk/Private false false anna)"
+	check "$fs: the share of anna can be made writable" true '@.ok' share_save "$(save "$(section_of private)" Private private accounts "$(person anna true)" false)"
 	samba_ready
 	expect "$fs: then anna can save a file" yes "$(samba private "$anna" 'put /etc/passwd new.txt')"
 	samba private "$anna" 'put /etc/passwd hello.txt' >/dev/null
@@ -47,24 +42,30 @@ wsdd2_is() {
 	done
 	echo $now
 }
-section=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="private"].section')
+# Only one share stays active, so pause turns sharing off, and resume turns it on.
+for name in second public; do
+	check "$name is paused" true '@.ok' share_pause "{\"section\":\"$(section_of $name)\",\"paused\":true}"
+done
+private=$(section_of private)
+# pause TRUE-OR-FALSE ...: do these changes one after the other.
+pause() {
+	for paused in "$@"; do
+		ubus call milkflint.usb share_pause "{\"section\":\"$private\",\"paused\":$paused}" >/dev/null
+	done
+}
 expect "wsdd2 runs while sharing is on" yes "$(wsdd2_is yes)"
 start=$(date +%s)
-for read_only in true false true; do
-	ubus call milkflint.usb save_share "$(share "$section" private $disk/Private $read_only false anna)" >/dev/null
+for write in false true false; do
+	ubus call milkflint.usb share_save "$(save "$private" Private private accounts "$(person anna $write)" false)" >/dev/null
 done
-check "sharing turns off after 3 changes" false '@.enabled' set_enabled '{"enabled":false}'
+pause true
 took=$(($(date +%s) - start))
+expect "sharing turns off after 3 changes" 0 "$(uci get milkflint.usb.sharing)"
 expect "in less than 10 seconds" yes "$([ $took -lt 10 ] && echo yes)" "$took seconds"
 expect "then wsdd2 stops" no "$(wsdd2_is no)"
 expect "and does not start with the router" no "$(/etc/init.d/wsdd2 enabled && echo yes || echo no)"
-for on in true false true; do
-	ubus call milkflint.usb set_enabled "{\"enabled\":$on}" >/dev/null
-done
+pause false true false
 expect "after on, off and on, wsdd2 runs" yes "$(wsdd2_is yes)"
 expect "and starts with the router" yes "$(/etc/init.d/wsdd2 enabled && echo yes || echo no)"
-for on in false true false; do
-	ubus call milkflint.usb set_enabled "{\"enabled\":$on}" >/dev/null
-done
+pause true false true
 expect "after off, on and off, it does not run" no "$(wsdd2_is no)"
-ubus call milkflint.usb set_enabled '{"enabled":true}' >/dev/null
