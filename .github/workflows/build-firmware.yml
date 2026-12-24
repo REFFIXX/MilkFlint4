@@ -99,6 +99,10 @@ jobs:
           mkdir -p feeds/packages/net/sqm-scripts/patches
           cp package/milkflint/patches/feeds-packages/sqm-scripts/*.patch \
             feeds/packages/net/sqm-scripts/patches/
+          # Idle mesh11sd must not stop odhcpd, or LAN IPv6 dies after boot.
+          mkdir -p feeds/packages/net/mesh11sd/patches
+          cp package/milkflint/patches/feeds-packages/mesh11sd/*.patch \
+            feeds/packages/net/mesh11sd/patches/
           # luci-app-log-viewer is a package Makefile at the feed root. The
           # feed scan only accepts a Makefile inside a package directory, and
           # a root Makefile aborts the logviewer index, so defconfig drops it.

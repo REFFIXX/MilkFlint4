@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+# Keep-settings upgrades restore upnpd.config.enabled, but the new image
+# leaves /etc/init.d/miniupnpd disabled. Match the init script to the saved
+# switch so Automatic port opening comes back without a toggle.
+
+START=99
+
+start_service() {
+	[ -x /etc/init.d/miniupnpd ] || return 0
+	if [ "$(uci -q get upnpd.config.enabled)" = "1" ]; then
+		/etc/init.d/miniupnpd enabled || /etc/init.d/miniupnpd enable
+		/etc/init.d/miniupnpd running || /etc/init.d/miniupnpd start
+	elif /etc/init.d/miniupnpd enabled || /etc/init.d/miniupnpd running; then
+		/etc/init.d/miniupnpd stop
+		/etc/init.d/miniupnpd disable
+	fi
+}
+
+boot() {
+	start_service
+}

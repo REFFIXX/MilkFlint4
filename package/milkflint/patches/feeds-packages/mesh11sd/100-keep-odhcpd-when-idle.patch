@@ -1,0 +1,28 @@
+--- a/src/mesh11sd
++++ b/src/mesh11sd
+@@ -10814,7 +10814,12 @@
+ 
+ 	refresh_bridgemac
+ 
+-	/sbin/service odhcpd stop
++	# Idle routers keep odhcpd. Stopping it here with auto_config off and no
++	# mesh interface leaves LAN IPv6 down until someone restarts odhcpd.
++	mesh_ifaces=$(uci -q show wireless 2>/dev/null | grep "mode='mesh'")
++	if [ "$enabled" = 1 ] && { [ "$auto_config" -gt 0 ] || [ -e "$tmpdir/auto_config_test" ] || [ -n "$mesh_ifaces" ]; }; then
++		/sbin/service odhcpd stop
++	fi
+ 
+ 	if [ -e "$tmpdir/auto_config_test" ] && [ "$auto_config" -eq 0 ]; then
+ 		autostartup=1
+--- a/linux_openwrt/mesh11sd/files/etc/init.d/mesh11sd
++++ b/linux_openwrt/mesh11sd/files/etc/init.d/mesh11sd
+@@ -9,6 +9,9 @@
+ }
+ 
+ start_service() {
++	# Default is on when the option is unset, matching the daemon.
++	enabled=$(uci -q get mesh11sd.setup.enabled)
++	[ "$enabled" = "0" ] && return 0
+ 	procd_open_instance
+ 	procd_set_param command /bin/sh "/usr/sbin/mesh11sd"
+ 	procd_append_param command daemon

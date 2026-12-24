@@ -19,6 +19,14 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - A share can be marked **Time Machine**. That needs an ext4 disk and at least one share account.
   - Sharing and DLNA stay off until they are turned on. Existing Samba shares keep working.
 
+- **IPv6 and mesh11sd**
+  - mesh11sd no longer stops odhcpd at boot when mesh is idle (`auto_config` off and no mesh interface). That stop left LAN IPv6 down until odhcpd was restarted by hand.
+  - The mesh11sd init script stays stopped while the Mesh page daemon switch is off.
+  - Saving Native or Pass-through on **IPv6** enables and starts odhcpd. Boot does the same when LAN IPv6 is serving.
+
+- **UPnP after a keep-settings upgrade**
+  - If Automatic port opening is on in the saved config, boot enables and starts miniupnpd. The new image no longer leaves it stopped until the switch is toggled off and on.
+
 ## Held packages & driver firmware
 
 - Held core packages (`mt76`, `hostapd`, `netifd`, `uci`, `ubus`) stay unchanged. No board sysctl, WED, or IRQ map changes.
@@ -36,3 +44,5 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Open **VPN → Burrow VPN** and confirm a signed-in provider can pick a country or server.
 - Open **Logs → Firewall Log** and confirm events load.
 - Open **System → USB sharing** and confirm a plugged-in disk shows its filesystem, and that Format asks for the disk name.
+- After reboot, a phone on Wi-Fi gets an IPv6 address when Native IPv6 is on, without restarting odhcpd by hand.
+- If Automatic port opening was on before a keep-settings upgrade, it is running after the upgrade without toggling it.

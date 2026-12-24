@@ -1,0 +1,35 @@
+#!/bin/sh /etc/rc.common
+# mesh11sd's own init used to start even when setup.enabled=0, and the
+# daemon then stopped odhcpd. Keep the init script in step with the Mesh
+# page switch, and put odhcpd back if LAN IPv6 is serving.
+
+START=99
+
+mesh_wanted() {
+	[ "$(uci -q get mesh11sd.setup.enabled)" = "1" ]
+}
+
+lan_serving() {
+	ra=$(uci -q get dhcp.lan.ra)
+	dhcpv6=$(uci -q get dhcp.lan.dhcpv6)
+	[ "$ra" = "server" ] || [ "$ra" = "relay" ] || [ "$dhcpv6" = "server" ] || [ "$dhcpv6" = "relay" ]
+}
+
+start_service() {
+	[ -x /etc/init.d/mesh11sd ] || return 0
+	if mesh_wanted; then
+		/etc/init.d/mesh11sd enabled || /etc/init.d/mesh11sd enable
+		/etc/init.d/mesh11sd running || /etc/init.d/mesh11sd start
+	elif /etc/init.d/mesh11sd enabled || /etc/init.d/mesh11sd running; then
+		/etc/init.d/mesh11sd stop
+		/etc/init.d/mesh11sd disable
+	fi
+	if lan_serving && [ -x /etc/init.d/odhcpd ]; then
+		/etc/init.d/odhcpd enabled || /etc/init.d/odhcpd enable
+		/etc/init.d/odhcpd running || /etc/init.d/odhcpd start
+	fi
+}
+
+boot() {
+	start_service
+}

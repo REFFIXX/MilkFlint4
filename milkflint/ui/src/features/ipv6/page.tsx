@@ -3,6 +3,7 @@
 // get their addresses and, under More settings, the local (ULA) prefix.
 import { ChevronDownIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useId, useState } from 'react';
+import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { Field } from '@/components/field';
@@ -19,6 +20,7 @@ import { usePoll } from '@/hooks/use-poll';
 import { getInterfaces } from '@/lib/api/network';
 import { bool, type Change, getConfig, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
+import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
 import { Answer, AnswerCell, ChoiceCards, GoLink } from '@/components/page-kit';
 import { explain } from '@/components/explain';
@@ -493,7 +495,19 @@ export function Ipv6Page(): ReactElement {
         busy={state.phase === 'applying'}
         invalid={ulaError !== undefined}
         onSave={() => {
-          if (form !== undefined && data !== undefined) void apply(toChanges(form, data));
+          if (form !== undefined && data !== undefined) {
+            void apply(toChanges(form, data), {
+              after: async () => {
+                const res = await call(
+                  'milkflint.ipv6',
+                  'sync',
+                  {},
+                  z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean(), error: z.string().optional() }),
+                );
+                if (!res.ok) throw new Error(res.error ?? 'Could not start IPv6 on the LAN.');
+              },
+            });
+          }
         }}
         onRevert={() => {
           setEdit(undefined);

@@ -11,7 +11,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.mesh": [ "reload" ],
+				"milkflint.mesh": [ "reload", "sync" ],
 				"mesh11sd": [ "config_reload" ]
 			},
 			"uci": [ "mesh11sd", "milkflint" ]

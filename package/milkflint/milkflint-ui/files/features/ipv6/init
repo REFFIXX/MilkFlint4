@@ -1,0 +1,24 @@
+#!/bin/sh /etc/rc.common
+# After mesh11sd (START=90). If LAN IPv6 is serving, make sure odhcpd is
+# enabled and running. A keep-settings upgrade or an idle mesh11sd start
+# must not leave clients without router advertisements.
+
+START=99
+
+lan_serving() {
+	ra=$(uci -q get dhcp.lan.ra)
+	dhcpv6=$(uci -q get dhcp.lan.dhcpv6)
+	[ "$ra" = "server" ] || [ "$ra" = "relay" ] || [ "$dhcpv6" = "server" ] || [ "$dhcpv6" = "relay" ]
+}
+
+start_service() {
+	[ -x /etc/init.d/odhcpd ] || return 0
+	if lan_serving; then
+		/etc/init.d/odhcpd enabled || /etc/init.d/odhcpd enable
+		/etc/init.d/odhcpd running || /etc/init.d/odhcpd start
+	fi
+}
+
+boot() {
+	start_service
+}

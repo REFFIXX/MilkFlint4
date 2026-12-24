@@ -141,6 +141,26 @@ return {
 				system('/etc/init.d/mesh11sd reload >/dev/null 2>&1 || mesh11sd config_reload >/dev/null 2>&1 || true');
 				return { reloaded: true };
 			}
+		},
+		sync: {
+			call: function() {
+				const on = cursor().get('mesh11sd', 'setup', 'enabled') == '1';
+				let ok = true;
+				if (on) {
+					ok = system('/etc/init.d/mesh11sd enable >/dev/null 2>&1') == 0 && ok;
+					ok = system('/etc/init.d/mesh11sd restart >/dev/null 2>&1') == 0 && ok;
+				} else {
+					ok = system('/etc/init.d/mesh11sd stop >/dev/null 2>&1') == 0 && ok;
+					ok = system('/etc/init.d/mesh11sd disable >/dev/null 2>&1') == 0 && ok;
+				}
+				const ra = cursor().get('dhcp', 'lan', 'ra') ?? '';
+				const dhcpv6 = cursor().get('dhcp', 'lan', 'dhcpv6') ?? '';
+				if (ra == 'server' || ra == 'relay' || dhcpv6 == 'server' || dhcpv6 == 'relay') {
+					system('/etc/init.d/odhcpd enable >/dev/null 2>&1');
+					system('/etc/init.d/odhcpd start >/dev/null 2>&1');
+				}
+				return { enabled: on, running: mesh11sd_running(), ok };
+			}
 		}
 	}
 };

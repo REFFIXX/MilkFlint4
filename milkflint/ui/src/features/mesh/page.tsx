@@ -1,6 +1,7 @@
 // 802.11s mesh via mesh11sd: role, shared identity, live peers, first-boot export.
 import { CheckIcon, CopyIcon, DownloadIcon, RouterIcon, WaypointsIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
@@ -22,6 +23,7 @@ import { usePoll } from '@/hooks/use-poll';
 import { getBoard } from '@/lib/api/system';
 import { getConfig } from '@/lib/api/uci';
 import { href } from '@/lib/router';
+import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
 import { getMeshStatus, reloadMesh } from './api';
 import { supports25RoamingMesh } from './compat';
@@ -564,7 +566,17 @@ export function MeshPage(): ReactElement {
         invalid={loading || formError !== undefined || !data.compatible}
         onSave={() => {
           if (formError !== undefined || !data.compatible) return;
-          void apply(toChanges(current, data.mesh, data.milkflint));
+          void apply(toChanges(current, data.mesh, data.milkflint), {
+            after: async () => {
+              const res = await call(
+                'milkflint.mesh',
+                'sync',
+                {},
+                z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean() }),
+              );
+              if (!res.ok) throw new Error('Could not start or stop mesh11sd.');
+            },
+          });
         }}
         onRevert={() => {
           setForm(undefined);

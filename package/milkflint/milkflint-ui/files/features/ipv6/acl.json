@@ -1,0 +1,13 @@
+{
+	"milkflint-ipv6": {
+		"description": "MilkFlint web interface: IPv6",
+		"read": {
+			"ubus": { "milkflint.ipv6": [ "status" ] },
+			"uci": [ "dhcp", "network" ]
+		},
+		"write": {
+			"ubus": { "milkflint.ipv6": [ "sync" ] },
+			"uci": [ "dhcp", "network" ]
+		}
+	}
+}
