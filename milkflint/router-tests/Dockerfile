@@ -10,5 +10,10 @@ ARG TARGETARCH
 FROM openwrt/rootfs:x86-64-${OPENWRT} AS amd64
 FROM openwrt/rootfs:armsr-armv8-${OPENWRT} AS arm64
 
-FROM ${TARGETARCH}
+FROM ${TARGETARCH} AS fast
 RUN mkdir -p /var/lock && apk update && apk add rpcd-mod-ucode blkid e2fsprogs exfat-mkfs
+
+# For run-disk.sh: also the servers that share the disk.
+FROM fast AS disk
+RUN apk add losetup samba4-server samba4-client minidlna wsdd2
+CMD ["/sbin/init"]

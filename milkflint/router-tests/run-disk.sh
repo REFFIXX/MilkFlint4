@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs the USB sharing tests that need a real disk and Samba:
+#   milkflint/router-tests/run-disk.sh
+# This starts OpenWrt in a container with more rights: to mount a loop device, and
+# to set up the network.
+# With the usual seccomp rules of Docker, Samba does not open a share.
+# Do not use --privileged: it gives the container the disks of this computer, and
+# one of them can be /dev/sda. The device rule permits only loop devices.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+features=$here/../../package/milkflint/milkflint-ui/files/features
+name=milkflint-router-tests-disk
+
+docker build -t $name --target disk - <"$here/Dockerfile"
+trap 'docker rm -f $name >/dev/null' EXIT
+docker run -d --name $name --network none --cap-add SYS_ADMIN --cap-add NET_ADMIN \
+	--security-opt apparmor=unconfined --security-opt seccomp=unconfined \
+	--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' \
+	-v "$here/sys-block:/sys/block:ro" \
+	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \
+	-v "$here:/tests:ro" \
+	$name >/dev/null
+docker exec $name ash /tests/usb-disk.sh

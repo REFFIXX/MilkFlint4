@@ -1,30 +1,13 @@
 #!/bin/sh
 # Calls the real USB sharing plugin. run.sh starts this in a container.
-# The disk sda is a plain file at /dev/sda. sys-block/ is /sys/block: as on the
-# router, it has only links, and the folders are made here. sdb is not a USB disk.
-usb=/devices/usb1/1-1
-sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
-sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
-mkdir -p /var/run/ubus /mnt/sda1/Photos $sda $sdb
-ln -s ../.. $sda/device
-echo A1B2 >$usb/serial
-echo 65536 | tee $sda/size >$sdb/size
+# The disk sda is a plain file at /dev/sda.
+. /tests/common.sh
+mkdir -p /var/run/ubus /mnt/sda1/Photos
 
 ubusd &
 until ubus list >/dev/null 2>&1; do sleep 1; done
 rpcd &
 ubus -t 10 wait_for milkflint.usb || { echo "The plugin did not load."; exit 1; }
-
-failed=0
-# check NAME WANT FIELD METHOD [ARGUMENTS]
-check() {
-	answer=$(ubus call milkflint.usb "$4" ${5:+"$5"} 2>&1 | tr -d '\n\t')
-	got=$(echo "$answer" | jsonfilter -e "$3" 2>/dev/null)
-	[ "$got" = "$2" ] && { echo "ok   $1"; return; }
-	failed=1
-	echo "FAIL $1"
-	echo "     $3 is '$got', not '$2', in: $answer"
-}
 
 # new_disk [MKFS COMMAND]: an empty 32 MB disk, or one with a file system and no partitions.
 # $sda/size is the same size in sectors of 512 bytes.
