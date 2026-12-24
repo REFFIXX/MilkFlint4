@@ -103,7 +103,7 @@ function loadStatus(): Promise<UsbStatus> {
   return call('milkflint.usb', 'status', {}, statusSchema);
 }
 
-const blank: UsbShare = { name: 'usb', path: '', readOnly: true, guest: false };
+const blank: UsbShare = { name: '', path: '', readOnly: true, guest: false };
 
 export function UsbSharePage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadStatus);

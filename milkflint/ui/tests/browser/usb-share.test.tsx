@@ -92,12 +92,13 @@ test('format sends the disk that the dialog shows, and says when it changed', as
   expect(format).toHaveBeenCalledExactlyOnceWith({ dev: 'sda', fs: 'ext4', confirm: 'sda', id: '125000000 A1B2' });
 });
 
-test('a new share starts with no folder, and an old share of every disk can be changed', async () => {
+test('a new share starts with no name and no folder, and an old share of every disk can be changed', async () => {
   const screen = await render(
     <TooltipProvider>
       <UsbSharePage />
     </TooltipProvider>,
   );
+  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('');
   await expect.element(screen.getByLabelText('Folder path')).toHaveValue('');
   await expect.element(screen.getByRole('button', { name: 'Add share' })).toBeDisabled();
   await screen.getByRole('button', { name: 'Edit' }).last().click();
