@@ -1,7 +1,7 @@
 // USB disks on either port, plus Samba shares.
 // Sharing stays off until the switch is on.
 import { LoaderCircleIcon } from 'lucide-react';
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { explain } from '@/components/explain';
@@ -122,6 +122,20 @@ export function UsbSharePage(): ReactElement {
   const folderRequest = useRef(0);
   const formatting = data?.format?.state === 'running';
   const locked = busy || formatting;
+
+  useEffect(() => {
+    if (!formatting) return;
+    const timer = window.setInterval(() => {
+      void call('milkflint.usb', 'format_status', {}, formatStatusSchema)
+        .then((status) => {
+          if (status.state !== 'running') reload();
+        })
+        .catch(() => undefined);
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [formatting, reload]);
   const [accountName, setAccountName] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);

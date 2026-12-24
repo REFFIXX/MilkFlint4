@@ -513,13 +513,16 @@ return {
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
 					'exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
-					'size=\n' +
-					'serial=\n' +
-					'[ -r /sys/block/$dev/size ] && read size < /sys/block/$dev/size\n' +
-					'[ -r /sys/block/$dev/device/../../../../serial ] && read serial < /sys/block/$dev/device/../../../../serial\n' +
-					'now=$size\n' +
-					'[ -n "$serial" ] && now="$size $serial"\n' +
-					'[ "$now" = "$want" ] || fail changed\n' +
+					'check_id() {\n' +
+					'  size=\n' +
+					'  serial=\n' +
+					'  [ -r /sys/block/$dev/size ] && read size < /sys/block/$dev/size\n' +
+					'  [ -r /sys/block/$dev/device/../../../../serial ] && read serial < /sys/block/$dev/device/../../../../serial\n' +
+					'  now=$size\n' +
+					'  [ -n "$serial" ] && now="$size $serial"\n' +
+					'  [ "$now" = "$want" ] || fail changed\n' +
+					'}\n' +
+					'check_id\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/wsdd2 stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
@@ -528,12 +531,14 @@ return {
 					'  name=${part##*/}\n' +
 					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
 					'done\n' +
+					'check_id\n' +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
 					'rm -f /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'blockdev --rereadpt /dev/$dev >/dev/null 2>&1 || true\n' +
 					'i=0; while [ ! -b /dev/${dev}1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
 					'[ -b /dev/${dev}1 ] || fail partition\n' +
+					'check_id\n' +
 					mkfs + ' /dev/${dev}1 >/dev/null 2>&1 || fail format\n' +
 					'mkdir -p /mnt/${dev}1\n' +
 					'mount /dev/${dev}1 /mnt/${dev}1 >/dev/null 2>&1 || fail mount\n' +
