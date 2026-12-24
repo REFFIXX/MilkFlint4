@@ -25,8 +25,10 @@ import {
   diskNote,
   diskState,
   diskStateLabel,
+  diskSummary,
   folderNameOk,
   formatError,
+  formatRefusal,
   joinSharePath,
   shareError,
 } from './model';
@@ -43,6 +45,9 @@ const shareSchema = z.object({
 
 const diskSchema = z.object({
   name: z.string(),
+  id: z.string(),
+  serial: z.string(),
+  label: z.string(),
   bytes: z.number(),
   blank: z.boolean().optional(),
   parts: z.array(
@@ -108,7 +113,7 @@ export function UsbSharePage(): ReactElement {
   const [draft, setDraft] = useState<UsbShare>(blank);
   const [editingSection, setEditingSection] = useState('');
   const [pendingDelete, setPendingDelete] = useState<z.output<typeof shareSchema>>();
-  const [formatDisk, setFormatDisk] = useState<string>();
+  const [formatDisk, setFormatDisk] = useState<z.output<typeof diskSchema>>();
   const [formatFs, setFormatFs] = useState<'ext4' | 'exfat'>('ext4');
   const [formatConfirm, setFormatConfirm] = useState('');
   const [shareFolders, setShareFolders] = useState<string[]>([]);
@@ -118,7 +123,7 @@ export function UsbSharePage(): ReactElement {
   const [accountPassword, setAccountPassword] = useState('');
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);
   const problem = shareError(draft);
-  const formatProblem = formatDisk === undefined ? undefined : formatError(formatDisk, formatFs, formatConfirm);
+  const formatProblem = formatDisk === undefined ? undefined : formatError(formatDisk.name, formatFs, formatConfirm);
 
   const run = async (key: string, fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
     setBusyKey(key);
@@ -268,7 +273,7 @@ export function UsbSharePage(): ReactElement {
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            setFormatDisk(disk.name);
+                            setFormatDisk(disk);
                             setFormatFs('ext4');
                             setFormatConfirm('');
                           }}
@@ -706,11 +711,12 @@ export function UsbSharePage(): ReactElement {
             >
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Format {formatDisk ?? 'this disk'}?</DialogTitle>
+                  <DialogTitle>Format {formatDisk?.name ?? 'this disk'}?</DialogTitle>
                   <DialogDescription>
                     This deletes every file on the disk and makes one new partition. Type the disk name to confirm.
                   </DialogDescription>
                 </DialogHeader>
+                {formatDisk !== undefined && <p className="text-sm break-words">{diskSummary(formatDisk)}</p>}
                 <Field
                   id="usb-format-fs"
                   label="Format"
@@ -732,7 +738,7 @@ export function UsbSharePage(): ReactElement {
                     <option value="exfat">exFAT — also for PCs</option>
                   </select>
                 </Field>
-                <Field id="usb-format-confirm" label={`Type ${formatDisk ?? ''} to confirm`}>
+                <Field id="usb-format-confirm" label={`Type ${formatDisk?.name ?? ''} to confirm`}>
                   <Input
                     id="usb-format-confirm"
                     value={formatConfirm}
@@ -757,22 +763,26 @@ export function UsbSharePage(): ReactElement {
                     variant="destructive"
                     disabled={busy || formatProblem !== undefined || formatDisk === undefined}
                     onClick={() => {
-                      const dev = formatDisk;
-                      if (dev === undefined) return;
+                      if (formatDisk === undefined) return;
+                      const { name: dev, id } = formatDisk;
                       void run(
                         `format:${dev}`,
                         async () => {
                           const res = await call(
                             'milkflint.usb',
                             'format',
-                            { dev, fs: formatFs, confirm: formatConfirm },
+                            { dev, fs: formatFs, confirm: formatConfirm, id },
                             z.object({
                               ok: z.boolean(),
                               started: z.boolean().optional(),
                               error: z.string().optional(),
                             }),
                           );
-                          if (!res.ok) throw new Error(`Could not format ${dev}.`);
+                          if (res.error === 'changed') {
+                            setFormatDisk(undefined);
+                            reload();
+                          }
+                          if (!res.ok) throw new Error(formatRefusal(dev, res.error));
                           await waitForFormat();
                           setFormatDisk(undefined);
                         },
@@ -780,7 +790,7 @@ export function UsbSharePage(): ReactElement {
                       );
                     }}
                   >
-                    {busyKey === `format:${formatDisk ?? ''}` ? 'Formatting…' : 'Format disk'}
+                    {busyKey === `format:${formatDisk?.name ?? ''}` ? 'Formatting…' : 'Format disk'}
                   </Button>
                 </DialogFooter>
               </DialogContent>

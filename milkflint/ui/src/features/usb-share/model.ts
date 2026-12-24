@@ -1,6 +1,8 @@
 // Share names and paths the USB page will write into samba4. Kept pure so
 // the rules can be tested without a router.
 
+import { formatBytes } from '@/lib/format';
+
 export interface UsbShare {
   name: string;
   path: string;
@@ -32,6 +34,26 @@ export function formatError(dev: string, fs: string, confirm: string): string | 
   if (fs !== 'ext4' && fs !== 'exfat') return 'Choose ext4 for the router, or exFAT for a disk you also plug into a PC.';
   if (confirm !== dev) return `Type ${dev} to confirm. Formatting deletes everything on that disk.`;
   return undefined;
+}
+
+/** The disk in words that help a person recognize it. */
+export function diskSummary(disk: {
+  name: string;
+  bytes: number;
+  serial: string;
+  label: string;
+  parts: readonly { label?: string | undefined }[];
+}): string {
+  const labels = [disk.label, ...disk.parts.map((part) => part.label ?? '')];
+  const serial = disk.serial === '' ? '' : `serial number ${disk.serial}`;
+  return [disk.name, formatBytes(disk.bytes), ...labels, serial].filter((word) => word !== '').join(' · ');
+}
+
+/** What the page says when the router does not start a format. */
+export function formatRefusal(dev: string, error: string | undefined): string {
+  if (error === 'changed')
+    return `Nothing was erased. ${dev} is no longer the disk that this page showed. Look at the list of disks again.`;
+  return `Could not format ${dev}.`;
 }
 
 export function diskStateLabel(state: DiskReady): string {

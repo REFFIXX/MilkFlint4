@@ -25,12 +25,27 @@ function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
 }
 
+function disk_serial(name) {
+	// device is the SCSI disk. Above it are the target, the host, the USB interface and the USB device.
+	return trim(readfile(`/sys/block/${name}/device/../../../../serial`) ?? '');
+}
+
+// Tells one connected USB disk from the next one that gets the same name: its
+// size in sectors, and its serial number if it has one. Empty if this is not a USB disk.
+function disk_id(name) {
+	if (!match(name, /^sd[a-z]+$/))
+		return '';
+	if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
+		return '';
+	const size = trim(readfile(`/sys/block/${name}/size`) ?? '');
+	return size == '' ? '' : trim(size + ' ' + disk_serial(name));
+}
+
 function disks() {
 	const out = [];
 	for (let name in lsdir('/sys/block') ?? []) {
-		if (!match(name, /^sd[a-z]+$/))
-			continue;
-		if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
+		const id = disk_id(name);
+		if (id == '')
 			continue;
 		const size = +trim(readfile(`/sys/block/${name}/size`) ?? '0') * 512;
 		const parts = [];
@@ -50,7 +65,7 @@ function disks() {
 		}
 		// A file system can be on the disk itself, with no partition table.
 		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
-		push(out, { name, bytes: size, parts, blank });
+		push(out, { name, id, serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
 	}
 	return out;
 }
@@ -458,7 +473,7 @@ return {
 			}
 		},
 		format: {
-			args: { dev: '', fs: 'ext4', confirm: '' },
+			args: { dev: '', fs: 'ext4', confirm: '', id: '' },
 			call: function(req) {
 				const dev = req.args.dev;
 				const fs = req.args.fs;
@@ -466,10 +481,11 @@ return {
 					return { ok: false, error: 'confirm' };
 				if (fs != 'ext4' && fs != 'exfat')
 					return { ok: false, error: 'fs' };
-				if (readfile('/sys/block/' + dev + '/size') == null)
-					return { ok: false, error: 'missing' };
 				if (format_status().state == 'running')
 					return { ok: false, error: 'busy' };
+				const id = disk_id(dev);
+				if (id == '' || req.args.id != id)
+					return { ok: false, error: 'changed' };
 				const gpt = fs == 'ext4' ? '0FC63DAF-8483-4772-8E79-3D69D8477DE4' : 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7';
 				const mkfs = fs == 'ext4' ? 'mkfs.ext4 -F -L DATA' : 'mkfs.exfat -L DATA';
 				const sharing = enabled() ? '1' : '0';
