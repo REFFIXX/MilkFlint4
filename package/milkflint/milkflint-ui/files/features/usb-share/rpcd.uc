@@ -266,18 +266,32 @@ function restore_share_services() {
 	apply_dlna();
 }
 
+// wsdd2 shows the router to Windows. It does not know the shares and has no file open on a
+// disk, so it only starts and stops with sharing. Its start script sleeps 5 seconds, and
+// rpcd answers nobody while it waits, so this runs in the background. Each job waits for
+// the one before it, and then reads the saved switch. So the last change wins.
+function follow_wsdd2() {
+	system(`(
+		flock 9
+		if [ "$(uci -q get milkflint.usb.sharing)" = 1 ]; then
+			/etc/init.d/wsdd2 enable
+			/etc/init.d/wsdd2 running || /etc/init.d/wsdd2 start
+		else
+			/etc/init.d/wsdd2 stop
+			/etc/init.d/wsdd2 disable
+		fi
+	) 9>/tmp/milkflint-usb-wsdd2.lock >/dev/null 2>&1 &`);
+}
+
 function service(on) {
 	if (on) {
 		system('/etc/init.d/samba4 enable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 restart >/dev/null 2>&1');
-		// The start script sleeps for 5 seconds, and rpcd answers nobody while it waits.
-		system('(/etc/init.d/wsdd2 enable; /etc/init.d/wsdd2 restart) >/dev/null 2>&1 &');
 	} else {
-		system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
-		system('/etc/init.d/wsdd2 disable >/dev/null 2>&1');
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 	}
+	follow_wsdd2();
 }
 
 // A disk under /mnt/, or a folder on it. /mnt/ itself is every disk, so it is refused.
@@ -307,7 +321,6 @@ function usb_disk_name(name) {
 
 function stop_share_daemons() {
 	system('/etc/init.d/minidlna stop >/dev/null 2>&1');
-	system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 	system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 }
 
@@ -470,7 +483,6 @@ return {
 					ok = mount_disk(dev);
 				} else {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
-					system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 					ok = system(`umount '${point}' >/dev/null 2>&1`) == 0;
 					// If the empty folder stays, Samba saves files in it, on the router itself.
@@ -672,7 +684,7 @@ return {
 					'want=\'' + replace(id, "'", "'\\''") + '\'\n' +
 					'finished=0\n' +
 					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1; ' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1;' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
 					'exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
@@ -687,7 +699,6 @@ return {
 					'}\n' +
 					'check_id\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
-					'/etc/init.d/wsdd2 stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
 					'for part in /sys/block/$dev/${dev}[0-9]*; do\n' +
 					'  [ -e "$part" ] || continue\n' +
@@ -710,7 +721,7 @@ return {
 					// hotplug-call for each event, so wait until there is none two times in sequence.
 					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
 					`ucode -e 'import { mount_disk } from "/usr/libexec/milkflint/usb-disk.uc"; exit(mount_disk("${dev}1") ? 0 : 1);' || fail mount\n` +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
+					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1\n' : '') +
 					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1\n' : '') +
 					'finished=1\n' +
 					'trap - EXIT\n' +
