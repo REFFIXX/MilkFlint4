@@ -5,7 +5,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
+import { chmod, lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -124,14 +124,20 @@ function unix_user_exists(name) {
 	return false;
 }
 
-function next_uid() {
-	let max = 1000;
+function uid_taken(want) {
 	for (let line in split(readfile('/etc/passwd') ?? '', '\n')) {
-		const uid = +(split(line, ':')[2] ?? '0');
-		if (uid >= max)
-			max = uid + 1;
+		if (+(split(line, ':')[2] ?? '0') == want)
+			return true;
 	}
-	return max;
+	return false;
+}
+
+function next_uid() {
+	for (let uid = 1000; uid < 65534; uid++) {
+		if (!uid_taken(uid))
+			return uid;
+	}
+	return 0;
 }
 
 function ensure_unix_user(name) {
@@ -148,9 +154,14 @@ function ensure_unix_user(name) {
 		group += '\n';
 	const passwd_tmp = '/etc/passwd.milkflint-usb';
 	const group_tmp = '/etc/group.milkflint-usb';
+	if (uid < 1000)
+		return false;
 	if (!writefile(passwd_tmp, passwd + name + ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n'))
 		return false;
 	if (!writefile(group_tmp, group + name + ':x:' + uid + ':\n'))
+		return false;
+	// writefile creates 0600 files. ubusd runs as ubus and must keep reading these.
+	if (!chmod(passwd_tmp, 0o644) || !chmod(group_tmp, 0o644))
 		return false;
 	if (!rename(passwd_tmp, '/etc/passwd') || !rename(group_tmp, '/etc/group'))
 		return false;
