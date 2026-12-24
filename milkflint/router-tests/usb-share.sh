@@ -20,6 +20,7 @@ check() {
 }
 
 # new_disk [MKFS COMMAND]: an empty 32 MB disk, or one with a file system and no partitions.
+# sys-block/sda/size is the same size in sectors of 512 bytes.
 new_disk() {
 	dd if=/dev/zero of=/dev/sda bs=1M count=32 2>/dev/null || exit 1
 	[ $# = 0 ] || "$@" /dev/sda >/dev/null 2>&1 || { echo "$* did not work."; exit 1; }
