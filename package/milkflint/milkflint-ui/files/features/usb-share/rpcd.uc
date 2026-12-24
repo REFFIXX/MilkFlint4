@@ -4,7 +4,22 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { lsdir, readfile, readlink, writefile } from 'fs';
+import { lsdir, popen, readfile, readlink, stat, writefile } from 'fs';
+
+function sh(cmd) {
+	const p = popen(cmd, 'r');
+	if (!p)
+		return '';
+	const v = p.read('all') ?? '';
+	p.close();
+	return v;
+}
+
+function blkid_field(dev, field) {
+	if (!match(dev, /^sd[a-z]+[0-9]*$/))
+		return '';
+	return trim(sh('blkid -o value -s ' + field + ' /dev/' + dev + ' 2>/dev/null'));
+}
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -23,9 +38,17 @@ function disks() {
 			if (!match(part, /^sd[a-z]+[0-9]+$/) || substr(part, 0, length(name)) != name)
 				continue;
 			const psize = +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512;
-			push(parts, { name: part, bytes: psize, mount: mount_of(part) });
+			const fstype = blkid_field(part, 'TYPE');
+			push(parts, {
+				name: part,
+				bytes: psize,
+				mount: mount_of(part),
+				fstype: fstype,
+				label: blkid_field(part, 'LABEL'),
+				ready: fstype == '' ? 'unreadable' : 'ready',
+			});
 		}
-		push(out, { name, bytes: size, parts });
+		push(out, { name, bytes: size, parts, blank: length(parts) == 0 });
 	}
 	return out;
 }
@@ -42,15 +65,75 @@ function mount_of(dev) {
 function shares() {
 	const out = [];
 	cursor().foreach('samba4', 'sambashare', function(s) {
+		const users = [];
+		for (let name in split(s.users ?? '', ' ')) {
+			if (name != '')
+				push(users, name);
+		}
 		push(out, {
 			section: s['.name'] ?? '',
 			name: s.name ?? '',
 			path: s.path ?? '',
 			readOnly: s.read_only != 'no',
 			guest: s.guest_ok == 'yes',
+			users: users,
+			kind: s.timemachine == '1' ? 'timemachine' : 'share',
 		});
 	});
 	return out;
+}
+
+function accounts() {
+	const out = [];
+	for (let line in split(readfile('/etc/samba/smbpasswd') ?? '', '\n')) {
+		const name = split(line, ':')[0] ?? '';
+		if (match(name, /^[a-z_][a-z0-9_-]{0,31}$/))
+			push(out, { name: name });
+	}
+	return out;
+}
+
+function reserved_account(name) {
+	return name == 'root' || name == 'daemon' || name == 'admin' || name == 'nobody' ||
+		name == 'ftp' || name == 'network' || name == 'dnsmasq' || name == 'ntp' || name == 'ubus';
+}
+
+function unix_user_exists(name) {
+	for (let line in split(readfile('/etc/passwd') ?? '', '\n')) {
+		if (split(line, ':')[0] == name)
+			return true;
+	}
+	return false;
+}
+
+function next_uid() {
+	let max = 1000;
+	for (let line in split(readfile('/etc/passwd') ?? '', '\n')) {
+		const uid = +(split(line, ':')[2] ?? '0');
+		if (uid >= max)
+			max = uid + 1;
+	}
+	return max;
+}
+
+function ensure_unix_user(name) {
+	if (unix_user_exists(name))
+		return true;
+	const uid = next_uid();
+	const passwd = readfile('/etc/passwd') ?? '';
+	const group = readfile('/etc/group') ?? '';
+	writefile('/etc/passwd', passwd + name + ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n');
+	writefile('/etc/group', group + name + ':x:' + uid + ':\n');
+	return unix_user_exists(name);
+}
+
+function set_smb_password(name, password) {
+	const p = popen('smbpasswd -a -s ' + name, 'w');
+	if (!p)
+		return false;
+	p.write(password + '\n' + password + '\n');
+	p.close();
+	return true;
 }
 
 function service(on) {
@@ -100,6 +183,36 @@ function safe_dev(name) {
 	return match(name, /^sd[a-z]+[0-9]*$/);
 }
 
+function usb_disk_name(name) {
+	return match(name, /^sd[a-z]+$/);
+}
+
+function stop_share_daemons() {
+	system('/etc/init.d/minidlna stop >/dev/null 2>&1');
+	system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
+	system('/etc/init.d/samba4 stop >/dev/null 2>&1');
+	system('/etc/init.d/nfsd stop >/dev/null 2>&1');
+}
+
+function unmount_disk(name) {
+	for (let part in lsdir('/sys/block/' + name) ?? []) {
+		if (!match(part, /^sd[a-z]+[0-9]+$/) || substr(part, 0, length(name)) != name)
+			continue;
+		const point = mount_of(part);
+		if (point != '')
+			system('umount ' + point + ' >/dev/null 2>&1');
+	}
+}
+
+function wait_part(disk, part) {
+	for (let i = 0; i < 20; i++) {
+		if (readfile('/sys/block/' + disk + '/' + part + '/size') != null)
+			return true;
+		system('sleep 1');
+	}
+	return false;
+}
+
 function dlna_on() {
 	return cursor().get('milkflint', 'usb', 'dlna') == '1';
 }
@@ -109,6 +222,9 @@ function safe_media(path) {
 }
 
 function media_dirs() {
+	const chosen = cursor().get('milkflint', 'usb', 'dlna_path') ?? '';
+	if (safe_media(chosen))
+		return [ chosen ];
 	const out = [];
 	const seen = {};
 	cursor().foreach('samba4', 'sambashare', function(s) {
@@ -158,7 +274,33 @@ return {
 	'milkflint.usb': {
 		status: {
 			call: function() {
-				return { enabled: enabled(), dlna: dlna_on(), folders: length(media_dirs()) > 0, disks: disks(), shares: shares() };
+				return {
+					enabled: enabled(),
+					dlna: dlna_on(),
+					folders: length(media_dirs()) > 0,
+					disks: disks(),
+					shares: shares(),
+					accounts: accounts(),
+					dlna_path: cursor().get('milkflint', 'usb', 'dlna_path') ?? '',
+				};
+			}
+		},
+		folders: {
+			args: { path: '' },
+			call: function(req) {
+				const path = req.args.path;
+				const out = [];
+				if (!safe_path(path))
+					return { folders: out };
+				for (let name in lsdir(path) ?? []) {
+					if (name == '.' || name == '..' || index(name, '/') >= 0)
+						continue;
+					const st = stat(path + '/' + name);
+					if (st?.type != 'directory')
+						continue;
+					push(out, name);
+				}
+				return { folders: out };
 			}
 		},
 		set_enabled: {
@@ -197,7 +339,7 @@ return {
 			}
 		},
 		save_share: {
-			args: { section: '', name: '', path: '', readOnly: true, guest: true, remove: false },
+			args: { section: '', name: '', path: '', readOnly: true, guest: true, remove: false, users: '', kind: 'share' },
 			call: function(req) {
 				const name = req.args.name;
 				const path = req.args.path;
@@ -221,13 +363,41 @@ return {
 					}
 					if (!section || !match(section, /^[A-Za-z0-9_]+$/))
 						return { ok: false };
+					const tm = req.args.kind == 'timemachine';
+					const users = [];
+					for (let user in split(req.args.users ?? '', ' ')) {
+						if (match(user, /^[a-z_][a-z0-9_-]{0,31}$/) && !reserved_account(user))
+							push(users, user);
+					}
+					if (tm && length(users) == 0)
+						return { ok: false };
+					if (tm) {
+						const part = match(path, /^\/mnt\/(sd[a-z]+[0-9]+)/);
+						if (!part || blkid_field(part[1], 'TYPE') != 'ext4')
+							return { ok: false };
+					}
 					c.set('samba4', section, 'sambashare');
 					c.set('samba4', section, 'name', name);
 					c.set('samba4', section, 'path', path);
-					c.set('samba4', section, 'read_only', req.args.readOnly ? 'yes' : 'no');
-					c.set('samba4', section, 'guest_ok', req.args.guest ? 'yes' : 'no');
+					c.set('samba4', section, 'read_only', tm ? 'no' : (req.args.readOnly ? 'yes' : 'no'));
+					c.set('samba4', section, 'guest_ok', tm ? 'no' : (req.args.guest ? 'yes' : 'no'));
 					c.set('samba4', section, 'create_mask', '0664');
 					c.set('samba4', section, 'dir_mask', '0775');
+					if (length(users)) {
+						c.set('samba4', section, 'users', join(' ', users));
+						c.set('samba4', section, 'write_list', join(' ', users));
+					} else {
+						c.delete('samba4', section, 'users');
+						c.delete('samba4', section, 'write_list');
+					}
+					if (tm) {
+						c.set('samba4', section, 'timemachine', '1');
+						c.foreach('samba4', 'samba', function(s) {
+							c.set('samba4', s['.name'], 'macos', '1');
+						});
+					} else {
+						c.delete('samba4', section, 'timemachine');
+					}
 				}
 				c.commit('samba4');
 				if (enabled())
@@ -237,14 +407,82 @@ return {
 			}
 		},
 		set_dlna: {
-			args: { enabled: false },
+			args: { enabled: false, path: '' },
 			call: function(req) {
 				const c = cursor();
 				c.set('milkflint', 'usb', 'usb');
 				c.set('milkflint', 'usb', 'dlna', req.args.enabled ? '1' : '0');
+				if (req.args.path == '')
+					c.delete('milkflint', 'usb', 'dlna_path');
+				else if (safe_path(req.args.path))
+					c.set('milkflint', 'usb', 'dlna_path', req.args.path);
 				c.commit('milkflint');
 				const running = apply_dlna();
 				return { dlna: dlna_on(), ready: running };
+			}
+		},
+		format: {
+			args: { dev: '', fs: 'ext4', confirm: '' },
+			call: function(req) {
+				const dev = req.args.dev;
+				const fs = req.args.fs;
+				if (!usb_disk_name(dev) || req.args.confirm != dev)
+					return { ok: false, error: 'confirm' };
+				if (fs != 'ext4' && fs != 'exfat')
+					return { ok: false, error: 'fs' };
+				if (readfile('/sys/block/' + dev + '/size') == null)
+					return { ok: false, error: 'missing' };
+				stop_share_daemons();
+				unmount_disk(dev);
+				const gpt = fs == 'ext4' ? '0FC63DAF-8483-4772-8E79-3D69D8477DE4' : 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7';
+				system('blockdev --rereadpt /dev/' + dev + ' >/dev/null 2>&1');
+				const script = '/tmp/milkflint-usb-' + dev + '.sfdisk';
+				writefile(script, 'label: gpt\n, , ' + gpt + '\n');
+				let rc = system('sfdisk --wipe always /dev/' + dev + ' < ' + script + ' >/dev/null 2>&1');
+				system('rm -f ' + script);
+				if (rc != 0)
+					return { ok: false, error: 'partition' };
+				system('blockdev --rereadpt /dev/' + dev + ' >/dev/null 2>&1');
+				const part = dev + '1';
+				if (!wait_part(dev, part))
+					return { ok: false, error: 'partition' };
+				if (fs == 'ext4')
+					rc = system('mkfs.ext4 -F -L DATA /dev/' + part + ' >/dev/null 2>&1');
+				else
+					rc = system('mkfs.exfat -L DATA /dev/' + part + ' >/dev/null 2>&1');
+				if (rc != 0)
+					return { ok: false, error: 'format' };
+				const point = '/mnt/' + part;
+				system('mkdir -p ' + point);
+				rc = system('mount /dev/' + part + ' ' + point + ' >/dev/null 2>&1');
+				if (enabled())
+					service(true);
+				apply_dlna();
+				return { ok: rc == 0, mount: mount_of(part), error: rc == 0 ? '' : 'mount' };
+			}
+		},
+		save_account: {
+			args: { name: '', password: '' },
+			call: function(req) {
+				const name = req.args.name;
+				const password = req.args.password;
+				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
+					return { ok: false };
+				if (type(password) != 'string' || length(password) < 8 || index(password, '\n') >= 0)
+					return { ok: false };
+				if (!ensure_unix_user(name) || !set_smb_password(name, password))
+					return { ok: false };
+				return { ok: true, accounts: accounts() };
+			}
+		},
+		delete_account: {
+			args: { name: '' },
+			call: function(req) {
+				const name = req.args.name;
+				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
+					return { ok: false };
+				system('smbpasswd -x ' + name + ' >/dev/null 2>&1');
+				return { ok: true, accounts: accounts() };
 			}
 		}
 	}

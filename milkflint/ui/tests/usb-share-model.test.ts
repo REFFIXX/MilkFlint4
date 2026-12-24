@@ -1,6 +1,38 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dlnaDirs, sambaValues, shareError } from '@/features/usb-share/model';
+import {
+  diskState,
+  diskStateLabel,
+  dlnaDirs,
+  accountError,
+  folderNameOk,
+  formatError,
+  joinSharePath,
+  sambaValues,
+  shareError,
+} from '@/features/usb-share/model';
+
+test('disk state: empty, readable, or a format the router cannot open', () => {
+  assert.equal(diskState(undefined, true), 'blank');
+  assert.equal(diskState({ fstype: 'ext4', ready: 'ready' }), 'ready');
+  assert.equal(diskState({ fstype: '' }), 'unreadable');
+  assert.equal(diskStateLabel('blank'), 'Empty — format it before you use it');
+});
+
+test('format needs a USB disk name typed back, and ext4 or exFAT', () => {
+  assert.equal(formatError('sda', 'ext4', 'sda'), undefined);
+  assert.equal(formatError('sda1', 'ext4', 'sda1') !== undefined, true);
+  assert.equal(formatError('sda', 'ntfs', 'sda') !== undefined, true);
+  assert.equal(formatError('sda', 'ext4', 'yes') !== undefined, true);
+});
+
+test('folder names stay on the disk, and join onto the mount point', () => {
+  assert.equal(folderNameOk('Photos'), true);
+  assert.equal(folderNameOk('..'), false);
+  assert.equal(folderNameOk('a/b'), false);
+  assert.equal(joinSharePath('/mnt/sda1', ''), '/mnt/sda1');
+  assert.equal(joinSharePath('/mnt/sda1', 'Photos'), '/mnt/sda1/Photos');
+});
 
 test('a USB share must stay under /mnt with a plain name', () => {
   assert.equal(shareError({ name: 'photos', path: '/mnt/sda1', readOnly: true, guest: false }), undefined);
@@ -18,6 +50,12 @@ test('DLNA uses share folders under /mnt, else mounts, and skips paths that leav
   assert.deepEqual(dlnaDirs([], []), []);
 });
 
+test('share accounts need a safe name and a password of 8 characters', () => {
+  assert.equal(accountError('anna', 'long-enough'), undefined);
+  assert.equal(accountError('root', 'long-enough') !== undefined, true);
+  assert.equal(accountError('anna', 'short') !== undefined, true);
+});
+
 test('samba options follow read-only and guest', () => {
   assert.deepEqual(sambaValues({ name: 'photos', path: '/mnt/sda1', readOnly: false, guest: true }), {
     name: 'photos',
@@ -27,4 +65,33 @@ test('samba options follow read-only and guest', () => {
     create_mask: '0664',
     dir_mask: '0775',
   });
+});
+
+test('Time Machine shares are writeable, need an account, and set the Samba flag', () => {
+  assert.equal(
+    shareError({ name: 'backup', path: '/mnt/sda1', readOnly: false, guest: false, kind: 'timemachine', users: [] }) !==
+      undefined,
+    true,
+  );
+  assert.deepEqual(
+    sambaValues({
+      name: 'backup',
+      path: '/mnt/sda1',
+      readOnly: true,
+      guest: true,
+      kind: 'timemachine',
+      users: ['anna'],
+    }),
+    {
+      name: 'backup',
+      path: '/mnt/sda1',
+      read_only: 'no',
+      guest_ok: 'no',
+      create_mask: '0664',
+      dir_mask: '0775',
+      users: 'anna',
+      write_list: 'anna',
+      timemachine: '1',
+    },
+  );
 });

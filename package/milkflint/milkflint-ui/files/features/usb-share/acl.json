@@ -3,12 +3,12 @@
 		"description": "USB disks and Samba/NFS sharing",
 		"read": {
 			"ubus": {
-				"milkflint.usb": [ "status" ]
+				"milkflint.usb": [ "status", "folders" ]
 			}
 		},
 		"write": {
 			"ubus": {
-				"milkflint.usb": [ "set_enabled", "mount", "save_share", "set_dlna" ]
+				"milkflint.usb": [ "set_enabled", "mount", "save_share", "set_dlna", "format", "save_account", "delete_account" ]
 			}
 		}
 	}

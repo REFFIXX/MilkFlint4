@@ -182,6 +182,11 @@ define Package/luci-app-log-viewer/install
 	$(INSTALL_BIN) ./root/etc/init.d/log-viewer-history $(1)/etc/init.d/log-viewer-history
 endef
 
+# USB format: exFAT for disks that also plug into a PC. No init script.
+define Package/exfat-mkfs
+  DEPENDS:=+libblkid
+endef
+
 # DLNA for TVs. The daemon stays off until USB sharing turns it on.
 define Package/minidlna
   DEPENDS:=+libpthread +libexif +libjpeg +libsqlite3 +libffmpeg +libid3tag +libflac +libvorbis
