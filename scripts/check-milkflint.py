@@ -959,6 +959,11 @@ def check_firmware_build_config() -> None:
         fail(".github/workflows/build-firmware.yml still caches ~/.cache/ccache, which OpenWrt does not use")
     if "for opt in DEVEL AUTOREMOVE CCACHE" not in workflow:
         fail(".github/workflows/build-firmware.yml must fail if CONFIG_CCACHE did not survive defconfig")
+    agh = (ROOT / "package/milkflint/adguardhome/Makefile").read_text()
+    if "PKG_VERSION:=1.0.3" in agh and "$(PKG_BUILD_DIR)/client_v2" not in agh:
+        fail("package/milkflint/adguardhome/Makefile must build AdGuard Home 1.0.3 from client_v2/")
+    if "$(PKG_BUILD_DIR)/client &&" in agh:
+        fail("package/milkflint/adguardhome/Makefile still builds from client/, which AdGuard Home 1.0.3 no longer ships")
 
 
 def check_rpcd_no_self_call() -> None:
