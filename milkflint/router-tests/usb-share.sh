@@ -70,8 +70,13 @@ while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = r
 done
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
 check "a share cannot be saved while a format is running" busy '@.error' save_share "$(share '' anna /mnt/sda1/Anna true false anna)"
+check "folders cannot be listed while a format is running" busy '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 check "sharing cannot change while a format is running" busy '@.error' set_enabled '{"enabled":true}'
 rm -f /tmp/milkflint-usb-format.status
+check "folders cannot be listed on a different disk" changed '@.error' folder_list '{"dev":"sda","id":"1000 X","path":""}'
+check "or on a disk that is not USB" changed '@.error' folder_list '{"dev":"sdb","id":"65536","path":""}'
+new_disk
+check "or on a disk with no file system" mount '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm $usb/serial
 check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' status
 

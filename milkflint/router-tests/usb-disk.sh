@@ -119,6 +119,7 @@ for fs in ext4 exfat; do
 	[ "$(mounted)" ] || check "$fs: mount" true '@.ok' mount '{"dev":"sda1","on":true}'
 	disk=$(mounted)
 	expect "$fs: the format deletes the shares of this disk, and no other share" second "$(ubus call milkflint.usb status | jsonfilter -e '@.shares[*].name')"
+	. /tests/usb-folders.sh
 	mkdir $disk/Public $disk/Private
 	echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
 	check "$fs: status shows the partition" $disk '@.disks[0].parts[0].mount' status

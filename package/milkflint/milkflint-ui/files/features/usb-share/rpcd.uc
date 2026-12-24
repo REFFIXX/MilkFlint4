@@ -7,6 +7,7 @@
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
 import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { folder_list } from '/usr/libexec/milkflint/usb-folders.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -377,6 +378,22 @@ function apply_dlna() {
 	return true;
 }
 
+// The folder where the page's part of a disk is mounted. This mounts it if necessary.
+// The id must be the one that the page showed.
+function mounted_disk(dev, id) {
+	if (id == '' || disk_id(dev) != id)
+		return { error: 'changed' };
+	const part = filter(disks(), (d) => d.name == dev)[0].part;
+	if (part == '')
+		return { error: 'mount' };
+	if (mount_of(part) == '') {
+		if (!mount_disk(part))
+			return { error: 'mount' };
+		apply_dlna();
+	}
+	return { root: mount_of(part) };
+}
+
 return {
 	'milkflint.usb': {
 		status: {
@@ -411,6 +428,19 @@ return {
 					push(out, name);
 				}
 				return { folders: out };
+			}
+		},
+		// The folders of a disk that can be shared. This mounts the disk if necessary.
+		folder_list: {
+			args: { dev: '', id: '', path: '' },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const found = mounted_disk(req.args.dev, req.args.id);
+				if (found.error)
+					return { ok: false, error: found.error };
+				const list = folder_list(found.root, req.args.path);
+				return list ? { ok: true, ...list } : { ok: false, error: 'path' };
 			}
 		},
 		set_enabled: {
