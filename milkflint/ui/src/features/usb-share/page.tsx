@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { ApplyState } from '@/hooks/use-apply';
-import { useLoad } from '@/hooks/use-load';
+import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
 import { UsbPortArt } from './art';
@@ -58,12 +58,22 @@ function loadStatus(): Promise<UsbStatus> {
   return call('milkflint.usb', 'status', {}, statusSchema);
 }
 
+/** How often the page looks for a disk that a person connected or unplugged. */
+const READ_EVERY_MS = 5000;
+
 const blank: UsbShare = { name: '', path: '', readOnly: true, guest: false };
 
 export function UsbSharePage(): ReactElement {
-  const { data, error, reload } = useLoad(loadStatus);
   const [busyKey, setBusyKey] = useState<string>();
   const busy = busyKey !== undefined;
+  /** Why the page does not read the disks now: a format runs, or a card shows a message about a disk that is gone. */
+  const [waitFor, setWaitFor] = useState<'format' | 'message'>();
+  const { data, error, refresh: reload } = usePoll(loadStatus, READ_EVERY_MS, '', !busy && waitFor === undefined);
+  const [lastData, setLastData] = useState(data);
+  if (data !== lastData) {
+    setLastData(data);
+    if (data?.format?.state === 'running') setWaitFor('format');
+  }
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [draft, setDraft] = useState<UsbShare>(blank);
   const [editingSection, setEditingSection] = useState('');
@@ -83,18 +93,19 @@ export function UsbSharePage(): ReactElement {
   const locked = busy || formatting;
 
   useEffect(() => {
-    if (!formatting) return;
+    if (waitFor !== 'format') return;
     const timer = window.setInterval(() => {
       void call('milkflint.usb', 'format_status', {}, formatStatusSchema)
         .then((status) => {
-          if (status.state !== 'running') reload();
+          // This also reads the disks at once.
+          if (status.state !== 'running') setWaitFor(undefined);
         })
         .catch(() => undefined);
     }, 1000);
     return () => {
       window.clearInterval(timer);
     };
-  }, [formatting, reload]);
+  }, [waitFor]);
   const [accountName, setAccountName] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
   const accountProblem = accountName === '' && accountPassword === '' ? undefined : accountError(accountName, accountPassword);
@@ -197,8 +208,11 @@ export function UsbSharePage(): ReactElement {
       if (res.error === 'busy') throw new Error('A disk format is still running.');
       if (!res.ok && res.error !== 'in_use' && res.error !== 'changed') throw new Error(`Could not eject ${diskName(disk)}.`);
       setToast({ phase: 'idle' });
-      // The card reads the disks again after the person closes its message.
-      if (res.error === 'changed') return 'changed';
+      if (res.error === 'changed') {
+        // Read the disks again only after the person closes the message on the card.
+        setWaitFor('message');
+        return 'changed';
+      }
       reload();
       return res.error === 'in_use' ? 'in_use' : undefined;
     } catch (err) {
@@ -256,7 +270,10 @@ export function UsbSharePage(): ReactElement {
     onForget: forget,
     onEdit: editShare,
     onDelete: setPendingDelete,
-    onCheckAgain: reload,
+    onCheckAgain: () => {
+      setWaitFor(undefined);
+      reload();
+    },
   } satisfies Omit<DiskCardProps, 'disk'>;
 
   return (
