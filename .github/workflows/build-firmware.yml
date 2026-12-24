@@ -114,16 +114,14 @@ jobs:
           rm -rf feeds/logviewer.tmp
           ./scripts/feeds update -i logviewer
           grep -q 'Package: luci-app-log-viewer' feeds/logviewer.index
-          # Install packages only from feeds used by this image. The video
-          # feed is fetched for its package index but none of its packages are
-          # selected; installing all of it imports unused Qt5/Qt6 Kconfig
-          # entries with recursive dependencies and breaks make defconfig.
-          ./scripts/feeds install -a -p packages
-          ./scripts/feeds install -a -p luci
-          ./scripts/feeds install -a -p routing
-          ./scripts/feeds install -a -p telephony
-          ./scripts/feeds install -a -p burrow
-          ./scripts/feeds install -a -p logviewer
+          # Install only feed packages selected in the firmware config. The
+          # feeds installer adds their recursive dependencies. Installing all
+          # feed packages imports unused Qt5/Qt6 Kconfig entries from video,
+          # which currently contain recursive dependencies and break defconfig.
+          mapfile -t selected_feed_packages < <(
+            sed -n 's/^CONFIG_PACKAGE_\([^=]*\)=[ym]$/\1/p' milkflint/diffconfig | sort -u
+          )
+          ./scripts/feeds install "${selected_feed_packages[@]}"
 
       - name: Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)
         run: |
