@@ -22,14 +22,14 @@
 
 ---
 
-**MilkFlint4 3.2.4** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.5** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
 - **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
-> **Upgrading from 2.0.0–3.2.3?** Leave **Keep settings** ON.
+> **Upgrading from 2.0.0–3.2.4?** Leave **Keep settings** ON.
 > **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
@@ -102,7 +102,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Burrow VPN</b></td>
-    <td><code>burrow</code> (upstream <code>v0.4.0</code> + Proton fix, pin <code>9a76828</code>), <code>burrow-airvpn</code>, <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
+    <td><code>burrow</code> (upstream <code>v0.4.1</code> + MilkFlint Proton and native-settings patches, pin <code>45328c3</code>), <code>burrow-airvpn</code>, <code>burrow-proton</code>, <code>burrow-ivpn</code>, <code>burrow-mullvad</code>, <code>burrow-nord</code>, <code>burrow-wireguard</code></td>
   </tr>
   <tr>
     <td width="170" align="center" valign="middle"><b>Touchscreen LCD</b></td>
@@ -111,6 +111,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 </table>
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
+
+### 3.2.5
+
+Updates the upstream mt76, hostapd, netifd, uci, odhcpd, ubox, and firewall4 pins, plus Burrow VPN to v0.4.1, while retaining the Flint 4 and MilkFlint integration patches. **Keep settings from 2.0.0 through 3.2.4.** See [`docs/RELEASE-3.2.5.md`](docs/RELEASE-3.2.5.md).
 
 ### 3.2.3
 
@@ -151,7 +155,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.4** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.3**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.5** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.4**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

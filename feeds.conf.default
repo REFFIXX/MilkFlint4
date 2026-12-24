@@ -7,7 +7,7 @@ src-git video https://github.com/openwrt/video.git
 #src-git oldpackages http://git.openwrt.org/packages.git
 #src-link custom /usr/src/openwrt/custom-feed
 # Burrow multi-provider WireGuard client; pin third-party code for reproducible builds.
-src-git burrow https://github.com/Aladex/burrow.git^9a768284918676bb7e01041ffa972b7dc7516ab1
+src-git burrow https://github.com/Aladex/burrow.git^45328c376612eabd11a562236526ad64b9ceb7be
 # Firewall log (luci-app-log-viewer) and its libmaxminddb. Compiled into the
 # image. downloads.openwrt.org has no index for this feed; diffconfig comments
 # it out of apk with CONFIG_FEED_logviewer=m. The package Makefile is at the
