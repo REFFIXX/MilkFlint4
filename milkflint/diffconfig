@@ -1,4 +1,4 @@
-# MilkFlint4 3.2.2 build configuration for the GL.iNet GL-BE14000 (Flint 4):
+# MilkFlint4 3.2.5 build configuration for the GL.iNet GL-BE14000 (Flint 4):
 #   cp milkflint/diffconfig .config && make defconfig
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
@@ -16,9 +16,14 @@ CONFIG_VERSION_BUG_URL="https://github.com/REFFIXX/MilkFlint4/issues"
 CONFIG_VERSION_SUPPORT_URL="https://github.com/REFFIXX/MilkFlint4/issues"
 CONFIG_VERSION_FIRMWARE_URL="https://github.com/REFFIXX/MilkFlint4/releases"
 
+# OpenWrt hides AUTOREMOVE and CCACHE behind the developer menu. Without
+# CONFIG_DEVEL, make defconfig drops both options even when they are set here.
+CONFIG_DEVEL=y
 # Drop each package's build tree after it is packaged. Keeps the GitHub
 # runner from filling the disk on adguardhome and samba4.
 CONFIG_AUTOREMOVE=y
+# OpenWrt builds its own host ccache and stores objects in .ccache.
+CONFIG_CCACHE=y
 
 # Flint 4 Wi-Fi 7 (mt7996)
 CONFIG_DRIVER_11AX_SUPPORT=y
