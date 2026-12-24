@@ -111,4 +111,19 @@ check "its size" 2000398934016 '@.absent[0].bytes' status
 check "the end of its serial number" 7788 '@.absent[0].serial' status
 check "and its shares" "$films" '@.absent[0].shares[*]' status
 
+check "a connected disk cannot be forgotten" changed '@.error' forget "{\"key\":\"${disk#/mnt/usb-}\"}"
+check "an entry that is not ours cannot be forgotten" changed '@.error' forget '{"key":"other"}'
+uci set milkflint.usb.dlna_path=/mnt/usb-1111222233334444/Films
+uci commit milkflint
+printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+check "a disk cannot be forgotten while a format is running" busy '@.error' forget '{"key":"1111222233334444"}'
+rm -f /tmp/milkflint-usb-format.status
+check "an absent disk can be forgotten" true '@.ok' forget '{"key":"1111222233334444"}'
+check "then it is not in the list" '[ ]' '@.absent' status
+expect "its share is gone" '' "$(uci -q get "samba4.$films")"
+expect "its folder for TVs is gone" '' "$(uci -q get milkflint.usb.dlna_path)"
+expect "the share on the other disk stays" kept "$(uci get "samba4.$kept.name")"
+expect "the entry of the other disk stays" "$disk" "$(uci get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
+expect "the entry that is not ours stays" /mnt/other "$(uci get fstab.other.target)"
+
 exit $failed

@@ -424,6 +424,31 @@ return {
 				return { ok, mount: mount_of(dev) };
 			}
 		},
+		// Remove an absent disk and its shares from the settings. The files stay on the disk.
+		forget: {
+			args: { key: '' },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const disk = filter(absent(), (d) => d.key == req.args.key)[0];
+				if (!disk)
+					return { ok: false, error: 'changed' };
+				const c = cursor();
+				c.delete('fstab', 'mf_usb_' + disk.key);
+				c.commit('fstab');
+				for (let section in disk.shares)
+					c.delete('samba4', section);
+				c.commit('samba4');
+				if (on_disk({ parts: [ disk ] }, c.get('milkflint', 'usb', 'dlna_path') ?? '')) {
+					c.delete('milkflint', 'usb', 'dlna_path');
+					c.commit('milkflint');
+				}
+				if (enabled())
+					service(true);
+				apply_dlna();
+				return { ok: true };
+			}
+		},
 		save_share: {
 			args: { section: '', name: '', path: '', readOnly: true, guest: true, remove: false, users: '', kind: 'share' },
 			call: function(req) {
