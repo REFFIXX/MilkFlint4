@@ -83,6 +83,8 @@ test('format sends the disk that the dialog shows, and says when it changed', as
   await screen.getByLabelText('Type sda to confirm').fill('sda');
   await screen.getByRole('button', { name: 'Format disk' }).click();
   await expect.element(screen.getByText(/Nothing was erased/)).toBeVisible();
+  await expect.element(screen.getByText('The disk is not formatted')).toBeVisible();
+  await expect.element(screen.getByText(/previous working config/)).not.toBeInTheDocument();
   await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   expect(format).toHaveBeenCalledExactlyOnceWith({ dev: 'sda', fs: 'ext4', confirm: 'sda', id: '125000000 A1B2' });
 });

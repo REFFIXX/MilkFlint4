@@ -133,7 +133,8 @@ export function UsbSharePage(): ReactElement {
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
       reload();
     } catch (err) {
-      setToast({ phase: 'failed', message: errorMessage(err) });
+      const format = { title: 'The disk is not formatted', hint: 'The router settings did not change.' };
+      setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
     } finally {
       setBusyKey(undefined);
     }
