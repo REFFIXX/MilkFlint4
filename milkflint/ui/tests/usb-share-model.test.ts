@@ -3,9 +3,6 @@ import { test } from 'node:test';
 import {
   conditionOf,
   diskName,
-  diskNote,
-  diskState,
-  diskStateLabel,
   diskSummary,
   accountError,
   folderNameOk,
@@ -19,19 +16,6 @@ import {
   shareLine,
   spaceOf,
 } from '@/features/usb-share/model';
-
-test('disk state: empty, readable, or a format the router cannot open', () => {
-  assert.equal(diskState(undefined, true), 'blank');
-  assert.equal(diskState({ fstype: 'ext4', ready: 'ready' }), 'ready');
-  assert.equal(diskState({ fstype: '' }), 'unreadable');
-  assert.equal(diskStateLabel('blank'), 'Empty — format it before you use it');
-});
-
-test('a disk is only called empty when the router found nothing on it', () => {
-  assert.equal(diskNote({ blank: true, parts: [] }), 'Empty — format it before you use it');
-  assert.match(diskNote({ blank: false, parts: [] }), /^Not empty/);
-  assert.equal(diskNote({ blank: false, parts: [{}] }), '');
-});
 
 test('format needs a USB disk name typed back, and ext4 or exFAT', () => {
   assert.equal(formatError('sda', 'ext4', 'sda'), undefined);

@@ -86,19 +86,6 @@ export function shareLine(
   return `${what} · ${who}`;
 }
 
-export type DiskReady = 'blank' | 'ready' | 'unreadable';
-
-/** What the USB page says about a disk or partition. */
-export function diskState(
-  part: { fstype?: string | undefined; ready?: string | undefined } | undefined,
-  blank = false,
-): DiskReady {
-  if (blank || part === undefined) return 'blank';
-  if (part.ready === 'blank' || part.ready === 'ready' || part.ready === 'unreadable') return part.ready;
-  if ((part.fstype ?? '') === '') return 'unreadable';
-  return 'ready';
-}
-
 export function formatError(dev: string, fs: string, confirm: string): string | undefined {
   if (!/^sd[a-z]+$/.test(dev)) return 'Only a USB disk can be formatted.';
   if (fs !== 'ext4' && fs !== 'exfat') return 'Choose ext4 for the router, or exFAT for a disk you also plug into a PC.';
@@ -124,19 +111,6 @@ export function formatRefusal(dev: string, error: string | undefined): string {
   if (error === 'changed')
     return `Nothing was erased. ${dev} is no longer the disk that this page showed. Look at the list of disks again.`;
   return `Could not format ${dev}.`;
-}
-
-export function diskStateLabel(state: DiskReady): string {
-  if (state === 'blank') return 'Empty — format it before you use it';
-  if (state === 'unreadable') return 'The router cannot read this format';
-  return 'Ready';
-}
-
-/** What the page says next to the disk itself. Empty when its partitions tell the rest. */
-export function diskNote(disk: { blank?: boolean | undefined; parts: readonly unknown[] }): string {
-  if (disk.blank === true) return diskStateLabel('blank');
-  if (disk.parts.length === 0) return 'Not empty — it may have files, but it has no partition to mount';
-  return '';
 }
 
 export function accountError(name: string, password: string): string | undefined {
