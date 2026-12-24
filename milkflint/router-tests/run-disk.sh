@@ -6,6 +6,7 @@
 # With the usual seccomp rules of Docker, Samba does not open a share.
 # Do not use --privileged: it gives the container the disks of this computer, and
 # one of them can be /dev/sda. The device rule permits only loop devices.
+# /tmp is empty at the start, as on the router. The image has old Samba files there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 features=$here/../../package/milkflint/milkflint-ui/files/features
@@ -15,9 +16,10 @@ docker build -t $name --target disk - <"$here/Dockerfile"
 trap 'docker rm -f $name >/dev/null' EXIT
 docker run -d --name $name --network none --cap-add SYS_ADMIN --cap-add NET_ADMIN \
 	--security-opt apparmor=unconfined --security-opt seccomp=unconfined \
-	--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' \
+	--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' --tmpfs /tmp \
 	-v "$here/sys-block:/sys/block:ro" \
 	-v "$features/usb-share/rpcd.uc:/usr/share/rpcd/ucode/milkflint-usb-share:ro" \
+	-v "$features/usb-share/uci-defaults:/etc/uci-defaults/90-milkflint-usb-share:ro" \
 	-v "$here:/tests:ro" \
 	$name >/dev/null
 docker exec $name ash /tests/usb-disk.sh

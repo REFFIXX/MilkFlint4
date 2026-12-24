@@ -168,11 +168,15 @@ function ensure_unix_user(name) {
 	return unix_user_exists(name);
 }
 
-function set_smb_password(name, password) {
-	const p = popen('smbpasswd -a -s ' + name, 'w');
+// Samba makes its settings file when it starts. An account can be made before
+// that, so smbpasswd gets a settings file with the one line that it needs.
+function smbpasswd(args, input) {
+	const conf = '/tmp/milkflint-smbpasswd.conf';
+	writefile(conf, '[global]\npassdb backend = smbpasswd\n');
+	const p = popen(`smbpasswd -c ${conf} ${args} >/dev/null 2>&1`, 'w');
 	if (!p)
 		return false;
-	p.write(password + '\n' + password + '\n');
+	p.write(input);
 	return p.close() == 0;
 }
 
@@ -380,6 +384,9 @@ return {
 					system('/etc/init.d/wsdd2 stop >/dev/null 2>&1');
 					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 					rc = system(`umount '${point}' >/dev/null 2>&1`);
+					// If the empty folder stays, Samba saves files in it, on the router itself.
+					if (rc == 0)
+						system(`rmdir '${point}' >/dev/null 2>&1`);
 					if (enabled())
 						service(true);
 				}
@@ -435,6 +442,8 @@ return {
 					c.set('samba4', section, 'guest_ok', tm ? 'no' : (req.args.guest ? 'yes' : 'no'));
 					c.set('samba4', section, 'create_mask', '0664');
 					c.set('samba4', section, 'dir_mask', '0775');
+					// Samba checks the person, and then works on the disk as root. A new disk belongs to root.
+					c.set('samba4', section, 'force_root', '1');
 					if (length(users))
 						c.set('samba4', section, 'users', join(' ', users));
 					else
@@ -540,6 +549,9 @@ return {
 					'[ -b /dev/${dev}1 ] || fail partition\n' +
 					'check_id\n' +
 					mkfs + ' /dev/${dev}1 >/dev/null 2>&1 || fail format\n' +
+					// After a new partition table, OpenWrt unmounts the old partition, often late. It starts one
+					// hotplug-call for each event, so wait until there is none two times in sequence.
+					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
 					'mkdir -p /mnt/${dev}1\n' +
 					'mount /dev/${dev}1 /mnt/${dev}1 >/dev/null 2>&1 || fail mount\n' +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1; /etc/init.d/wsdd2 restart >/dev/null 2>&1\n' : '') +
@@ -563,7 +575,7 @@ return {
 					return { ok: false };
 				if (type(password) != 'string' || length(password) < 8 || index(password, '\n') >= 0)
 					return { ok: false };
-				if (!ensure_unix_user(name) || !set_smb_password(name, password))
+				if (!ensure_unix_user(name) || !smbpasswd('-a -s ' + name, password + '\n' + password + '\n'))
 					return { ok: false };
 				return { ok: true, accounts: accounts() };
 			}
@@ -576,7 +588,7 @@ return {
 				const name = req.args.name;
 				if (!match(name, /^[a-z_][a-z0-9_-]{0,31}$/) || reserved_account(name))
 					return { ok: false };
-				system('smbpasswd -x ' + name + ' >/dev/null 2>&1');
+				smbpasswd('-x ' + name, '');
 				return { ok: true, accounts: accounts() };
 			}
 		}
