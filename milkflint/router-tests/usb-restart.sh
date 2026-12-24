@@ -1,8 +1,7 @@
 # What comes back after a power cut in usb-eject.sh. Samba runs before the disks are there, and
 # then the disks come back with swapped names. Nobody presses Mount.
 rm -f /etc/hotplug.d/block/00-test
-until smbclient -N -L //192.168.1.1 >/dev/null 2>&1; do sleep 1; done
-sleep 2
+samba_ready
 
 expect "restart: anna cannot save a file before the disk is there" no "$(samba private "$anna" 'put /etc/passwd lost.txt')"
 expect "restart: the router has no folder for an absent disk" '' "$(ls /mnt)"

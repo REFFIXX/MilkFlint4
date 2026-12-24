@@ -10,7 +10,7 @@ for fs in ext4 exfat; do
 	check "$fs: folders lists the folders on the disk" Private '@.folders[0]' folders "{\"path\":\"$disk\"}"
 	check "$fs: a share for guests can be added" true '@.ok' save_share "$(share '' public $disk/Public true true '')"
 	check "$fs: a read-only share for anna can be added" true '@.ok' save_share "$(share '' private $disk/Private true false anna)"
-	sleep 2
+	samba_ready
 	expect "$fs: a guest can read the share for guests" yes "$(samba public -N 'get hello.txt /dev/null')"
 	expect "$fs: a guest cannot write to it" no "$(samba public -N 'put /etc/passwd new.txt')"
 	expect "$fs: anna can read her share" yes "$(samba private "$anna" 'get hello.txt /dev/null')"
@@ -25,7 +25,7 @@ for fs in ext4 exfat; do
 
 	section=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="private"].section')
 	check "$fs: the share of anna can be made writable" true '@.ok' save_share "$(share "$section" private $disk/Private false false anna)"
-	sleep 2
+	samba_ready
 	expect "$fs: then anna can save a file" yes "$(samba private "$anna" 'put /etc/passwd new.txt')"
 	samba private "$anna" 'put /etc/passwd hello.txt' >/dev/null
 	expect "$fs: anna can change a file that she did not make" yes "$(cmp -s /etc/passwd $disk/Private/hello.txt && echo yes)"

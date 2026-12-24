@@ -53,7 +53,7 @@ for fs in ext4 exfat; do
 	check "$fs: a share for guests only" true '@.ok' share_save "$(save '' Open open guests '' true)"
 	check "$fs: a share that guests can only read" true '@.ok' share_save "$(save '' Public look guests '' false)"
 	check "$fs: a hidden share" true '@.ok' share_save "$(save '' Open hidden accounts "$can_change" false false)"
-	sleep 2
+	samba_ready
 	who_can_open "$fs"
 
 	fam=$(section_of fam)
@@ -65,16 +65,17 @@ for fs in ext4 exfat; do
 	check "$fs: status shows a share that is on" 0 '@.shares[@.name="fam"].paused' status
 
 	check "$fs: a share can be paused" true '@.ok' share_pause "{\"section\":\"$fam\",\"paused\":true}"
-	sleep 2
+	samba_ready
 	expect "$fs: a paused share does not open" no "$(samba fam "$anna" ls)"
 	check "$fs: it keeps its people" '[ { "name": "anna", "write": true }, { "name": "ben", "write": false } ]' '@.shares[@.name="fam"].people' status
 	expect "$fs: status shows since when" yes "$([ $(($(date +%s) - $(as_json '@.shares[@.name="fam"].paused'))) -lt 60 ] && echo yes)"
 	expect "$fs: another share stays open" yes "$(samba both -N ls)"
 	check "$fs: a paused share can be changed" true '@.ok' share_save "{\"section\":\"$fam\",\"type\":\"shared\",\"name\":\"fam2\",\"access\":\"accounts\",\"people\":[$can_change],\"guestWrite\":false,\"show\":true}"
-	sleep 2
+	samba_ready
 	expect "$fs: and stays paused" no "$(samba fam2 "$anna" ls)"
+	expect "$fs: while another share opens" yes "$(samba both -N ls)"
 	check "$fs: it can be resumed" true '@.ok' share_pause "{\"section\":\"$fam\",\"paused\":false}"
-	sleep 2
+	samba_ready
 	expect "$fs: after resume it opens" yes "$(samba fam2 "$anna" ls)"
 	expect "$fs: a person who is not on the list any more cannot open it" no "$(samba fam2 "$ben" ls)"
 	check "$fs: a change without a disk keeps the folder" "$disk/Mum's photos" '@.shares[@.name="fam2"].path' status
@@ -86,7 +87,7 @@ for fs in ext4 exfat; do
 	backup=$(save '' Backup backups accounts "$can_change" false true true tm)
 	if [ $fs = ext4 ]; then
 		check "$fs: Time Machine gets its own folder" true '@.ok' share_save "$backup"
-		sleep 2
+		samba_ready
 		expect "$fs: anna can save a backup" yes "$(samba backups "$anna" 'put /etc/passwd a.txt')"
 		expect "$fs: a guest cannot open the backups" no "$(samba backups -N ls)"
 		expect "$fs: Samba offers it to Time Machine" 1 "$(sed -n '/^\[backups\]/,/^$/p' /var/etc/smb.conf | grep -c 'fruit:time machine = yes')"
@@ -108,7 +109,7 @@ sed -i -e '/^\tnull passwords/d' -e 's/^\tsecurity = user/&\n\tclient ipc min pr
 check "with the newer template, a share gets its old choices back" true '@.ok' share_save "$(save "$fam" "Mum's photos" fam accounts "$people" false)"
 mkdir -p "$disk/All"
 check "with the newer template, a share where guests can write" true '@.ok' share_save "$(save '' All all both "$people" true)"
-sleep 2
+samba_ready
 expect "Samba uses the newer template" "0 4" "$(grep -c '^.null passwords' /var/etc/smb.conf) $(grep -cE '^.(client ipc min protocol|smb encrypt|server signing|server smb encrypt) = ' /var/etc/smb.conf)"
 who_can_open "newer template"
 
@@ -125,11 +126,11 @@ check "the share of anna stays" hidden '@.shares[@.name="hidden"].name' status
 for section in $(as_json '@.shares[*].section'); do
 	check "$section is paused" true '@.ok' share_pause "{\"section\":\"$section\",\"paused\":true}"
 done
-sleep 2
+samba_gone
 expect "with no active share, sharing is off" 0 "$(uci get milkflint.usb.sharing)"
 expect "and Samba does not run" no "$(pgrep smbd >/dev/null && echo yes || echo no)"
 check "one share goes on" true '@.ok' share_pause "{\"section\":\"$(section_of hidden)\",\"paused\":false}"
-sleep 2
+samba_ready
 expect "then sharing is on" 1 "$(uci get milkflint.usb.sharing)"
 expect "and the share opens" yes "$(samba hidden "$anna" ls)"
 expect "and no other share" no "$(samba look -N ls)"
@@ -137,7 +138,7 @@ expect "and no other share" no "$(samba look -N ls)"
 # Version 3.2.5 deleted an account, but not its user in /etc/passwd.
 smbpasswd -x bob >/dev/null
 check "a name from a deleted account can be used again" true '@.ok' share_save "$(save '' Open bobs accounts '{"name":"bob","write":true,"password":"password2"}' false)"
-sleep 2
+samba_ready
 expect "and bob can open his share" yes "$(samba bobs "$bob" ls)"
 
 # An upgrade from version 3.2.5, where sharing was off for all shares.
@@ -160,14 +161,15 @@ check "status shows the choices of an old share for guests" guests '@.shares[@.n
 check "that they can write" true '@.shares[@.name="old"].guestWrite' status
 check "and of an old share with an account" '[ { "name": "anna", "write": true } ]' '@.shares[@.name="annas"].people' status
 check "a new share" true '@.ok' share_save "$(save '' New new guests '' true)"
-sleep 2
+samba_ready
 expect "opens" yes "$(samba new -N ls)"
 expect "and does not open the old one" no "$(samba old -N ls)"
 check "the old page can still change an old share" true '@.ok' save_share "$(share "$old" old "$disk/Old" true true '')"
-sleep 2
+samba_ready
 expect "it stays paused" no "$(samba old -N ls)"
+expect "while the new share opens" yes "$(samba new -N ls)"
 check "the sharing switch of the old page" true '@.enabled' set_enabled '{"enabled":true}'
-sleep 2
+samba_ready
 expect "opens it" yes "$(samba old -N ls)"
 uci set milkflint.usb.sharing=0
 sh /etc/uci-defaults/90-milkflint-usb-share

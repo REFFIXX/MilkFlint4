@@ -32,6 +32,30 @@ samba() { smbclient "//192.168.1.1/$1" $2 -c "$3" >/dev/null 2>&1 && echo yes ||
 anna='-U anna%password1'
 bob='-U bob%password2'
 
+# samba_ready: wait until Samba runs again after a change, and answers. The new smbd read the
+# new settings when it started. The sleep of BusyBox cannot wait less than a second.
+samba_ready() {
+	for i in $(seq 100); do
+		ucode -e 'sleep(100)'
+		pid=$(pgrep -o smbd)
+		if [ "$pid" ] && [ "$pid" != "$old_smbd" ] && smbclient -N -L //192.168.1.1 >/dev/null 2>&1; then
+			# The same process two times: the first one is possibly at its end.
+			[ "$pid" = "$new_smbd" ] && { old_smbd=$pid; return; }
+			new_smbd=$pid
+		fi
+	done
+	expect "Samba is ready in 10 seconds" yes no
+}
+
+# samba_gone: wait until Samba does not run.
+samba_gone() {
+	for i in $(seq 100); do
+		pgrep smbd >/dev/null || return
+		ucode -e 'sleep(100)'
+	done
+	expect "Samba stops in 10 seconds" yes no
+}
+
 # mounted: the folder where sda1 is, from the kernel.
 mounted() { sed -n 's|^/dev/sda1 \([^ ]*\).*|\1|p' /proc/mounts; }
 
@@ -87,7 +111,7 @@ check "eve can be removed before sharing was ever on" '[ { "name": "anna" } ]' '
 start=$(date +%s)
 check "sharing turns on" true '@.enabled' set_enabled '{"enabled":true}'
 expect "sharing turns on in less than 4 seconds" yes "$([ $(($(date +%s) - start)) -lt 4 ] && echo yes)"
-sleep 2
+samba_ready
 check "bob gets an account" true '@.ok' save_account '{"name":"bob","password":"password2"}'
 
 # The second disk. Its share must stay when the first disk is formatted.
