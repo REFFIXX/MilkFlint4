@@ -130,14 +130,12 @@ jobs:
           rm -rf feeds/logviewer.tmp
           ./scripts/feeds update -i logviewer
           grep -q 'Package: luci-app-log-viewer' feeds/logviewer.index
-          # Install only feed packages selected in the firmware config. The
-          # feeds installer adds their recursive dependencies. Installing all
-          # feed packages imports unused Qt5/Qt6 Kconfig entries from video,
-          # which currently contain recursive dependencies and break defconfig.
-          mapfile -t selected_feed_packages < <(
-            sed -n 's/^CONFIG_PACKAGE_\([^=]*\)=[ym]$/\1/p' milkflint/diffconfig | sort -u
-          )
-          ./scripts/feeds install "${selected_feed_packages[@]}"
+          # Install every package from the feeds this image uses. Host build
+          # tools such as node and golang-bootstrap are feed packages too, and
+          # a selected-package install leaves them out. The unused video feed
+          # stays out of feeds.conf.default so its Qt Kconfig cycle is not
+          # imported.
+          ./scripts/feeds install -a
 
       - name: Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)
         run: |
