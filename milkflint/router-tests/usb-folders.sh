@@ -7,6 +7,14 @@ folders_of() { ubus call milkflint.usb folder_list "$(list "$1")" | jsonfilter -
 for fs in ext4 exfat; do
 	new_disk $fs
 	check "$fs: an empty disk has no folders" empty '@.mode' folder_list "$(list '')"
+	mkdir "$disk/.hidden" "$disk/System Volume Information"
+	echo hello >"$disk/two  spaces.txt"
+	[ $fs = ext4 ] && ln -s /etc "$disk/a  link"
+	check "$fs: no folder is left out because of its name" false '@.skipped' folder_list "$(list '')"
+	mkdir "$disk/two  spaces"
+	check "$fs: a folder is left out because of its name" true '@.skipped' folder_list "$(list '')"
+	check "$fs: and then the disk has no folder to share" empty '@.mode' folder_list "$(list '')"
+	rm -r "${disk:?}/.hidden" "${disk:?}/System Volume Information" "${disk:?}/two  spaces"
 	mkdir -p $disk/Photos/2024/Italy "$disk/Mum's photos" $disk/Été $disk/.hidden "$disk/System Volume Information" "$disk/two  spaces" "$disk/50%off"
 	echo hello >$disk/file.txt
 	[ $fs = ext4 ] && ln -s /etc $disk/link && ln -s Photos $disk/inside
@@ -30,6 +38,8 @@ for fs in ext4 exfat; do
 	check "$fs: more than 40 folders give one level" levels '@.mode' folder_list "$(list '')"
 	expect "$fs: which has only the names of that level" "Mum's photos|Photos|Été|" "$(folders_of '' | tr '\n' '|')"
 	check "$fs: a short level is complete" false '@.more' folder_list "$(list '')"
+	check "$fs: a level says when a folder is left out" true '@.skipped' folder_list "$(list '')"
+	check "$fs: but not for a different level" false '@.skipped' folder_list "$(list Photos)"
 	mkdir $disk/Music
 	for i in $(seq 640); do mkdir "$disk/Music/Artist $i"; done
 	check "$fs: a long level has more folders" true '@.more' folder_list "$(list Music)"
