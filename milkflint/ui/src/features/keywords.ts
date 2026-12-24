@@ -50,7 +50,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'wifi-driver':
     'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
   tuning: 'flow offload packet steering rps cpu governor performance schedutil',
-  'usb-share': 'usb disk samba nfs smb share mount storage dlna minidlna tizen tv media',
+  'usb-share': 'usb disk samba smb share mount storage dlna minidlna tizen tv media',
   'system-overview': 'hardware model firmware memory storage about',
   startup: 'init services init.d rc.local boot enable disable start stop restart reload daemon',
   'admin-password': 'root login password ssh luci https certificate tls ssl router access',
