@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.5
 
-Updates the upstream mt76, hostapd, netifd, uci, odhcpd, ubox, and firewall4 pins, plus Burrow VPN to v0.4.1, while retaining the Flint 4 and MilkFlint integration patches. **Keep settings from 2.0.0 through 3.2.4.** See [`docs/RELEASE-3.2.5.md`](docs/RELEASE-3.2.5.md).
+Carries forward the 3.2.4 per-VLAN DNS fixes, including routed DNS servers when routing and firewall rules permit, and AdGuard Home v1.0.3. Updates the upstream mt76, hostapd, netifd, uci, odhcpd, ubox, and firewall4 pins, plus Burrow VPN to v0.4.1, while retaining the Flint 4 and MilkFlint integration patches. **Keep settings from 2.0.0 through 3.2.4.** See [`docs/RELEASE-3.2.5.md`](docs/RELEASE-3.2.5.md).
 
 ### 3.2.3
 
