@@ -174,6 +174,7 @@ return {
 			}
 		},
 		events: {
+			args: { verdict: '', protocol: '', search: '', limit: 50 },
 			call: function(req) {
 				if (access('/usr/sbin/log-viewer-query', 'x') != true)
 					return { total: 0, rows: [], geoip: false };
@@ -250,6 +251,7 @@ return {
 		// { key }: store it, or delete the file when key is empty. The key
 		// is never returned. A bad key leaves the saved one as it was.
 		set_key: {
+			args: { key: '' },
 			call: function(req) {
 				const raw = req.args?.key;
 				if (type(raw) != 'string')

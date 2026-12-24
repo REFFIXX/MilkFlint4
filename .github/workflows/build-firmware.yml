@@ -77,6 +77,12 @@ jobs:
             git -C feeds/burrow apply --check "$patch"
             git -C feeds/burrow apply "$patch"
           done
+          # GeoIP updater: BusyBox stat, github.com redirects, fetch timeout.
+          # Apply before the feed root is moved into luci-app-log-viewer/.
+          for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-logviewer/*.patch; do
+            git -C feeds/logviewer apply --check "$patch"
+            git -C feeds/logviewer apply "$patch"
+          done
           # Keep the upstream Flint 4 LCD controller, but expose a safe lock
           # action to MilkFlint schedules and carry the Monokai milk palette.
           mkdir -p feeds/packages/utils/glinet-panel-ui/patches

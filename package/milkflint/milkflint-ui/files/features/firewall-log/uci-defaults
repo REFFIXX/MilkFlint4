@@ -16,4 +16,13 @@ if [ -z "$(uci -q get milkflint.defaults.firewall_log)" ]; then
 		commit milkflint
 	UCI
 fi
+# github.com/raw 302s to raw.githubusercontent.com; uclient-fetch often
+# times out on that hop. Keep-settings upgrades still have the old URL.
+url=$(uci -q get log-viewer.geoip.url)
+case "$url" in
+	https://github.com/P3TERX/GeoLite.mmdb/raw/download|https://github.com/P3TERX/GeoLite.mmdb/raw/download/)
+		uci set log-viewer.geoip.url='https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download'
+		uci -q commit log-viewer
+		;;
+esac
 exit 0

@@ -140,7 +140,7 @@ export async function loadGuest(): Promise<GuestData> {
         access: accessOf(id, cfg),
         form: {
           id,
-          label: str(meta, 'label') ?? defaultGuestLabel(id),
+          label: str(meta, 'label') ?? (str(meta, 'kind') === 'devices' ? 'Smart home' : defaultGuestLabel(id)),
           ...(str(meta, 'kind') === 'devices' || str(meta, 'kind') === 'visitors'
             ? { kind: str(meta, 'kind') as 'devices' | 'visitors' }
             : {}),

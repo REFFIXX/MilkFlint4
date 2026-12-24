@@ -285,6 +285,7 @@ function inferLabel(id: string, kind: VlanKind, meta: Section | undefined): stri
   const stored = str(meta, 'label');
   if (stored !== undefined && stored.trim() !== '') return stored.trim();
   if (kind === 'main') return 'Main Network';
+  if (str(meta, 'kind') === 'devices') return 'Smart home';
   if (id === 'guest') return 'Guest Network';
   const mGuest = /^guest(\d+)$/.exec(id);
   if (mGuest?.[1] !== undefined) return `Guest Network ${mGuest[1]}`;

@@ -112,6 +112,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     if (s['.type'] === 'vlan' || s['.type'] === 'guest_network') {
       const label = str(s, 'label');
       if (label !== undefined && label.trim() !== '') vlanLabels[s['.name']] = label.trim();
+      else if (s['.type'] === 'guest_network' && str(s, 'kind') === 'devices') vlanLabels[s['.name']] = 'Smart home';
     }
   }
   const lan = network.find((s) => s['.name'] === 'lan');

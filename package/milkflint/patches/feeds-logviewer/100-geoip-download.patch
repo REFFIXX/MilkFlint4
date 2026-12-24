@@ -1,0 +1,76 @@
+diff --git a/root/usr/bin/flint4-geoip-update b/root/usr/bin/flint4-geoip-update
+--- a/root/usr/bin/flint4-geoip-update
++++ b/root/usr/bin/flint4-geoip-update
+@@ -12,7 +12,7 @@
+ TMP="$TMPBASE/geolite-update.$$"
+ STATUS="${GEOIP_UPDATE_STATUS:-/tmp/log-viewer/geoip-update.status}"
+ LOCK="${GEOIP_UPDATE_LOCK:-/tmp/log-viewer/geoip-update.lock}"
+-URL="${GEOIP_URL:-https://github.com/P3TERX/GeoLite.mmdb/raw/download}"
++URL="${GEOIP_URL:-https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download}"
+ SHA_COUNTRY="${GEOIP_SHA256_COUNTRY:-}"
+ SHA_ASN="${GEOIP_SHA256_ASN:-}"
+ REQUIRED_MB="${GEOIP_REQUIRED_MB:-64}"
+@@ -53,7 +53,12 @@
+ }
+ 
+ file_size() {
+- stat -c %s "$1" 2>/dev/null || echo 0
++ # BusyBox stat ignores -c and prints the file name, so sizes stayed 0.
++ if [ -f "$1" ]; then
++  wc -c < "$1" | tr -d ' \t'
++ else
++  echo 0
++ fi
+ }
+ 
+ set_status() {
+@@ -127,9 +132,9 @@
+ 
+ fetch() {
+  if command -v uclient-fetch >/dev/null 2>&1; then
+- uclient-fetch -q -O "$2" "$1"
++ uclient-fetch -q --timeout=180 -O "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then
+- wget -q -O "$2" "$1"
++ wget -q -T 180 -O "$2" "$1"
+  else
+  echo "Need uclient-fetch or wget." >&2
+  return 1
+diff --git a/root/usr/bin/flint4-geoip b/root/usr/bin/flint4-geoip
+--- a/root/usr/bin/flint4-geoip
++++ b/root/usr/bin/flint4-geoip
+@@ -89,19 +89,19 @@
+  reason=""
+  country_bytes=0
+  asn_bytes=0
+- if [ -s "$country_db" ]; then country_bytes="$(stat -c %s "$country_db" 2>/dev/null || echo 0)"; fi
+- if [ -s "$asn_db" ]; then asn_bytes="$(stat -c %s "$asn_db" 2>/dev/null || echo 0)"; fi
++ if [ -s "$country_db" ]; then country_bytes="$(wc -c < "$country_db" | tr -d ' \t')"; fi
++ if [ -s "$asn_db" ]; then asn_bytes="$(wc -c < "$asn_db" | tr -d ' \t')"; fi
+  case "$country_bytes" in ''|*[!0-9]*) country_bytes=0 ;; esac
+  case "$asn_bytes" in ''|*[!0-9]*) asn_bytes=0 ;; esac
+  if [ -s "$country_db" ]; then
+  if ! command -v mmdblookup >/dev/null 2>&1; then
+  reason="mmdblookup missing"
+  else
+- country_time="$(stat -c %Y "$country_db" 2>/dev/null || echo 0)"
++ country_time="$(date -r "$country_db" +%s 2>/dev/null || echo 0)"
+  case "$country_time" in ''|*[!0-9]*) country_time=0 ;; esac
+  older_time="$country_time"
+  if [ -s "$asn_db" ]; then
+- asn_time="$(stat -c %Y "$asn_db" 2>/dev/null || echo 0)"
++ asn_time="$(date -r "$asn_db" +%s 2>/dev/null || echo 0)"
+  case "$asn_time" in ''|*[!0-9]*) asn_time=0 ;; esac
+  [ "$asn_time" -ge "$older_time" ] || older_time="$asn_time"
+  fi
+diff --git a/root/etc/config/log-viewer b/root/etc/config/log-viewer
+--- a/root/etc/config/log-viewer
++++ b/root/etc/config/log-viewer
+@@ -7,6 +7,6 @@
+ 
+ config geoip 'geoip'
+  option directory '/usr/share/GeoIP'
+- option url 'https://github.com/P3TERX/GeoLite.mmdb/raw/download'
++ option url 'https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download'
+  option sha256_country ''
+  option sha256_asn ''

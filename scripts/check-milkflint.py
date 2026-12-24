@@ -722,6 +722,16 @@ def check_apk_feeds_and_footstrap() -> None:
     proton_patch = ROOT / "package/milkflint/patches/feeds-burrow/110-proton-error-details.patch"
     if not proton_patch.is_file() or "LoginFailedReason" not in proton_patch.read_text():
         fail("Burrow Proton patch must surface Details.LoginFailedReason on login failures")
+    geoip_patch = ROOT / "package/milkflint/patches/feeds-logviewer/100-geoip-download.patch"
+    geoip_text = geoip_patch.read_text() if geoip_patch.is_file() else ""
+    if "raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download" not in geoip_text or "wc -c" not in geoip_text:
+        fail("logviewer GeoIP patch must fetch raw.githubusercontent.com and measure files with wc -c")
+    workflow = (ROOT / ".github/workflows/build-firmware.yml").read_text()
+    if "patches/feeds-logviewer/*.patch" not in workflow:
+        fail("firmware workflow must apply feeds-logviewer patches before rearranging the logviewer feed")
+    firewall = (ROOT / "package/milkflint/milkflint-ui/files/features/firewall-log/rpcd.uc").read_text()
+    if "args: { verdict:" not in firewall or "args: { key:" not in firewall:
+        fail("firewall-log events and set_key must declare ubus args or rpcd rejects the UI call")
 
 
 def check_ap_bssid_phy() -> None:

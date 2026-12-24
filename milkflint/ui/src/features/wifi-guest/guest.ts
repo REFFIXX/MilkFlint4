@@ -36,11 +36,10 @@ export function isIotNetwork(label: string | undefined): boolean {
 /** What the Guest Wi-Fi page calls each guest network: its label in /etc/config/milkflint, or the default. */
 export function guestLabels(milkflint: readonly Section[]): Record<GuestId, string> {
   const label = (id: GuestId): string => {
-    const set = str(
-      milkflint.find((s) => s['.type'] === 'guest_network' && s['.name'] === id),
-      'label',
-    )?.trim();
-    return set === undefined || set === '' ? defaultGuestLabel(id) : set;
+    const meta = milkflint.find((s) => s['.type'] === 'guest_network' && s['.name'] === id);
+    const set = str(meta, 'label')?.trim();
+    if (set !== undefined && set !== '') return set;
+    return str(meta, 'kind') === 'devices' ? 'Smart home' : defaultGuestLabel(id);
   };
   return { guest: label('guest'), guest2: label('guest2'), guest3: label('guest3') };
 }

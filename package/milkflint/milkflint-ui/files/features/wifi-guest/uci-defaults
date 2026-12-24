@@ -1,0 +1,50 @@
+#!/bin/sh
+# Guest and IoT networks need a DHCP pool that is not ignored, and IoT
+# networks created before the page stored a label should show as Smart home.
+# Missing pools are always created. ignore=1 is cleared once, so a later
+# LuCI choice to turn guest DHCP off stays off across upgrades.
+
+ensure_pool() {
+	id=$1
+	uci -q get "network.$id" >/dev/null || return 0
+	if ! uci -q get "dhcp.$id" >/dev/null; then
+		uci set "dhcp.$id=dhcp"
+		uci set "dhcp.$id.interface=$id"
+		uci set "dhcp.$id.start=100"
+		uci set "dhcp.$id.limit=150"
+		kind=$(uci -q get "milkflint.$id.kind")
+		if [ "$kind" = devices ]; then
+			uci set "dhcp.$id.leasetime=12h"
+		else
+			uci set "dhcp.$id.leasetime=1h"
+		fi
+		uci set "dhcp.$id.ignore=0"
+	fi
+}
+
+for id in guest guest2 guest3; do
+	ensure_pool "$id"
+	kind=$(uci -q get "milkflint.$id.kind")
+	label=$(uci -q get "milkflint.$id.label")
+	if [ "$kind" = devices ] && [ -z "$label" ]; then
+		uci -q get "milkflint.$id" >/dev/null || uci set "milkflint.$id=guest_network"
+		uci set "milkflint.$id.label=Smart home"
+	fi
+done
+
+[ -f /etc/config/milkflint ] || touch /etc/config/milkflint
+if [ -z "$(uci -q get milkflint.defaults.guest_dhcp)" ]; then
+	for id in guest guest2 guest3; do
+		[ "$(uci -q get "dhcp.$id.ignore")" = 1 ] || continue
+		uci set "dhcp.$id.ignore=0"
+	done
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.guest_dhcp='1'
+		commit milkflint
+	UCI
+fi
+
+uci -q commit dhcp
+uci -q commit milkflint
+exit 0

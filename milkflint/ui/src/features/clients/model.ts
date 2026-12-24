@@ -77,13 +77,13 @@ export function deviceCounts(devices: readonly Pick<Device, 'online' | 'wifi'>[]
 export function placeLabel(name: string | undefined, vlanLabels?: Readonly<Record<string, string>>): string | undefined {
   if (name === undefined || name === '') return undefined;
   if (name === 'lan') return 'LAN';
+  const custom = vlanLabels?.[name];
+  if (custom !== undefined && custom !== '') return custom;
   const guest = /^guest(\d*)$/.exec(name);
   if (guest !== null) {
     const n = guest[1];
     return n === undefined || n === '' ? 'Guest' : `Guest ${n}`;
   }
-  const custom = vlanLabels?.[name];
-  if (custom !== undefined && custom !== '') return custom;
   const vlan = /^vlan(\d+)$/.exec(name);
   if (vlan?.[1] !== undefined) return `VLAN ${vlan[1]}`;
   return name;

@@ -45,10 +45,15 @@ import {
   rotateBurrowInstance,
   setBurrowInstanceSettings,
   type BurrowAccount,
+  type BurrowLocations,
   type BurrowProvider,
   type BurrowSettings,
+  getBurrowLocations,
+  getBurrowRefreshStatus,
+  refreshBurrowLocations,
 } from './api';
 import { AirvpnDevicesPanel } from './airvpn-devices';
+import { CountryCityFields, LocationListField, ServerField } from './location-fields';
 import { tunnelCanConnect, tunnelConnectBlockReason } from './connect';
 import { beginProtonLogin, finishProtonSecondFactor } from './proton-srp';
 
@@ -183,6 +188,7 @@ export function BurrowVpnPage(): ReactElement {
   const [removeErr, setRemoveErr] = useState<string>();
   const [airvpnDevices, setAirvpnDevices] = useState<Record<string, AirvpnDevice[] | undefined>>({});
   const [airvpnErrors, setAirvpnErrors] = useState<Record<string, string | undefined>>({});
+  const [burrowLocations, setBurrowLocations] = useState<Record<string, BurrowLocations | undefined>>({});
   const [settingsDrafts, setSettingsDrafts] = useState<Record<string, BurrowSettings | undefined>>({});
   const [listDrafts, setListDrafts] = useState<
     Record<string, Partial<Record<'source_networks' | 'locations' | 'entry_locations', string>> | undefined>
@@ -224,6 +230,44 @@ export function BurrowVpnPage(): ReactElement {
       cancelled = true;
     };
   }, [signedInAirvpnIds]);
+
+  const tunnelAccountIds = [
+    ...new Set(
+      (data?.instances ?? [])
+        .map((tunnel) => tunnel.account)
+        .filter((id): id is string => id !== undefined && id !== null && id !== ''),
+    ),
+  ]
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (tunnelAccountIds === '') return;
+    let cancelled = false;
+    const loadAccount = async (accountId: string): Promise<void> => {
+      try {
+        let next = await getBurrowLocations(accountId);
+        if (next.available !== true) {
+          await refreshBurrowLocations(accountId).catch(() => undefined);
+          for (let i = 0; i < 20 && !cancelled; i++) {
+            const state = await getBurrowRefreshStatus(accountId).catch(() => 'idle');
+            if (state !== 'running' && state !== 'queued') break;
+            await new Promise((resolve) => {
+              window.setTimeout(resolve, 1500);
+            });
+          }
+          next = await getBurrowLocations(accountId);
+        }
+        if (!cancelled) setBurrowLocations((prev) => ({ ...prev, [accountId]: next }));
+      } catch {
+        if (!cancelled) setBurrowLocations((prev) => ({ ...prev, [accountId]: undefined }));
+      }
+    };
+    for (const accountId of tunnelAccountIds.split(',')) void loadAccount(accountId);
+    return () => {
+      cancelled = true;
+    };
+  }, [tunnelAccountIds]);
 
   const parseList = (raw: string): string[] =>
     raw
@@ -707,6 +751,9 @@ export function BurrowVpnPage(): ReactElement {
                 tunnel.provider === 'airvpn' && tunnel.account !== undefined && tunnel.account !== null
                   ? airvpnDevices[tunnel.account]
                   : undefined;
+              const accountLocations =
+                tunnel.account !== undefined && tunnel.account !== null ? burrowLocations[tunnel.account] : undefined;
+              const countries = accountLocations?.countries;
               const details = [tunnel.provider, tunnel.account_label ?? tunnel.account, tunnel.gateway ?? tunnel.endpoint].filter(
                 (value): value is string => value !== undefined && value !== null && value !== '',
               );
@@ -893,52 +940,58 @@ export function BurrowVpnPage(): ReactElement {
                             }}
                           />
                         </Field>
-                        <Field
+                        <LocationListField
                           id={`burrow-locations-${tunnel.instance}`}
                           label="Exit locations"
                           {...explain(
-                            'Comma-separated country or city codes for the VPN exit server. Leave empty to let Burrow pick any location.',
+                            'Country or city for the VPN exit server. Leave empty to let Burrow pick any location.',
                             ['burrow.instance.locations'],
                             { recommended: 'Pick a nearby country for lowest latency' },
                           )}
-                        >
-                          <Input
-                            id={`burrow-locations-${tunnel.instance}`}
-                            value={listDrafts[tunnel.instance]?.locations ?? settings.locations.join(', ')}
-                            onChange={(event) => {
-                              const raw = event.target.value;
-                              setListDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...drafts[tunnel.instance], locations: raw },
-                              }));
-                              updateSettings(tunnel.instance, settings, (current) => ({
-                                ...current,
-                                locations: parseList(raw),
-                              }));
-                            }}
-                          />
-                        </Field>
-                        <Field
+                          value={settings.locations}
+                          draft={listDrafts[tunnel.instance]?.locations}
+                          countries={countries}
+                          onDraft={(raw) => {
+                            setListDrafts((drafts) => ({
+                              ...drafts,
+                              [tunnel.instance]: { ...drafts[tunnel.instance], locations: raw },
+                            }));
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              locations: parseList(raw),
+                            }));
+                          }}
+                          onChange={(next) => {
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              locations: next,
+                            }));
+                          }}
+                        />
+                        <LocationListField
                           id={`burrow-entry-locations-${tunnel.instance}`}
                           label="Entry locations"
                           hint="For multi-hop providers, restrict the entry server locations. Leave empty for automatic selection."
-                        >
-                          <Input
-                            id={`burrow-entry-locations-${tunnel.instance}`}
-                            value={listDrafts[tunnel.instance]?.entry_locations ?? settings.entry_locations.join(', ')}
-                            onChange={(event) => {
-                              const raw = event.target.value;
-                              setListDrafts((drafts) => ({
-                                ...drafts,
-                                [tunnel.instance]: { ...drafts[tunnel.instance], entry_locations: raw },
-                              }));
-                              updateSettings(tunnel.instance, settings, (current) => ({
-                                ...current,
-                                entry_locations: parseList(raw),
-                              }));
-                            }}
-                          />
-                        </Field>
+                          value={settings.entry_locations}
+                          draft={listDrafts[tunnel.instance]?.entry_locations}
+                          countries={countries}
+                          onDraft={(raw) => {
+                            setListDrafts((drafts) => ({
+                              ...drafts,
+                              [tunnel.instance]: { ...drafts[tunnel.instance], entry_locations: raw },
+                            }));
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              entry_locations: parseList(raw),
+                            }));
+                          }}
+                          onChange={(next) => {
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              entry_locations: next,
+                            }));
+                          }}
+                        />
                         <Field
                           id={`burrow-exit-mode-${tunnel.instance}`}
                           label="Exit selection"
@@ -958,20 +1011,19 @@ export function BurrowVpnPage(): ReactElement {
                           </select>
                         </Field>
                         {settings.exit_mode === 'server' && (
-                          <Field
+                          <ServerField
                             id={`burrow-fixed-server-${tunnel.instance}`}
                             label="Fixed exit server ID"
-                            hint="Enter a server ID from this provider’s Burrow server list, such as DE#1. Burrow checks the selected server when it applies the tunnel."
-                          >
-                            <Input
-                              id={`burrow-fixed-server-${tunnel.instance}`}
-                              value={settings.fixed_server}
-                              onChange={(event) => {
-                                const value = event.target.value;
-                                updateSettings(tunnel.instance, settings, (current) => ({ ...current, fixed_server: value }));
-                              }}
-                            />
-                          </Field>
+                            hint="A server from this provider’s list, such as DE#1. Burrow checks the selected server when it applies the tunnel."
+                            account={tunnel.account ?? settings.account}
+                            locations={settings.locations}
+                            countries={countries}
+                            hopMode={settings.hop_mode ?? ''}
+                            value={settings.fixed_server}
+                            onChange={(value) => {
+                              updateSettings(tunnel.instance, settings, (current) => ({ ...current, fixed_server: value }));
+                            }}
+                          />
                         )}
                         <Field
                           id={`burrow-entry-mode-${tunnel.instance}`}
@@ -993,23 +1045,22 @@ export function BurrowVpnPage(): ReactElement {
                           </select>
                         </Field>
                         {settings.entry_mode === 'server' && (
-                          <Field
+                          <ServerField
                             id={`burrow-entry-fixed-server-${tunnel.instance}`}
                             label="Fixed entry server ID"
-                            hint="For multi-hop providers, enter the entry server ID from this provider’s Burrow server list."
-                          >
-                            <Input
-                              id={`burrow-entry-fixed-server-${tunnel.instance}`}
-                              value={settings.entry_fixed_server}
-                              onChange={(event) => {
-                                const value = event.target.value;
-                                updateSettings(tunnel.instance, settings, (current) => ({
-                                  ...current,
-                                  entry_fixed_server: value,
-                                }));
-                              }}
-                            />
-                          </Field>
+                            hint="For multi-hop providers, a server from this provider’s list."
+                            account={tunnel.account ?? settings.account}
+                            locations={settings.entry_locations}
+                            countries={countries}
+                            hopMode={settings.hop_mode ?? ''}
+                            value={settings.entry_fixed_server}
+                            onChange={(value) => {
+                              updateSettings(tunnel.instance, settings, (current) => ({
+                                ...current,
+                                entry_fixed_server: value,
+                              }));
+                            }}
+                          />
                         )}
                         <Field
                           id={`burrow-hop-${tunnel.instance}`}
@@ -1148,41 +1199,24 @@ export function BurrowVpnPage(): ReactElement {
                             }}
                           />
                         </Field>
-                        <Field
-                          id={`burrow-country-${tunnel.instance}`}
-                          label="Country code"
-                          hint="Optional two-letter country code used by provider location selection."
-                        >
-                          <Input
-                            id={`burrow-country-${tunnel.instance}`}
-                            maxLength={2}
-                            value={settings.country_code ?? ''}
-                            onChange={(event) => {
-                              const value = event.target.value.length > 0 ? event.target.value : null;
-                              updateSettings(tunnel.instance, settings, (current) => ({
-                                ...current,
-                                country_code: value,
-                              }));
-                            }}
-                          />
-                        </Field>
-                        <Field
-                          id={`burrow-city-${tunnel.instance}`}
-                          label="City code"
-                          hint="Optional provider city/location code."
-                        >
-                          <Input
-                            id={`burrow-city-${tunnel.instance}`}
-                            value={settings.city_code ?? ''}
-                            onChange={(event) => {
-                              const value = event.target.value.length > 0 ? event.target.value : null;
-                              updateSettings(tunnel.instance, settings, (current) => ({
-                                ...current,
-                                city_code: value,
-                              }));
-                            }}
-                          />
-                        </Field>
+                        <CountryCityFields
+                          instance={tunnel.instance}
+                          country={settings.country_code ?? ''}
+                          city={settings.city_code ?? ''}
+                          countries={countries}
+                          onCountry={(value) => {
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              country_code: value,
+                            }));
+                          }}
+                          onCity={(value) => {
+                            updateSettings(tunnel.instance, settings, (current) => ({
+                              ...current,
+                              city_code: value,
+                            }));
+                          }}
+                        />
                         <Field
                           id={`burrow-verify-timeout-${tunnel.instance}`}
                           label="Handshake timeout (seconds)"
