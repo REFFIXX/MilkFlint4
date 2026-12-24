@@ -1,5 +1,5 @@
-// Which networks can reach the shares. Only the home network for now, so
-// nobody can change these switches yet.
+// Which networks can reach the shares. The page does not show it: its switches do
+// nothing yet. It stays for a later switch that turns all sharing on or off.
 import type { ReactElement } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';

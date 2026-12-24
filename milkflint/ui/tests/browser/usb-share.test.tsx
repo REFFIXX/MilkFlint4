@@ -151,14 +151,7 @@ test('connected disks come first, then absent disks with shares, then the free p
     .getByRole('heading', { level: 2 })
     .elements()
     .map((heading) => heading.textContent);
-  expect(headings).toEqual([
-    'Samsung T7',
-    'WD Elements',
-    'Who can reach the shares',
-    'Samba shares',
-    'Share accounts',
-    'Other shares',
-  ]);
+  expect(headings).toEqual(['Samsung T7', 'WD Elements', 'Samba shares', 'Share accounts', 'Other shares']);
   await expect.element(screen.getByText('Only USB disks show here. The router’s own storage is never offered.')).toBeVisible();
   await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();
   await expect.element(screen.getByText('Accounts that can open this share')).toBeVisible();

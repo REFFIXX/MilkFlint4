@@ -31,7 +31,6 @@ import {
   joinSharePath,
   shareError,
 } from './model';
-import { NetworkCard } from './network-card';
 import { type AbsentDisk, type SavedShare, type UsbDisk, type UsbStatus, formatStatusSchema, statusSchema } from './schema';
 
 /** The router started the format, but something failed. */
@@ -318,7 +317,6 @@ export function UsbSharePage(): ReactElement {
                 </span>
               </div>
             )}
-            <NetworkCard />
             <Card>
               <CardContent>
                 <Field
