@@ -112,10 +112,6 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
-### 3.2.4
-
-Fixes DNS configuration for routed VLANs: set per-VLAN DHCP DNS servers in **VLANs & ports**, including a DNS server on another subnet when routing and firewall rules permit it. The global device DNS setting also accepts routed IPv4 DNS servers. Ships **AdGuard Home v1.0.3** with the redesigned web interface. **Keep settings from 2.0.0 through 3.2.3.** See [`docs/RELEASE-3.2.4.md`](docs/RELEASE-3.2.4.md).
-
 ### 3.2.3
 
 Fixes the 3.2.2 forum reports: Burrow country/server pickers, Firewall Log `invalidArgument`, GeoIP download/status/byte counts, and IoT networks labelled Guest with DHCP off. **USB sharing** can show disk state, format a disk as ext4 or exFAT, pick a folder, create share accounts, choose a TV folder, and offer Time Machine on ext4. Sharing and DLNA stay off until turned on. Idle **mesh11sd** no longer stops **odhcpd**, so LAN IPv6 stays up after reboot, and a keep-settings upgrade starts **UPnP** again when it was already on. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`) stay unchanged. **Keep settings from 2.0.0 through 3.2.2.** See [`docs/RELEASE-3.2.3.md`](docs/RELEASE-3.2.3.md).
