@@ -51,10 +51,6 @@ const shares: SavedShare[] = [
     section: 'mf_1',
     name: 'TimeMachine',
     path: '/mnt/usb-3f2a91c0/TimeMachine',
-    readOnly: false,
-    guest: false,
-    users: ['backup'],
-    kind: 'timemachine',
     type: 'tm',
     access: 'accounts',
     people: [{ name: 'backup', write: true }],
@@ -67,10 +63,6 @@ const shares: SavedShare[] = [
     section: 'mf_2',
     name: 'Family',
     path: '/mnt/usb-3f2a91c0/Family',
-    readOnly: false,
-    guest: false,
-    users: ['anna', 'ben'],
-    kind: 'share',
     type: 'shared',
     access: 'accounts',
     people: [
@@ -86,10 +78,6 @@ const shares: SavedShare[] = [
     section: 'mf_3',
     name: 'Films',
     path: '/mnt/usb-8c41d7e2/Films',
-    readOnly: true,
-    guest: true,
-    users: [],
-    kind: 'share',
     type: 'shared',
     access: 'guests',
     people: [],
@@ -107,13 +95,11 @@ const card = (of: UsbDisk | AbsentDisk, more: Partial<DiskCardProps> = {}): Retu
       <DiskCard
         disk={of}
         shares={shares}
-        sharing
         onAddShare={vi.fn()}
         onFormat={vi.fn()}
         onEject={() => Promise.resolve(undefined)}
         onForget={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
+        onAction={vi.fn()}
         onCheckAgain={vi.fn()}
         {...more}
       />
@@ -171,9 +157,8 @@ test('a disk with shares that is not mounted has no space bar', async () => {
 });
 
 test('a disk with shares shows its space and its own shares, without technical names', async () => {
-  const onEdit = vi.fn();
-  const onDelete = vi.fn();
-  const screen = await card(shared, { onEdit, onDelete });
+  const onAction = vi.fn();
+  const screen = await card(shared, { onAction });
   await expect.element(screen.getByText('Connected', { exact: true })).toBeVisible();
   await expect.element(screen.getByRole('meter', { name: 'Space on Samsung T7' })).toHaveTextContent('597 GB free');
   await expect.element(screen.getByText('Serial ends in 4F2A')).toBeVisible();
@@ -186,15 +171,7 @@ test('a disk with shares shows its space and its own shares, without technical n
   await expect.element(screen.getByRole('button', { name: 'Add a share on Samsung T7' })).toBeVisible();
   expect(screen.container.textContent).not.toMatch(/\/mnt\/|sda1/);
   await screen.getByRole('button', { name: 'Edit Family' }).click();
-  await screen.getByRole('button', { name: 'Delete the share Family' }).click();
-  expect(onEdit).toHaveBeenCalledExactlyOnceWith(shares[1]);
-  expect(onDelete).toHaveBeenCalledExactlyOnceWith(shares[1]);
-});
-
-test('the shares are off while the sharing switch is off', async () => {
-  const screen = await card(shared, { sharing: false });
-  await expect.element(screen.getByText('Off', { exact: true }).first()).toBeVisible();
-  await expect.element(screen.getByText('On', { exact: true })).not.toBeInTheDocument();
+  expect(onAction).toHaveBeenCalledExactlyOnceWith('edit', shares[1]);
 });
 
 test('a disk that the router cannot open can be checked again or erased', async () => {

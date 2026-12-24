@@ -1,20 +1,7 @@
-// Share names and paths the USB page will write into samba4. Kept pure so
-// the rules can be tested without a router.
+// The rules and texts of the cards. Kept pure, so that they can be tested without a router.
 
 import { formatBytes } from '@/lib/format';
-
-export interface UsbShare {
-  name: string;
-  path: string;
-  readOnly: boolean;
-  guest: boolean;
-  users?: string[];
-  kind?: 'share' | 'timemachine';
-}
-
-const NAME = /^[A-Za-z0-9._-]{1,32}$/;
-const ACCOUNT = /^[a-z_][a-z0-9_-]{0,31}$/;
-const RESERVED_ACCOUNTS = new Set(['root', 'daemon', 'admin', 'nobody', 'ftp', 'network', 'dnsmasq', 'ntp', 'ubus']);
+import type { SavedShare } from './schema';
 
 export type DiskCondition = 'blank' | 'ready' | 'unknown' | 'ejected' | 'absent';
 
@@ -31,6 +18,12 @@ export function conditionOf(
 export function diskName(disk: { model: string }): string {
   return disk.model === '' ? 'USB disk' : disk.model;
 }
+
+/** The headings that get the focus after a change. */
+export const diskTitleId = (disk: { name: string } | { key: string }): string =>
+  `usb-disk-${'key' in disk ? disk.key : disk.name}`;
+export const shareTitleId = (section: string): string => `usb-share-${section}`;
+export const ACCOUNTS_TITLE = 'usb-accounts';
 
 const GB = 1e9;
 
@@ -54,36 +47,60 @@ export function freeText(bytes: number): string {
 /** What the space bar shows, for a disk with shares of these kinds. */
 export function spaceOf(
   part: { bytes: number; free: number },
-  kinds: readonly UsbShare['kind'][],
+  kinds: readonly SavedShare['type'][],
 ): { percent: number; warning: '' | 'Almost full' | 'Full'; note: string } {
   const full = part.free < GB;
   const low = full || part.free < part.bytes * 0.05;
   const used = 100 - (part.free / part.bytes) * 100;
   const percent = Math.round(Math.min(100, Math.max(0, used)) * 10) / 10;
   if (!low) return { percent, warning: '', note: '' };
-  if (kinds.every((kind) => kind === 'timemachine'))
+  if (kinds.every((kind) => kind === 'tm'))
     return { percent, warning: '', note: 'This is normal. Time Machine deletes its oldest backups when it needs space.' };
   if (full) return { percent, warning: 'Full', note: 'Devices cannot save more files.' };
   return {
     percent,
     warning: 'Almost full',
-    note: kinds.includes('timemachine')
-      ? 'Backups and files share this disk.'
-      : 'Delete files, or use another disk for new files.',
+    note: kinds.includes('tm') ? 'Backups and files share this disk.' : 'Delete files, or use another disk for new files.',
   };
 }
 
-/** What a share is, and who can open it. Samba refuses guests if the share has accounts. */
-export function shareLine(
-  share: Pick<UsbShare, 'path' | 'guest'> & { users?: string[] | undefined; kind?: UsbShare['kind'] | undefined },
-  disk: string,
-  folder: string,
-): string {
-  const all = share.path.replace(/\/+$/, '') === folder;
-  const what = all ? `All of ${disk}` : share.kind === 'timemachine' ? 'Time Machine' : 'Shared folder';
-  const users = share.users ?? [];
-  const who = users.length > 0 ? users.join(', ') : share.guest ? 'guests only' : 'People with accounts';
-  return `${what} · ${who}`;
+/** The folder of a share, relative to the folder of its disk. '' is the complete disk. */
+export function folderOf(share: { path: string }, root: string): string {
+  return share.path.replace(/\/+$/, '').slice(root.length + 1);
+}
+
+/** Where a share is: a disk that is connected, or one that the router remembers. */
+export interface SharePlace {
+  name: string;
+  /** The folder of the disk on the router. */
+  folder: string;
+  plugged: boolean;
+}
+
+/** What a person can know of a share at a glance. */
+export function shareState(
+  share: Pick<SavedShare, 'path' | 'type' | 'access' | 'paused' | 'missing'> & { people: readonly { name: string }[] },
+  disk: SharePlace,
+): { tone: 'success' | 'warning' | 'secondary'; badge: string; text: string } {
+  const folder = folderOf(share, disk.folder);
+  const what = folder === '' ? `All of ${disk.name}` : share.type === 'tm' ? 'Time Machine' : 'Shared folder';
+  const people = share.people.map((person) => person.name).join(', ');
+  const who = share.access === 'guests' ? 'guests only' : share.access === 'both' ? `${people} and guests` : people;
+  if (!disk.plugged) return { tone: 'warning', badge: 'Not connected', text: `${what} · ${who}` };
+  if (share.paused !== 0)
+    return { tone: 'secondary', badge: 'Paused', text: `Paused${sinceText(share.paused)}. Settings and files are safe.` };
+  if (share.missing) return { tone: 'warning', badge: 'Folder not found', text: `The folder ${folder} is not on the disk.` };
+  return { tone: 'success', badge: 'On', text: `${what} · ${who}` };
+}
+
+/** 1 is a pause with no known time. */
+function sinceText(paused: number): string {
+  if (paused === 1) return '';
+  return ` since ${new Date(paused * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+}
+
+export function listed(names: readonly string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 }
 
 export function formatError(dev: string, fs: string, confirm: string): string | undefined {
@@ -113,52 +130,7 @@ export function formatRefusal(dev: string, error: string | undefined): string {
   return `Could not format ${dev}.`;
 }
 
-export function accountError(name: string, password: string): string | undefined {
-  if (!ACCOUNT.test(name) || RESERVED_ACCOUNTS.has(name))
-    return 'Use a short lowercase name: letters, numbers, dash or underscore.';
-  if (password.length < 8) return 'Use at least 8 characters. Do not use the router admin password.';
-  if (password.includes('\n') || password.includes('\r')) return 'The password cannot contain a line break.';
-  return undefined;
-}
-
-/** Why a share cannot be saved, or undefined when it is fine. */
-export function shareError(share: UsbShare): string | undefined {
-  if (!NAME.test(share.name)) return 'Use a short name: letters, numbers, dot, dash or underscore.';
-  if (!share.path.startsWith('/mnt/')) return 'The folder has to be on a USB disk, under /mnt/.';
-  if (!/^\/mnt\/[^/.]/.test(share.path)) return 'This covers every disk. Choose one disk, or a folder on it.';
-  if (share.path.includes('..')) return 'The folder cannot step out of /mnt/.';
-  if (share.kind === 'timemachine' && (share.users === undefined || share.users.length === 0))
-    return 'Time Machine needs at least one share account.';
-  if (share.kind === 'timemachine' && share.guest) return 'Time Machine cannot allow guests.';
-  return undefined;
-}
-
-/** A folder name the share picker may offer. */
-export function folderNameOk(name: string): boolean {
-  if (name === '' || name === '.' || name === '..') return false;
-  if (name.includes('/') || name.includes('\\') || name.includes('\0')) return false;
-  return true;
-}
-
-export function joinSharePath(mount: string, folder: string): string {
-  if (folder === '' || folder === '.') return mount;
-  return `${mount.replace(/\/$/, '')}/${folder}`;
-}
-
-/** OpenWrt samba4 options for one share. */
-export function sambaValues(share: UsbShare): Record<string, string> {
-  const tm = share.kind === 'timemachine';
-  const users = (share.users ?? []).filter((name) => ACCOUNT.test(name));
-  return {
-    name: share.name,
-    path: share.path,
-    read_only: tm ? 'no' : share.readOnly ? 'yes' : 'no',
-    guest_ok: tm ? 'no' : share.guest ? 'yes' : 'no',
-    create_mask: '0664',
-    dir_mask: '0775',
-    force_root: '1',
-    ...(users.length > 0 ? { users: users.join(' ') } : {}),
-    ...(users.length > 0 && (tm || !share.readOnly) ? { write_list: users.join(' ') } : {}),
-    ...(tm ? { timemachine: '1' } : {}),
-  };
+/** The shares that an account is for. */
+export function usersOf<T extends Pick<SavedShare, 'people'>>(shares: readonly T[], account: string): T[] {
+  return shares.filter((share) => share.people.some((person) => person.name === account));
 }

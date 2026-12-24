@@ -4,16 +4,11 @@ import {
   conditionOf,
   diskName,
   diskSummary,
-  accountError,
-  folderNameOk,
   formatError,
   formatRefusal,
   freeText,
   gb,
-  joinSharePath,
-  sambaValues,
-  shareError,
-  shareLine,
+  shareState,
   spaceOf,
 } from '@/features/usb-share/model';
 
@@ -33,70 +28,6 @@ test('the format dialog names the disk by size, label and serial number', () => 
 test('a refused format says when another disk took the name', () => {
   assert.match(formatRefusal('sda', 'changed'), /Nothing was erased.*Look at the list of disks again/);
   assert.equal(formatRefusal('sda', 'busy'), 'Could not format sda.');
-});
-
-test('folder names stay on the disk, and join onto the mount point', () => {
-  assert.equal(folderNameOk('Photos'), true);
-  assert.equal(folderNameOk('..'), false);
-  assert.equal(folderNameOk('a/b'), false);
-  assert.equal(joinSharePath('/mnt/sda1', ''), '/mnt/sda1');
-  assert.equal(joinSharePath('/mnt/sda1', 'Photos'), '/mnt/sda1/Photos');
-});
-
-test('a USB share must stay under /mnt with a plain name', () => {
-  assert.equal(shareError({ name: 'photos', path: '/mnt/sda1', readOnly: true, guest: false }), undefined);
-  assert.equal(shareError({ name: 'my photos', path: '/mnt/sda1', readOnly: true, guest: false }) !== undefined, true);
-  assert.equal(shareError({ name: 'photos', path: '/srv/adguardhome', readOnly: true, guest: false }) !== undefined, true);
-  assert.equal(shareError({ name: 'photos', path: '/mnt/../etc', readOnly: true, guest: false }) !== undefined, true);
-  assert.match(shareError({ name: 'photos', path: '/mnt/', readOnly: true, guest: false }) ?? '', /covers every disk/);
-});
-
-test('share accounts need a safe name and a password of 8 characters', () => {
-  assert.equal(accountError('anna', 'long-enough'), undefined);
-  assert.equal(accountError('root', 'long-enough') !== undefined, true);
-  assert.equal(accountError('anna', 'short') !== undefined, true);
-});
-
-test('samba options follow read-only and guest', () => {
-  assert.deepEqual(sambaValues({ name: 'photos', path: '/mnt/sda1', readOnly: false, guest: true }), {
-    name: 'photos',
-    path: '/mnt/sda1',
-    read_only: 'no',
-    guest_ok: 'yes',
-    create_mask: '0664',
-    dir_mask: '0775',
-    force_root: '1',
-  });
-});
-
-test('Time Machine shares are writeable, need an account, and set the Samba flag', () => {
-  assert.equal(
-    shareError({ name: 'backup', path: '/mnt/sda1', readOnly: false, guest: false, kind: 'timemachine', users: [] }) !==
-      undefined,
-    true,
-  );
-  assert.deepEqual(
-    sambaValues({
-      name: 'backup',
-      path: '/mnt/sda1',
-      readOnly: true,
-      guest: true,
-      kind: 'timemachine',
-      users: ['anna'],
-    }),
-    {
-      name: 'backup',
-      path: '/mnt/sda1',
-      read_only: 'no',
-      guest_ok: 'no',
-      create_mask: '0664',
-      dir_mask: '0775',
-      force_root: '1',
-      users: 'anna',
-      write_list: 'anna',
-      timemachine: '1',
-    },
-  );
 });
 
 test('the size of a disk is in GB or TB of 1000, as on its box', () => {
@@ -128,35 +59,52 @@ test('a disk with no model is a USB disk', () => {
   assert.equal(diskName({ model: '' }), 'USB disk');
 });
 
-test('the line of a share says what it is and who can open it', () => {
-  const share = { path: '/mnt/usb-3f2a/Family', guest: false, users: ['anna', 'ben'], kind: 'share' as const };
-  const line = (more: Partial<Parameters<typeof shareLine>[0]>): string =>
-    shareLine({ ...share, ...more }, 'Samsung T7', '/mnt/usb-3f2a');
-  assert.equal(line({}), 'Shared folder · anna, ben');
-  assert.equal(line({ kind: 'timemachine', users: ['backup'] }), 'Time Machine · backup');
-  assert.equal(line({ path: '/mnt/usb-3f2a/' }), 'All of Samsung T7 · anna, ben');
-  assert.equal(line({ guest: true }), 'Shared folder · anna, ben');
-  assert.equal(line({ guest: true, users: [] }), 'Shared folder · guests only');
-  assert.equal(line({ users: [] }), 'Shared folder · People with accounts');
-});
-
 test('the space bar warns when the disk is almost full, but not if only backups fill it', () => {
   const part = (free: number): { bytes: number; free: number } => ({ bytes: 1000e9, free });
-  assert.deepEqual(spaceOf(part(597e9), ['share']), { percent: 40.3, warning: '', note: '' });
-  assert.deepEqual(spaceOf(part(40e9), ['share']), {
+  assert.deepEqual(spaceOf(part(597e9), ['shared']), { percent: 40.3, warning: '', note: '' });
+  assert.deepEqual(spaceOf(part(40e9), ['shared']), {
     percent: 96,
     warning: 'Almost full',
     note: 'Delete files, or use another disk for new files.',
   });
-  assert.equal(spaceOf(part(40e9), ['share', 'timemachine']).note, 'Backups and files share this disk.');
-  assert.deepEqual(spaceOf(part(5e8), ['share']), {
+  assert.equal(spaceOf(part(40e9), ['shared', 'tm']).note, 'Backups and files share this disk.');
+  assert.deepEqual(spaceOf(part(5e8), ['shared']), {
     percent: 100,
     warning: 'Full',
     note: 'Devices cannot save more files.',
   });
-  assert.deepEqual(spaceOf(part(5e8), ['timemachine']), {
+  assert.deepEqual(spaceOf(part(5e8), ['tm']), {
     percent: 100,
     warning: '',
     note: 'This is normal. Time Machine deletes its oldest backups when it needs space.',
   });
+});
+
+const family = {
+  path: '/mnt/usb-3f2a/Family',
+  type: 'shared' as const,
+  access: 'accounts' as const,
+  people: [{ name: 'anna' }, { name: 'ben' }],
+  paused: 0,
+  missing: false,
+};
+const state = (more: Partial<Parameters<typeof shareState>[0]>, plugged = true): string[] => {
+  const { tone, badge, text } = shareState({ ...family, ...more }, { name: 'Samsung T7', folder: '/mnt/usb-3f2a', plugged });
+  return [tone, badge, text];
+};
+
+test('a share says what it is and who can open it', () => {
+  assert.deepEqual(state({}), ['success', 'On', 'Shared folder · anna, ben']);
+  assert.equal(state({ access: 'both', people: [{ name: 'anna' }] })[2], 'Shared folder · anna and guests');
+  assert.equal(state({ access: 'guests', people: [] })[2], 'Shared folder · guests only');
+  assert.equal(state({ type: 'tm', people: [{ name: 'backup' }] })[2], 'Time Machine · backup');
+  assert.equal(state({ path: '/mnt/usb-3f2a/' })[2], 'All of Samsung T7 · anna, ben');
+});
+
+test('a share says why nobody can open it', () => {
+  const paused = new Date(2026, 11, 24, 12).getTime() / 1000;
+  assert.deepEqual(state({ paused }), ['secondary', 'Paused', 'Paused since 24 December. Settings and files are safe.']);
+  assert.deepEqual(state({ paused: 1 }), ['secondary', 'Paused', 'Paused. Settings and files are safe.']);
+  assert.deepEqual(state({ paused }, false), ['warning', 'Not connected', 'Shared folder · anna, ben']);
+  assert.deepEqual(state({ missing: true }), ['warning', 'Folder not found', 'The folder Family is not on the disk.']);
 });

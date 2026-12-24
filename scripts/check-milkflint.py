@@ -784,7 +784,7 @@ def check_contracts() -> None:
             "mkdir -p /srv",
         ],
         "milkflint/ui/src/features/upnp/page.tsx": ["milkflint.upnp", "sync"],
-        "milkflint/ui/src/features/usb-share/page.tsx": ["milkflint.usb", "set_enabled"],
+        "milkflint/ui/src/features/usb-share/page.tsx": ["milkflint.usb", "share_save"],
     }
     for rel, needles in contracts.items():
         text = (ROOT / rel).read_text(errors="replace")

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type ShareDraft, autoName, draftErrors, madeUpPassword, saveRequest } from '@/features/usb-share/draft';
+import { type ShareDraft, autoName, draftErrors, draftOf, isSame, madeUpPassword, saveRequest } from '@/features/usb-share/draft';
 import { type FolderChoice, chooseFolder, folderError, startFolder, targetOf } from '@/features/usb-share/folders';
 
 const tree = {
@@ -109,4 +109,30 @@ test('the router gets no password of a present account, and no people for guests
 
 test('a password that the page makes has 12 characters in three groups', () => {
   assert.match(madeUpPassword(), /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+});
+
+test('a present share gives its choices, and says when nothing changed', () => {
+  const share = {
+    section: 'mf_1',
+    name: 'Family',
+    path: '/mnt/usb-1/Family',
+    type: 'shared' as const,
+    access: 'both' as const,
+    people: [{ name: 'anna', write: true }],
+    guestWrite: false,
+    show: true,
+    paused: 0,
+    missing: false,
+  };
+  const present = draftOf(share);
+  assert.equal(isSame(present, share), true);
+  assert.equal(isSame({ ...present, show: false }, share), false);
+  assert.equal(isSame({ ...present, people: [] }, share), false);
+  assert.equal(isSame({ ...present, people: present.people.map((p) => ({ ...p, write: false })) }, share), false);
+  const renewed = { ...present, people: present.people.map((p) => ({ ...p, renew: true, password: 'long-enough' })) };
+  assert.equal(isSame(renewed, share), false);
+  assert.equal(saveRequest(renewed, { name: '', id: '' }).people[0]?.password, 'long-enough');
+  assert.deepEqual(draftErrors({ ...renewed, people: renewed.people.map((p) => ({ ...p, password: 'x' })) }, status), {
+    chg0: 'Use at least 8 characters.',
+  });
 });

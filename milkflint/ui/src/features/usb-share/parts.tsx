@@ -111,6 +111,8 @@ const fieldClass = cn(inputClass, 'aria-invalid:shadow-[0_0_0_1px_var(--destruct
 interface FieldProps {
   id: string;
   label: ReactNode;
+  /** Only screen readers get the label. */
+  labelHidden?: boolean;
   hint?: ReactNode;
   largeHint?: boolean;
   /** The field is wrong. */
@@ -119,10 +121,18 @@ interface FieldProps {
   error?: string | undefined;
 }
 
-function FieldBox({ id, label, hint, largeHint = false, error, children }: FieldProps & { children: ReactNode }): ReactElement {
+function FieldBox({
+  id,
+  label,
+  labelHidden = false,
+  hint,
+  largeHint = false,
+  error,
+  children,
+}: FieldProps & { children: ReactNode }): ReactElement {
   return (
     <div className="grid max-w-[448px] gap-1.5">
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'font-medium'}>
         {label}
       </label>
       {children}
@@ -295,5 +305,19 @@ export function LinkButton({ className, ...props }: ComponentProps<'button'>): R
       )}
       {...props}
     />
+  );
+}
+
+/** The facts in a dialog, one line for each. */
+export function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }): ReactElement {
+  return (
+    <dl className="grid text-sm min-[701px]:grid-cols-[8.5em_minmax(0,1fr)] min-[701px]:gap-x-3.5 min-[701px]:gap-y-2">
+      {rows.map(([term, value]) => (
+        <div key={term} className="contents">
+          <dt className="text-muted-foreground">{term}</dt>
+          <dd className="mb-2 min-w-0 break-words min-[701px]:mb-0">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

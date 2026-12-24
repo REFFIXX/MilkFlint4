@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { UsbSharePage } from '@/features/usb-share/page';
-import type { AbsentDisk, DiskPart, SavedShare, UsbDisk, UsbStatus } from '@/features/usb-share/schema';
+import type { UsbStatus } from '@/features/usb-share/schema';
 import type * as Ubus from '@/lib/ubus';
+import { absent, disk, off, part, share, status } from './usb-fixtures';
 
 type Params = Record<string, unknown>;
 type Answer = (method: string, params: Params) => unknown;
@@ -27,68 +28,11 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
         if (router.status === undefined) return Promise.reject(new real.UnreachableError(undefined));
         return Promise.resolve(schema.parse(router.status));
       }
-      if (method === 'folders') return Promise.resolve(schema.parse({ folders: ['Photos', 'Backups'] }));
       return Promise.resolve(router.answer(method, params)).then((answer) => schema.parse(answer));
     },
   };
 });
 
-const part: DiskPart = {
-  name: 'sda1',
-  bytes: 1000e9,
-  mount: '/mnt/usb-3f2a',
-  folder: '/mnt/usb-3f2a',
-  used: 388e9,
-  total: 985e9,
-  free: 597e9,
-  fstype: 'ext4',
-  label: 'DATA',
-  uuid: '3f2a91c0-5b1e-4c77-9a0d-2e6f8b41d3aa',
-  healthy: true,
-  ready: 'ready',
-};
-const off = { ...part, mount: '', used: 0, total: 0, free: 0 };
-const disk: UsbDisk = {
-  name: 'sda',
-  id: '125000000 A1B2',
-  model: 'Samsung T7',
-  ssd: true,
-  port: 1,
-  serial: 'A1B2',
-  label: '',
-  bytes: 64_000_000_000,
-  blank: false,
-  part: 'sda1',
-  ejected: false,
-  shares: ['mf_1', 'mf_2'],
-  parts: [part],
-};
-const absent: AbsentDisk = {
-  key: '8c41d7e2',
-  model: 'WD Elements',
-  bytes: 4000e9,
-  serial: '91C0',
-  ssd: false,
-  folder: '/mnt/usb-8c41',
-  shares: ['mf_3'],
-};
-const share = (section: string, name: string, path: string, more: Partial<SavedShare> = {}): SavedShare => ({
-  section,
-  name,
-  path,
-  readOnly: true,
-  guest: false,
-  users: [],
-  kind: 'share',
-  type: 'shared',
-  access: 'accounts',
-  people: [{ name: 'anna', write: true }],
-  guestWrite: false,
-  show: true,
-  paused: 0,
-  missing: false,
-  ...more,
-});
 const shares = [
   share('mf_1', 'usb', '/mnt/usb-3f2a'),
   share('mf_2', 'photos', '/mnt/usb-3f2a/Photos'),
@@ -98,19 +42,7 @@ const shares = [
 ];
 
 const has = (more: Partial<UsbStatus>): void => {
-  router.status = {
-    host: 'MilkFlint4',
-    enabled: true,
-    dlna: false,
-    folders: true,
-    disks: [disk],
-    absent: [],
-    shares,
-    accounts: [{ name: 'anna' }],
-    dlna_path: '',
-    format: { state: 'idle', message: '', mount: '' },
-    ...more,
-  };
+  router.status = status({ shares, ...more });
 };
 
 /** Only the timers of the page: the test itself still waits in real time. */
@@ -159,10 +91,9 @@ test('connected disks come first, then absent disks with shares, then the free p
     .getByRole('heading', { level: 2 })
     .elements()
     .map((heading) => heading.textContent);
-  expect(headings).toEqual(['Samsung T7', 'WD Elements', 'Samba shares', 'Share accounts', 'Other shares']);
+  expect(headings).toEqual(['Samsung T7', 'WD Elements', 'Accounts', 'Other shares']);
   await expect.element(screen.getByText('Only USB disks show here. The router’s own storage is never offered.')).toBeVisible();
   await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();
-  await expect.element(screen.getByText('Accounts that can open this share')).toBeVisible();
 });
 
 test('with a disk on both ports, no port is free', async () => {
@@ -548,42 +479,6 @@ test('a disk that is gone before its folders are read can be read again', async 
   await expect.element(screen.getByRole('option', { name: "Mum's photos" })).toBeInTheDocument();
 });
 
-test('edit on a card opens its share in the form', async () => {
-  router.answer.mockReturnValue({ ok: true });
-  const screen = await show();
-  await screen.getByRole('button', { name: 'Edit photos' }).click();
-  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveFocus();
-  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('photos');
-  await expect.element(screen.getByLabelText('Folder path')).toHaveValue('/mnt/usb-3f2a/Photos');
-  await screen.getByRole('button', { name: 'Save share' }).click();
-  await expect.element(screen.getByText('Share “photos” updated.')).toBeVisible();
-  expect(router.answer.mock.calls[0]?.[0]).toBe('save_share');
-  expect(router.answer.mock.calls[0]?.[1]).toMatchObject({ section: 'mf_2', name: 'photos', remove: false });
-});
-
-test('delete on a card asks first, and removes that share', async () => {
-  router.answer.mockReturnValue({ ok: true });
-  const screen = await show();
-  await screen.getByRole('button', { name: 'Delete the share photos' }).click();
-  await expect.element(screen.getByText('Delete share “photos”?')).toBeVisible();
-  expect(router.answer).not.toHaveBeenCalled();
-  await screen.getByRole('button', { name: 'Delete share', exact: true }).click();
-  await expect.element(screen.getByText('Share “photos” removed.')).toBeVisible();
-  expect(router.answer.mock.calls[0]?.[1]).toMatchObject({ section: 'mf_2', name: 'photos', remove: true });
-});
-
-test('a share on no disk is under Other shares, and one without a section cannot be deleted', async () => {
-  has({ absent: [absent] });
-  router.answer.mockReturnValue({ ok: true });
-  const screen = await show();
-  const other = screen.getByRole('region', { name: 'Other shares' });
-  await expect.element(other).toHaveTextContent('Other sharesold/mnt/Deletebyhand/srv/files');
-  await other.getByRole('button', { name: 'Delete the share old' }).click();
-  await screen.getByRole('button', { name: 'Delete share', exact: true }).click();
-  await expect.element(screen.getByText('Share “old” removed.')).toBeVisible();
-  expect(router.answer.mock.calls[0]?.[1]).toMatchObject({ section: 'cfg2', remove: true });
-});
-
 test('check again reads the disks again', async () => {
   has({ disks: [{ ...disk, part: '', shares: [], parts: [{ ...off, fstype: '' }] }], shares: [] });
   const screen = await show();
@@ -660,13 +555,6 @@ test('after a reload the page does not know which disk is formatted, so all butt
     await expect.element(screen.getByRole('button', { name })).toBeDisabled();
 });
 
-test('a new share starts with no name and no folder', async () => {
-  const screen = await show();
-  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('');
-  await expect.element(screen.getByLabelText('Folder path')).toHaveValue('');
-  await expect.element(screen.getByRole('button', { name: 'Add share', exact: true })).toBeDisabled();
-});
-
 test('a disk shows by itself after a person connects it', async () => {
   stopTime();
   has({ disks: [], shares: [] });
@@ -702,8 +590,6 @@ test('an ejected disk with shares is not connected after a person unplugs it', a
 test('what a person types and opens stays when the page reads the disks again', async () => {
   stopTime();
   const screen = await show();
-  await screen.getByLabelText('Share name', { exact: true }).fill('holiday');
-  await screen.getByLabelText('Account name').fill('ben');
   await screen.getByRole('button', { name: 'Details of Samsung T7' }).click();
   await screen.getByText('Technical details').click();
   has({ disks: [{ ...disk, parts: [{ ...part, used: 488e9, free: 497e9 }] }] });
@@ -711,8 +597,11 @@ test('what a person types and opens stays when the page reads the disks again', 
   await expect.element(screen.getByText('488 GB used, 497 GB free')).toBeVisible();
   await expect.element(screen.getByText(/Partition: \/dev\/sda1/)).toBeVisible();
   await screen.getByRole('button', { name: 'Close' }).click();
-  await expect.element(screen.getByLabelText('Share name', { exact: true })).toHaveValue('holiday');
-  await expect.element(screen.getByLabelText('Account name')).toHaveValue('ben');
+  await screen.getByRole('button', { name: 'Edit photos' }).click();
+  await screen.getByLabelText('Name on the network').fill('holiday');
+  has({ disks: [disk] });
+  await seconds(5);
+  await expect.element(screen.getByLabelText('Name on the network')).toHaveValue('holiday');
 });
 
 test('an open format dialog keeps the disk that it showed', async () => {

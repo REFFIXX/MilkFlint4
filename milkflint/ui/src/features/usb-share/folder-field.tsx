@@ -3,12 +3,11 @@ import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { CANNOT_OPEN, type ShareType, TYPES } from './draft';
 import { type FolderChoice, LEVEL_FOLDERS, isChosen, targetOf } from './folders';
+import { folderOf } from './model';
 import { Mistake, Note, SelectField, TechnicalDetails, TextField } from './parts';
 import type { SavedShare } from './schema';
 import type { Folders } from './use-folders';
 
-/** The folder of a share on its disk. '' is the complete disk. */
-const folderOn = (root: string, share: SavedShare): string => share.path.replace(/\/+$/, '').slice(root.length + 1);
 const lastName = (path: string): string => path.split('/').at(-1) ?? '';
 
 export function FolderField({
@@ -33,7 +32,7 @@ export function FolderField({
   const id = useId();
   const { choice } = folders;
   const shares = all.filter((share) => share.section !== section);
-  const sharedAs = (path: string): SavedShare | undefined => shares.find((share) => folderOn(disk.root, share) === path);
+  const sharedAs = (path: string): SavedShare | undefined => shares.find((share) => folderOf(share, disk.root) === path);
   const mark = (path: string, text: string): string => {
     const share = sharedAs(path);
     return share === undefined ? text : `${text} (shared as ${share.name})`;
@@ -259,7 +258,7 @@ function Summary({
 }): ReactElement {
   const path = targetOf(choice).join('/');
   const isNew = choice.kind === 'new';
-  const others = shares.map((share) => ({ name: share.name, path: folderOn(disk.root, share) }));
+  const others = shares.map((share) => ({ name: share.name, path: folderOf(share, disk.root) }));
   const inside = others.filter((share) => share.path !== '' && (path === '' || share.path.startsWith(`${path}/`)));
   const around = path === '' ? undefined : others.find((share) => share.path === '' || path.startsWith(`${share.path}/`));
   return (

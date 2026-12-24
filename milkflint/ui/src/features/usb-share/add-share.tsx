@@ -1,28 +1,27 @@
 // "Add a share", step by step.
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type ReactElement, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
-  ACCOUNT_REFUSED,
-  CANNOT_OPEN,
   DISCONNECTED,
-  NAME_USED,
   type Mistakes,
-  NOBODY,
   type SaveRequest,
   type ShareDraft,
+  TM_NEEDS_EXT4,
   TYPES,
   autoName,
   draftErrors,
   hasPeople,
   newPerson,
+  refusal,
   saveRequest,
 } from './draft';
 import { FolderField } from './folder-field';
-import { NOT_FOUND, NOT_MADE, folderError } from './folders';
+import { folderError } from './folders';
 import { diskName } from './model';
 import { Actions, CardDialog, Mistake, Note, RadioCard, TextField } from './parts';
 import { AccessQuestion, GuestQuestion, PeopleFields, ShowQuestion } from './people-fields';
 import type { UsbDisk, UsbStatus } from './schema';
+import { useFirstMistake } from './use-first-mistake';
 import { useFolders } from './use-folders';
 
 type Step = 'type' | 'folder' | 'access' | 'who';
@@ -34,16 +33,6 @@ const STEPS: Record<ShareDraft['type'], readonly Step[]> = {
 
 /** Which mistakes stop a step. The last step shows all others. */
 const FIELDS: Record<Step, RegExp> = { type: /^$/, folder: /^(folder|name)$/, access: /^$/, who: /./ };
-
-const TM_NEEDS_EXT4 = 'Backups need a disk with the ext4 format.';
-
-/** Why the router refused, if it is not about one field. */
-const REFUSALS: Partial<Record<string, string>> = {
-  changed: DISCONNECTED,
-  mount: CANNOT_OPEN,
-  busy: 'A disk format is still running.',
-  format: TM_NEEDS_EXT4,
-};
 
 const START: ShareDraft = {
   section: '',
@@ -82,14 +71,7 @@ export function AddShare({
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState<Mistakes>({});
   const [running, setRunning] = useState<'check' | 'save'>();
-  /** Counts the mistakes that a person must see now. */
-  const [stops, setStops] = useState(0);
-
-  useEffect(() => {
-    if (stops === 0) return;
-    const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid=true]');
-    (wrong ?? form.current?.querySelector<HTMLElement>('[data-mistake]'))?.focus();
-  }, [stops]);
+  const showMistake = useFirstMistake(form);
 
   const draft: ShareDraft = {
     ...choices,
@@ -127,27 +109,17 @@ export function AddShare({
   };
   /** The router refused. Go to the step of the mistake. */
   const refuse = (error: string): void => {
-    const person = draft.people.findIndex((p) => p.isNew);
-    const mistake: Mistakes =
-      error === 'path'
-        ? { folder: folders.choice.kind === 'new' ? NOT_MADE : NOT_FOUND }
-        : error === 'name'
-          ? { name: NAME_USED }
-          : error === 'account'
-            ? { [person < 0 ? 'other' : (`user${person}` as const)]: ACCOUNT_REFUSED }
-            : error === 'people'
-              ? { nobody: NOBODY }
-              : { other: REFUSALS[error] ?? error };
+    const mistake = refusal(error, draft);
     setTried(false);
     setRefused(mistake);
     if (mistake.folder !== undefined || mistake.name !== undefined) setStepAt(steps.indexOf('folder'));
-    setStops((n) => n + 1);
+    showMistake();
   };
   const next = async (): Promise<void> => {
     const wrong = mistakes();
     if (Object.keys(wrong).some((field) => FIELDS[step].test(field))) {
       setTried(true);
-      setStops((n) => n + 1);
+      showMistake();
       return;
     }
     if (step === 'folder' && folders.choice.kind === 'typed') {
@@ -269,6 +241,7 @@ export function AddShare({
             {hasPeople(draft) && (
               <PeopleFields
                 draft={draft}
+                shares={status.shares}
                 accounts={(status.accounts ?? []).map((account) => account.name)}
                 errors={errors}
                 onChange={change}
