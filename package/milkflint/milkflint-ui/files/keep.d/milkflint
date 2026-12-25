@@ -9,6 +9,8 @@
 /etc/milkflint/netquality.json
 # Persistent System/Kernel/Wi-Fi/Debug/DNS/banIP logs (when persist=1).
 /root/milkflint-logs
+# Firewall log history (7 days, at most 32 MB).
+/srv/log-viewer
 # banIP page history: drops, blocks and the last day's graph.
 /root/milkflint-banip
 # Wi-Fi DFS radar event log.

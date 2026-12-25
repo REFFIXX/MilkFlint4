@@ -25,6 +25,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - **Logs survive a restart**
   - The system, Wi-Fi, and firewall logs are kept on the router's storage, with a limit: 3 MB for each system log, and 7 days or 32 MB for the firewall log. An upgrade to 3.2.5 turns this on once. You can turn it off on **Logs** and **Firewall log**.
   - Saving the firewall log works. The switch was there before, but no line was ever written, and **Clear** did not clear.
+  - A keep-settings upgrade keeps the firewall log too.
   - The **banIP** page keeps its blocked addresses and its graph.
 - **banIP: allow only these countries**
   - The country rules are there right after a restart. They needed a download before the internet was up, so they could be missing until a setting changed.

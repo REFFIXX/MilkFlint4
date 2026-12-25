@@ -1046,6 +1046,8 @@ def check_persistence_keepd() -> None:
         "/root/milkflint-netquality",
         "/etc/milkflint/netquality.json",
         "/root/milkflint-logs",
+        "/root/milkflint-banip",
+        "/srv/log-viewer",
         "/root/milkflint-wifi",
         "/etc/milkflint/device-control-usage.json",
         "/etc/milkflint/cloudflared.token",
