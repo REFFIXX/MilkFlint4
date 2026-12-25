@@ -58,6 +58,7 @@ jobs:
         test:
           - device-control
           - firewall
+          - vpn-client
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +78,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
         working-directory: milkflint/ui
+
+      # A container cannot load a kernel module.
+      - name: WireGuard
+        if: matrix.test == 'vpn-client'
+        run: sudo modprobe wireguard
 
       - name: Save with the page's code and send packets
         run: milkflint/router-tests/run-network.sh ${{ matrix.test }}
