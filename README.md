@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.5
 
-Carries forward the 3.2.4 per-VLAN DNS fixes, including routed DNS servers when routing and firewall rules permit, and AdGuard Home v1.0.3 built from its `client_v2/` frontend. Updates Burrow VPN to v0.4.1, odhcpd, and ubox, and repairs USB sharing. A USB modem or an Android phone can be a backup internet connection. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`, `firewall4`) stay at their 3.2.3 revisions. **Keep settings from 2.0.0 through 3.2.4.** See [`docs/RELEASE-3.2.5.md`](docs/RELEASE-3.2.5.md).
+**New:** a rebuilt **USB sharing** page, a USB modem or Android phone as a backup internet connection, **Cloudflare Tunnel**, and AdGuard Home 1.0.3 with its redesigned interface. **Devices** shows online and offline devices apart. **Fixed:** guest, IoT, and VLAN devices get an address, SSH keys on **Router access** work over HTTP, a DNS server on another network can be used, and IVPN sign-in works. Multi-WAN, Tailscale, USB sharing, and the logs stay on after an upgrade. Includes security fixes for dnsmasq, dropbear, and OpenSSL. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`, `firewall4`) are the same as in 3.2.3. **Keep settings from 2.0.0 through 3.2.4**, and make your USB shares again after the upgrade. See the [3.2.5 release notes](docs/RELEASE-3.2.5.md).
 
 ### 3.2.3
 
