@@ -1,0 +1,94 @@
+name: Router lab (informational)
+
+# Only the Docker tests run on pull requests. The optional VM exercise
+# consumes an existing artifact from the owner's VM test workflow.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/router-lab.yml
+      - include/rootfs.mk
+      - rules.mk
+      - milkflint/boot-policy.txt
+      - milkflint/router-tests/**
+      - milkflint/ui/tests/lab/**
+      - milkflint/ui/package.json
+      - milkflint/ui/pnpm-lock.yaml
+      - package/milkflint/milkflint-ui/**
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Numeric ID of an unexpired vm-images artifact from VM test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  lab:
+    name: ${{ github.event_name == 'pull_request' && 'Docker packets' || 'VM integration' }}
+    if: github.event_name == 'pull_request' || github.repository == 'REFFIXX/MilkFlint4'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: milkflint/ui
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify VM image provenance and download
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/artifacts/$ARTIFACT_ID" | jq -er '
+            select(.name == "vm-images" and .expired == false) | .workflow_run.id')
+          gh api "$api/runs/$run" | jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and
+            .path == ".github/workflows/vm-test.yml" and
+            (.event == "push" or .event == "workflow_dispatch")' >/dev/null
+          python3 ../vm-tests/images.py pull --run "$run" >/dev/null
+          echo "VM images from run $run" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install QEMU and Chromium
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends acl qemu-system-x86 >/dev/null
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          pnpm exec playwright install --with-deps chromium
+
+      # Keep guest output, traces and screenshots on the ephemeral runner.
+      - name: Run integration tests
+        id: tests
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            pnpm lab test packets --backend docker > "$RUNNER_TEMP/lab.log" 2>&1
+          else
+            pnpm lab test all --ui packaged > "$RUNNER_TEMP/lab.log" 2>&1
+          fi
+
+      - name: Summarise
+        if: always()
+        env:
+          RESULT: ${{ steps.tests.outcome }}
+        run: |
+          echo "Router lab result — $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f "$RUNNER_TEMP/lab.log" ]]; then
+            grep -Ex 'Passed (packets|pages|device-control)' "$RUNNER_TEMP/lab.log" >> "$GITHUB_STEP_SUMMARY" || :
+          fi
