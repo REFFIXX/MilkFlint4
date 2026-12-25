@@ -875,6 +875,14 @@ def strip_hash_comments(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", "//")))
 
 
+def check_self_hosted_runner() -> None:
+    """The repository is public: a pull request must not run code on the owner's PC."""
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+        text = strip_hash_comments(path.read_text())
+        if "self-hosted" in text and re.search(r"\bpull_request(_target)?\b", text):
+            fail(f"{path.relative_to(ROOT)}: a pull request must not start a self-hosted runner")
+
+
 def check_boot_policy_rcd() -> None:
     text = (ROOT / ".github/workflows/build-firmware.yml").read_text()
     if "rc.d/*${name}" in text:
@@ -964,7 +972,7 @@ def check_contracts() -> None:
             "mkdir -p /srv",
         ],
         "milkflint/ui/src/features/upnp/page.tsx": ["milkflint.upnp", "sync"],
-        "milkflint/ui/src/features/usb-share/page.tsx": ["milkflint.usb", "set_enabled"],
+        "milkflint/ui/src/features/usb-share/page.tsx": ["milkflint.usb", "share_save"],
     }
     for rel, needles in contracts.items():
         text = (ROOT / rel).read_text(errors="replace")
@@ -1209,6 +1217,7 @@ def main() -> int:
     check_sqm_sync()
     check_contracts()
     check_boot_policy_rcd()
+    check_self_hosted_runner()
     check_restored_after_upgrade()
     check_busybox_flock()
     check_burrow_http_body()

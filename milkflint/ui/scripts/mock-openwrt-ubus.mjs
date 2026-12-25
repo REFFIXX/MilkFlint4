@@ -399,7 +399,6 @@ let luciOn = false;
 let luciUntil = null;
 let tailscaleOn = false;
 const tunnel = { installed: false, enabled: false, token: false };
-let usbOn = false;
 let adguardOn = false;
 let lcdMode = 'on';
 let tuningSteering = '1';
@@ -1958,16 +1957,7 @@ function milkflintStub(object, method, params = {}) {
         url: tailscaleOn ? 'https://login.tailscale.com/a/debug' : '',
       };
     case 'milkflint.usb status':
-      return {
-        enabled: usbOn === true,
-        dlna: false,
-        folders: true,
-        disks: [],
-        shares: [],
-      };
-    case 'milkflint.usb set_enabled':
-      usbOn = params.enabled === true;
-      return { enabled: usbOn };
+      return { host: 'MilkFlint4', disks: [], absent: [], shares: [] };
     case 'milkflint.firewalllog status':
       return {
         installed: true,

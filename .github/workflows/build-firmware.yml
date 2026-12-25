@@ -2,7 +2,8 @@ name: Build GL-BE14000 firmware
 
 # Full OpenWrt world builds are expensive. Do not run on every main push
 # (docs/README merges were cancelling each other and racing release tags).
-# Build on version tags (publish release) or manual workflow_dispatch only.
+# Manual runs only. A v* tag is built and released by build-openwrt.yml, which
+# also runs the feed, configure, and build steps of this file by their names.
 # A dispatch with publish=true creates the version tag and GitHub release
 # after the build succeeds. The publish job waits until Check MilkFlint is
 # green on this commit, and reruns that check once if it failed. Deleting
@@ -19,9 +20,6 @@ on:
         required: false
         default: false
         type: boolean
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: write
