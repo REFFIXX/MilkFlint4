@@ -18,13 +18,11 @@ const NORMAL_DNS = '11.0.0.2';
 // The router looks every 30 seconds if the server answers.
 const NEXT_CHECK = 45;
 
-const router = await startRouter(['vpn']);
+const router = await startRouter();
 const { sh, addressOf } = router;
 const server = await newKeys();
 const client = await newKeys();
 
-// milkflint-ui/Makefile makes this user in the firmware.
-sh('echo adguardvpn:x:854:854::/var/run/adguardvpn:/bin/false >>/etc/passwd; echo adguardvpn:x:854: >>/etc/group');
 sh(`cd /tmp && echo '${server.privateKey}' >server.key
   ip -n internet link add wg0 type wireguard
   ip netns exec internet wg set wg0 listen-port 51820 private-key server.key peer '${client.publicKey}' allowed-ips ${THROUGH_VPN}
@@ -71,26 +69,31 @@ async function loseServer(): Promise<void> {
 }
 /** Waits until the router has looked again if the server answers. It sleeps between two looks. */
 async function nextCheck(): Promise<void> {
-  const sleeping = (): string => sh('pidof sleep || true').trim();
+  const service = `ubus call service list '{"name":"milkflint-vpn"}' | jsonfilter -e '@["milkflint-vpn"].instances.dead.pid'`;
+  const sleeping = (): string => sh(`pgrep -P $(${service}) sleep || true`).trim();
   await until('the router sleeps', () => sleeping() !== '');
   const before = sleeping();
   await until('the router has looked again', () => !['', before].includes(sleeping()), NEXT_CHECK);
 }
 
-const lookUp = (device: Device, name: string): string => sh(`ip netns exec ${device} nslookup -type=a ${name} 192.168.1.1`);
+const asks = (device: Device, name: string, server: string): Promise<void> =>
+  until(`${device} gets ${name} from ${server}`, () =>
+    sh(`ip netns exec ${device} nslookup -type=a ${name} 192.168.1.1 || true`).includes(server),
+  );
 
 test('only the chosen device goes through the VPN', async () => {
   await goes('phone', DIRECTLY);
   await save((form) => ({ ...fromConf(form, conf), enabled: true, who: 'only', macs: [MAC.phone] }));
-  // The page does this after a save with a new server.
-  await renewInterface(CLIENT);
+  // The page does this after a save with a new server. It also ignores that a new tunnel is not there yet.
+  await renewInterface(CLIENT).catch(() => undefined);
   await goes('phone', THROUGH_VPN);
   assert.equal(addressOf('laptop'), DIRECTLY);
 });
 
-test('only the chosen device uses the DNS server of the VPN', () => {
-  assert.match(lookUp('phone', 'phone.example'), new RegExp(VPN_DNS));
-  assert.match(lookUp('laptop', 'laptop.example'), new RegExp(NORMAL_DNS));
+test('only the chosen device uses the DNS server of the VPN', async () => {
+  await asks('phone', 'first.example', VPN_DNS);
+  await asks('phone', 'phone.example', VPN_DNS);
+  await asks('laptop', 'laptop.example', NORMAL_DNS);
   assert.doesNotMatch(sh('cat /tmp/normal-dns'), /phone\.example/);
 });
 
@@ -129,7 +132,7 @@ test('without the kill switch, the device goes directly until the server is back
 test('with the VPN off, the device goes directly', async () => {
   await save((form) => ({ ...form, enabled: false }));
   await goes('phone', DIRECTLY);
-  assert.match(lookUp('phone', 'off.example'), new RegExp(NORMAL_DNS));
+  await asks('phone', 'off.example', NORMAL_DNS);
 });
 
 test('with the VPN removed, the device goes directly', async () => {
@@ -137,5 +140,5 @@ test('with the VPN removed, the device goes directly', async () => {
   await goes('phone', THROUGH_VPN);
   await router.save(removal(await loadClient()));
   await goes('phone', DIRECTLY);
-  assert.match(lookUp('phone', 'removed.example'), new RegExp(NORMAL_DNS));
+  await asks('phone', 'removed.example', NORMAL_DNS);
 });
