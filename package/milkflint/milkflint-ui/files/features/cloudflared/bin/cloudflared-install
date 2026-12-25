@@ -1,0 +1,16 @@
+#!/bin/sh
+# Installs cloudflared from OpenWrt's packages, in the background: the download
+# is about 9 MB, longer than a page may wait. The page reads the pid file and,
+# after a failure, the output that stays behind.
+PID=/var/run/milkflint-cloudflared-install.pid
+OUT=/tmp/milkflint-cloudflared-install.log
+
+echo $$ > "$PID"
+trap 'rm -f "$PID"' EXIT
+# one unreachable feed fails the update, and the others can still have the package
+apk update > "$OUT" 2>&1
+if apk add cloudflared >> "$OUT" 2>&1; then
+	rm -f "$OUT"
+	# a tunnel that was on before an upgrade took the program away
+	/etc/init.d/milkflint-cloudflared restart
+fi

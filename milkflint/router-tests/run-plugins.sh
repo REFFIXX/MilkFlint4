@@ -1,6 +1,6 @@
 #!/bin/sh
 # Loads every MilkFlint plugin in OpenWrt in Docker, and calls every method the
-# pages read, on Linux or a Mac:
+# pages read. Then it tests the Cloudflare Tunnel plugin. On Linux or a Mac:
 #   milkflint/router-tests/run-plugins.sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -27,4 +27,4 @@ docker run --rm --network none \
 	-v "$root/acl:/usr/share/rpcd/acl.d:ro" \
 	-v "$root/libexec:/usr/libexec/milkflint:ro" \
 	-v "$here:/tests:ro" \
-	milkflint-router-tests-plugins ash /tests/plugins.sh
+	milkflint-router-tests-plugins ash -c 'ash /tests/plugins.sh && ash /tests/cloudflared.sh'

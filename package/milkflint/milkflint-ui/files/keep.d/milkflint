@@ -15,6 +15,8 @@
 /root/milkflint-wifi
 # Device Control daily traffic-minute usage tracker.
 /etc/milkflint/device-control-usage.json
+# Cloudflare Tunnel token (root-only).
+/etc/milkflint/cloudflared.token
 # 10G WAN / PHY health history and on-router config snapshots.
 /etc/milkflint/wan-phy-history.json
 /etc/milkflint/snapshots

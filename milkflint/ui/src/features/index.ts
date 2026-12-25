@@ -6,6 +6,7 @@ import { feature as backupReset } from './backup-reset/feature';
 import { feature as burrowVpn } from './burrow-vpn/feature';
 import { feature as banip } from './banip/feature';
 import { feature as clients } from './clients/feature';
+import { feature as cloudflared } from './cloudflared/feature';
 import { feature as contentFiltering } from './content-filtering/feature';
 import { feature as dashboard } from './dashboard/feature';
 import { feature as dataStatistics } from './data-statistics/feature';
@@ -82,6 +83,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   'vpn-client': vpnClient,
   'burrow-vpn': burrowVpn,
   tailscale,
+  cloudflared,
   'traffic-flow': trafficFlow,
   'network-quality': networkQuality,
   'network-diagnostics': networkDiagnostics,

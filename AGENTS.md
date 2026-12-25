@@ -93,10 +93,10 @@ Shared UCI configs are mutated by multiple features. Before changing one, check 
 
 | Domain | Features | Shared contract / invariant |
 | --- | --- | --- |
-| **WAN & switching** | `internet`, `mode`, `lan`, `ipv6`, `static-routes`, `mwan3`, `network-devices`, `sqm` | Any page writing `sqm` must call `syncSmartQueue` / `afterSqm`. Move-port & mode-switch follow the live WAN device. |
+| **WAN & switching** | `internet`, `mode`, `lan`, `ipv6`, `static-routes`, `mwan3`, `modem`, `network-devices`, `sqm` | `modem` is a card on Internet and Multi-WAN: it owns `network.modem` and never writes `network.wan`. Any page writing `sqm` must call `syncSmartQueue` / `afterSqm`. Move-port & mode-switch follow the live WAN device. |
 | **Wi-Fi radio stack** | `wifi`, `wifi-driver`, `wifi-guest`, `wifi-roaming`, `mesh`, `wifi-health`, `wifi-scan`, `radar-scan` | MT7996 shares `phy0` across 2.4/5/6 GHz. Always resolve via `resolve_radio()` / `hostapd_state()` in `features/wifi/rpcd.uc` — never hardcode `hostapd-${phy}.conf`. |
 | **DNS & filtering** | `dns`, `adguardhome`, `content-filtering`, `banip`, `firewall-log`, `device-control` | AdGuard Home ships in-image (`PACKAGE_FEED_READY = false`); do not add stale `milkflint-packages.pages.dev` repos or `adguardhome@milkflint` world tags. |
-| **VPN & remote** | `burrow-vpn`, `vpn-client`, `remote-access`, `tailscale`, `dynamic-dns`, `ssh` | Burrow settings go through Burrow's ubus API. Secrets under `/etc/milkflint/` use `0o700` dir / `0o600` file mode. |
+| **VPN & remote** | `burrow-vpn`, `vpn-client`, `remote-access`, `tailscale`, `cloudflared`, `dynamic-dns`, `ssh` | Burrow settings go through Burrow's ubus API. `cloudflared` is not in the image (`docs/DECISIONS.md`, C1); its page installs it. Secrets under `/etc/milkflint/` use `0o700` dir / `0o600` file mode. |
 | **Platform & security** | `packages`, `apk-pins`, `upgrade`, `backup-reset`, `logs`, `schedules`, `usb-share`, `lcd-setup`, `luci-access` | History files persisted across reboots must be listed in `keep.d/milkflint`. Only `luci-access` may contain `/cgi-bin/luci` links. |
 
 ## Current UI direction (since 3.0.0)
