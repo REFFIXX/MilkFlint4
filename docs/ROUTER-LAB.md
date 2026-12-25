@@ -30,13 +30,14 @@ For local React changes, run `pnpm lab dev` and open the development URL it prin
 ```sh
 pnpm lab test smoke
 pnpm lab test pages --mobile
+pnpm lab test port-forwards
 pnpm lab test device-control --ui development --headed
 pnpm lab test packets
 pnpm lab test packets --backend docker
 pnpm lab test all
 ```
 
-By default each test command creates and removes its own instance. `all` runs shared packet assertions, packaged page checks and the Device Control journey. The latter creates a group, pauses its phone, checks both clients, reboots, resumes and removes the group. `--instance NAME` targets an already running test router and can change its configuration. Use separate clean family instances for tests that modify state. Docker supports packet checks only and needs additional container capabilities for namespaces. Run trusted checkouts only.
+By default each test command creates and removes its own instance. `all` runs shared packet assertions, page checks, port forwarding and the Device Control journey. The latter creates a group, pauses its phone, checks both clients, reboots, resumes and removes the group. `--instance NAME` targets an already running test router and can change its configuration. Use separate clean family instances for tests that modify state. Docker supports packet checks only and needs additional container capabilities for namespaces. Run trusted checkouts only.
 
 The separate `dns`, `vpn-client`, `sqm` and `usb-share` scenarios reuse the release suite's guest setup and assertions across a restart on disposable VMs. The USB test formats the virtual disk. These are service checks. To test a Save button, drive it through Playwright instead.
 

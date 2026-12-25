@@ -15,7 +15,7 @@ import { connect, control, vmDir } from './vm.ts';
 const help = `pnpm lab doctor | image list|info|pull --run ID|import FILE|select SHA
 pnpm lab up|status|open|dev|ssh|logs|restart|reset|down [--instance NAME]
   up/reset [--fixture clean|family|configured]
-pnpm lab test [all|smoke|pages|device-control|packets|dns|vpn-client|sqm|usb-share|fresh|upgrade]
+pnpm lab test [all|smoke|pages|device-control|port-forwards|packets|dns|vpn-client|sqm|usb-share|fresh|upgrade]
   [--ui development|packaged] [--headed] [--mobile] [--keep-on-failure]
   [--instance NAME] to use an existing VM instead of a new disposable one
 pnpm lab test packets --backend docker`;
@@ -139,7 +139,8 @@ async function main(): Promise<void> {
   const service = ['dns', 'vpn-client', 'sqm', 'usb-share'].includes(scenario);
   if (service && (values.instance !== undefined || values.ui !== 'packaged' || values.fixture !== undefined))
     throw new Error('Service scenarios require disposable family VMs');
-  if (!service && !['all', 'packets', 'pages', 'device-control', 'smoke'].includes(scenario)) throw new Error(help);
+  if (!service && !['all', 'packets', 'pages', 'device-control', 'port-forwards', 'smoke'].includes(scenario))
+    throw new Error(help);
   const disposable = values.instance === undefined && values.backend === 'vm';
   const instance = values.instance ?? id;
   const report = {
@@ -168,7 +169,7 @@ async function main(): Promise<void> {
       router = await connect(instance);
       if (values.ui === 'development') server = await vite(router, false);
     }
-    for (const test of scenario === 'all' ? ['packets', 'pages', 'device-control'] : [scenario]) {
+    for (const test of scenario === 'all' ? ['packets', 'pages', 'port-forwards', 'device-control'] : [scenario]) {
       if (service) {
         // Use the release gate's guest checks. Never run setup or disk format against an interactive VM.
         for (const phase of ['on', 'check']) {
