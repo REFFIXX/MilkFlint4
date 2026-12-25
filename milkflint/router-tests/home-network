@@ -1,0 +1,35 @@
+#!/bin/sh /etc/rc.common
+# The network around the router. network-boot.sh installs this as a service, because OpenWrt
+# empties /var when it starts, and the names of network namespaces are in /var/run.
+#
+#   phone  02:00:00:00:00:01  192.168.1.101 --+
+#   laptop 02:00:00:00:00:02  192.168.1.102 --+-- br-lan [router] wan0 -- internet
+#
+# Each device is a network namespace. The internet is one too: 203.0.113.1 is the
+# provider, and 198.51.100.80 is a web server, which answers with the address that asked. None of
+# it leaves the container.
+
+START=11
+
+# device NAME PORT [MAC ADDRESS]: a namespace, with a cable from its eth0 to this port of the router.
+device() {
+	ip netns add $1
+	ip link add $2 type veth peer name eth0 ${3:+address $3} netns $1
+	ip -n $1 link set lo up
+	ip -n $1 link set eth0 up
+	[ "$4" ] || return 0
+	ip -n $1 addr add $4/24 dev eth0
+	ip -n $1 route add default via 192.168.1.1
+}
+
+start() {
+	device phone lan1 02:00:00:00:00:01 192.168.1.101
+	device laptop lan2 02:00:00:00:00:02 192.168.1.102
+	device internet wan0
+	ip -n internet addr add 203.0.113.1/24 dev eth0
+	ip -n internet addr add 198.51.100.80/32 dev lo
+	mkdir -p /tmp/internet/cgi-bin
+	printf '#!/bin/sh\necho\necho "$REMOTE_ADDR"\n' >/tmp/internet/cgi-bin/address
+	chmod +x /tmp/internet/cgi-bin/address
+	ip netns exec internet uhttpd -h /tmp/internet -x /cgi-bin -p 198.51.100.80:80
+}
