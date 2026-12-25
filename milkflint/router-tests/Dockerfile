@@ -15,7 +15,7 @@ RUN mkdir -p /var/lock && apk update && apk add rpcd-mod-ucode blkid e2fsprogs e
 
 # For run-plugins.sh: the ucode modules that the plugins import.
 FROM fast AS plugins
-RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-socket
+RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop ucode-mod-socket
 
 # For run-disk.sh: also the servers that share the disk.
 FROM fast AS disk

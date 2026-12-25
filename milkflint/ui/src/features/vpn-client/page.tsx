@@ -54,6 +54,7 @@ import { BYPASS_EXPLAIN } from './bypass';
 import { deadTunnelCopy, isHandshakeStale } from './handshake';
 import {
   activeDnsOf,
+  clientPeer,
   type ClientForm,
   describe,
   type Device,
@@ -1219,7 +1220,8 @@ export function VpnClientPage(): ReactElement {
           const applied = summary(data.exists ? data.form : undefined, form, data);
           const changes = toChanges(form, data);
           renew.current =
-            form.enabled && changes.some((c) => c.config === 'network' && 'section' in c && c.section === data.peerSection);
+            form.enabled &&
+            changes.some((c) => c.config === 'network' && 'section' in c && c.section === clientPeer(form, data).name);
           void (async () => {
             let profilesSaved = true;
             try {

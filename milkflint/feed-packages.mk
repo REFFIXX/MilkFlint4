@@ -41,6 +41,11 @@ define Package/unzip
   DEPENDS:=
 endef
 
+# awg and netifd's protocol "amneziawg", for Send Through a VPN. No init script.
+define Package/amneziawg-tools
+  DEPENDS:=+kmod-amneziawg
+endef
+
 define Package/tailscale
   DEPENDS:=+ca-bundle +kmod-tun
 endef

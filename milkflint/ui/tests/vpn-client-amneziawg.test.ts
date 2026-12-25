@@ -45,6 +45,8 @@ const FIELDS = [
   'JMAX = 70',
   'S1 = 86',
   'S2 = 99',
+  'S3 = 60',
+  'S4 = 60',
   'H1 = 100-200',
   'H2 = 1106457265',
   'H3 = 249455488',
@@ -105,6 +107,8 @@ test('a config with AmneziaWG’s fields is read in, whatever their case; an emp
     awg_jmax: '70',
     awg_s1: '86',
     awg_s2: '99',
+    awg_s3: '60',
+    awg_s4: '60',
     awg_h1: '100-200',
     awg_h2: '1106457265',
     awg_h3: '249455488',
@@ -116,14 +120,19 @@ test('a config with AmneziaWG’s fields is read in, whatever their case; an emp
   assert.deepEqual(validate(f, data(f)), {});
 });
 
-test('it becomes the protocol "amneziawg", with the same peer section, and reads back the same', () => {
+test('it becomes the protocol "amneziawg", with the peer section it reads, and reads back the same', () => {
   const f = imported(conf(FIELDS));
   const s = iface(f);
   assert.equal(s['proto'], 'amneziawg');
   assert.equal(s['awg_jc'], '4');
   assert.deepEqual(disguiseOf(s as never), f.disguise);
-  assert.equal(wanted(f, data(f)).find((x) => x.name === 'wg_out_server')?.type, 'wireguard_wg_out');
+  const w = wanted(f, data(f));
+  assert.equal(w.find((x) => x.name === 'wg_out_awg_server')?.type, 'amneziawg_wg_out');
+  assert.ok(!w.some((x) => x.type === 'wireguard_wg_out'));
 });
+
+const servers = (sections: readonly { '.type': string }[] | undefined): string[] =>
+  (sections ?? []).map((s) => s['.type']).filter((t) => t.endsWith('_wg_out'));
 
 test('plain WireGuard has no field of it, and a change to it takes them all away', () => {
   const plain = imported(conf([]));
@@ -137,6 +146,12 @@ test('plain WireGuard has no field of it, and a change to it takes them all away
   const s = after['network']?.find((x) => x['.name'] === 'wg_out');
   assert.equal(s?.['proto'], 'wireguard');
   assert.ok(!Object.keys(s).some((k) => k.startsWith('awg_')));
+  assert.deepEqual(servers(after['network']), ['wireguard_wg_out']);
+
+  // and the other way
+  const was = { firewall: [], sqm: [], milkflint: [], network: [], ...presentOf(wanted(plain, data(plain))) };
+  const now = applied(was, toChanges(awg, data(plain, { exists: true, present: was })));
+  assert.deepEqual(servers(now['network']), ['amneziawg_wg_out']);
 });
 
 test('values the kernel would refuse are said before anything is saved', () => {
@@ -149,6 +164,8 @@ test('values the kernel would refuse are said before anything is saved', () => {
   assert.match(wrong('H1 = 1-2') ?? '', /overlap/);
   assert.match(wrong('I1 = `reboot`') ?? '', /I1/);
   assert.match(wrong('HeaderProtectionKey = short') ?? '', /HeaderProtectionKey/);
+  assert.match(wrong('Jmin = 80', 'Jmax = 70') ?? '', /Jmin/);
+  assert.match(wrong('S1 = 20', `HeaderProtectionKey = ${OTHER}`) ?? '', /12 or more/);
   assert.match(wrong('RandomTrailers = maybe') ?? '', /RandomTrailers/);
   assert.equal(wrong('RandomTrailers = on', 'RekeyAfterTime = 100-120'), undefined);
   assert.equal(disguiseError({}), undefined);

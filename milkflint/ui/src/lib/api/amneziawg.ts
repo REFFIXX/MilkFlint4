@@ -1,6 +1,6 @@
 // AmneziaWG: WireGuard with its packets disguised, for networks that block
 // VPNs. A provider's .conf for it is WireGuard's with these fields more, and
-// network's protocol "amneziawg" (package/milkflint/amneziawg-tools) takes
+// network's protocol "amneziawg" (amneziawg-tools in the packages feed) takes
 // them as awg_* options. All but Jc, Jmin and Jmax have to be the server's, so
 // the page takes them from the config and shows them, no more.
 import { type Section, str } from './uci';
@@ -83,6 +83,10 @@ export function disguiseError(d: Disguise): string | undefined {
   const headers = [1, 2, 3, 4].map((n) => bounds(d[`awg_h${String(n)}`] ?? String(n)));
   if (headers.some(([lo, hi], i) => headers.some(([lo2, hi2], j) => j > i && lo <= hi2 && lo2 <= hi)))
     return 'Its H1, H2, H3 and H4 overlap: each has to be different.';
+  if (d['awg_jmin'] !== undefined && d['awg_jmax'] !== undefined && Number(d['awg_jmin']) > Number(d['awg_jmax']))
+    return 'Its Jmin is larger than its Jmax.';
+  if (d['awg_header_protection_key'] !== undefined && [1, 2, 3, 4].some((n) => Number(d[`awg_s${String(n)}`] ?? 0) < 12))
+    return 'Its HeaderProtectionKey needs S1, S2, S3 and S4 of 12 or more.';
   return undefined;
 }
 

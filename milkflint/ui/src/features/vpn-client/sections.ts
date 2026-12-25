@@ -13,6 +13,9 @@ export const CLIENT = 'wg_out';
 /** OpenWrt's section type for the interface's peer. */
 export const CLIENT_PEER_TYPE = `wireguard_${CLIENT}`;
 export const CLIENT_PEER = `${CLIENT}_server`;
+/** AmneziaWG's protocol reads its peer from a type, so a section, of its own. */
+export const CLIENT_AWG_PEER_TYPE = `amneziawg_${CLIENT}`;
+export const CLIENT_AWG_PEER = `${CLIENT}_awg_server`;
 
 /**
  * The routing table the tunnel's routes go in (netifd's ip4table and

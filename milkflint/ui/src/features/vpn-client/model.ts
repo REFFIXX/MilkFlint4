@@ -29,6 +29,8 @@ import {
   CLIENT_FIREWALL,
   CLIENT_MARK,
   CLIENT_META,
+  CLIENT_AWG_PEER,
+  CLIENT_AWG_PEER_TYPE,
   CLIENT_PEER_TYPE,
   CLIENT_QUEUE,
   CLIENT_RULES,
@@ -134,7 +136,7 @@ export interface ClientData {
   /** network.wg_out exists */
   exists: boolean;
   form: ClientForm;
-  /** the peer's section: wg_out_server, or one LuCI made */
+  /** WireGuard's peer section: wg_out_server, or one LuCI made */
   peerSection: string;
   present: {
     network: Section[];
@@ -324,7 +326,9 @@ function owned(d: ClientData): Owned[] {
   const fwNames = [...new Set([...CLIENT_FIREWALL, ...dynamicVlanFw, ...existingDynamicFw])];
   return [
     { config: 'network', name: CLIENT },
-    ...d.present.network.filter((s) => s['.type'] === CLIENT_PEER_TYPE).map((s) => ({ config: 'network', name: s['.name'] })),
+    ...d.present.network
+      .filter((s) => s['.type'] === CLIENT_PEER_TYPE || s['.type'] === CLIENT_AWG_PEER_TYPE)
+      .map((s) => ({ config: 'network', name: s['.name'] })),
     ...[...CLIENT_RULES, ...CLIENT_RULES6].map((name) => ({ config: 'network', name })),
     ...fwNames.map((name) => ({ config: 'firewall', name })),
     { config: 'dhcp', name: CLIENT_BYPASS_DHCP },
@@ -339,6 +343,13 @@ export function sources(f: ClientForm): SourceZone[] {
 }
 
 /** Every section the settings need, as they need it. */
+/** The server's section: each protocol reads it from a type of its own. */
+export function clientPeer(f: ClientForm, d: ClientData): { type: string; name: string } {
+  if (!isDisguised(f.disguise)) return { type: CLIENT_PEER_TYPE, name: d.peerSection };
+  const there = d.present.network.find((s) => s['.type'] === CLIENT_AWG_PEER_TYPE);
+  return { type: CLIENT_AWG_PEER_TYPE, name: there?.['.name'] ?? CLIENT_AWG_PEER };
+}
+
 export function wanted(f: ClientForm, d: ClientData): Wanted[] {
   const on = f.enabled;
   // fw4's default is on: unset rather than '1', as LuCI does
@@ -377,8 +388,7 @@ export function wanted(f: ClientForm, d: ClientData): Wanted[] {
     },
     {
       config: 'network',
-      type: CLIENT_PEER_TYPE,
-      name: d.peerSection,
+      ...clientPeer(f, d),
       values: {
         description: f.endpointHost.trim(),
         public_key: f.publicKey,

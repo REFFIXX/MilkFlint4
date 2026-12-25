@@ -50,6 +50,20 @@ expect "it turns on" true "$(ask enabled set_enabled '{"enabled":true}')"
 expect "it starts the service" "enable restart" "$(xargs </tmp/init-calls)"
 expect "the choice is saved" 1 "$(uci -q get milkflint.cloudflared.enabled)"
 
+# the plugin reads the log only while the log service is on ubus: a stand-in
+ubus list log >/dev/null 2>&1 || {
+	ucode -e '
+		import * as ubus from "ubus";
+		import * as uloop from "uloop";
+		uloop.init();
+		const bus = ubus.connect();
+		const log = bus.publish("log", {});
+		uloop.run();
+	' &
+	sleep 1
+}
+ubus list log >/dev/null || { echo "not ok - no log service to test with"; failed=1; }
+
 # a log with an old error, a new one, and the advice that cloudflared adds
 printf '#!/bin/sh\ncat /tmp/tunnel-log\n' >/tmp/logread
 chmod 755 /tmp/logread
