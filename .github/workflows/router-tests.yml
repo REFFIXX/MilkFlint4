@@ -54,6 +54,8 @@ jobs:
             name: USB shares with people, guests and pause
           - set: eject
             name: USB eject and restart
+          - set: media
+            name: USB folders for TVs
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

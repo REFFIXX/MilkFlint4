@@ -3,7 +3,8 @@
 # the accounts anna and bob. Then it runs the cases of usb-SET.sh. run-disk.sh starts this
 # in a container that runs OpenWrt. The disk is a file. /dev/sda is a loop device of
 # the file, and /dev/sda1 is a second one that starts at the first partition.
-# The set "restart" comes after "eject", and checks what comes back after a power cut.
+# The sets "restart" and "media-restart" come after "eject" and "media", and check what comes
+# back after a power cut.
 . /tests/common.sh
 ip link add eth0 type dummy
 # As on the router. With the name server of Docker, each Samba login waits 25 seconds.
@@ -59,19 +60,27 @@ samba_gone() {
 # mounted: the folder where sda1 is, from the kernel.
 mounted() { sed -n 's|^/dev/sda1 \([^ ]*\).*|\1|p' /proc/mounts; }
 
-# tv_music: does MiniDLNA offer one piece of music within 20 seconds?
-tv_music() {
+# music: a file with one second of silence, for the TVs.
+music() { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100\037\0\0\001\0\010\0data\200\037\0\0'; head -c 8064 /dev/zero; }
+
+# tv_finds NAMES: ask MiniDLNA for all music, as a TV does, until it has these names, or 20 seconds
+# are over, or it does not run. Prints the names, A to Z.
+tv_finds() {
+	service=urn:schemas-upnp-org:service:ContentDirectory:1
 	for i in $(seq 20); do
-		wget -qO- http://192.168.1.1:8200/ | grep -q 'Audio files</td><td>1<' && { echo yes; return; }
+		found=$(wget -qO- --header='Content-Type: text/xml' --header="SOAPAction: \"$service#Browse\"" --post-data='<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:Browse xmlns:u="'$service'"><ObjectID>1$4</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>' \
+			http://192.168.1.1:8200/ctl/ContentDir 2>/dev/null | sed 's/&lt;dc:title&gt;/\n&/g' | sed -n 's/^&lt;dc:title&gt;\(.*\)&lt;\/dc:title.*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')
+		[ "$found" = "$1" ] && break
+		[ "$i" -gt 3 ] && ! pgrep minidlnad >/dev/null && break
 		sleep 1
 	done
-	echo no
+	echo "$found"
 }
 
 # event ACTION PARTITION: what OpenWrt runs when a disk comes or goes.
 event() { ACTION=$1 DEVTYPE=partition DEVNAME=$2 /sbin/hotplug-call block; }
 
-[ "$1" = restart ] && { . /tests/usb-restart.sh; exit $failed; }
+case $1 in *restart) . "/tests/usb-$1.sh"; exit $failed ;; esac
 
 dd if=/dev/zero of=/disk.img bs=1M count=0 seek=128 2>/dev/null
 loop_disk /dev/sda1 /disk.img -o 1M --sizelimit 126M

@@ -48,5 +48,12 @@ stored_share() {
 	uci commit samba4
 }
 
+# stored_media SECTION PATH: write a media library to the settings, without the plugin.
+stored_media() {
+	uci set "milkflint.$1=usb_media"
+	uci set "milkflint.$1.path=$2"
+	uci commit milkflint
+}
+
 # section_of NAME: the section of the share with this name.
 section_of() { ubus call milkflint.usb status | jsonfilter -e "@.shares[@.name=\"$1\"].section"; }

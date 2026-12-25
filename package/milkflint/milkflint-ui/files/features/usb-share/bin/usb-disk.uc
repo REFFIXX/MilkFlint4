@@ -38,6 +38,16 @@ export function disk_ssd(name) {
 	return word('queue/rotational') != '1' || word('removable') == '1';
 };
 
+// The file system of the mounted USB disk that has this folder.
+export function mounted_fs(path) {
+	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
+		const f = split(line, ' ');
+		if (index(f[0], '/dev/sd') == 0 && index(path + '/', f[1] + '/') == 0)
+			return f[2];
+	}
+	return '';
+};
+
 // The part of the UUID that names the folder of a disk and its entry in fstab.
 export function disk_key(dev) {
 	return substr(replace(blkid_field(dev, 'UUID'), /[^A-Za-z0-9]/g, ''), 0, 16);
