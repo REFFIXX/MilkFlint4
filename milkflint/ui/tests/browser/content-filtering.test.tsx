@@ -87,11 +87,13 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
     </TooltipProvider>,
   );
 
-  await expect.element(screen.getByText('DNS filtering is on. Flow offload and Smart Queue stay as you set them.')).toBeVisible();
+  // off until a preset is chosen: it must not claim to filter
+  await expect.element(screen.getByText('Nothing is filtered.', { exact: true })).toBeVisible();
   await expect.element(screen.getByText('87')).toBeVisible();
 
   // Select Family preset and save
   await screen.getByRole('button', { name: /^Family/ }).click();
+  await expect.element(screen.getByText('DNS filtering is on. Flow offload and Smart Queue stay as you set them.')).toBeVisible();
   await expect.element(screen.getByRole('button', { name: /Save & apply/ })).toBeVisible();
   await screen.getByRole('button', { name: /Save & apply/ }).click();
   await vi.waitFor(() => {

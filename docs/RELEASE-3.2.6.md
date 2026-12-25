@@ -40,6 +40,9 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 ### Settings survive a full disk and a power cut
 
 - When the storage was full, a save could empty a settings file, such as the one with your DHCP and DNS settings, and the page still said it was saved. Now the old settings stay, and the page says that the storage is full.
+- A backup file that is damaged or cut off is refused before anything changes. Before, half of it could be restored.
+- Back in router mode after access point mode, UPnP is on again if it was on, and banIP protects the internet line again within seconds.
+- The first settings snapshot no longer shows twice in the list.
 - Files such as the AdGuard Home settings, the banIP lists, and your SSH keys are on the flash before they replace the old ones.
 
 ### Faster and safer pages

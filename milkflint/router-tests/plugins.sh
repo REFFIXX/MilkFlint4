@@ -43,6 +43,22 @@ while read -r object method; do
 	esac
 done </tmp/reads
 
+# a backup that was cut off, or is no backup, is refused before a setting changes
+backup=/tmp/milkflint-restore.tar.gz
+for bad in cut other; do
+	if [ "$bad" = cut ]; then
+		tar -czf /tmp/whole.tar.gz -C / etc/config 2>/dev/null
+		head -c $(($(wc -c </tmp/whole.tar.gz) / 2)) /tmp/whole.tar.gz >$backup
+	else
+		tar -czf $backup -C / etc/passwd 2>/dev/null
+	fi
+	case "$(ubus call milkflint.maintenance restore '{}' 2>&1)" in
+	*"Nothing was changed"*) ;;
+	*) echo "not ok - a bad backup ($bad) was not refused"; failed=1 ;;
+	esac
+done
+rm -f $backup /tmp/whole.tar.gz
+
 [ "$tried" -ge 60 ] || { echo "not ok - only $tried methods were called"; failed=1; }
 if [ "$failed" = 0 ]; then
 	echo "ok - $tried methods answered"
