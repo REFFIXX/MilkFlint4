@@ -1,0 +1,18 @@
+Do not log an error for each file mode that a Mac sets.
+
+A Mac sends a file mode as special ACL entries. vfs_fruit removes them and
+clears SECINFO_DACL, so set_nt_acl() gets an empty request. It returns
+NT_STATUS_OK, and vfs_fruit then does the chmod. At level 0 this fills the
+system log during a Time Machine backup.
+
+--- a/source3/smbd/posix_acls.c
++++ b/source3/smbd/posix_acls.c
+@@ -2420,7 +2420,7 @@
+ 	*ppdir_ace = NULL;
+ 
+ 	if(security_info_sent == 0) {
+-		DEBUG(0,("unpack_canon_ace: no security info sent !\n"));
++		DEBUG(5,("unpack_canon_ace: no security info sent !\n"));
+ 		return False;
+ 	}
+ 
