@@ -1,13 +1,12 @@
 // The firewall: what the internet can open on the router and on a device at home, after a person saves
 // a port forward or a rule on the Firewall page.
-//
-// Not tested here: the step from what a person types to these options. The dialogs do that in their
-// components, so the options below are a copy of what a new form gives.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { loadFirewall, zoneForIp } from '@/features/firewall/api';
+import { loadFirewall } from '@/features/firewall/api';
+import { deleteChange } from '@/features/firewall/forms';
 import { editSection, enabledChange, moveTo, type Policy, type Redirect, type Rule } from '@/features/firewall/model';
-import type { Change } from '@/lib/api/uci';
+import { formOf as ruleForm, valuesOf } from '@/features/firewall/rule-form';
+import { formOf as forwardForm, forwardChanges } from '@/features/port-forwards/forward-form';
 import { startRouter } from './router.ts';
 
 const PHONE = '192.168.1.101';
@@ -30,8 +29,6 @@ router.sh(`
 const opens = (from: 'internet' | 'laptop', address: string): string =>
   router.sh(`ip netns exec ${from} uclient-fetch -q -T 2 -O - http://${address}/ 2>/dev/null || true`).trim();
 
-const del = (section: string): Change => ({ op: 'delete', config: 'firewall', section });
-
 /** The port forward with this port, as the page reads it now. */
 async function forward(port: string): Promise<Redirect> {
   const found = (await loadFirewall()).cfg.redirects.find((r) => r.srcDport === port);
@@ -46,14 +43,17 @@ async function rule(name: string): Promise<Rule> {
   return found;
 }
 
-/** Saves a new rule from the internet to a port of the router. */
-const addRule = (name: string, target: Policy, port: string): Promise<void> =>
-  router.save(editSection('rule', undefined, { name, src: 'wan', proto: ['tcp'], target, dest_port: [port] }));
+/** Saves a new rule. A new form is from the internet to the router. */
+async function addRule(name: string, target: Policy, port: string): Promise<void> {
+  const conds = { dest_port: { include: [port], exclude: [], excluding: false } };
+  const form = { ...ruleForm(undefined, undefined, undefined), name, target, conds };
+  await router.save(editSection('rule', undefined, valuesOf(form, undefined)));
+}
 
 beforeEach(async () => {
   // What a person adds comes after the settings of a new router.
   const added = (await loadFirewall()).cfg.order.slice(factory);
-  if (added.length > 0) await router.save(added.map(del));
+  if (added.length > 0) await router.save(added.flatMap(deleteChange));
   assert.equal(opens('laptop', `${PHONE}:80`), 'phone');
   assert.equal(opens('laptop', `${PHONE}:81`), 'phone');
   assert.equal(opens('laptop', `${ROUTER}:8080`), 'router');
@@ -68,12 +68,9 @@ test('a new router: the internet opens nothing on the router or on a device', ()
 });
 
 test('a port forward opens one port of the phone, until it is off or deleted', async () => {
-  await router.save(
-    editSection('redirect', undefined, {
-      ...{ name: 'Web server', src: 'wan', dest: zoneForIp(await loadFirewall(), PHONE), target: 'DNAT' },
-      ...{ proto: 'tcp udp', src_dport: '8080', dest_ip: PHONE, dest_port: '80' },
-    }),
-  );
+  const data = await loadFirewall();
+  const form = { ...forwardForm(undefined, data), name: 'Web server', extPort: '8080', ip: PHONE, intPort: '80' };
+  await router.save(forwardChanges(form, undefined, data));
   assert.equal(opens('internet', `${PUBLIC}:8080`), 'phone');
   assert.equal(opens('internet', `${PUBLIC}:8081`), '', 'another port');
   assert.equal(opens('internet', `${PHONE}:81`), '', 'another port of the phone');
@@ -84,7 +81,7 @@ test('a port forward opens one port of the phone, until it is off or deleted', a
   await router.save([enabledChange((await forward('8080')).section, true)]);
   assert.equal(opens('internet', `${PUBLIC}:8080`), 'phone', 'on again');
 
-  await router.save([del((await forward('8080')).section)]);
+  await router.save(deleteChange((await forward('8080')).section));
   assert.equal(opens('internet', `${PUBLIC}:8080`), '', 'deleted');
 });
 
@@ -93,7 +90,7 @@ test('a rule opens one port of the router, until it is deleted', async () => {
   assert.equal(opens('internet', `${PUBLIC}:8080`), 'router');
   assert.equal(opens('internet', `${PUBLIC}:8081`), '', 'another port');
 
-  await router.save([del((await rule('Allow')).section)]);
+  await router.save(deleteChange((await rule('Allow')).section));
   assert.equal(opens('internet', `${PUBLIC}:8080`), '', 'deleted');
 });
 
