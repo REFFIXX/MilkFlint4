@@ -130,6 +130,9 @@ export async function startRouter(): Promise<Router> {
     setSessionId(login.parse(JSON.parse(sh(`ubus call session login '{"username":"root","password":""}'`))).ubus_rpc_session);
   };
   await ready();
+  // The automatic undo (src/lib/undo.ts) needs a page that can close.
+  const page = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+  Object.assign(globalThis, { window: globalThis, document: page });
   const apply = pageSave();
 
   return {
@@ -140,6 +143,9 @@ export async function startRouter(): Promise<Router> {
       // A reload of the firewall removes this rule.
       sh('nft add rule inet fw4 forward counter comment before-save');
       if (!(await apply(changes))) throw new Error(`The page could not save this: ${JSON.stringify(changes)}`);
+      // The person closes the page, and it confirms the change at once. If not, the router undoes it after a minute.
+      page.dispatchEvent(new Event('visibilitychange'));
+      await until('the page has confirmed the change', () => sh('ubus call milkflint.undo status').includes('"left": null'));
       if (!changes.some((c) => c.config === 'firewall')) return;
       await until('the firewall has reloaded', () => !run('nft list chain inet fw4 forward | grep before-save').ok);
       // fw4 has this lock until its include scripts are done too.
