@@ -10,7 +10,7 @@ each() {
 			on() { :; }
 			check() { :; }
 			. "./$file"
-			"$1"
+			if [ "$1" = on ]; then on 2>&1 | sed "/^\[!\]/d; /^\(not \)*ok - /!s/^/$feature: /"; else "$1"; fi
 			exit "$failed"
 		) || failed=1
 	done
@@ -37,7 +37,7 @@ setup)
 		set network.wanb.metric='20'
 		set network.web=route
 		set network.web.interface='wanb'
-		set network.web.target='198.51.100.0/24'
+		set network.web.target='11.22.33.0/24'
 		set network.web.gateway='203.0.113.2'
 		commit network
 	X

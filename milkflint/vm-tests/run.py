@@ -89,13 +89,16 @@ class Router:
             self.process.kill()
             self.process.wait()
 
+    def ssh_command(self, command: str) -> list[str]:
+        return [
+            "ssh", "-q", "-p", str(self.ssh_port), "-i", str(self.key), "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=10",
+            "-o", "BatchMode=yes", "root@127.0.0.1", command,
+        ]  # fmt: skip
+
     def ssh(self, command: str, data: bytes | None = None, timeout: int = 60) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(
-            [
-                "ssh", "-q", "-p", str(self.ssh_port), "-i", str(self.key), "-o", "StrictHostKeyChecking=no",
-                "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=10",
-                "-o", "BatchMode=yes", "root@127.0.0.1", command,
-            ],
+            self.ssh_command(command),
             input=data, stdin=subprocess.DEVNULL if data is None else None, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout,
         )  # fmt: skip
 
@@ -108,7 +111,7 @@ class Router:
     def wait(self, not_boot: str = "", seconds: int = 240) -> str:
         """Until this start of the router is complete. Returns the id of the start."""
         until = time.monotonic() + seconds
-        ready = "cat /proc/sys/kernel/random/boot_id; ubus list milkflint.dns milkflint.usb && [ -z \"$(ls /etc/uci-defaults)\" ] && [ -e /etc/rc.d/S95done ] && ! pgrep -f '^/bin/sh /etc/rc.common /etc/rc.d/S' >/dev/null && echo READY"
+        ready = "cat /proc/sys/kernel/random/boot_id; [ $(ubus list | grep -cxE 'milkflint.(dns|usb)') = 2 ] && [ -z \"$(ls /etc/uci-defaults)\" ] && [ -e /etc/rc.d/S95done ] && ! pgrep -f '^/bin/sh /etc/rc.common /etc/rc.d/S' >/dev/null && echo READY"
         while time.monotonic() < until:
             if self.process and self.process.poll() is not None:
                 raise Broken(f"QEMU stopped: {(self.out / f'{self.name}-qemu.log').read_text()[-500:]}")
@@ -132,15 +135,30 @@ class Router:
         """One part of vm/run.sh. counts: a failure fails the test."""
         self.say(f"--- {what}")
         began = time.monotonic()
-        lines = self.ssh(f"sh /tmp/vm/run.sh {what} 2>&1", timeout=900).stdout.decode(errors="replace").splitlines()
-        good = sum(line.startswith("ok - ") for line in lines)
-        bad = [line for line in lines if line.startswith("not ok - ")]
-        for line in lines:
-            if not line.startswith("ok - "):
+        good = 0
+        bad: list[str] = []
+        process = subprocess.Popen(
+            self.ssh_command(f"sh /tmp/vm/run.sh {what} 2>&1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        )
+        stop = threading.Timer(900, process.kill)
+        stop.start()
+        assert process.stdout
+        for raw in process.stdout:
+            line = raw.decode(errors="replace").rstrip()
+            if line.startswith("ok - "):
+                good += 1
+            # fw4 lists the files it includes
+            elif not line.startswith("[!] "):
                 self.say(line)
+                if line.startswith("not ok - "):
+                    bad.append(line)
+        if stop.finished.is_set():
+            bad.append(f"not ok - {what} did not finish")
+        stop.cancel()
+        process.wait()
         self.say(f"{good} ok, {len(bad)} not ok ({time.monotonic() - began:.0f} s)")
         if not good:
-            bad.append(f"{what} tested nothing")
+            bad.append(f"not ok - {what} tested nothing")
         if counts:
             self.failures += bad
         elif bad:
@@ -176,7 +194,7 @@ def upgrade(router: Router, new: Path, pages: bool) -> None:
     boot = router.first_start()
     router.run("setup")
     router.run("on", counts=False)
-    router.run("check", counts=False)
+    router.run("check old", counts=False)
     router.say("--- upgrade with Keep settings")
     router.ssh("cat >/tmp/firmware.bin", new.read_bytes(), timeout=300)
     if '"valid": true' not in router.text("ubus call system validate_firmware_image '{\"path\":\"/tmp/firmware.bin\"}'"):

@@ -2,7 +2,8 @@
 # services a new router starts.
 feature=defaults
 while read -r name mode; do
-	case "$name" in '#'* | '') continue ;; esac
+	# the firewall log is on in a new router and starts the first two; mesh only runs with a mesh
+	case "$name" in '#'* | '' | infra-port-watch | log-viewer-history | mesh11sd) continue ;; esac
 	# hardware of the Flint 4
 	[ -x "/etc/init.d/$name" ] || continue
 	case "$mode" in

@@ -1,6 +1,8 @@
 # For the scripts in this folder, which run on the router in the VM.
 
 feature=router
+# the last release does not have the newest features: do not wait long for them (run.py)
+[ "$2" != old ] || patience=8
 failed=0
 
 ok() { echo "ok - $feature: $1"; }
@@ -12,7 +14,7 @@ not_ok() {
 # want TEXT COMMAND [SECONDS]: the command has to succeed within that time. A
 # service needs some seconds after a start, so it is tried again.
 want() {
-	local left=${3:-60}
+	local left=${patience:-${3:-60}}
 	while ! (eval "$2") >/dev/null 2>&1; do
 		left=$((left - 2))
 		if [ "$left" -le 0 ]; then
@@ -52,7 +54,9 @@ enabled() { "/etc/init.d/$1" enabled; }
 # The home client and the internet provider (network.sh)
 HOME_IP=192.168.1.50
 HOME_MAC=02:11:22:33:44:50
-WEB=198.51.100.1
+LAPTOP_MAC=02:11:22:33:44:51
+# not a documentation address: DNS rebind protection refuses those
+WEB=11.22.33.1
 at_home() { ip netns exec home "$@"; }
 # the address that a web server on the internet sees when the client opens it
-seen_as() { at_home curl -s -m 5 "http://$WEB/cgi-bin/ip"; }
+seen_as() { ip netns exec "${1:-home}" curl -s -m 5 "http://$WEB/cgi-bin/ip"; }

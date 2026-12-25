@@ -11,6 +11,7 @@ on() {
 		set dhcp.vmnas.name='nas'
 		set dhcp.vmnas.mac='02:11:22:33:44:55'
 		set dhcp.vmnas.ip='192.168.1.55'
+		set dhcp.vmnas.dns='1'
 		commit dhcp
 	X
 	echo "$KEY" >>/etc/dropbear/authorized_keys
@@ -26,6 +27,6 @@ check() {
 	want "your SSH key" "grep -qF '$KEY' /etc/dropbear/authorized_keys"
 	want "your cron job" 'grep -q "# vm-test" /etc/crontabs/root'
 	never "a change that nobody confirmed before a power cut is gone" 'uci -q get network.vmundo'
-	never "no settings file is empty" 'find /etc/config -type f -size 0 ! -name "*apk-new" | grep -q .'
+	never "no settings file is empty" 'for f in $(find /etc/config -type f -size 0 ! -name "*apk-new"); do [ -s "/rom$f" ] || [ ! -e "/rom$f" ] && exit 0; done; exit 1'
 	want "every settings file reads" 'for f in /etc/config/*; do uci -q show "${f##*/}" >/dev/null || exit 1; done'
 }

@@ -22,7 +22,7 @@ check() {
 	never "hardware offload does not go around it" '[ "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" = 1 ]'
 	# measuring the line turns it off, and on again after
 	[ -x /usr/libexec/milkflint/line-speed ] || return
-	LINE_SPEED_URL=http://198.51.100.1/cgi-bin LINE_SPEED_PING=198.51.100.1 /usr/libexec/milkflint/line-speed
+	LINE_SPEED_URL=http://11.22.33.1/cgi-bin LINE_SPEED_PING=11.22.33.1 /usr/libexec/milkflint/line-speed
 	want "the line is measured" '[ "$(rpc milkflint.sqm measured @.result.phase)" = done ] && [ "$(rpc milkflint.sqm measured @.result.up)" -gt 1000 ]' 2
 	want "it is shaped again after" "tc qdisc show dev $line root | grep -q cake"
 }

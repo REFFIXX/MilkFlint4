@@ -12,7 +12,7 @@ on() {
 }
 # bytes a second, and 0 if it failed
 down() { at_home curl -s -m 20 -o /dev/null -w '%{speed_download}' "http://$WEB/big" | cut -d . -f 1; }
-up() { at_home curl -s -m 20 -o /dev/null -w '%{speed_upload}' --data-binary @/tmp/isp/big "http://$WEB/cgi-bin/ip" | cut -d . -f 1; }
+up() { at_home curl -s -m 20 -o /dev/null -w '%{speed_upload}' --data-binary @/tmp/isp/big "http://$WEB/cgi-bin/__up" | cut -d . -f 1; }
 check() {
 	# the cable to the home client is new after each start (network.sh)
 	/etc/init.d/milkflint-device-limits restart
