@@ -5,6 +5,7 @@ import { chromium, type Page, type Response } from 'playwright';
 import { z } from 'zod';
 import { featureIds } from '../../src/features/ids.ts';
 import { pausePhone, resumePhone } from './browser-device-control.ts';
+import { testForwards } from './browser-forwards.ts';
 import type { BrowserOptions, Router } from './router.ts';
 
 const calls = z.array(z.object({ id: z.number(), params: z.tuple([z.unknown(), z.string(), z.string()]).rest(z.unknown()) }));
@@ -61,13 +62,16 @@ async function checkPage(page: Page): Promise<void> {
 
 export async function runBrowser(router: Router, options: BrowserOptions): Promise<void> {
   const { out, scenario, mobile } = options;
-  if (!['smoke', 'pages', 'device-control'].includes(scenario)) throw new Error('Expected smoke, pages or device-control');
+  if (!['smoke', 'pages', 'device-control', 'port-forwards'].includes(scenario))
+    throw new Error('Expected smoke, pages, device-control or port-forwards');
   const ids =
     scenario === 'pages'
       ? featureIds
       : scenario === 'device-control'
         ? ['dashboard', 'device-control', 'after-restart']
-        : ['dashboard'];
+        : scenario === 'port-forwards'
+          ? ['dashboard', 'port-forwards']
+          : ['dashboard'];
   const unavailable = new Set<string>();
   await mkdir(out, { recursive: true, mode: 0o700 });
   const browser = await chromium.launch({ headless: !options.headed });
@@ -123,6 +127,7 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
           await page.goto(`${router.url}/milkflint/#/${id === 'after-restart' ? 'device-control' : id}`);
         }
         await checkPage(page);
+        if (scenario === 'port-forwards' && id === 'port-forwards') await testForwards(page, router);
         if (scenario === 'device-control' && id === 'device-control') await pausePhone(page, router);
         if (id === 'after-restart') await resumePhone(page, router);
       } catch (e) {
@@ -140,7 +145,7 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
       if (traced) await tracing.stop(problems.length > 0 ? { path: join(out, `${id}.zip`) } : {});
       results.push({ id, issues: problems, ms: Date.now() - start });
       console.log(problems.length > 0 ? `not ok - ${id}: ${problems.join(', ')}` : `ok - ${id}`);
-      if ((id === 'dashboard' && !traced) || (scenario === 'device-control' && problems.length > 0)) break;
+      if ((id === 'dashboard' && !traced) || (scenario !== 'pages' && problems.length > 0)) break;
       issues.clear();
     }
   } finally {
