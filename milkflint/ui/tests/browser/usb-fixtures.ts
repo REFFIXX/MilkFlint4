@@ -1,5 +1,5 @@
 // What the router says about its USB disks and shares, for the tests of the USB sharing page.
-import type { AbsentDisk, DiskPart, SavedShare, UsbDisk, UsbStatus } from '@/features/usb-share/schema';
+import type { AbsentDisk, DiskPart, FormatStatus, SavedShare, UsbDisk, UsbStatus } from '@/features/usb-share/schema';
 
 export const part: DiskPart = {
   name: 'sda1',
@@ -27,6 +27,7 @@ export const disk: UsbDisk = {
   label: '',
   bytes: 64_000_000_000,
   blank: false,
+  broken: false,
   part: 'sda1',
   ejected: false,
   shares: ['mf_1', 'mf_2'],
@@ -56,12 +57,24 @@ export const share = (section: string, name: string, path: string, more: Partial
   ...more,
 });
 
+/** A format of the disk above, that makes the file system now. */
+export const formatting = (more: Partial<FormatStatus> = {}): FormatStatus => ({
+  state: 'running',
+  dev: 'sda',
+  steps: ['check', 'stop', 'unmount', 'part', 'format', 'mount'],
+  at: 4,
+  seconds: 65,
+  error: '',
+  disk: { model: 'Samsung T7', bytes: disk.bytes, serial: 'A1B2', ssd: true },
+  ...more,
+});
+
 export const status = (more: Partial<UsbStatus>): UsbStatus => ({
   host: 'MilkFlint4',
   disks: [disk],
   absent: [],
   shares: [],
   accounts: [{ name: 'anna' }],
-  format: { state: 'idle', message: '', mount: '' },
+  format: { state: 'idle', dev: '', steps: [], at: 0, seconds: 0, error: '' },
   ...more,
 });

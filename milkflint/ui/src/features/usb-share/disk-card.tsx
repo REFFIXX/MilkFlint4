@@ -1,6 +1,6 @@
 // One USB disk: its drawing, its space and its shares, or what to do next with it.
-import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -9,9 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { DiskArt } from './art';
 import { DISCONNECTED } from './draft';
-import { conditionOf, diskName, diskTitleId, freeText, gb, shareState, spaceOf } from './model';
+import { conditionOf, diskName, diskTitleId, freeText, gb, lastFour, shareState, spaceOf } from './model';
 import { Actions, CardDialog, Facts, Note, TechnicalDetails } from './parts';
-import type { AbsentDisk, DiskPart, SavedShare, UsbDisk } from './schema';
+import { FormatFailure, FormatProgress, type ShareJob, ShareProgress } from './progress';
+import type { AbsentDisk, DiskPart, FormatStatus, SavedShare, UsbDisk } from './schema';
 import { type ShareAction, ShareRow } from './share-row';
 
 export interface DiskCardProps {
@@ -20,8 +21,8 @@ export interface DiskCardProps {
   shares: readonly SavedShare[];
   /** Something runs on the router, so the buttons are off. */
   locked?: boolean;
-  /** The router formats this disk. */
-  working?: boolean;
+  /** The format of this disk that runs now, or that stopped. */
+  format?: FormatStatus | undefined;
   /** The router makes a share on this disk. */
   job?: ShareJob | undefined;
   /** The router changes a share. */
@@ -30,6 +31,9 @@ export interface DiskCardProps {
   next?: ReactNode;
   onAddShare: (disk: UsbDisk) => void;
   onFormat: (disk: UsbDisk) => void;
+  /** Hide the format that stopped, or first try it again. */
+  onCloseFormat: () => void;
+  onRetryFormat: (disk: UsbDisk) => void;
   /** Answers with what stopped it, if the dialog must say so. It never rejects. */
   onEject: (disk: UsbDisk) => Promise<'in_use' | 'changed' | undefined>;
   onForget: (disk: AbsentDisk) => void;
@@ -38,29 +42,31 @@ export interface DiskCardProps {
   onCheckAgain: () => void;
 }
 
-export interface ShareJob {
-  /** The router also makes its folder. */
-  makesFolder: boolean;
-  /** In milliseconds since 1970. */
-  startedAt: number;
-}
-
 type OpenDialog = 'eject' | 'in-use' | 'changed' | 'details' | 'forget';
 
 const STATE = {
   blank: { badge: 'New', variant: 'info' },
+  broken: { badge: 'Not ready to use', variant: 'warning' },
   ready: { badge: 'Ready', variant: 'success' },
   unknown: { badge: 'Cannot open', variant: 'warning' },
   ejected: { badge: 'Safe to unplug', variant: 'success' },
   absent: { badge: 'Not connected', variant: 'warning' },
 } as const;
 
-/** The end of a serial number, as on the label of the disk. */
-const lastFour = (serial: string): string => serial.slice(-4);
-
 export function DiskCard(props: DiskCardProps): ReactElement {
-  const { disk, applying = false, locked = false, job, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
-  const working = props.working === true || job !== undefined;
+  const {
+    disk,
+    applying = false,
+    locked = false,
+    job,
+    format: formatJob,
+    onAddShare,
+    onFormat,
+    onEject,
+    onForget,
+    onCheckAgain,
+  } = props;
+  const working = formatJob !== undefined || job !== undefined;
   const [dialog, setDialog] = useState<OpenDialog>();
   const [ejecting, setEjecting] = useState(false);
   const titleId = diskTitleId(disk);
@@ -73,11 +79,13 @@ export function DiskCard(props: DiskCardProps): ReactElement {
   const shares = props.shares.filter((share) => disk.shares.includes(share.section ?? ''));
   const plugged = condition !== 'absent' && condition !== 'ejected';
   const shared = shares.length > 0;
-  const state = working
-    ? ({ badge: 'Working', variant: 'info' } as const)
-    : condition === 'ready' && shared
-      ? ({ badge: 'Connected', variant: 'success' } as const)
-      : STATE[condition];
+  // After a format that stopped, the badge is about the disk again.
+  const state =
+    working && plugged && formatJob?.state !== 'error'
+      ? ({ badge: 'Working', variant: 'info' } as const)
+      : condition === 'ready' && shared
+        ? ({ badge: 'Connected', variant: 'success' } as const)
+        : STATE[condition];
   const close = (): void => {
     setDialog(undefined);
     // Only now, so that the person can read the message before the disk goes away.
@@ -110,7 +118,7 @@ export function DiskCard(props: DiskCardProps): ReactElement {
             </div>
           </div>
           <div className="col-start-2 flex flex-wrap gap-1.5 @min-[399px]:col-start-auto @min-[399px]:flex-col @min-[653px]:flex-row @min-[653px]:justify-center">
-            {condition === 'absent' && (
+            {condition === 'absent' && shared && (
               <Button
                 size="sm"
                 variant="outline"
@@ -130,7 +138,7 @@ export function DiskCard(props: DiskCardProps): ReactElement {
                 variant="outline"
                 className="border-warning bg-transparent px-[9px] text-warning hover:border-warning hover:bg-warning-subtle"
                 aria-label={`Eject ${name}`}
-                disabled={locked}
+                disabled={locked || working}
                 onClick={() => {
                   setDialog('eject');
                 }}
@@ -143,7 +151,7 @@ export function DiskCard(props: DiskCardProps): ReactElement {
               variant="outline"
               className="px-[9px]"
               aria-label={`Details of ${name}`}
-              disabled={locked}
+              disabled={locked || working}
               onClick={() => {
                 setDialog('details');
               }}
@@ -166,7 +174,19 @@ export function DiskCard(props: DiskCardProps): ReactElement {
             <Badge variant={state.variant}>{state.badge}</Badge>
           </div>
           {(working || !shared) && plugged && <Steps name={name} prepared={condition === 'ready' && !working} />}
-          {job !== undefined && <JobProgress name={name} job={job} />}
+          {job !== undefined && <ShareProgress name={name} job={job} />}
+          {formatJob !== undefined && formatJob.state !== 'error' && <FormatProgress name={name} format={formatJob} />}
+          {formatJob?.state === 'error' && (
+            <FormatFailure
+              format={formatJob}
+              connected={plugged}
+              locked={locked}
+              onClose={props.onCloseFormat}
+              onRetry={() => {
+                if (connected !== undefined) props.onRetryFormat(connected);
+              }}
+            />
+          )}
           {condition === 'ready' && shared && !working && part !== undefined && part.mount !== '' && (
             <SpaceBar name={name} part={part} shares={shares} />
           )}
@@ -363,55 +383,6 @@ function Steps({ name, prepared }: { name: string; prepared: boolean }): ReactEl
   );
 }
 
-/** What the router does now. It answers only at the end, so the steps after the first one stay open. */
-function JobProgress({ name, job }: { name: string; job: ShareJob }): ReactElement {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    heading.current?.focus();
-    const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - job.startedAt) / 1000));
-    }, 1000);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [job.startedAt]);
-  const steps = [...(job.makesFolder ? ['Make the folder'] : []), 'Start sharing'];
-  return (
-    <>
-      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
-        Setting up {name}
-      </h3>
-      <ol className="grid gap-2.5">
-        <li className="flex items-center gap-2.5">
-          <CheckIcon aria-hidden className="size-4.5 shrink-0 text-success" />
-          Checked the disk
-        </li>
-        {steps.map((step, i) => (
-          <li key={step} className={cn('flex items-center gap-2.5', i === 0 ? 'font-semibold' : 'text-muted-foreground')}>
-            <span
-              className={cn(
-                'size-4.5 shrink-0 rounded-full border-2',
-                i === 0 ? 'animate-spin border-primary border-r-transparent' : 'border-rule',
-              )}
-            />
-            {step}
-          </li>
-        ))}
-      </ol>
-      <p className="text-xs text-muted-foreground">
-        Time: {Math.floor(seconds / 60)} min {String(seconds % 60).padStart(2, '0')} s
-      </p>
-      <Note tone="warning">
-        <p>
-          <b>Do not disconnect the disk or turn off the router.</b>
-        </p>
-        <p>You can close this page. The router continues.</p>
-      </Note>
-    </>
-  );
-}
-
 function SpaceBar({ name, part, shares }: { name: string; part: DiskPart; shares: readonly SavedShare[] }): ReactElement {
   const space = spaceOf(
     part,
@@ -476,6 +447,7 @@ function NextStep({
   const format = (): void => {
     onFormat(disk);
   };
+  if (disk.broken) return box('The format did not finish', 'Format the disk again.', button('Format this disk…', true, format));
   if (disk.blank === true)
     return box('This disk is empty', 'Format it before you use it.', button('Format this disk…', true, format));
   if (part === undefined)

@@ -39,7 +39,7 @@ event() { ACTION=$1 DEVNAME=$2 sh /etc/hotplug.d/block/20-milkflint-usb-share; }
 eject="{\"dev\":\"sda\",\"id\":\"$(disk_id)\"}"
 check "eject refuses a different disk" changed '@.error' eject '{"dev":"sda","id":"1000 X"}'
 check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":"65536"}'
-printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
 check "a disk cannot be ejected while a format is running" busy '@.error' eject "$eject"
 rm -f /tmp/milkflint-usb-format.status
 check "a disk is not ejected before somebody does it" false '@.disks[0].ejected' status
@@ -56,28 +56,36 @@ check "also when the event names a partition" false '@.disks[0].ejected' status
 new_disk mkfs.exfat
 check "a disk with exFAT and no partitions is not empty" false '@.disks[0].blank' status
 
-check "format refuses a wrong confirmation" confirm '@.error' format '{"dev":"sda","fs":"ext4","confirm":"yes","id":"65536 A1B2"}'
-check "format refuses a partition" confirm '@.error' format '{"dev":"sda1","fs":"ext4","confirm":"sda1","id":"65536 A1B2"}'
-check "format refuses a disk of a different size" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"1000 A1B2"}'
-check "format refuses a disk with a different serial number" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 C3D4"}'
-check "format refuses when the page does not say which disk it showed" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda"}'
-check "format refuses a disk that is not USB" changed '@.error' format '{"dev":"sdb","fs":"ext4","confirm":"sdb","id":"65536"}'
-check "format refuses a disk with other files on it" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
+check "format refuses a wrong confirmation" confirm '@.error' format "$(format_args ext4 DATA sda)"
+check "format refuses a disk with files without the word" confirm '@.error' format "$(format_args ext4 DATA '')"
+check "format refuses NTFS" fs '@.error' format "$(format_args ntfs DATA erase)"
+for label in '' 'two words' '$(id)' ABCDEFGHIJKL; do
+	check "format refuses the name '$label' for a disk" label '@.error' format "$(format_args ext4 "$label" erase)"
+done
+check "format refuses a partition" changed '@.error' format '{"dev":"sda1","id":"65536 A1B2","fs":"ext4","label":"DATA","confirm":"erase"}'
+check "format refuses a disk of a different size" changed '@.error' format '{"dev":"sda","id":"1000 A1B2","fs":"ext4","label":"DATA","confirm":"erase"}'
+check "format refuses a disk with a different serial number" changed '@.error' format '{"dev":"sda","id":"65536 C3D4","fs":"ext4","label":"DATA","confirm":"erase"}'
+check "format refuses when the page does not say which disk it showed" changed '@.error' format '{"dev":"sda","fs":"ext4","label":"DATA","confirm":"erase"}'
+check "format refuses a disk that is not USB" changed '@.error' format '{"dev":"sdb","id":"65536","fs":"ext4","label":"DATA","confirm":"erase"}'
+check "format refuses a disk with other files on it" changed '@.error' format '{"dev":"sda","id":"65536 A1B2","fs":"ext4","label":"DATA","confirm":"erase"}'
 check "a refused format does not start" idle '@.state' format_status
 # The image has no sfdisk, so this format starts and then stops with an error.
-check "format starts on the disk that the page showed" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
+check "format starts on the disk that the page showed" true '@.started' format "$(format_args ext4 DATA erase)"
 i=0
 while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = running ] && [ "$i" -lt 30 ]; do
 	i=$((i + 1))
 	sleep 1
 done
-printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
 check "a format with no process number is still running" running '@.state' format_status
-printf '{"state":"running","message":"Formatting","mount":"","pid":%d}\n' $$ >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check","part"],"at":0,"pid":%d}\n' $$ >/tmp/milkflint-usb-format.status
 check "and so is one whose script runs" running '@.state' format_status
-printf '{"state":"running","message":"Formatting","mount":"","pid":99999999}\n' >/tmp/milkflint-usb-format.status
-check "a format whose script is gone is not running" interrupted '@.message' format_status
-printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check","part"],"at":0,"pid":99999999}\n' >/tmp/milkflint-usb-format.status
+check "a format whose script is gone is not running" error '@.state' format_status
+check "before the erase, nothing is lost" check '@.error' format_status
+printf '{"state":"running","steps":["check","part"],"at":1,"pid":99999999}\n' >/tmp/milkflint-usb-format.status
+check "after that, the files are gone" pulled '@.error' format_status
+printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
 check "folders cannot be listed while a format is running" busy '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm -f /tmp/milkflint-usb-format.status
 check "folders cannot be listed on a different disk" changed '@.error' folder_list '{"dev":"sda","id":"1000 X","path":""}'
@@ -145,7 +153,7 @@ expect "a refused share makes no account" '' "$(grep carl /etc/passwd)"
 check "a guest share needs no person" mount '@.error' share_save "$(save '' Photos family guests '' false)"
 check "a share that is not there cannot be paused" false '@.ok' share_pause '{"section":"mf_99","paused":true}'
 check "or deleted" false '@.ok' share_delete '{"section":"mf_99","accounts":[]}'
-printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
 check "no share_save while a format is running" busy '@.error' share_save "$(save '' Photos family guests '' false)"
 check "no share_pause" busy '@.error' share_pause '{"section":"mf_1","paused":true}'
 check "no share_delete" busy '@.error' share_delete '{"section":"mf_1","accounts":[]}'
@@ -167,9 +175,9 @@ stored_share $kept kept "$disk/Kept" users=anna
 check "status names the shares of a disk that is not mounted" "$kept" '@.disks[0].shares[*]' status
 printf '#!/bin/sh\necho C3D4 >%s/serial\n' $usb >/etc/init.d/minidlna
 chmod +x /etc/init.d/minidlna
-check "a format starts" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536"}'
+check "a format starts" true '@.started' format "$(format_args ext4 DATA erase)"
 while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
-check "it stops when the disk changes before the erase" changed '@.message' format_status
+check "it stops when the disk changes before the erase" check '@.error' format_status
 expect "then the shares of the disk stay" kept "$(uci get "samba4.$kept.name")"
 
 # A disk that the router remembers, but that is not connected.
@@ -205,7 +213,7 @@ check "a media library of all of it has its name" 'WD Elements' '@.shares[@.sect
 
 check "a connected disk cannot be forgotten" changed '@.error' forget "{\"key\":\"${disk#/mnt/usb-}\"}"
 check "an entry that is not ours cannot be forgotten" changed '@.error' forget '{"key":"other"}'
-printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
 check "a disk cannot be forgotten while a format is running" busy '@.error' forget '{"key":"1111222233334444"}'
 rm -f /tmp/milkflint-usb-format.status
 for section in mf_1 mf_2 $kept; do uci set samba4.$section=mf_paused; done

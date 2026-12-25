@@ -2,16 +2,11 @@
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
-import { explain } from '@/components/explain';
-import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
@@ -20,23 +15,15 @@ import { AccountsCard } from './accounts-card';
 import { AddShare } from './add-share';
 import { UsbPortArt } from './art';
 import { Connect, ConnectTv, type Passwords } from './connect';
-import { DiskCard, type DiskCardProps, type ShareJob } from './disk-card';
+import { DiskCard, type DiskCardProps } from './disk-card';
 import { type SaveRequest, refusalText } from './draft';
-import {
-  ACCOUNTS_TITLE,
-  type SharePlace,
-  diskName,
-  diskSummary,
-  diskTitleId,
-  folderOf,
-  formatError,
-  formatFailure,
-  formatRefusal,
-  shareTitleId,
-} from './model';
+import { FormatDialog, type FormatRequest } from './format-dialog';
+import { ACCOUNTS_TITLE, type SharePlace, diskName, diskTitleId, folderOf, isFormatted, shareTitleId } from './model';
 import { Actions, CardDialog } from './parts';
+import type { ShareJob } from './progress';
 import {
   type AbsentDisk,
+  type FormatStatus,
   type SavedShare,
   type UsbDisk,
   type UsbStatus,
@@ -46,25 +33,6 @@ import {
 } from './schema';
 import { AccountDialog, DeleteDialog, DetailsDialog, EditDialog, PauseDialog, ResumeDialog } from './share-dialogs';
 import type { ShareAction } from './share-row';
-
-/** The router started the format, but something failed. */
-class FormatFailedError extends Error {}
-
-/** The format worked, but the router did not mount the disk. */
-class NotMountedError extends FormatFailedError {}
-
-async function waitForFormat(): Promise<void> {
-  for (let i = 0; i < 600; i++) {
-    const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
-    if (status.state === 'complete') return;
-    if (status.state === 'error' && status.message === 'mount') throw new NotMountedError('Add a share on its card to use it.');
-    if (status.state === 'error') throw new FormatFailedError(formatFailure(status.message));
-    await new Promise((resolve) => {
-      window.setTimeout(resolve, 1000);
-    });
-  }
-  throw new Error('Format is still running. Refresh the page in a minute.');
-}
 
 function loadStatus(): Promise<UsbStatus> {
   return call('milkflint.usb', 'status', {}, statusSchema);
@@ -95,39 +63,57 @@ export function UsbSharePage(): ReactElement {
   /** now: the router changes a share. read: it did, and the page must still read the shares. */
   const [applying, setApplying] = useState<'now' | 'read'>();
   const [dialog, setDialog] = useState<{ action: ShareAction; section: string } | { action: 'account'; account: string }>();
-  const [message, setMessage] = useState<{ text: string; resume?: SavedShare | undefined }>();
+  const [message, setMessage] = useState<{
+    text: string;
+    resume?: SavedShare | undefined;
+    /** The name of a disk that is ready for a share. */
+    addTo?: string;
+  }>();
   /** The share that was made last. Its card says what to do next. */
   const [newest, setNewest] = useState('');
   const [passwords, setPasswords] = useState<Passwords>({});
   /** The title that gets the focus when the page has read the shares again. */
   const focusOn = useRef('');
+  /** The format that runs, as the router said it last. It is newer than data. */
+  const [live, setLive] = useState<FormatStatus>();
   const [lastData, setLastData] = useState(data);
   if (data !== lastData) {
     setLastData(data);
     if (data?.format?.state === 'running') setWaitFor('format');
+    setLive(undefined);
     if (job?.done === true) setJob(undefined);
     if (applying === 'read') setApplying(undefined);
   }
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [formatDisk, setFormatDisk] = useState<UsbDisk>();
-  const [formatFs, setFormatFs] = useState<'ext4' | 'exfat'>('ext4');
-  const [formatConfirm, setFormatConfirm] = useState('');
-  /** The disk that this page formats now. */
-  const [workingDisk, setWorkingDisk] = useState('');
-  const formatting = data?.format?.state === 'running';
+  const lastFormat = live ?? data?.format;
+  const formatting = lastFormat?.state === 'running';
+  /** A format that ended well shows only until the page has read the disks again. */
+  const format = formatting || lastFormat?.state === 'error' || live !== undefined ? lastFormat : undefined;
   const locked = busy || formatting || job !== undefined || applying !== undefined;
 
   useEffect(() => {
     if (waitFor !== 'format') return;
-    const timer = window.setInterval(() => {
+    let ended = false;
+    const ask = (): void => {
       void call('milkflint.usb', 'format_status', {}, formatStatusSchema)
         .then((status) => {
+          if (ended) return;
+          setLive(status);
+          if (status.state === 'running') return;
+          ended = true;
           // This also reads the disks at once.
-          if (status.state !== 'running') setWaitFor(undefined);
+          setWaitFor(undefined);
+          if (status.state !== 'complete') return;
+          setMessage({ text: `${diskName({ model: '', ...status.disk })} is empty and ready.`, addTo: status.dev });
+          focusOn.current = diskTitleId({ name: status.dev });
         })
         .catch(() => undefined);
-    }, 1000);
+    };
+    ask();
+    const timer = window.setInterval(ask, 1000);
     return () => {
+      ended = true;
       window.clearInterval(timer);
     };
   }, [waitFor]);
@@ -137,32 +123,40 @@ export function UsbSharePage(): ReactElement {
     focusOn.current = '';
   }, [data]);
 
-  const formatShares = (data?.shares ?? []).filter((share) => (formatDisk?.shares ?? []).includes(share.section ?? ''));
-  const formatProblem = formatDisk === undefined ? undefined : formatError(formatDisk.name, formatFs, formatConfirm);
-
-  const run = async (key: string, fn: () => Promise<unknown>, doneNote?: string): Promise<void> => {
+  const run = async (key: string, fn: () => Promise<unknown>): Promise<void> => {
     setBusyKey(key);
     setToast({ phase: 'applying' });
     try {
       await fn();
-      setToast({ phase: 'done', nothingChanged: false, note: doneNote });
+      setToast({ phase: 'done', nothingChanged: false });
       reload();
     } catch (err) {
-      const started = err instanceof FormatFailedError;
-      if (started) {
-        setFormatDisk(undefined);
-        reload();
-      }
-      const title = err instanceof NotMountedError ? 'The disk is formatted, but not mounted' : 'The disk is not formatted';
-      const hint = started
-        ? 'Look at the list of shares. A format deletes the shares of the disk.'
-        : 'The router settings did not change.';
-      const format = { title, hint };
-      setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
+      setToast({ phase: 'failed', message: errorMessage(err) });
     } finally {
       setBusyKey(undefined);
-      setWorkingDisk('');
     }
+  };
+
+  const startFormat = async (request: FormatRequest): Promise<string> => {
+    setBusyKey('format');
+    setToast({ phase: 'idle' });
+    setMessage(undefined);
+    const { refused } = await askFor('format', request);
+    if (refused === '') {
+      setFormatDisk(undefined);
+      setLive({ state: 'running', dev: request.dev, steps: ['check'], at: 0, seconds: 0, error: '' });
+      setWaitFor('format');
+    }
+    setBusyKey(undefined);
+    return refused;
+  };
+
+  /** Forget the format that stopped. The page then reads the disks at once. */
+  const closeFormat = async (): Promise<void> => {
+    setBusyKey('format_close');
+    const { refused } = await askFor('format_close', {});
+    if (refused !== '') setToast({ phase: 'failed', message: refusalText(refused) });
+    setBusyKey(undefined);
   };
 
   const keepPasswords = (request: SaveRequest): void => {
@@ -260,7 +254,15 @@ export function UsbSharePage(): ReactElement {
   const connected = data?.disks ?? [];
   /** The same disk can get another name when it is connected again. */
   const addToNow = connected.find((disk) => disk.id === addTo?.disk.id && !disk.ejected);
-  const absent = (data?.absent ?? []).filter((disk) => disk.shares.length > 0);
+  const remembered = (data?.absent ?? []).filter((disk) => disk.shares.length > 0);
+  /** The disk of a format can go away, and the router does not remember an erased disk. */
+  const lost: AbsentDisk[] =
+    format?.disk && ![...connected, ...remembered].some((disk) => isFormatted(disk, format))
+      ? [{ ...format.disk, key: 'format', folder: '', shares: [] }]
+      : [];
+  const absent = [...lost, ...remembered];
+  const formatOf = (disk: UsbDisk | AbsentDisk): FormatStatus | undefined =>
+    format !== undefined && disk === [...connected, ...absent].find((d) => isFormatted(d, format)) ? format : undefined;
   const shares = data?.shares ?? [];
   /** The disk of a share, connected or not. undefined for a share on no disk. */
   const placeOf = (share: SavedShare): SharePlace | undefined => {
@@ -319,10 +321,15 @@ export function UsbSharePage(): ReactElement {
     onAddShare: (disk) => {
       setAddTo({ disk });
     },
-    onFormat: (disk) => {
+    onFormat: setFormatDisk,
+    onCloseFormat: () => {
+      const disk = [...connected, ...absent].find((d) => formatOf(d) !== undefined);
+      if (disk !== undefined) focusOn.current = diskTitleId(disk);
+      void closeFormat();
+    },
+    onRetryFormat: (disk) => {
       setFormatDisk(disk);
-      setFormatFs('ext4');
-      setFormatConfirm('');
+      void closeFormat();
     },
     onEject: eject,
     onForget: forget,
@@ -491,12 +498,6 @@ export function UsbSharePage(): ReactElement {
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
-        {(formatting || workingDisk !== '') && (
-          <Alert>
-            <AlertTitle>Formatting a USB disk</AlertTitle>
-            <AlertDescription>Wait until that finishes before you change a share or eject a disk.</AlertDescription>
-          </Alert>
-        )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : data === undefined ? (
@@ -523,14 +524,14 @@ export function UsbSharePage(): ReactElement {
               <DiskCard
                 key={`${disk.name} ${disk.id}`}
                 disk={disk}
-                working={workingDisk === disk.name}
+                format={formatOf(disk)}
                 job={job?.disk === disk.id ? job : undefined}
                 next={nextFor(disk)}
                 {...cardProps}
               />
             ))}
             {absent.map((disk) => (
-              <DiskCard key={disk.key} disk={disk} {...cardProps} />
+              <DiskCard key={disk.key} disk={disk} format={formatOf(disk)} {...cardProps} />
             ))}
             {connected.length < 2 && (
               <div className="flex items-center gap-3.5 rounded-xl border-2 border-dashed border-rule px-5 py-4 text-sm text-muted-foreground">
@@ -611,6 +612,21 @@ export function UsbSharePage(): ReactElement {
                       Resume
                     </Button>
                   )}
+                  {connected.some((disk) => disk.name === message.addTo) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="border border-current text-background hover:bg-background/20"
+                      disabled={locked}
+                      onClick={() => {
+                        const disk = connected.find((d) => d.name === message.addTo);
+                        setMessage(undefined);
+                        if (disk !== undefined) setAddTo({ disk });
+                      }}
+                    >
+                      Add a share
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="ghost"
@@ -638,104 +654,19 @@ export function UsbSharePage(): ReactElement {
                 }}
               />
             )}
-            <Dialog
-              open={formatDisk !== undefined}
-              onOpenChange={(open) => {
-                if (!open && busyKey === undefined) setFormatDisk(undefined);
-              }}
-            >
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Format {formatDisk?.name ?? 'this disk'}?</DialogTitle>
-                  <DialogDescription>
-                    This deletes every file on the disk and makes one new partition. Type the disk name to confirm.
-                  </DialogDescription>
-                </DialogHeader>
-                {formatDisk !== undefined && <p className="text-sm break-words">{diskSummary(formatDisk)}</p>}
-                {formatShares.length > 0 && (
-                  <p className="text-sm break-words">
-                    This also deletes the shares of this disk: {formatShares.map((share) => share.name).join(', ')}.
-                  </p>
-                )}
-                <Field
-                  id="usb-format-fs"
-                  label="Format"
-                  {...explain(
-                    'ext4 is the best choice for this router, including Time Machine. exFAT also opens on Windows and Mac computers, but it cannot hold Time Machine backups.',
-                    ['milkflint.usb.format'],
-                  )}
-                >
-                  <select
-                    id="usb-format-fs"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                    value={formatFs}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (value === 'ext4' || value === 'exfat') setFormatFs(value);
-                    }}
-                  >
-                    <option value="ext4">ext4 — for this router</option>
-                    <option value="exfat">exFAT — also for PCs</option>
-                  </select>
-                </Field>
-                <Field id="usb-format-confirm" label={`Type ${formatDisk?.name ?? ''} to confirm`}>
-                  <Input
-                    id="usb-format-confirm"
-                    value={formatConfirm}
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setFormatConfirm(event.target.value);
-                    }}
-                  />
-                </Field>
-                {formatProblem !== undefined && <p className="text-sm text-destructive">{formatProblem}</p>}
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      setFormatDisk(undefined);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    disabled={busy || formatProblem !== undefined || formatDisk === undefined}
-                    onClick={() => {
-                      if (formatDisk === undefined) return;
-                      const { name: dev, id } = formatDisk;
-                      void run(
-                        `format:${dev}`,
-                        async () => {
-                          const res = await call(
-                            'milkflint.usb',
-                            'format',
-                            { dev, fs: formatFs, confirm: formatConfirm, id },
-                            z.object({
-                              ok: z.boolean(),
-                              started: z.boolean().optional(),
-                              error: z.string().optional(),
-                            }),
-                          );
-                          if (res.error === 'changed') {
-                            setFormatDisk(undefined);
-                            reload();
-                          }
-                          if (!res.ok) throw new Error(formatRefusal(dev, res.error));
-                          setWorkingDisk(dev);
-                          await waitForFormat();
-                          setFormatDisk(undefined);
-                        },
-                        `${dev} formatted and mounted.`,
-                      );
-                    }}
-                  >
-                    {busyKey === `format:${formatDisk?.name ?? ''}` ? 'Formatting…' : 'Format disk'}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            {formatDisk !== undefined && (
+              <FormatDialog
+                disk={formatDisk}
+                connected={connected.some((disk) => disk.id === formatDisk.id && !disk.ejected)}
+                shares={shares.filter((share) => formatDisk.shares.includes(share.section ?? ''))}
+                others={connected.filter((disk) => disk.id !== formatDisk.id && !disk.ejected)}
+                accounts={(data.accounts ?? []).map((account) => account.name)}
+                onFormat={startFormat}
+                onClose={() => {
+                  setFormatDisk(undefined);
+                }}
+              />
+            )}
           </>
         )}
       </div>

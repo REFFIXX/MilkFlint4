@@ -46,6 +46,8 @@ const diskSchema = z.object({
   label: z.string(),
   bytes: z.number(),
   blank: z.boolean().optional(),
+  /** The last format of this disk did not finish. */
+  broken: z.boolean(),
   /** The part that the page shows. Empty if the router can open none. */
   part: z.string(),
   ejected: z.boolean(),
@@ -66,10 +68,31 @@ const absentSchema = z.object({
   shares: z.array(z.string()),
 });
 
+/** The last format. */
 export const formatStatusSchema = z.object({
-  state: z.string(),
-  message: z.string(),
-  mount: z.string(),
+  state: z.enum(['idle', 'running', 'complete', 'error']),
+  /** The name of the disk, such as sda. */
+  dev: z.string(),
+  /** Only the steps that this disk needs. */
+  steps: z.array(z.enum(['check', 'stop', 'unmount', 'part', 'format', 'mount'])),
+  /** The step that runs now, or where it stopped. */
+  at: z.number(),
+  seconds: z.number(),
+  /**
+   * check: nothing was erased. busy: also not, because something still used the disk. pulled: the
+   * files are gone. mount: only the last step failed.
+   */
+  error: z.enum(['', 'check', 'busy', 'pulled', 'mount']),
+  /** Its disk, also if somebody unplugged it. */
+  disk: z
+    .object({
+      model: z.string(),
+      bytes: z.number(),
+      /** Only the last 4 characters. */
+      serial: z.string(),
+      ssd: z.boolean(),
+    })
+    .nullish(),
 });
 
 /** The folders of a disk, or of one folder on it. All paths are relative to the disk. */
@@ -99,4 +122,5 @@ export type UsbStatus = z.output<typeof statusSchema>;
 export type SavedShare = z.output<typeof shareSchema>;
 export type DiskPart = z.output<typeof partSchema>;
 export type UsbDisk = z.output<typeof diskSchema>;
+export type FormatStatus = z.output<typeof formatStatusSchema>;
 export type AbsentDisk = z.output<typeof absentSchema>;

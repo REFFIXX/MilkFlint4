@@ -1,16 +1,31 @@
 # The format of a disk, and what status then shows. usb-disk.sh starts this.
 
+# format_wait: wait until the format is at its end.
+format_wait() { while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done; }
+
 # format FILE-SYSTEM [NAME OF THE CASES]: format the disk, and wait until all events are done.
 format() {
-	check "${2:-$1}: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
-	while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
+	check "${2:-$1}: format starts" true '@.started' format "$(format_args "$1" "NEW-$1" erase)"
+	format_wait
 	check "${2:-$1}: the format is complete" complete '@.state' format_status
+	expect "${2:-$1}: the disk has the name that the person chose" "NEW-$1" "$(blkid -s LABEL -o value /dev/sda1)"
 	sleep 6
 	expect "${2:-$1}: the disk is still mounted later" yes "$([ "$(mounted)" ] && echo yes)"
 }
 
-# A disk with a file system and no partition table. The format must unmount the disk itself.
+# A new disk.
 rm -r $sda/sda1
+check "a disk with nothing on it needs no word" true '@.started' format "$(format_args ext4 DATA '')"
+check "the page can show which disk it is" "Samsung SSD T7" '@.disk.model' format_status
+check "a disk with no shares and no mount needs fewer steps" '[ "check", "part", "format", "mount" ]' '@.steps' format_status
+format_wait
+check "the last step is the end" 4 '@.at' format_status
+check "the page can close the result" true '@.ok' format_close
+check "then there is no format" idle '@.state' format_status
+sleep 6
+umount "$(mounted)"
+
+# A disk with a file system and no partition table. The format must unmount the disk itself.
 mkfs.ext4 -q -F /dev/sda || exit 1
 check "a disk with no partition table can be mounted" true '@.ok' mount '{"dev":"sda","on":true}'
 whole=$(sed -n 's|^/dev/sda \([^ ]*\).*|\1|p' /proc/mounts)
@@ -52,10 +67,43 @@ done
 
 # A person has a file of the disk open, so the format must stop and keep everything.
 exec 6<$disk/Public/hello.txt
-check "a format of a busy disk starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
-while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
-check "it stops because something uses the disk" busy '@.message' format_status
+check "a format of a busy disk starts" true '@.started' format "$(format_args ext4 DATA erase)"
+check "all steps are necessary" '[ "check", "stop", "unmount", "part", "format", "mount" ]' '@.steps' format_status
+check "a format that runs cannot be closed" busy '@.error' format_close
+format_wait
+check "it stops because something uses the disk" busy '@.error' format_status
+check "at this step" 2 '@.at' format_status
 expect "then the disk is still mounted" "$disk" "$(mounted)"
 expect "its share is still there" yes "$([ "$(section_of public)" ] && echo yes)"
 expect "and the router still remembers the disk" "$disk" "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
+check "the disk is not broken" false '@.disks[0].broken' status
 exec 6<&-
+
+# The public share is the last one that is on. It goes away, and then the new file system fails.
+check "the share on the other disk is paused" true '@.ok' share_pause '{"section":"second","paused":true}'
+expect "sharing is on" 1 "$(uci get milkflint.usb.sharing)"
+mkfs=$(command -v mkfs.ext4)
+mv "$mkfs" /tmp/mkfs.ext4
+# Here /dev/sda1 is a different device than /dev/sda, and still has the old files in its memory. So
+# copy the start of the partition from the disk itself.
+cat >"$mkfs" <<-'EOF'
+	#!/bin/sh
+	ubus call milkflint.usb format_status >/tmp/at-mkfs
+	dd if=/dev/sda of=/tmp/start bs=1M skip=1 count=1 2>/dev/null
+	dd if=/tmp/start of=/dev/sda1 bs=1M 2>/dev/null
+	exit 1
+EOF
+chmod +x "$mkfs"
+check "a format starts whose new file system fails" true '@.started' format "$(format_args ext4 DATA erase)"
+format_wait
+expect "during the format, the page can show the step" 4 "$(jsonfilter -i /tmp/at-mkfs -e '@.at')"
+check "the files are gone" pulled '@.error' format_status
+expect "the old file system is gone" '' "$(blkid -p -o value -s TYPE /tmp/start)"
+check "the disk is not ready to use" true '@.disks[0].broken' status
+expect "its share is gone" '' "$(section_of public)"
+expect "without an active share, sharing is off" 0 "$(uci get milkflint.usb.sharing)"
+samba_gone
+rm "$mkfs"
+mv /tmp/mkfs.ext4 "$mkfs"
+format ext4 "after a failure"
+check "after a failure: the disk is not broken any more" false '@.disks[0].broken' status

@@ -1,5 +1,5 @@
 // Small parts that the cards and dialogs of the USB sharing page have in common.
-import { CheckIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -67,6 +67,7 @@ export function Actions({ children }: { children: ReactNode }): ReactElement {
 const NOTES = {
   success: { icon: CheckIcon, box: 'bg-success-subtle', color: 'text-success' },
   warning: { icon: TriangleAlertIcon, box: 'bg-warning-subtle', color: 'text-warning' },
+  destructive: { icon: CircleXIcon, box: 'bg-destructive-subtle', color: 'text-destructive' },
   info: { icon: InfoIcon, box: 'bg-info-subtle', color: 'text-info' },
 } as const;
 
@@ -265,6 +266,7 @@ export function PasswordField({
 export function RadioCard({
   name,
   title,
+  tags,
   text,
   checked,
   disabled = false,
@@ -272,6 +274,8 @@ export function RadioCard({
 }: {
   name: string;
   title: string;
+  /** Short words after the title. */
+  tags?: ReactNode;
   text?: string;
   checked: boolean;
   disabled?: boolean;
@@ -289,6 +293,7 @@ export function RadioCard({
       />
       <span>
         <b className="font-semibold">{title}</b>
+        {tags}
         {text !== undefined && <span className="block text-xs text-muted-foreground">{text}</span>}
       </span>
     </label>
@@ -309,9 +314,21 @@ export function LinkButton({ className, ...props }: ComponentProps<'button'>): R
 }
 
 /** The facts in a dialog, one line for each. */
-export function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }): ReactElement {
+export function Facts({
+  rows,
+  tight = false,
+}: {
+  rows: readonly (readonly [string, ReactNode])[];
+  /** Less space between the lines. */
+  tight?: boolean;
+}): ReactElement {
   return (
-    <dl className="grid text-sm min-[701px]:grid-cols-[8.5em_minmax(0,1fr)] min-[701px]:gap-x-3.5 min-[701px]:gap-y-2">
+    <dl
+      className={cn(
+        'grid text-sm min-[701px]:grid-cols-[8.5em_minmax(0,1fr)] min-[701px]:gap-x-3.5',
+        tight ? 'min-[701px]:gap-y-1' : 'min-[701px]:gap-y-2',
+      )}
+    >
       {rows.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="text-muted-foreground">{term}</dt>
