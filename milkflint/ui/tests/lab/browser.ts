@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { chromium, type Page, type Response } from 'playwright';
 import { z } from 'zod';
 import { featureIds } from '../../src/features/ids.ts';
+import { pausePhone, resumePhone } from './browser-device-control.ts';
 import type { BrowserOptions, Router } from './router.ts';
 
-const reply = z.object({ error: z.object({ code: z.number() }).optional() });
+const calls = z.array(z.object({ id: z.number(), params: z.tuple([z.unknown(), z.string(), z.string()]).rest(z.unknown()) }));
+const reply = z.object({ id: z.number(), error: z.object({ code: z.number() }).optional() });
 const replies = z.union([reply.array(), reply.transform((item) => [item])]);
 
-async function inspect(response: Response, issues: Set<string>): Promise<void> {
+async function inspect(response: Response, issues: Set<string>, unavailable: Set<string>): Promise<void> {
   const { pathname } = new URL(response.url());
   if (response.status() >= 400) {
     issues.add(`HTTP ${response.status()} on ${pathname}`);
@@ -17,7 +19,18 @@ async function inspect(response: Response, issues: Set<string>): Promise<void> {
     // Never put the request, session id, raw result or free-form error text into the report.
     const parsed = replies.safeParse(await response.json());
     if (!parsed.success) issues.add('Malformed ubus reply');
-    else for (const { error } of parsed.data) if (error) issues.add(`ubus error ${error.code}`);
+    else
+      for (const { error, id } of parsed.data) {
+        if (!error) continue;
+        const sent = calls.parse([response.request().postDataJSON()].flat());
+        const params = sent.find((item) => item.id === id)?.params;
+        // usteer does not run on a guest without radios. Still fail on any ACL error.
+        if (error.code === -32000 && params?.[1] === 'usteer') {
+          unavailable.add(`usteer.${params[2]}`);
+          continue;
+        }
+        issues.add(`ubus ${params?.[1] ?? '?'}.${params?.[2] ?? '?'} error ${error.code}`);
+      }
   }
 }
 
@@ -46,7 +59,14 @@ async function checkPage(page: Page): Promise<void> {
 
 export async function runBrowser(router: Router, options: BrowserOptions): Promise<void> {
   const { out, scenario, mobile } = options;
-  if (!['smoke', 'pages'].includes(scenario)) throw new Error('Expected smoke or pages');
+  if (!['smoke', 'pages', 'device-control'].includes(scenario)) throw new Error('Expected smoke, pages or device-control');
+  const ids =
+    scenario === 'pages'
+      ? featureIds
+      : scenario === 'device-control'
+        ? ['dashboard', 'device-control', 'after-restart']
+        : ['dashboard'];
+  const unavailable = new Set<string>();
   await mkdir(out, { recursive: true, mode: 0o700 });
   const browser = await chromium.launch({ headless: !options.headed });
   const results: { id: string; issues: string[]; ms: number }[] = [];
@@ -61,28 +81,37 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
     const pending = new Set<Promise<void>>();
     page.on('pageerror', (e) => issues.add(`Browser exception: ${e.name}`));
     page.on('response', (response) => {
-      const task = inspect(response, issues).catch(() => {
+      const task = inspect(response, issues, unavailable).catch(() => {
         issues.add('Unreadable ubus reply');
       });
       pending.add(task);
       void task.finally(() => pending.delete(task));
     });
 
-    for (const id of scenario === 'pages' ? featureIds : ['dashboard']) {
+    for (const id of ids) {
       const start = Date.now();
       const tracing = page.context().tracing;
       let traced = false;
       try {
-        if (id === 'dashboard') await login(page, router);
+        if (id === 'after-restart') {
+          await page.evaluate(() => {
+            sessionStorage.clear();
+          });
+          await page.goto('about:blank');
+          await router.restart();
+        }
+        if (id === 'dashboard' || id === 'after-restart') await login(page, router);
         // Record actions only, after login. Snapshots would include ubus traffic and session data.
         await tracing.start({ snapshots: false, screenshots: false, sources: false });
         traced = true;
         if (id !== 'dashboard') {
           // Force an independent app mount, retaining only this tab's session.
           await page.goto('about:blank');
-          await page.goto(`${router.url}/milkflint/#/${id}`);
+          await page.goto(`${router.url}/milkflint/#/${id === 'after-restart' ? 'device-control' : id}`);
         }
         await checkPage(page);
+        if (scenario === 'device-control' && id === 'device-control') await pausePhone(page, router);
+        if (id === 'after-restart') await resumePhone(page, router);
       } catch (e) {
         issues.add(
           e instanceof Error ? (e.message.split('\n')[0]?.replaceAll(router.password, '[redacted]') ?? e.name) : 'Page failed',
@@ -98,14 +127,18 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
       if (traced) await tracing.stop(problems.length > 0 ? { path: join(out, `${id}.zip`) } : {});
       results.push({ id, issues: problems, ms: Date.now() - start });
       console.log(problems.length > 0 ? `not ok - ${id}: ${problems.join(', ')}` : `ok - ${id}`);
-      if (id === 'dashboard' && !traced) break;
+      if ((id === 'dashboard' && !traced) || (scenario === 'device-control' && problems.length > 0)) break;
       issues.clear();
     }
   } finally {
     await browser.close();
     await writeFile(
       join(out, 'browser.json'),
-      JSON.stringify({ backend: router.backend, url: router.url, scenario, mobile, results }, null, 2),
+      JSON.stringify(
+        { backend: router.backend, url: router.url, scenario, mobile, unavailable: [...unavailable], results },
+        null,
+        2,
+      ),
       { mode: 0o600 },
     );
   }
