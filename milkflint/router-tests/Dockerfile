@@ -19,5 +19,5 @@ RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-socket
 
 # For run-disk.sh: also the servers that share the disk.
 FROM fast AS disk
-RUN apk add losetup block-mount sfdisk blockdev samba4-server samba4-client minidlna wsdd2
+RUN apk add losetup block-mount sfdisk blockdev dosfstools samba4-server samba4-client minidlna wsdd2
 CMD ["/sbin/init"]

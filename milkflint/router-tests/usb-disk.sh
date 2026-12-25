@@ -141,7 +141,7 @@ new_disk() {
 		uci delete "samba4.$section"
 	done
 	uci commit samba4
-	case $1 in ext4) mkfs.ext4 -q -F /dev/sda1 ;; *) mkfs.exfat /dev/sda1 >/dev/null ;; esac || exit 1
+	case $1 in ext4) mkfs.ext4 -q -F /dev/sda1 ;; vfat) mkfs.vfat /dev/sda1 >/dev/null ;; *) mkfs.exfat /dev/sda1 >/dev/null ;; esac || exit 1
 	check "$1: a new disk can be mounted" true '@.ok' mount '{"dev":"sda1","on":true}'
 	disk=$(mounted)
 }

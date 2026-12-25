@@ -70,14 +70,20 @@ export function ejected_mark(name) {
 	return '/tmp/milkflint-usb-ejected-' + name;
 };
 
+// Samba uses UTF-8. Without these options the kernel reads the names on a disk from a PC as Latin-1.
+function mount_options(fstype) {
+	return { vfat: 'utf8', ntfs: 'iocharset=utf8' }[fstype] ?? '';
+}
+
 // Mount a partition. With its entry in fstab, OpenWrt mounts it again each time it
 // appears. OpenWrt ignores the disk_ options: they name a disk that is not connected.
 export function mount_disk(dev) {
 	const key = disk_key(dev);
 	const folder = disk_folder(dev);
+	const options = mount_options(blkid_field(dev, 'TYPE'));
 	if (key == '')
 		return false;
-	if (system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0) {
+	if (system(`mkdir -p '${folder}' && mount ${options ? '-o ' + options : ''} /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0) {
 		// If the empty folder stays, Samba saves files in it, on the router itself.
 		system(`rmdir '${folder}' >/dev/null 2>&1`);
 		return false;
@@ -92,6 +98,8 @@ export function mount_disk(dev) {
 	c.set('fstab', entry, 'enabled', '1');
 	c.set('fstab', entry, 'uuid', blkid_field(dev, 'UUID'));
 	c.set('fstab', entry, 'target', folder);
+	if (options)
+		c.set('fstab', entry, 'options', options);
 	c.set('fstab', entry, 'disk_name', disk_name(name));
 	c.set('fstab', entry, 'disk_size', '' + sectors * 512);
 	c.set('fstab', entry, 'disk_serial', substr(disk_serial(name), -4));
