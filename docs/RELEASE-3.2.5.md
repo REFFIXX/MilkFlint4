@@ -18,20 +18,12 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Updates Burrow VPN to upstream **v0.4.1** while retaining MilkFlint's native settings RPC, Proton error details, IVPN integration, and provider package wiring.
 - **USB sharing**
   - A partitioned disk can be shared. Turning sharing on starts Samba, and a share can be added.
-  - A disk and its shares come back after a restart. A disk now has a folder with the name of its file system, such as `/mnt/usb-3f2a…`, in each USB port.
-  - People with a share account can save files on the disk.
-  - Shares from 3.2.3 and 3.2.4 move to the new folder the first time you press **Mount**.
-  - Format checks the size, the serial number, and the partition table or file system of the disk the page showed, and refuses if that disk is no longer the one connected.
-  - Format stops, and keeps the disk and its shares, when something still uses the disk.
-  - If a disk cannot be mounted, its empty folder is removed, so Samba does not save files on the router itself.
-  - The NFS server that the 3.2.3 and 3.2.4 page started is stopped once.
-  - File names with accents are correct on FAT32 and NTFS disks.
-  - Deleting a share also closes it for TVs, two shares cannot have the same name, and an account that a share uses cannot be removed.
+  - Format checks the size and serial number of the disk the page showed, and refuses if that disk is no longer the one connected.
   - A failed format says the disk is not formatted, instead of a save error.
-  - A new share starts with no name and no folder. An old share of `/mnt/` still works, stays in the list, and can be changed or deleted. It covers every disk, so change it.
-  - DLNA publishes only shares that allow guests, or the folder chosen for TVs. A read-only share stays read-only for the accounts chosen on it. A new share cannot cover all of `/mnt/`.
-  - The USB sharing page does not start NFS. NFS stays in the image, and an exports file made over SSH is left alone.
-  - Turning sharing on or off, or unmounting a disk, no longer waits for the wsdd2 script.
+  - A new share starts with no name and no folder. An old share of `/mnt/` stays in the list and can be changed or deleted.
+  - DLNA publishes only shares that allow guests, or the folder chosen for TVs. A read-only share stays read-only for the accounts chosen on it. No share can cover all of `/mnt/`.
+  - The USB sharing page does not start NFS. NFS stays in the image, and a setup made over SSH is left alone.
+  - Turning sharing on no longer waits for the wsdd2 start script.
 - **USB modem or phone as a backup connection**
   - A USB modem, or an Android phone with USB tethering, can take over when the main connection stops. Set it up in the new card on **Internet** or **Multi-WAN**.
   - Works with CDC Ethernet, RNDIS, NCM, QMI, and MBIM devices. A modem with a SIM asks for the APN, and for the PIN if the SIM has one.
@@ -40,9 +32,9 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - The tests of the connection use up to about 30 MB of mobile data a month.
 - **Pre-release audit and reliability fixes**
   - USB format refuses mount, share, account, sharing, and DLNA changes while a format is running. The page locks those controls, shows that a format is running, and unlocks them when it finishes.
-  - The format script rechecks the disk after unmount, and its size and serial number again before `mkfs`, so a swapped disk is not erased.
+  - The format script rechecks the disk size and serial number after unmount and again before `mkfs`, so a swapped disk is not erased.
   - If the format script stops before it finishes, the format status is marked as an error instead of staying `running`.
-  - Creating a share account writes `/etc/passwd` and `/etc/group` through a temporary file, keeps those files readable (`0644`), and gives the new user a free id from 1000. Before, the next free id could be 65535.
+  - Creating a share account writes `/etc/passwd` and `/etc/group` through a temporary file, keeps those files readable (`0644`), and gives the new user a free id from 1000. The previous rewrite could leave the files unreadable to ubusd, and the next free id could be 65535.
   - The USB folder list ignores a late reply for a disk the page is no longer showing.
   - Content filtering clears the previous “applied” message when the policy is edited again.
   - `/etc/milkflint` is created with mode `0700` by notifications, device control, network quality, and data statistics.
@@ -59,7 +51,6 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 ## Upgrade notes
 
 - **Keep settings: ON** when upgrading from **2.0.0** through **3.2.4**.
-- **USB sharing:** after the upgrade, open **USB sharing** and press **Mount** once for each disk. After that, the disks mount by themselves.
 - **Keep settings: OFF** (`sysupgrade -n`) when coming from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`.
 
 ## On-router checks
@@ -73,8 +64,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Open **Device control** and **Content filtering** and confirm both load without an error.
 - Confirm AdGuard Home reports v1.0.3 and opens its redesigned interface.
 - Confirm Burrow accounts and instances are present, and that a tunnel can connect and disconnect.
-- Open **USB sharing** and confirm a plugged-in disk shows its filesystem, and that Format asks for the disk name and refuses a disk that changed.
-- After an upgrade with a USB share, press **Mount** and confirm that the old share opens again. Restart, and confirm that it comes back by itself.
+- Open **USB sharing** and confirm a plugged-in disk shows its filesystem, and that Format asks for the disk name and refuses a disk whose size or serial number changed.
 - Turn USB sharing on, add a share on a mounted disk, and confirm a LAN client can open it.
 - Plug in an Android phone with USB tethering, press **Use as backup…** on **Internet**, and confirm it says **Ready** while traffic stays on the WAN.
 - Unplug the WAN cable and confirm a LAN device is back online through the phone, then plug it in and confirm new connections use the WAN.
