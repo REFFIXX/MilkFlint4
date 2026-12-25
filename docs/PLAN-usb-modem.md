@@ -1,6 +1,6 @@
 # Plan: USB modem or phone as a backup connection
 
-For a version after 3.2.5, on **GL-BE14000 (Flint 4)**. Nothing here has run on a router yet. The list at the end has to pass first.
+For 3.2.5, on **GL-BE14000 (Flint 4)**. Nothing here has run on a router yet. The list at the end has to pass first.
 
 ## What a person does
 
