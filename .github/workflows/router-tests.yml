@@ -37,12 +37,26 @@ jobs:
         run: milkflint/router-tests/run.sh
 
   usb-disk:
-    name: USB sharing with a disk
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: format
+            name: USB disk format
+          - set: folders
+            name: Folders on a USB disk
+          - set: shares
+            name: Who can open a USB share
+          - set: people
+            name: USB shares with people, guests and pause
+          - set: eject
+            name: USB eject and restart
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Share a disk with Samba
-        run: milkflint/router-tests/run-disk.sh
+      - name: Use a disk in OpenWrt
+        run: milkflint/router-tests/run-disk.sh ${{ matrix.set }}
