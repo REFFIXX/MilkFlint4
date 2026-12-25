@@ -58,4 +58,12 @@ if [ -n "$(uci -q get milkflint.usb.dlna)$(uci -q get milkflint.usb.dlna_path)" 
 	/etc/init.d/minidlna stop >/dev/null 2>&1 || true
 	/etc/init.d/minidlna disable >/dev/null 2>&1 || true
 fi
+# Up to 3.2.4 the page also shared each folder with NFS, for the complete LAN and with
+# no account. The page does not start NFS now, so it stops what it started then.
+# The first line tells its file from one that a person made.
+if head -n 1 /etc/exports 2>/dev/null | grep -q '^# MilkFlint USB shares'; then
+	: >/etc/exports
+	/etc/init.d/nfsd stop >/dev/null 2>&1 || true
+	/etc/init.d/nfsd disable >/dev/null 2>&1 || true
+fi
 exit 0
