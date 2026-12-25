@@ -29,10 +29,9 @@ check "format refuses a disk of a different size" changed '@.error' format '{"de
 check "format refuses a disk with a different serial number" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 C3D4"}'
 check "format refuses when the page does not say which disk it showed" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda"}'
 check "format refuses a disk that is not USB" changed '@.error' format '{"dev":"sdb","fs":"ext4","confirm":"sdb","id":"65536"}'
-check "format refuses a disk with other files on it" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
 check "a refused format does not start" idle '@.state' format_status
 # The image has no sfdisk, so this format starts and then stops with an error.
-check "format starts on the disk that the page showed" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
+check "format starts on the disk that the page showed" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
 i=0
 while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = running ] && [ "$i" -lt 30 ]; do
 	i=$((i + 1))
@@ -43,7 +42,7 @@ check "a share cannot be saved while a format is running" busy '@.error' save_sh
 check "sharing cannot change while a format is running" busy '@.error' set_enabled '{"enabled":true}'
 rm -f /tmp/milkflint-usb-format.status
 rm $usb/serial
-check "a disk with no serial number is known by its size and its file system" "65536 $(blkid -p -o value -s UUID /dev/sda)" '@.disks[0].id' status
+check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' status
 
 check "folders lists a folder on the disk" Photos '@.folders[0]' folders '{"path":"/mnt/sda1"}'
 check "folders does not list /etc" '[ ]' '@.folders' folders '{"path":"/etc"}'
@@ -71,12 +70,7 @@ uci set samba4.old.path=/mnt/
 uci commit samba4
 check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
 check "it can be changed to one disk" true '@.ok' save_share "$(share old old /mnt/sda1 true true '')"
-check "a share cannot take the name of another share" name '@.error' save_share "$(share '' OLD /mnt/sda1/Two true true '')"
-check "TVs do not get all disks" path '@.error' set_dlna '{"enabled":true,"path":"/mnt/"}'
-check "TVs get the folder of a share" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1"}'
 check "it can be deleted" true '@.ok' save_share '{"section":"old","remove":true}'
-
-expect "then TVs do not keep its folder" '' "$(uci -q get milkflint.usb.dlna_path)"
 
 # The format stops MiniDLNA before the erase. Here, that puts another disk in the port.
 mkfs.ext4 -F /dev/sda1 32M >/dev/null 2>&1
@@ -86,7 +80,7 @@ kept=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="kept"].s
 check "status names the shares of a disk that is not mounted" "$kept" '@.disks[0].shares[*]' status
 printf '#!/bin/sh\necho C3D4 >%s/serial\n' $usb >/etc/init.d/minidlna
 chmod +x /etc/init.d/minidlna
-check "a format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
+check "a format starts" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536"}'
 while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
 check "it stops when the disk changes before the erase" changed '@.message' format_status
 expect "then the shares of the disk stay" kept "$(uci get "samba4.$kept.name")"

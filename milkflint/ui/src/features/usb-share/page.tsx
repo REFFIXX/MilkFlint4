@@ -28,13 +28,9 @@ import {
   diskSummary,
   folderNameOk,
   formatError,
-  formatFailure,
   formatRefusal,
   joinSharePath,
-  mountRefusal,
   shareError,
-  shareRefusal,
-  tvFolders,
 } from './model';
 
 const shareSchema = z.object({
@@ -97,30 +93,19 @@ class FormatFailedError extends Error {}
 /** The format worked, but the router did not mount the disk. */
 class NotMountedError extends FormatFailedError {}
 
-/** The format can still be running, but the page does not know. */
-class FormatUnknownError extends FormatFailedError {}
-
-function formatTitle(err: unknown): string {
-  if (err instanceof NotMountedError) return 'The disk is formatted, but not mounted';
-  if (err instanceof FormatUnknownError) return 'The format can still be running';
-  return 'The disk is not formatted';
-}
-
 async function waitForFormat(): Promise<void> {
-  let missed = 0;
-  for (let i = 0; i < 600 && missed < 10; i++) {
-    // One lost answer does not stop the format on the router.
-    const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema).catch(() => undefined);
-    missed = status === undefined ? missed + 1 : 0;
-    if (status?.state === 'complete') return;
-    if (status?.state === 'error' && status.message === 'mount')
+  for (let i = 0; i < 600; i++) {
+    const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
+    if (status.state === 'complete') return;
+    if (status.state === 'error' && status.message === 'mount')
       throw new NotMountedError('Press Mount in the list of disks to use it.');
-    if (status?.state === 'error') throw new FormatFailedError(formatFailure(status.message));
+    if (status.state === 'error')
+      throw new FormatFailedError(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
     await new Promise((resolve) => {
       window.setTimeout(resolve, 1000);
     });
   }
-  throw new FormatUnknownError('Do not unplug the disk. Refresh the page in a minute.');
+  throw new Error('Format is still running. Refresh the page in a minute.');
 }
 
 type UsbStatus = z.output<typeof statusSchema>;
@@ -190,10 +175,11 @@ export function UsbSharePage(): ReactElement {
         setFormatDisk(undefined);
         reload();
       }
+      const title = err instanceof NotMountedError ? 'The disk is formatted, but not mounted' : 'The disk is not formatted';
       const hint = started
         ? 'Look at the list of shares. A format deletes the shares of the disk.'
         : 'The router settings did not change.';
-      const format = { title: formatTitle(err), hint };
+      const format = { title, hint };
       setToast({ phase: 'failed', message: errorMessage(err), ...(key.startsWith('format:') ? format : {}) });
     } finally {
       setBusyKey(undefined);
@@ -312,20 +298,24 @@ export function UsbSharePage(): ReactElement {
                             z.object({ dlna: z.boolean(), ready: z.boolean(), error: z.string().optional() }),
                           );
                           if (res.error === 'busy') throw new Error('A disk format is still running.');
-                          if (res.error !== undefined) throw new Error('Choose one disk, or a folder on it.');
                         },
                         path === '' ? 'TVs will use the shares that allow guests.' : `TVs will browse ${path}.`,
                       );
                     }}
                   >
                     <option value="">Shares that allow guests</option>
-                    {tvFolders(
-                      data.dlna_path ?? '',
-                      data.disks.flatMap((disk) => disk.parts.map((part) => part.mount).filter((mount) => mount !== '')),
-                      data.shares,
-                    ).map(({ path, label }) => (
-                      <option key={path} value={path}>
-                        {label}
+                    {data.disks.flatMap((disk) =>
+                      disk.parts
+                        .filter((part) => part.mount !== '')
+                        .map((part) => (
+                          <option key={part.name} value={part.mount}>
+                            {part.mount}
+                          </option>
+                        )),
+                    )}
+                    {data.shares.map((share) => (
+                      <option key={`${share.name}-${share.path}`} value={share.path}>
+                        {share.name} · {share.path}
                       </option>
                     ))}
                   </select>
@@ -383,7 +373,7 @@ export function UsbSharePage(): ReactElement {
                                     z.object({ ok: z.boolean(), mount: z.string(), error: z.string().optional() }),
                                   );
                                   if (res.error === 'busy') throw new Error('A disk format is still running.');
-                                  if (!res.ok) throw new Error(mountRefusal(part.name, mounting, res.error));
+                                  if (!res.ok) throw new Error(`Could not ${mounting ? 'mount' : 'unmount'} ${part.name}.`);
                                 },
                                 mounting ? `${part.name} mounted.` : `${part.name} unmounted.`,
                               );
@@ -430,8 +420,6 @@ export function UsbSharePage(): ReactElement {
                               z.object({ ok: z.boolean(), error: z.string().optional() }),
                             );
                             if (res.error === 'busy') throw new Error('A disk format is still running.');
-                            if (res.error === 'used')
-                              throw new Error(`${account.name} can still open a share. Edit that share first.`);
                             if (!res.ok) throw new Error(`Could not remove ${account.name}.`);
                           },
                           `Account “${account.name}” removed.`,
@@ -510,7 +498,7 @@ export function UsbSharePage(): ReactElement {
                   >
                     <span>
                       {share.name} · {share.path} · {share.readOnly ? 'read only' : 'read and write'} ·{' '}
-                      {share.guest && (share.users ?? []).length === 0 ? 'guests allowed' : 'account required'}
+                      {share.guest ? 'guests allowed' : 'account required'}
                     </span>
                     {share.section !== undefined && share.section !== '' && (
                       <span className="flex gap-1.5">
@@ -759,7 +747,7 @@ export function UsbSharePage(): ReactElement {
                             z.object({ ok: z.boolean(), error: z.string().optional() }),
                           );
                           if (res.error === 'busy') throw new Error('A disk format is still running.');
-                          if (!res.ok) throw new Error(shareRefusal(savedName, res.error));
+                          if (!res.ok) throw new Error(`Could not save share “${savedName}”.`);
                           startDraft(blank);
                         },
                         isEdit ? `Share “${savedName}” updated.` : `Share “${savedName}” added.`,

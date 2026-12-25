@@ -1,6 +1,3 @@
-# USB sharing, after 10-mount. If the mount failed, its empty folder stays, and Samba
-# would save files in it, on the router itself. A folder with a disk is not removed.
-[ "$ACTION" = add ] && rmdir /mnt/usb-* 2>/dev/null
-# MiniDLNA looks for its folders only when it starts.
+# USB sharing, after 10-mount: MiniDLNA looks for its folders only when it starts.
 [ "$ACTION" = add ] && grep -q "^/dev/$DEVNAME /mnt/usb-" /proc/mounts &&
 	/etc/init.d/minidlna running && /etc/init.d/minidlna restart
