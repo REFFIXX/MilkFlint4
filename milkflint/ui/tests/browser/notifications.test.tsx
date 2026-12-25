@@ -13,7 +13,11 @@ const router = vi.hoisted(() => ({
     topic: '',
     token_set: true,
     new_device: true,
-    interface_down: true,
+    internet_down: true,
+    firmware: true,
+    attack: true,
+    weekly: true,
+    interface_down: false,
   },
   saves: [] as unknown[],
   tests: [] as unknown[],
@@ -24,24 +28,10 @@ vi.mock('@/features/notifications/api', async (importOriginal) => {
   return {
     ...real,
     getNotificationSettings: () => Promise.resolve({ ...router.settings }),
-    saveNotificationSettings: (value: {
-      enabled: boolean;
-      server: string;
-      topic: string;
-      token: string;
-      token_set: boolean;
-      new_device: boolean;
-      interface_down: boolean;
-    }) => {
+    saveNotificationSettings: (value: Api.NotificationSettings & { token: string }) => {
       router.saves.push(value);
-      router.settings = {
-        enabled: value.enabled,
-        server: value.server,
-        topic: value.topic,
-        token_set: value.token_set ? value.token !== '' : router.settings.token_set,
-        new_device: value.new_device,
-        interface_down: value.interface_down,
-      };
+      const { token, ...settings } = value;
+      router.settings = { ...settings, token_set: value.token_set ? token !== '' : router.settings.token_set };
       return Promise.resolve();
     },
     sendTestNotification: (value?: Api.TestNotificationInput) => {
@@ -58,7 +48,11 @@ beforeEach(() => {
     topic: '',
     token_set: true,
     new_device: true,
-    interface_down: true,
+    internet_down: true,
+    firmware: true,
+    attack: true,
+    weekly: true,
+    interface_down: false,
   };
   router.saves = [];
   router.tests = [];
@@ -111,4 +105,21 @@ test('test notification is available after entering a topic', async () => {
     token_set: false,
   });
   await expect.element(screen.getByText('Test notification sent.')).toBeVisible();
+});
+
+test('each alert has its own switch, and a save keeps the others', async () => {
+  const screen = await drawPage();
+  await screen.getByLabelText('Topic').fill('private-router-topic');
+  await screen.getByRole('switch', { name: 'An attack is blocked' }).click();
+  await screen.getByRole('button', { name: 'Save notifications' }).click();
+  await vi.waitFor(() => {
+    expect(router.saves).toHaveLength(1);
+  });
+  expect(router.saves[0]).toMatchObject({
+    attack: false,
+    internet_down: true,
+    firmware: true,
+    weekly: true,
+    interface_down: false,
+  });
 });

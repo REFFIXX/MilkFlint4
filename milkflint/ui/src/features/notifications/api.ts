@@ -1,12 +1,20 @@
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
 
+/** What the router can tell a phone about, by its option there. */
+export const ALERTS = ['new_device', 'internet_down', 'firmware', 'attack', 'weekly', 'interface_down'] as const;
+export type Alert = (typeof ALERTS)[number];
+
 const settings = z.object({
   enabled: z.boolean(),
   server: z.string(),
   topic: z.string(),
   token_set: z.boolean(),
   new_device: z.boolean(),
+  internet_down: z.boolean(),
+  firmware: z.boolean(),
+  attack: z.boolean(),
+  weekly: z.boolean(),
   interface_down: z.boolean(),
 });
 export type NotificationSettings = z.output<typeof settings>;
@@ -15,15 +23,7 @@ export function getNotificationSettings(): Promise<NotificationSettings> {
   return call('milkflint.notifications', 'get', {}, settings);
 }
 
-export function saveNotificationSettings(value: {
-  enabled: boolean;
-  server: string;
-  topic: string;
-  token: string;
-  token_set: boolean;
-  new_device: boolean;
-  interface_down: boolean;
-}): Promise<void> {
+export function saveNotificationSettings(value: NotificationSettings & { token: string }): Promise<void> {
   return call(
     'milkflint.notifications',
     'set',

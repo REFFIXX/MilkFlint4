@@ -28,6 +28,7 @@ import { feature as luciAccess } from './luci-access/feature';
 import { feature as mesh } from './mesh/feature';
 import { feature as mode } from './mode/feature';
 import { feature as mwan3 } from './mwan3/feature';
+import { feature as weeklyReport } from './weekly-report/feature';
 import { feature as networkQuality } from './network-quality/feature';
 import { feature as networkDiagnostics } from './network-diagnostics/feature';
 import { feature as networkDevices } from './network-devices/feature';
@@ -86,6 +87,7 @@ const byId: { readonly [K in FeatureId]: Feature & { id: K } } = {
   cloudflared,
   'traffic-flow': trafficFlow,
   'network-quality': networkQuality,
+  'weekly-report': weeklyReport,
   'network-diagnostics': networkDiagnostics,
   'network-devices': networkDevices,
   'static-routes': staticRoutes,

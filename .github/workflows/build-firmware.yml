@@ -177,6 +177,8 @@ jobs:
         run: |
           cp milkflint/diffconfig .config
           make defconfig
+          # defconfig drops a package without a word
+          python3 scripts/check-image.py config milkflint/diffconfig .
           for opt in DEVEL AUTOREMOVE CCACHE DRIVER_11AX_SUPPORT DRIVER_11BE_SUPPORT; do
             if ! grep -qx "CONFIG_${opt}=y" .config; then
               echo "::error::Missing CONFIG_${opt}=y in .config after make defconfig"
@@ -201,6 +203,7 @@ jobs:
           staging_dir/host/bin/ccache -s
           du -sh .ccache || true
           rootfs="$(realpath build_dir/target-*/root-mediatek)"
+          python3 scripts/check-image.py image milkflint/diffconfig . "$rootfs"
           for f in lib/modules/*/mt7996e.ko lib/firmware/mediatek/mt7996/mt7996_dsp.bin lib/firmware/mediatek/mt7996/mt7996_wm.bin lib/firmware/mediatek/mt7996/mt7996_wm_233.bin lib/firmware/mediatek/mt7996/mt7996_wa_233.bin lib/firmware/mediatek/mt7996/mt7996_rom_patch_233.bin lib/firmware/mediatek/mt7996/mt7996_eeprom_233.bin lib/firmware/mediatek/mt7996/mt7996_eeprom_233_2i5i6i.bin usr/sbin/wpad lib/modules/*/tun.ko lib/modules/*/inet_diag.ko lib/modules/*/netlink_diag.ko lib/modules/*/cls_flower.ko lib/modules/*/cls_bpf.ko lib/modules/*/act_vlan.ko lib/modules/*/ip6_gre.ko lib/modules/*/nft_tproxy.ko lib/modules/*/nft_socket.ko lib/modules/*/tcp_bbr.ko usr/sbin/tailscaled usr/sbin/udhcpsnoop usr/bin/flint4-geoip usr/sbin/mkfs.ext4 usr/sbin/mkfs.exfat usr/sbin/sfdisk usr/sbin/blkid usr/share/ucode/glinet-panel-ui/panel.uc www/milkflint/index.html usr/share/ucode/burrow/provider/airvpn.uc usr/share/ucode/burrow/provider/ivpn.uc etc/apk/keys/openwrt-snapshots.pem; do
             if ! compgen -G "${rootfs}/${f}" >/dev/null; then
               echo "::error::Missing required file in rootfs: ${f}"
@@ -354,9 +357,15 @@ jobs:
           path: .ccache
           key: ${{ steps.ccache.outputs.cache-primary-key }}
 
+  # every feature on in a virtual machine, a restart, and an upgrade
+  vm-test:
+    name: VM test
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    uses: ./.github/workflows/vm-test.yml
+
   publish:
     name: Publish release
-    needs: build
+    needs: [build, vm-test]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     steps:

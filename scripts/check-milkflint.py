@@ -543,6 +543,19 @@ def self_test() -> int:
         "restored": restores("mwan3", '[ -z "$x" ] || restore mwan3') and restores("banip", "system('/etc/init.d/banip enable');"),
         "not restored": not restores("mwan3", "/etc/init.d/mwan3 disable\n/etc/init.d/mwan3 enabled\nrestore mwan3x"),
     }
+    test = "check() {\n}\n"
+    gate = "jobs:\n  vm-test:\n    uses: ./.github/workflows/vm-test.yml\n  release:\n    needs: %s\n    runs-on: x\n"
+    cases |= {
+        "page without a VM test": len(vm_test_problems(["a", "b"], {"a": test}, "# note\n")) == 1,
+        "page with a VM test": not vm_test_problems(["a", "b", "c"], {"a": "# Pages: b\n" + test}, "c  to do\n"),
+        "stale untested line": len(vm_test_problems(["a"], {"a": test}, "a  to do\nz  to do\n")) == 2,
+        "untested without a reason": len(vm_test_problems(["a"], {}, "a\n")) == 1,
+        "VM test that checks nothing": len(vm_test_problems(["a"], {"a": "on() {\n}\n"}, "")) == 1,
+        "save without undo": applies_directly("await applyUnchecked();") and applies_directly("exec('uci', 'apply', {})"),
+        "save with undo": not applies_directly("void apply(changes); exec('uci', 'set', x)"),
+        "release without the VM test": release_without_vm(gate % "build") and release_without_vm("jobs:\n"),
+        "release with the VM test": not release_without_vm(gate % "[build, vm-test]"),
+    }
     bad = [name for name, ok in cases.items() if not ok]
     print(f"check-milkflint: self-test {'missed ' + ', '.join(bad) if bad else 'ok'}")
     return 1 if bad else 0
@@ -907,6 +920,70 @@ def check_secure_context() -> None:
                 fail(f"{path.relative_to(ROOT)}:{number}: crypto.subtle and randomUUID exist only over HTTPS; use lib/sha256 or getRandomValues")
 
 
+def vm_test_problems(pages: list[str], tests: dict[str, str], untested: str) -> list[str]:
+    """Every page of the UI needs a test in the VM, or a line that says why it has none."""
+    tested = set(tests)
+    for text in tests.values():
+        for line in re.findall(r"^# Pages: (.+)$", text, re.M):
+            tested |= set(line.split())
+    listed: dict[str, str] = {}
+    for line in strip_hash_comments(untested).splitlines():
+        if line.strip():
+            name, _, why = line.strip().partition(" ")
+            listed[name] = why.strip()
+    problems = []
+    for page in pages:
+        if page not in tested and page not in listed:
+            problems.append(f"the page {page} has no test in vm/features/ and no line in untested.txt")
+        if page in tested and page in listed:
+            problems.append(f"the page {page} has a test now: delete its line in untested.txt")
+    problems += [f"untested.txt does not say why {name} has no test" for name, why in listed.items() if not why]
+    problems += [f"untested.txt has {name}, which is not a page" for name in sorted(set(listed) - set(pages))]
+    problems += [f"vm/features/{name}.sh has no check()" for name, text in sorted(tests.items()) if not re.search(r"^check\(\)", text, re.M)]
+    return problems
+
+
+def check_vm_tests() -> None:
+    folder = ROOT / "milkflint" / "vm-tests"
+    pages = re.findall(r"^  '([a-z0-9-]+)',", (ROOT / "milkflint/ui/src/features/ids.ts").read_text(), re.M)
+    if len(pages) < 40:
+        fail("milkflint/ui/src/features/ids.ts: the list of pages has a new form")
+        return
+    tests = {path.stem: path.read_text() for path in (folder / "vm" / "features").glob("*.sh")}
+    for problem in vm_test_problems(pages, tests, (folder / "untested.txt").read_text()):
+        fail(f"milkflint/vm-tests: {problem}")
+
+
+def check_release_gate() -> None:
+    """A release has to wait for the test in the VM."""
+    for name, job in {"build-openwrt.yml": "release", "build-firmware.yml": "publish"}.items():
+        if release_without_vm(strip_hash_comments((ROOT / ".github/workflows" / name).read_text()), job):
+            fail(f".github/workflows/{name}: the {job} job must need vm-test, which uses vm-test.yml")
+
+
+def release_without_vm(text: str, job: str = "release") -> bool:
+    release = re.search(rf"^  {job}:\n((?:    .*\n|\n)+)", text, re.M)
+    needs = re.search(r"^    needs: (.+)$", release[1], re.M) if release else None
+    return not needs or "vm-test" not in needs[1] or "uses: ./.github/workflows/vm-test.yml" not in text
+
+
+def applies_directly(text: str) -> bool:
+    return re.search(r"\b(applyUnchecked|applyWithRollback)\b|'uci',\s*'apply'", text) is not None
+
+
+def check_undo() -> None:
+    """A save that goes around use-apply.ts has no automatic undo, and can lock a person out."""
+    ui = ROOT / "milkflint/ui/src"
+    # its firewall save is inside withUndo, and the other writes only /etc/config/milkflint
+    allowed = {"lib/api/uci.ts", "hooks/use-apply.ts", "features/content-filtering/api.ts"}
+    for path in sorted(ui.rglob("*.ts*")):
+        name = path.relative_to(ui).as_posix()
+        if name not in allowed and applies_directly(path.read_text(errors="replace")):
+            fail(f"milkflint/ui/src/{name}: save through useApply, which undoes a change that locks a person out")
+    if "armUndo" not in (ui / "hooks/use-apply.ts").read_text():
+        fail("milkflint/ui/src/hooks/use-apply.ts: a save has no automatic undo")
+
+
 def check_self_hosted_runner() -> None:
     """The repository is public: a pull request must not run code on the owner's PC."""
     for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
@@ -1251,6 +1328,9 @@ def main() -> int:
     check_contracts()
     check_boot_policy_rcd()
     check_self_hosted_runner()
+    check_undo()
+    check_vm_tests()
+    check_release_gate()
     check_secure_context()
     check_restored_after_upgrade()
     check_busybox_flock()

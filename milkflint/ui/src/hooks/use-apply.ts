@@ -1,12 +1,13 @@
 // The save flow every settings page uses: stage the changes and apply them
-// at once, as LuCI's "Apply unchecked" does: no timer that undoes a change
-// the browser can't confirm, so a new Wi-Fi name or password stays however
-// long devices take to rejoin. A firewall change is the exception: it's
-// applied with rollback armed, and undone at once if nft won't load it,
-// rather than kept for the next reload or boot to fail on; otherwise it's
-// kept straight away.
+// at once. Before a change that can lock a person out, the router keeps a
+// copy and goes back to it unless a page reaches the router again (lib/undo).
+// That runs beside the page: a save is done as soon as it's applied. A
+// firewall change is also applied with rpcd's rollback armed, and undone at
+// once if nft won't load it, rather than kept for the next reload or boot to
+// fail on.
 import { useCallback, useState } from 'react';
 import { applyUnchecked, applyWithRollback, type Change, confirm, firewallError, rollback, stage } from '@/lib/api/uci';
+import { armUndo, cancelUndo, undoPlan, watchUndo } from '@/lib/undo';
 import { errorMessage } from '@/lib/utils';
 
 /** How long rpcd keeps a firewall change's rollback armed while nft checks it. */
@@ -16,7 +17,8 @@ export type ApplyState =
   | { phase: 'idle' }
   | { phase: 'applying' }
   | { phase: 'done'; nothingChanged: boolean; note?: string | undefined }
-  | { phase: 'moved'; url: string }
+  /** `undoMinutes`: how long the person has to open the new address before the router goes back */
+  | { phase: 'moved'; url: string; undoMinutes?: number | undefined }
   | {
       phase: 'failed';
       message: string;
@@ -59,12 +61,16 @@ export function useApply(onApplied?: () => void): {
   const apply = useCallback(
     async (changes: readonly Change[], options?: ApplyOptions): Promise<boolean> => {
       setState({ phase: 'applying' });
+      const plan = undoPlan(changes, { radar: options?.note !== undefined });
+      let armed = false;
       try {
         // a firewall that already fails its check isn't this change's doing: then it's applied like the rest
         const checkFirewall = changes.some((c) => c.config === 'firewall') && (await firewallFault()) === undefined;
         await stage(changes);
+        armed = plan !== undefined && (await armUndo(plan));
         const applied = checkFirewall ? await applyWithRollback(FIREWALL_ROLLBACK_SECONDS) : await applyUnchecked();
         if (!applied) {
+          if (armed) await cancelUndo();
           setState({ phase: 'done', nothingChanged: true });
           return true;
         }
@@ -72,11 +78,13 @@ export function useApply(onApplied?: () => void): {
           const fault = await firewallFault();
           if (fault !== undefined) {
             await rollback();
+            if (armed) await cancelUndo();
             setState({ phase: 'failed', message: `The firewall couldn’t load this (${fault}), so it was undone.` });
             return false;
           }
           await confirm();
         }
+        if (armed && plan !== undefined) watchUndo(plan.seconds, plan.configs.includes('wireless'));
         if (options?.after !== undefined) {
           try {
             await options.after();
@@ -96,6 +104,8 @@ export function useApply(onApplied?: () => void): {
         onApplied?.();
         return true;
       } catch (err) {
+        // the router may have applied it and be out of reach now
+        if (armed && plan !== undefined) watchUndo(plan.seconds, plan.configs.includes('wireless'));
         setState({ phase: 'failed', message: errorMessage(err) });
         return false;
       }
@@ -109,8 +119,11 @@ export function useApply(onApplied?: () => void): {
     setState({ phase: 'applying' });
     try {
       await stage(changes);
+      const plan = undoPlan(changes, { moves: true });
+      // the page at the new address confirms (resumeUndo), as this one can't reach it
+      const undo = plan !== undefined && (await armUndo(plan));
       await applyUnchecked();
-      setState({ phase: 'moved', url: newUrl });
+      setState({ phase: 'moved', url: newUrl, undoMinutes: undo ? Math.round(plan.seconds / 60) : undefined });
     } catch (err) {
       setState({ phase: 'failed', message: errorMessage(err) });
     }

@@ -4,6 +4,7 @@
 'use strict';
 
 import { chmod, lsdir, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
+import * as undo from '/usr/libexec/milkflint/undo.uc';
 
 const BACKUP = '/tmp/milkflint-restore.tar.gz';
 const MAX_BACKUP_SIZE = 33554432;
@@ -175,6 +176,8 @@ function restore_snapshot(id) {
 		system(`[ -d /etc/config.mf_old ] && { rm -rf /etc/config; mv /etc/config.mf_old /etc/config; }; rm -rf '${stage}'`);
 		return { error: 'Failed to swap restored /etc/config directory.' };
 	}
+	// a change that waits for its automatic undo must not come over the restored settings
+	undo.clear();
 	system('(sleep 2; /sbin/reboot) > /dev/null 2>&1 &');
 	return { scheduled: true };
 }
@@ -226,6 +229,8 @@ function restore() {
 	}
 
 	unlink(BACKUP);
+	// a change that waits for its automatic undo must not come over the restored settings
+	undo.clear();
 	system('(sleep 2; /sbin/reboot) > /dev/null 2>&1 &');
 	return { scheduled: true };
 }

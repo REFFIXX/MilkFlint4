@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 scripts/check-milkflint.py --self-test
           python3 scripts/check-milkflint.py
+          python3 scripts/check-image.py --self-test
           python3 scripts/release-prep.py --self-test
           python3 scripts/release-prep.py --check
           python3 scripts/require-green-check.py --self-test

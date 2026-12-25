@@ -1,0 +1,7 @@
+{
+	"milkflint-undo": {
+		"description": "MilkFlint: undo a change that locks you out",
+		"read": { "ubus": { "milkflint.undo": [ "status" ] } },
+		"write": { "ubus": { "milkflint.undo": [ "arm", "confirm", "seen" ] } }
+	}
+}

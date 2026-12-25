@@ -1,6 +1,8 @@
 #!/bin/sh
-[ "$ACTION" = add ] || exit 0
-[ -n "$MACADDR" ] || exit 0
-host=$(printf '%s' "${HOSTNAME:-unknown device}" | cut -c1-64)
-ip=${IPADDR:-unknown address}
-start-stop-daemon -S -b -x /usr/libexec/milkflint/notifications-event -- new-device "$host joined the network. IP: $ip; MAC: $MACADDR"
+# For the watch service (features/watch): it knows which devices are new.
+[ "$ACTION" = add ] && [ -n "$MACADDR" ] || exit 0
+dir=/tmp/milkflint/watch-events
+[ -d "$dir" ] || exit 0
+# what a device calls itself can be anything: one line, no tabs, not too long
+host=$(printf '%s' "$HOSTNAME" | tr -d '\000-\037\177' | cut -c1-64)
+printf 'device\t%s\t%s\t%s\n' "$MACADDR" "$IPADDR" "$host" >"$dir/$$.new" && mv "$dir/$$.new" "$dir/$(date +%s)-$$"

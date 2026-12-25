@@ -11,10 +11,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useApply } from '@/hooks/use-apply';
-import { href } from '@/lib/router';
+import { href, useSubPath } from '@/lib/router';
+import { macFromPath } from '../data-statistics/model';
 import { errorMessage } from '@/lib/utils';
 import { useRouterMode } from '@/lib/router-mode';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
+import { DevicePage } from './device-page';
 import { DeviceSheet } from './device-sheet';
 import { ImportDialog } from './import-dialog';
 import { forgetDevices } from './devices-api';
@@ -61,6 +63,7 @@ export function ClientsPage(): ReactElement {
   const { data, error, loading, refresh } = useClients();
   const { state, apply } = useApply(refresh);
   const mode = useRouterMode();
+  const mac = macFromPath(useSubPath());
   const [editing, setEditing] = useState<string>();
   const [query, setQuery] = useState('');
   const [netFilter, setNetFilter] = useState<string>('all');
@@ -103,9 +106,50 @@ export function ClientsPage(): ReactElement {
     setEditing(undefined);
   }, []);
 
+  const sheet = editingDevice !== undefined && data !== undefined && (
+    <DeviceSheet
+      device={editingDevice}
+      data={data}
+      links={mode !== 'ap'}
+      onClose={close}
+      onSave={(changes) => {
+        close();
+        void apply(changes);
+      }}
+    />
+  );
+
+  if (mac !== undefined && data !== undefined) {
+    const device = data.devices.find((d) => d.mac === mac);
+    return device === undefined ? (
+      <>
+        <PageHeader title="Unknown device" status={<span className="font-mono">{mac}</span>} />
+        <Card className="items-start gap-3 px-5 py-6 text-sm">
+          <p className="text-muted-foreground">The router does not know this device now. It comes back when it connects again.</p>
+          <GoLink href={href('clients')}>All Devices</GoLink>
+        </Card>
+      </>
+    ) : (
+      <>
+        <ApplyStatus state={state} />
+        <DevicePage
+          key={mac}
+          device={device}
+          data={data}
+          router={mode !== 'ap'}
+          onSaved={refresh}
+          onEdit={() => {
+            setEditing(mac);
+          }}
+        />
+        {sheet}
+      </>
+    );
+  }
+
   return (
     <>
-      <PageHeader title="All Devices" description="Rename devices, assign static leases, or block access." />
+      <PageHeader title="All Devices" description="Open a device for its data, speed limit, VPN and schedule." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -268,18 +312,7 @@ export function ClientsPage(): ReactElement {
           )
         )}
       </div>
-      {editingDevice !== undefined && data !== undefined && (
-        <DeviceSheet
-          device={editingDevice}
-          data={data}
-          links={mode !== 'ap'}
-          onClose={close}
-          onSave={(changes) => {
-            close();
-            void apply(changes);
-          }}
-        />
-      )}
+      {sheet}
     </>
   );
 }

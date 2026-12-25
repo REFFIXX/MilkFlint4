@@ -1,4 +1,4 @@
-// Settings and a test delivery for optional ntfy event notifications.
+// Settings and a test delivery for the alerts to a phone (ntfy). The watch service sends them.
 'use strict';
 
 import * as notify from '/usr/libexec/milkflint/notifications.uc';
@@ -8,17 +8,19 @@ return {
 		get: {
 			call: function() {
 				const c = notify.load();
-				return { enabled: !!c.enabled, server: c.server, topic: c.topic, token_set: !!c.token,
-					new_device: !!c.new_device, interface_down: !!c.interface_down };
+				const out = { enabled: !!c.enabled, server: c.server, topic: c.topic, token_set: !!c.token };
+				for (let alert in notify.ALERTS)
+					out[alert] = !!c[alert];
+				return out;
 			}
 		},
 		set: {
 			args: { enabled: false, server: '', topic: '', token: '', token_set: false,
-				new_device: false, interface_down: false },
+				new_device: false, interface_down: false, internet_down: false, firmware: false, attack: false, weekly: false },
 			call: function(req) {
 				const a = req.args, c = notify.load();
 				if (type(a.enabled) != 'bool' || type(a.server) != 'string' || type(a.topic) != 'string' ||
-				    type(a.new_device) != 'bool' || type(a.interface_down) != 'bool')
+				    length(filter(keys(notify.ALERTS), (alert) => type(a[alert]) != 'bool')))
 					return { error: 'invalid settings' };
 				if (a.token_set) {
 					if (type(a.token) != 'string' || match(a.token, /[\r\n]/))
@@ -26,7 +28,8 @@ return {
 					c.token = a.token;
 				}
 				c.enabled = a.enabled; c.server = trim(a.server); c.topic = trim(a.topic);
-				c.new_device = a.new_device; c.interface_down = a.interface_down;
+				for (let alert in notify.ALERTS)
+					c[alert] = a[alert];
 				if (c.enabled && !notify.valid(c))
 					return { error: 'Enter a valid server URL, topic, and token without line breaks.' };
 				if (!notify.save(c))

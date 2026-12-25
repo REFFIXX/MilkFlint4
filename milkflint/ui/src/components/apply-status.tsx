@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 /** How long "Saved and applied" stays before it goes. Errors and moves stay until dismissed. */
 const DONE_MS = 6000;
 
-function Toast({
+export function Toast({
   tone,
   icon,
   title,
@@ -126,7 +126,9 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
           <a href={state.url} className="font-medium text-primary underline">
             {state.url}
           </a>
-          .
+          {state.undoMinutes === undefined
+            ? '.'
+            : ` and sign in within ${String(state.undoMinutes)} minutes. If you don’t, the router goes back to its old address.`}
         </Toast>
       );
       break;

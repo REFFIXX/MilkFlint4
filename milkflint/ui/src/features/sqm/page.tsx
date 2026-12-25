@@ -23,6 +23,7 @@ import { advancedData } from './advanced';
 import { AdvancedSheet, type TabId } from './advanced-sheet';
 import { ShapingNow } from './answer';
 import { useSqmLive } from './live';
+import { MeasureCard } from './measure-card';
 import { type SqmData, type SqmErrors, type SqmForm, sqmData, toChanges, validate } from './model';
 import { multiQueueThresholdKbit, usesMultiQueue } from './multi-queue';
 import { PowerSwitch } from '@/components/power-switch';
@@ -204,6 +205,17 @@ export function SqmPage(): ReactElement {
         ) : (
           <>
             <ShapingNow live={live} problems={problems} savedOn={data.form.enabled} />
+            {data.installed && (
+              <MeasureCard
+                disabled={state.phase === 'applying'}
+                onUse={(down, up) => {
+                  set('downloadMbit', down);
+                  set('uploadMbit', up);
+                  set('enabled', true);
+                  if (offloadOn) set('offloadOff', true);
+                }}
+              />
+            )}
             {!data.installed && (
               <Alert variant="warning">
                 <TriangleAlertIcon />

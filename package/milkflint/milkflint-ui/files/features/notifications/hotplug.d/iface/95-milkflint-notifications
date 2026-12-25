@@ -1,4 +1,6 @@
 #!/bin/sh
-[ "$ACTION" = ifdown ] || exit 0
-[ -n "$INTERFACE" ] || exit 0
-start-stop-daemon -S -b -x /usr/libexec/milkflint/notifications-event -- interface-down "$INTERFACE"
+# For the watch service (features/watch): hotplug must never wait for a server.
+[ "$ACTION" = ifdown ] && [ -n "$INTERFACE" ] && [ "$INTERFACE" != loopback ] || exit 0
+dir=/tmp/milkflint/watch-events
+[ -d "$dir" ] || exit 0
+printf 'ifdown\t%s\n' "$INTERFACE" >"$dir/$$.new" && mv "$dir/$$.new" "$dir/$(date +%s)-$$"
