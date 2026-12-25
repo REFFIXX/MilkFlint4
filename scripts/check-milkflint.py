@@ -992,6 +992,7 @@ def check_persistence_keepd() -> None:
         "/root/milkflint-logs",
         "/root/milkflint-wifi",
         "/etc/milkflint/device-control-usage.json",
+        "/etc/milkflint/cloudflared.token",
     ):
         if entry not in keepd:
             fail(f"keep.d/milkflint is missing persistence entry: {entry}")

@@ -398,6 +398,7 @@ let cpuTick = 0;
 let luciOn = false;
 let luciUntil = null;
 let tailscaleOn = false;
+const tunnel = { installed: false, enabled: false, token: false };
 let usbOn = false;
 let adguardOn = false;
 let lcdMode = 'on';
@@ -1902,6 +1903,29 @@ function milkflintStub(object, method, params = {}) {
           },
           { id: 'luci-app-qos-ex', title: 'QoS-Ex', path: 'admin/network/qos-ex', file: 'luci-app-qos-ex.json' },
         ],
+      };
+    case 'milkflint.cloudflared status':
+    case 'milkflint.cloudflared set_enabled':
+    case 'milkflint.cloudflared set_token':
+    case 'milkflint.cloudflared install':
+      if (method === 'install') tunnel.installed = true;
+      if (method === 'set_enabled') tunnel.enabled = params.enabled === true;
+      if (method === 'set_token') {
+        tunnel.token = params.token !== '';
+        tunnel.enabled &&= tunnel.token;
+      }
+      return {
+        installed: tunnel.installed,
+        installing: false,
+        install_error: '',
+        enabled: tunnel.enabled,
+        has_token: tunnel.token,
+        tunnel: tunnel.token ? '11111111-2222-3333-4444-555555555555' : '',
+        state: tunnel.enabled ? 'connected' : 'off',
+        connections: tunnel.enabled ? 4 : 0,
+        error_time: 0,
+        error_text: '',
+        refused: '',
       };
     case 'milkflint.tailscale status':
       return {

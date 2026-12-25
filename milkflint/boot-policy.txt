@@ -25,6 +25,8 @@ mesh11sd on
 milkflint-adguardhome on
 milkflint-airtime on
 milkflint-banip on
+# Does nothing until the Cloudflare Tunnel page turns the tunnel on.
+milkflint-cloudflared on
 milkflint-dashboard on
 milkflint-data-statistics on
 milkflint-device-control on
