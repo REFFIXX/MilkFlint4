@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Page } from 'playwright';
+import { waitForConfirmation } from './browser-undo.ts';
 import type { Router } from './router.ts';
 
 const person = 'Lab phone';
@@ -39,6 +40,7 @@ export async function pausePhone(page: Page, router: Router): Promise<void> {
   await add.last().click();
   const group = page.getByRole('region', { name: person, exact: true });
   await group.waitFor();
+  await waitForConfirmation(router);
   assert.ok(await saved(router), 'Missing phone MAC in the saved group');
   await group.getByRole('button', { name: 'Pause', exact: true }).click();
   await group.getByRole('button', { name: 'Until I resume' }).click();
@@ -63,5 +65,6 @@ export async function resumePhone(page: Page, router: Router): Promise<void> {
     .getByRole('button', { name: 'Delete' })
     .click();
   await group.waitFor({ state: 'hidden' });
+  await waitForConfirmation(router);
   assert.equal(await saved(router), false, 'The test group is still present');
 }
