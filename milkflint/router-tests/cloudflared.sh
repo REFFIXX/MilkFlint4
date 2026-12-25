@@ -51,20 +51,20 @@ expect "it starts the service" "enable restart" "$(xargs </tmp/init-calls)"
 expect "the choice is saved" 1 "$(uci -q get milkflint.cloudflared.enabled)"
 
 # a log with an old error, a new one, and the advice that cloudflared adds
-printf '#!/bin/sh\ncat /tmp/log\n' >/tmp/logread
+printf '#!/bin/sh\ncat /tmp/tunnel-log\n' >/tmp/logread
 chmod 755 /tmp/logread
 [ -e /tmp/logread.real ] || cp -P /sbin/logread /tmp/logread.real
 rm -f /sbin/logread
 cp /tmp/logread /sbin/logread
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ -d "@$(($(date +%s) + 5))")
-echo "daemon.err cloudflared[1]: 2020-01-01T00:00:00Z ERR An old error" >/tmp/log
+echo "daemon.err cloudflared[1]: 2020-01-01T00:00:00Z ERR An old error" >/tmp/tunnel-log
 expect "an error from before the token was saved is not shown" '' "$(ask error_text status)"
 {
 	echo "daemon.err cloudflared[1]: $now ERR Failed with $token connIndex=0"
 	echo "daemon.err cloudflared[1]: $now ERR Please try the following things to diagnose this issue: event=0"
 	echo "daemon.err cloudflared[1]: $now ERR   1. ensure that it works. event=0"
 	echo "daemon.err cloudflared[1]: $now INF Retrying"
-} >>/tmp/log
+} >>/tmp/tunnel-log
 expect "the last error is shown, without a token in it" "Failed with (token) connIndex=0" "$(ask error_text status)"
 expect "a service that is on and does not run is stopped" stopped "$(ask state status)"
 rm -f /sbin/logread
