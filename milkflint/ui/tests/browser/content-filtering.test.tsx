@@ -29,7 +29,7 @@ const baseData: Api.ContentFilteringData = {
 };
 
 const apiMocks = vi.hoisted(() => ({
-  saveChangesAndSync: vi.fn(() => Promise.resolve()),
+  saveChangesAndSync: vi.fn((): Promise<Api.SaveResult> => Promise.resolve('taken')),
   checkHost: vi.fn((domain: string) =>
     Promise.resolve({
       ok: true,
@@ -127,4 +127,36 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
   await screen.getByRole('tab', { name: 'Enforcement & Lists' }).click();
   await expect.element(screen.getByText(/Block encrypted DNS bypass/)).toBeVisible();
   await expect.element(screen.getByText('Public DoH & proxy bypass')).toBeVisible();
+});
+
+test('a save says that it is in use only when AdGuard Home took it', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <ContentFilteringPage />
+    </TooltipProvider>,
+  );
+  const dismiss = (): Promise<void> => screen.getByRole('button', { name: 'Dismiss' }).click();
+  const saveProfile = async (result: Api.SaveResult): Promise<void> => {
+    apiMocks.saveChangesAndSync.mockResolvedValueOnce(result);
+    await screen.getByRole('button', { name: 'Configure filter' }).click();
+    await screen.getByRole('button', { name: 'Save profile' }).click();
+  };
+
+  apiMocks.saveChangesAndSync.mockResolvedValueOnce('refused');
+  await screen.getByRole('button', { name: /^Family/ }).click();
+  await screen.getByRole('button', { name: /Save & apply/ }).click();
+  await expect.element(screen.getByText('AdGuard Home did not accept these settings.')).toBeVisible();
+  await expect.element(screen.getByText('Saved and applied')).not.toBeInTheDocument();
+
+  await dismiss();
+
+  await screen.getByRole('tab', { name: 'Profiles' }).click();
+  await saveProfile('taken');
+  await expect.element(screen.getByText('Profile content filtering updated.')).toBeVisible();
+  await dismiss();
+  await saveProfile('refused');
+  await expect.element(screen.getByText('AdGuard Home did not accept these settings.')).toBeVisible();
+  await dismiss();
+  await saveProfile('waiting');
+  await expect.element(screen.getByText('AdGuard Home has not answered.')).toBeVisible();
 });

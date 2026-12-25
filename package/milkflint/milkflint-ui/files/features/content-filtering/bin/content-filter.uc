@@ -48,32 +48,34 @@ export const CURATED_LISTS = {
 
 export const SAFESEARCH_KEYS = [ 'bing', 'duckduckgo', 'ecosia', 'google', 'pixabay', 'yandex', 'youtube' ];
 
+// AdGuard Home's own names. It refuses a whole request for one name it doesn't
+// know: milkflint/router-tests/run-app-names.sh checks them all.
 export const CATEGORY_SERVICES = {
 	social: [
 		'facebook', 'instagram', 'tiktok', 'snapchat', 'twitter', 'reddit',
-		'pinterest', 'linkedin', 'mastodon', 'bluesky', 'threads', 'tumblr', 'vk', 'weibo'
+		'pinterest', 'linkedin', 'mastodon', 'bluesky', 'tumblr', 'vk', 'weibo'
 	],
 	games: [
 		'roblox', 'steam', 'epic_games', 'minecraft', 'leagueoflegends',
-		'blizzard_entertainment', 'ea', 'nintendo', 'playstation', 'xboxlive',
+		'blizzard_entertainment', 'electronic_arts', 'nintendo', 'playstation', 'xboxlive',
 		'riot_games', 'rockstar_games', 'ubisoft', 'activision_blizzard', 'gog'
 	],
 	entertainment: [
-		'youtube', 'netflix', 'twitch', 'disneyplus', 'hulu', 'prime_video',
-		'spotify', 'apple_tv_plus', 'crunchyroll', 'hbomax', 'paramount_plus',
+		'youtube', 'netflix', 'twitch', 'disneyplus', 'hulu', 'amazon_streaming',
+		'spotify', 'apple_streaming', 'crunchyroll', 'hbomax', 'paramountplus',
 		'peacock_tv', 'vimeo', 'dailymotion'
 	],
 	shopping: [
-		'amazon', 'ebay', 'aliexpress', 'temu', 'shein', 'walmart', 'target', 'bestbuy', 'etsy'
+		'amazon', 'ebay', 'aliexpress', 'temu', 'shein'
 	],
 	gambling: [
-		'bet365', 'betfair', 'betway', 'draftkings', 'fanduel', 'pokerstars', '888'
+		'betfair', 'betway'
 	],
 	messaging: [
 		'discord', 'whatsapp', 'telegram', 'signal', 'skype', 'viber', 'wechat', 'line', 'kakaotalk'
 	],
 	dating: [
-		'tinder', 'bumble', 'hinge', 'okcupid', 'match', 'badoo', 'grindr'
+		'tinder', 'grindr'
 	]
 };
 
@@ -114,8 +116,7 @@ export const FALLBACK_CATALOG = {
 		{ id: 'discord', name: 'Discord', group_id: 'messengers' },
 		{ id: 'whatsapp', name: 'WhatsApp', group_id: 'messengers' },
 		{ id: 'telegram', name: 'Telegram', group_id: 'messengers' },
-		{ id: 'tinder', name: 'Tinder', group_id: 'dating' },
-		{ id: 'bumble', name: 'Bumble', group_id: 'dating' }
+		{ id: 'tinder', name: 'Tinder', group_id: 'dating' }
 	]
 };
 
@@ -400,7 +401,14 @@ function sync_lists(agh, cfg, api_s) {
 	return { ok: true, active_lists, existing_rules: status.user_rules ?? [] };
 }
 
+// `refused`: AdGuard Home did not take one of the settings. A blocklist is not
+// one of them: it can take longer to download than the reply may take.
 export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
+	let refused = false;
+	const send = (method, path, body) => {
+		if (agh.api(method, path, body, api_s) == null)
+			refused = true;
+	};
 	const lists_res = sync_lists(agh, cfg, api_s);
 	if (!lists_res.ok)
 		return { ok: false, active_lists: 0 };
@@ -409,29 +417,29 @@ export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 	const merged = merge_user_rules(lists_res.existing_rules, managed);
 
 	if (cfg.enabled) {
-		agh.api('POST', cfg.adult ? '/control/parental/enable' : '/control/parental/disable', null, api_s);
-		agh.api('POST', cfg.malware ? '/control/safebrowsing/enable' : '/control/safebrowsing/disable', null, api_s);
-		agh.api('PUT', '/control/safesearch/settings', safesearch_object(cfg.safesearch, cfg.safesearch_engines), api_s);
-		agh.api('POST', '/control/filtering/config', {
+		send('POST', cfg.adult ? '/control/parental/enable' : '/control/parental/disable', null);
+		send('POST', cfg.malware ? '/control/safebrowsing/enable' : '/control/safebrowsing/disable', null);
+		send('PUT', '/control/safesearch/settings', safesearch_object(cfg.safesearch, cfg.safesearch_engines));
+		send('POST', '/control/filtering/config', {
 			enabled: cfg.ads || lists_res.active_lists > 0 || length(merged) > 0,
 			interval: 24
-		}, api_s);
-		agh.api('PUT', '/control/blocked_services/update', {
+		});
+		send('PUT', '/control/blocked_services/update', {
 			ids: expand_services(cfg.categories, cfg.services),
 			schedule: build_schedule(cfg.schedule_enabled, cfg.schedule_days, cfg.schedule_start, cfg.schedule_stop)
-		}, api_s);
+		});
 	} else if (cfg.configured) {
-		agh.api('POST', '/control/parental/disable', null, api_s);
-		agh.api('POST', '/control/safebrowsing/disable', null, api_s);
-		agh.api('PUT', '/control/safesearch/settings', safesearch_object(false, []), api_s);
-		agh.api('POST', '/control/filtering/config', { enabled: length(merged) > 0, interval: 24 }, api_s);
-		agh.api('PUT', '/control/blocked_services/update', { ids: [], schedule: { time_zone: 'Local' } }, api_s);
+		send('POST', '/control/parental/disable', null);
+		send('POST', '/control/safebrowsing/disable', null);
+		send('PUT', '/control/safesearch/settings', safesearch_object(false, []));
+		send('POST', '/control/filtering/config', { enabled: length(merged) > 0, interval: 24 });
+		send('PUT', '/control/blocked_services/update', { ids: [], schedule: { time_zone: 'Local' } });
 	}
 
 	if (sprintf('%J', lists_res.existing_rules) != sprintf('%J', merged))
-		agh.api('POST', '/control/filtering/set_rules', { rules: merged }, api_s);
+		send('POST', '/control/filtering/set_rules', { rules: merged });
 
-	return { ok: true, active_lists: lists_res.active_lists, managed_rules: length(managed) };
+	return { ok: true, active_lists: lists_res.active_lists, managed_rules: length(managed), refused };
 };
 
 // Phase 2 nftables anti-bypass rules embedded in table inet milkflint_adguardhome.

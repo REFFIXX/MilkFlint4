@@ -355,7 +355,7 @@ function devctl_clients(w, list, theirs, cf_parsed) {
 		// the VPN takes whole IPv6 ranges too: a device's IPv6 lookups stay with it
 		(index(a, ':') >= 0 && length(filter(vpn, (c) => index(c, ':') >= 0)) > 0);
 	let engines = null;
-	const wanted = {}, skipped = {}, person_ips = {}, enforced_ips = [];
+	const wanted = {}, skipped = {}, person_ips = {}, enforced_ips = [], refused = [];
 	for (let p in people) {
 		// the name a person goes by in AdGuard Home, made unique by their id
 		let name = `${agh.DEVCTL_PREFIX}${p.name ?? p.macs[0]}`;
@@ -432,15 +432,17 @@ function devctl_clients(w, list, theirs, cf_parsed) {
 			upstreams_cache_enabled: false, upstreams_cache_size: 0,
 			...want_fields
 		};
-		if (cur)
-			agh.api('POST', '/control/clients/update', { name, data }, API_S);
-		else
-			agh.api('POST', '/control/clients/add', data, API_S);
+		const taken = cur
+			? agh.api('POST', '/control/clients/update', { name, data }, API_S)
+			: agh.api('POST', '/control/clients/add', data, API_S);
+		if (taken == null)
+			push(refused, p.id);
 	}
-	return { people: length(people), skipped, person_ips, enforced_ips };
+	return { people: length(people), skipped, person_ips, enforced_ips, refused };
 }
 
 function vpn_sync() {
+	const started = time();
 	const w = vpn_wanted();
 	const cf_parsed = cf.read_config(cursor());
 	cf_cfg = cf_parsed.global;
@@ -466,7 +468,9 @@ function vpn_sync() {
 				enabled: cf_parsed.global.enabled,
 				active_lists: r.active_lists,
 				managed_rules: r.managed_rules,
-				synced_at: time()
+				// what AdGuard Home did not take: people's ids, and 'network'
+				refused: [ ...(dc_res?.refused ?? keys(cf_parsed.profiles)), ...(r.refused ? [ 'network' ] : []) ],
+				synced_at: started
 			};
 		}
 	}

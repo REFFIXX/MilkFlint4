@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/router-tests.yml
       - milkflint/router-tests/**
+      - package/milkflint/adguardhome/Makefile
       - package/milkflint/milkflint-ui/files/**
   push:
     branches:
@@ -15,6 +16,7 @@ on:
     paths:
       - .github/workflows/router-tests.yml
       - milkflint/router-tests/**
+      - package/milkflint/adguardhome/Makefile
       - package/milkflint/milkflint-ui/files/**
 
 permissions:
@@ -35,6 +37,9 @@ jobs:
 
       - name: Load every plugin in OpenWrt and call what the pages read
         run: milkflint/router-tests/run-plugins.sh
+
+      - name: Compare our app names with AdGuard Home's
+        run: milkflint/router-tests/run-app-names.sh
 
   usb-share:
     name: USB sharing

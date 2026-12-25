@@ -361,10 +361,12 @@ const methods = {
 		}
 	},
 
+	// `at`: a sync in status's ready.sync from then on has what is saved now
 	sync: {
 		call: function() {
+			const at = time();
 			signal_monitor();
-			return { ok: true };
+			return { ok: true, at };
 		}
 	}
 };
