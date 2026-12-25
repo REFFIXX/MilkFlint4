@@ -5,7 +5,7 @@
 
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, unlink, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk, mounted_fs } from '/usr/libexec/milkflint/usb-disk.uc';
+import { blkid_field, disk_folder, disk_key, disk_mark, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk, mounted_fs } from '/usr/libexec/milkflint/usb-disk.uc';
 import { folder_list, share_folder } from '/usr/libexec/milkflint/usb-folders.uc';
 import { apply_media, media_libraries } from '/usr/libexec/milkflint/usb-media.uc';
 import { set_share, share_choices, share_uses } from '/usr/libexec/milkflint/usb-samba.uc';
@@ -14,15 +14,15 @@ function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
 }
 
-// Tells one connected USB disk from the next one that gets the same name: its
-// size in sectors, and its serial number if it has one. Empty if this is not a USB disk.
+// Tells one connected USB disk from the next one that gets the same name: its size in sectors,
+// its serial number if it has one, and what is on it. Empty if this is not a USB disk.
 function disk_id(name) {
 	if (!match(name, /^sd[a-z]+$/))
 		return '';
 	if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
 		return '';
 	const size = trim(readfile(`/sys/block/${name}/size`) ?? '');
-	return size == '' ? '' : trim(size + ' ' + disk_serial(name));
+	return size == '' ? '' : join(' ', filter([ size, disk_serial(name), disk_mark(name) ], (word) => word != ''));
 }
 
 function mount_of(dev) {
@@ -715,12 +715,14 @@ return {
 				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
 				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
 				const script = '/tmp/milkflint-usb-format.sh';
+				const quote = (word) => "'" + replace(word, /'/g, "'\\''") + "'";
 				const written = writefile(script,
 					'#!/bin/sh\n' +
 					'status=/tmp/milkflint-usb-format.status\n' +
 					'printf \'{"state":"running","message":"Formatting","mount":"","pid":%d}\\n\' $$ > "$status"\n' +
 					'dev=' + dev + '\n' +
-					'want=\'' + replace(id, "'", "'\\''") + '\'\n' +
+					'want=' + quote(trim(trim(readfile(`/sys/block/${dev}/size`) ?? '') + ' ' + disk_serial(dev))) + '\n' +
+					'want_mark=' + quote(disk_mark(dev)) + '\n' +
 					'finished=0\n' +
 					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1;' : '') +
@@ -737,7 +739,13 @@ return {
 					'  [ -n "$serial" ] && now="$size $serial"\n' +
 					'  [ "$now" = "$want" ] || fail changed\n' +
 					'}\n' +
+					// Only before the erase: a new partition table is a new mark.
+					'check_mark() {\n' +
+					'  mark=$(blkid -p -o value -s PTUUID -s UUID /dev/$dev 2>/dev/null | tr -s "\\n" " " | sed "s/ *$//")\n' +
+					'  [ "$mark" = "$want_mark" ] || fail changed\n' +
+					'}\n' +
 					'check_id\n' +
+					'check_mark\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
 					// The partitions, or the disk itself if it has no partition table. procd does not wait
@@ -750,6 +758,7 @@ return {
 					'done\n' +
 					'[ -z "$(mounts)" ] || fail busy\n' +
 					'check_id\n' +
+					'check_mark\n' +
 					unplan +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
