@@ -173,15 +173,6 @@ test('DSCP options: written when changed, left to Keep devices’ priorities whe
   );
 });
 
-test('upload multi-queue: like the download is unset', () => {
-  const data = advancedData(queue({ use_mq_egress: '0' }), [], false);
-  assert.equal(data.form.mqEgress, '0');
-  assert.deepEqual(
-    save(data, (f) => ({ ...f, mqEgress: '' })),
-    [{ op: 'unset', config: 'sqm', section: 'wan', options: ['use_mq_egress'] }],
-  );
-});
-
 test('what can’t be saved', () => {
   const data = advancedData(queue(), [], false);
   const errors = (over: (f: AdvancedForm) => AdvancedForm): string[] => Object.keys(validateAdvanced(over(data.form), data));
@@ -238,7 +229,7 @@ test('what can’t be saved', () => {
 
 test('what sqm gives CAKE, and what CAKE makes of it', () => {
   const data = advancedData(
-    queue({ linklayer: 'ethernet', overhead: '44', tcMPU: '84', iqdisc_opts: 'nat dual-dsthost ingress', use_mq_egress: '0' }),
+    queue({ linklayer: 'ethernet', overhead: '44', tcMPU: '84', iqdisc_opts: 'nat dual-dsthost ingress' }),
     [],
     false,
   );
@@ -257,7 +248,10 @@ test('what sqm gives CAKE, and what CAKE makes of it', () => {
     gso: 'split-gso',
     rtt: '100ms',
   });
-  assert.equal(cakeArgs(data.form, data, 'up').join(' '), 'cake bandwidth 60000kbit overhead 44 mpu 84 diffserv3 nat besteffort');
+  assert.equal(
+    cakeArgs(data.form, data, 'up').join(' '),
+    'cake_mq bandwidth 60000kbit overhead 44 mpu 84 diffserv3 nat besteffort',
+  );
   // layer_cake: three tins up, and down once squash_ingress is off; the sheet's edits show before saving
   const layer = {
     ...data.form,
@@ -274,7 +268,7 @@ test('what sqm gives CAKE, and what CAKE makes of it', () => {
   const stab = cakeArgs({ ...data.form, llam: 'tc_stab' }, data, 'up');
   assert.equal(
     stab.join(' '),
-    'stab mtu 2047 tsize 512 mpu 84 overhead 44 linklayer ethernet cake bandwidth 60000kbit diffserv3 nat besteffort',
+    'stab mtu 2047 tsize 512 mpu 84 overhead 44 linklayer ethernet cake_mq bandwidth 60000kbit diffserv3 nat besteffort',
   );
 });
 

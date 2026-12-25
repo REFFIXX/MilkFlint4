@@ -14,7 +14,6 @@ const queue = (values: Record<string, string> = {}): Section =>
     download: '800000',
     upload: '60000',
     use_mq: '1',
-    use_mq_egress: '0',
     ...values,
   });
 
@@ -62,17 +61,16 @@ test('one CAKE where multi-queue was saved, or the other way round', () => {
     shapingProblems(queue({ download: '300000', use_mq: '0' }), [...multi('ifb4eth1', 300000), cake('eth1', 60000)]),
     ['Downloads run multi-queue CAKE, not one CAKE as saved.'],
   );
-  // the upload kept to one CAKE, and running multi-queue
-  assert.deepEqual(shapingProblems(queue(), [...multi('ifb4eth1', 800000), ...multi('eth1', 60000)]), [
-    'Uploads run multi-queue CAKE, not one CAKE as saved.',
-  ]);
-  // upload multi-queue asked for: either, as only a device with several send queues gets it
-  for (const upload of [multi('eth1', 60000), [cake('eth1', 60000)]]) {
-    assert.deepEqual(shapingProblems(queue({ use_mq_egress: '1' }), [...multi('ifb4eth1', 800000), ...upload]), []);
-    const likeDownloads = queue();
-    Reflect.deleteProperty(likeDownloads, 'use_mq_egress');
-    assert.deepEqual(shapingProblems(likeDownloads, [...multi('ifb4eth1', 800000), ...upload]), []);
-  }
+  // one CAKE asked for, and the upload running multi-queue
+  assert.deepEqual(
+    shapingProblems(queue({ download: '300000', use_mq: '0' }), [cake('ifb4eth1', 300000), ...multi('eth1', 60000)]),
+    ['Uploads run multi-queue CAKE, not one CAKE as saved.'],
+  );
+  // multi-queue: either for the upload, as only a device with several send queues gets it.
+  // use_mq_egress, which queues from before 3.2.6 have, is read by nothing
+  for (const upload of [multi('eth1', 60000), [cake('eth1', 60000)]])
+    for (const old of [{}, { use_mq_egress: '0' }])
+      assert.deepEqual(shapingProblems(queue(old), [...multi('ifb4eth1', 800000), ...upload]), []);
 });
 
 test('the speed: an old one still running is reported; an estimated one isn’t compared', () => {

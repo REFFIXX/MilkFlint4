@@ -98,8 +98,6 @@ export interface AdvancedForm {
   /** tcMTU, tcTSIZE: tc_stab's; '' unset */
   mtu: string;
   tsize: string;
-  /** use_mq_egress: '' like the download (use_mq) */
-  mqEgress: '' | '1' | '0';
   debug: boolean;
   /** verbosity; '' sqm's (5) */
   verbosity: string;
@@ -218,7 +216,6 @@ export function optsWith(current: string | undefined, was: DirectionForm, now: D
 export function advancedData(queue: Section, milkflint: Section[], pppoe: boolean): AdvancedData {
   const downloadKbit = Number(str(queue, 'download') ?? '0');
   const iq = str(queue, 'iqdisc_opts');
-  const mqEgress = str(queue, 'use_mq_egress');
   const cake = milkflint.find((s) => s['.name'] === 'cake');
   return {
     form: {
@@ -242,7 +239,6 @@ export function advancedData(queue: Section, milkflint: Section[], pppoe: boolea
       llam: str(queue, 'linklayer_adaptation_mechanism') ?? '',
       mtu: str(queue, 'tcMTU') ?? '',
       tsize: str(queue, 'tcTSIZE') ?? '',
-      mqEgress: mqEgress === '1' || mqEgress === '0' ? mqEgress : '',
       debug: bool(queue, 'debug_logging'),
       verbosity: str(queue, 'verbosity') ?? '',
     },
@@ -335,7 +331,6 @@ export function advancedChanges(f: AdvancedForm, data: AdvancedData): Change[] {
     values['linklayer_advanced'] = '1';
   // as the page wrote it: use_mq for what the choice gives at this speed, the choice itself in milkflint
   if (f.multiQueue !== was.multiQueue) values['use_mq'] = downloadMq(f, data) ? '1' : '0';
-  put('use_mq_egress', f.mqEgress, was.mqEgress);
   if (f.debug !== was.debug) values['debug_logging'] = f.debug ? '1' : '0';
   put('verbosity', f.verbosity, was.verbosity);
 
@@ -386,7 +381,8 @@ const or = (value: string, fallback: string): string => (value === '' ? fallback
 /** cakeArgs in two parts: what sqm-scripts puts first, then the direction's opts */
 export function cakeCommand(f: AdvancedForm, data: AdvancedData, dir: Direction): { sqm: string[]; opts: string[] } {
   const down = dir === 'down';
-  const mq = down || f.mqEgress === '' ? downloadMq(f, data) : f.mqEgress === '1';
+  // use_mq is for both directions
+  const mq = downloadMq(f, data);
   const kbit = down ? data.downloadKbit : data.uploadKbit;
   const llam = f.llam === '' || f.llam === 'default' ? 'cake' : f.llam;
   const stab =

@@ -895,26 +895,6 @@ function QueueTab({
             }}
           />
         </Row>
-        <Row
-          id={`${id}-mq`}
-          label="Upload multi-queue"
-          opt="use_mq_egress"
-          changed={f.mqEgress !== was.mqEgress}
-          hint="The Flint 4’s Ethernet sends everything on one queue, so multi-queue CAKE on the upload only adds idle queues. Downloads: Multi-queue on the Download tab."
-        >
-          <Pick
-            id={`${id}-mq`}
-            value={f.mqEgress}
-            options={[
-              { value: '', label: `Like downloads: ${downloadMq(f, data) ? 'on' : 'off'} (use_mq)` },
-              { value: '1', label: 'On' },
-              { value: '0', label: 'Off' },
-            ]}
-            onChange={(v) => {
-              set('mqEgress', v);
-            }}
-          />
-        </Row>
       </Group>
       <Group title="Logging">
         <SwitchField

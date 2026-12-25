@@ -244,7 +244,6 @@ test('a new queue gets everything, and loads back as saved', () => {
     script: 'piece_of_cake.qos',
     // one CAKE: on an Ethernet line Automatic is from 1 Gbit/s
     use_mq: '0',
-    use_mq_egress: '0',
     linklayer: 'ethernet',
     overhead: '44',
     tcMPU: '84',
@@ -346,29 +345,18 @@ test('multi-queue CAKE can’t estimate the speed: the kernel refuses it and dow
   assert.deepEqual(validate(plain.form, plain), {});
 });
 
-test('a new queue’s upload stays one CAKE; an existing queue’s choice isn’t touched', () => {
+test('use_mq is for both directions: the upload follows it', () => {
   const data = load([]);
   const sqm =
     applied({ sqm: [] }, toChanges({ ...data.form, enabled: true, downloadMbit: '1200', uploadMbit: '100' }, data))['sqm'] ?? [];
   const q = sqm[0];
   assert.ok(q !== undefined);
   assert.equal(q['use_mq'], '1');
-  assert.equal(q['use_mq_egress'], '0');
-  // as sqm-scripts gets it: multi-queue down, one CAKE up (without use_mq_egress the upload followed use_mq)
   const adv = advancedData(q, [], false);
   assert.equal(cakeArgs(adv.form, adv, 'down')[0], 'cake_mq');
-  assert.equal(cakeArgs(adv.form, adv, 'up')[0], 'cake');
-  const unset = { ...q };
-  Reflect.deleteProperty(unset, 'use_mq_egress');
-  const was = advancedData(unset, [], false);
-  assert.equal(cakeArgs(was.form, was, 'up')[0], 'cake_mq');
-  // a queue that's there: nothing about it, whatever the speed does
-  for (const values of [{}, { use_mq_egress: '1' }]) {
-    const existing = load([queue({ download: '300000', use_mq: '0', ...values })]);
-    for (const c of save(existing, { downloadMbit: '900', multiQueue: 'auto' })) {
-      assert.ok(!(c.op === 'set' && 'use_mq_egress' in c.values));
-    }
-  }
+  assert.equal(cakeArgs(adv.form, adv, 'up')[0], 'cake_mq');
+  const one = advancedData(queue({ use_mq: '0' }), [], false);
+  assert.equal(cakeArgs(one.form, one, 'up')[0], 'cake');
 });
 
 test('Fair share per device off takes out what on put in, and on puts it in once', () => {

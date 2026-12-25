@@ -386,10 +386,6 @@ export function toChanges(f: SqmForm, data: SqmData): Change[] {
   const multiQueue = download > 0 && usesMultiQueue(download, f.multiQueue, pppoeLine);
   if (changed('multiQueue') || multiQueue !== usesMultiQueue(wasDownload, f.multiQueue, pppoeLine))
     values['use_mq'] = multiQueue ? '1' : '0';
-  // the upload stays one CAKE, as the hint says (./multi-queue.ts): first
-  // boot set use_mq_egress on the queues it found, and where it's unset
-  // the upload follows use_mq
-  if (isNew) values['use_mq_egress'] = '0';
 
   const iq: OptsEdit = { managed: [], wanted: [] };
   const eq: OptsEdit = { managed: [], wanted: [] };

@@ -30,7 +30,6 @@ export function shapingProblems(queue: Section | undefined, qdiscs: readonly Cak
   if (queue === undefined || device === undefined) return [];
   const on = bool(queue, 'enabled');
   const useMq = bool(queue, 'use_mq');
-  const egress = str(queue, 'use_mq_egress');
   const directions = [
     {
       name: 'Downloads',
@@ -45,8 +44,8 @@ export function shapingProblems(queue: Section | undefined, qdiscs: readonly Cak
       name: 'Uploads',
       dev: device,
       kbit: Number(str(queue, 'upload') ?? '0'),
-      // multi-queue only where the device sends on several queues (pppoe-wan has one): either then
-      kind: (egress === undefined ? useMq : egress === '1') ? undefined : 'cake',
+      // use_mq is for both, but multi-queue only where the device sends on several queues (pppoe-wan has one): either then
+      kind: useMq ? undefined : 'cake',
       autorate: false,
     },
   ] as const;

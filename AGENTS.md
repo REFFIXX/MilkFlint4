@@ -33,7 +33,7 @@ This is how 3.2.4 went wrong: the firmware build stopped every time upstream pub
 To upgrade on purpose, one group for each branch, and never together with other work:
 
 1. **Wi-Fi and network core**: `mt76`, `hostapd`, `mac80211`, `wifi-scripts`, `netifd`, `uci`, and `firewall4` are one group. Take them all from the same OpenWrt commit. Check that the patches in `MT76_LOCAL_PATCHES` still apply, or are upstream.
-2. **Feeds**: move the four OpenWrt feed pins to commits of the same day. Check that the patches in `package/milkflint/patches/feeds-*` apply, and update the `take` rows in `milkflint/upstream-accepted.txt`.
+2. **Feeds**: move the four OpenWrt feed pins to commits of the same day. Check that the patches in `package/milkflint/patches/feeds-*` apply, and update the `take` rows in `milkflint/upstream-accepted.txt`. When `packages` moves, `milkflint/ui/tests/sqm-tree.sh` needs the new feed commit and its sqm-scripts version.
 3. Change `HELD_PINS`, `milkflint/upstream-accepted.txt`, and the release notes in the same commit, and say in it why the upgrade is wanted.
 4. Run **Build GL-BE14000 firmware** on the branch with `publish` empty. That makes an image and no release.
 5. Flash that image on a Flint 4 and go through the on-router checks of the release notes: three radios, WAN, IPv6, VLANs, an upgrade that keeps the settings, and a night of uptime.
