@@ -1,0 +1,8 @@
+#!/bin/sh /etc/rc.common
+# Automatic undo (features/undo/bin/undo.uc): a change that nobody confirmed
+# before a power cut goes back before the network starts.
+START=11
+
+boot() {
+	/usr/libexec/milkflint/undo-timer boot
+}

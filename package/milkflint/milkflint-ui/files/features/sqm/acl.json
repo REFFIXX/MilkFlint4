@@ -1,9 +1,14 @@
 {
 	"milkflint-sqm": {
-		"description": "Start or stop Smart Queue after its settings are saved",
+		"description": "Start or stop Smart Queue after its settings are saved, and measure the line",
+		"read": {
+			"ubus": {
+				"milkflint.sqm": [ "measured" ]
+			}
+		},
 		"write": {
 			"ubus": {
-				"milkflint.sqm": [ "sync" ]
+				"milkflint.sqm": [ "sync", "measure" ]
 			}
 		}
 	}

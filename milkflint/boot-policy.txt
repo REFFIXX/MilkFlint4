@@ -31,6 +31,7 @@ milkflint-cloudflared on
 milkflint-dashboard on
 milkflint-data-statistics on
 milkflint-device-control on
+milkflint-device-limits on
 milkflint-dns on
 milkflint-firewall-log on
 milkflint-ipv6 on
@@ -40,8 +41,11 @@ milkflint-mesh on
 milkflint-network-quality on
 milkflint-startup on
 milkflint-tuning on
+# Puts settings back that nobody confirmed before a power cut.
+milkflint-undo on
 milkflint-upnp on
 milkflint-vpn on
+milkflint-watch on
 milkflint-wifi on
 minidlna off
 miniupnpd off

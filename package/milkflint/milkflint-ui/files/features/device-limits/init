@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+# Speed limits for single devices (features/device-limits/bin/device-limits).
+START=97
+USE_PROCD=1
+
+start_service() {
+	/usr/libexec/milkflint/device-limits
+}
+
+stop_service() {
+	/usr/libexec/milkflint/device-limits stop
+}
+
+reload_service() {
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "milkflint" "network" "wireless"
+}

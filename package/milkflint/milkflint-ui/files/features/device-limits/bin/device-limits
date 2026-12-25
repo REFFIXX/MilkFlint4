@@ -1,0 +1,69 @@
+#!/bin/sh
+# Speed limits for single devices (All Devices, a device's page). Each limit
+# is a section of /etc/config/milkflint: limit_<mac>=device_limit with mac,
+# down and up in kbit/s.
+#
+# tc drops what is over the limit, on every port and Wi-Fi network of the LAN
+# bridges, where the software fast path passes too. Only what the router
+# routes counts: a frame that has the bridge's own address on its other end.
+# So the internet is limited, and copying between two computers at home is not.
+# Hardware offload would go around it: milkflint.sqm sync turns that off.
+PREF=40
+LIST=/var/run/milkflint-device-limits
+
+exec 9>/var/lock/milkflint-device-limits
+flock 9
+
+for dev in $(cat $LIST 2>/dev/null); do
+	for way in ingress egress; do
+		tc filter del dev "$dev" $way pref $PREF 2>/dev/null
+		tc filter del dev "$dev" $way pref $((PREF - 1)) 2>/dev/null
+	done
+done
+: >$LIST
+[ "$1" = stop ] && exit 0
+
+# RATE in kbit/s: a quarter of a second may go at once: with less, TCP gets only half of
+# the rate
+police() {
+	local burst=$(($1 * 125 / 4))
+	[ $burst -ge 131072 ] || burst=131072
+	echo "action police rate ${1}kbit burst $burst mtu 65535 conform-exceed drop/continue"
+}
+
+limits=$(uci -q show milkflint | sed -n 's/^milkflint\.\(limit_[0-9a-f]*\)=device_limit$/\1/p')
+[ -n "$limits" ] || exit 0
+for bridge in /sys/class/net/*/brif; do
+	[ -d "$bridge" ] || continue
+	name=${bridge%/brif}
+	own=$(cat "$name/address")
+	ips=$(ip -4 -o addr show dev "${name##*/}" | sed 's/.* inet \([0-9.]*\).*/\1/')
+	for port in "$bridge"/*; do
+		dev=${port##*/}
+		[ -e "$port" ] || continue
+		# bridger and the DHCP helper may have it already
+		tc qdisc add dev "$dev" clsact 2>/dev/null
+		echo "$dev" >>$LIST
+		for limit in $limits; do
+			mac=$(uci -q get "milkflint.$limit.mac")
+			down=$(uci -q get "milkflint.$limit.down")
+			up=$(uci -q get "milkflint.$limit.up")
+			case "$mac" in *[!0-9a-fA-F:]* | '') continue ;; esac
+			case "$down$up" in *[!0-9]*) continue ;; esac
+			# the router's own files and pages are not the internet
+			for ip in $ips; do
+				tc filter add dev "$dev" egress pref $((PREF - 1)) protocol ip flower \
+					dst_mac "$mac" src_ip "$ip" ip_proto tcp action pass
+				tc filter add dev "$dev" ingress pref $((PREF - 1)) protocol ip flower \
+					src_mac "$mac" dst_ip "$ip" ip_proto tcp action pass
+			done
+			if [ "${down:-0}" -gt 0 ]; then
+				tc filter add dev "$dev" egress pref $PREF protocol all flower \
+					src_mac "$own" dst_mac "$mac" $(police "$down")
+			fi
+			[ "${up:-0}" -gt 0 ] && tc filter add dev "$dev" ingress pref $PREF protocol all flower \
+				src_mac "$mac" dst_mac "$own" $(police "$up")
+		done
+	done
+done
+exit 0

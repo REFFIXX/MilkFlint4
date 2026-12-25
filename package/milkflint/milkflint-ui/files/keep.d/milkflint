@@ -22,3 +22,5 @@
 # 10G WAN / PHY health history and on-router config snapshots.
 /etc/milkflint/wan-phy-history.json
 /etc/milkflint/snapshots
+# Weekly Report: this week, the weeks before, and the devices the router knows.
+/etc/milkflint/watch.json

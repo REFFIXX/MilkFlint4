@@ -1,0 +1,11 @@
+#!/bin/sh
+# A Wi-Fi network that starts again is a new port of the bridge, without the
+# speed limits. It joins the bridge some seconds after it appears.
+[ "$ACTION" = add ] || exit 0
+uci -q show milkflint | grep -q '=device_limit$' || exit 0
+(
+	sleep 4
+	/usr/libexec/milkflint/device-limits
+	sleep 15
+	/usr/libexec/milkflint/device-limits
+) >/dev/null 2>&1 </dev/null &

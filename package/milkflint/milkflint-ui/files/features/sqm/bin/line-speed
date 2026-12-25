@@ -1,0 +1,90 @@
+#!/bin/sh
+# The line's speed, for Smart Queue's limits: fill it from the router with
+# Cloudflare's speed test, first down and then up, and read the internet
+# port's own counters, so other traffic at home counts too. Smart Queue is off
+# meanwhile, and on again after. What it finds goes to line-speed.json.
+OUT=/tmp/milkflint/line-speed.json
+URL=${LINE_SPEED_URL:-https://speed.cloudflare.com}
+PING=${LINE_SPEED_PING:-1.1.1.1}
+STREAMS=6
+RAMP=3
+SECONDS_EACH=7
+
+mkdir -p /tmp/milkflint
+exec 9>/var/lock/milkflint-line-speed
+flock -n 9 || exit 0
+
+# PHASE [more JSON]
+say() {
+	echo "{\"phase\":\"$1\",\"at\":$(date +%s)$2}" >$OUT.new && mv $OUT.new $OUT
+}
+fail() {
+	say failed ",\"error\":\"$1\""
+	exit 1
+}
+
+. /lib/functions/network.sh
+network_flush_cache
+network_find_wan wan && network_get_device dev "$wan" && [ -d "/sys/class/net/$dev" ] || fail offline
+
+shaped=
+pids=
+finish() {
+	[ -z "$pids" ] || kill $pids 2>/dev/null
+	[ -z "$shaped" ] || /etc/init.d/sqm start >/dev/null 2>&1
+}
+trap finish EXIT
+trap 'exit 1' INT TERM
+if tc qdisc show | grep -q 'qdisc cake'; then
+	shaped=1
+	/etc/init.d/sqm stop >/dev/null 2>&1
+	sleep 1
+fi
+
+# the middle round trip of some pings, in ms; nothing if none came back
+delay() { ping -c "$1" -w "$1" "$PING" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | sort -n | sed -n "$((($1 + 1) / 2))p"; }
+hundredths() { local s; read -r s _ </proc/uptime; echo "${s%.*}${s#*.}"; }
+stream() {
+	local end=$(($(hundredths) + (RAMP + SECONDS_EACH + 1) * 100))
+	while [ "$(hundredths)" -lt $end ]; do
+		if [ "$1" = down ]; then
+			curl -sf -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null "$URL/__down?bytes=50000000"
+		else
+			dd if=/dev/zero bs=64k count=400 2>/dev/null |
+				curl -sf -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null -X POST -H 'Content-Type: application/octet-stream' -T - "$URL/__up"
+		fi || sleep 1
+	done
+}
+# WAY COUNTER: sets rate (kbit/s) and busy (ms)
+fill() {
+	local i=0 a b t u
+	pids=
+	while [ $i -lt $STREAMS ]; do
+		stream "$1" 9>&- &
+		pids="$pids $!"
+		i=$((i + 1))
+	done
+	sleep $RAMP
+	a=$(cat "/sys/class/net/$dev/statistics/$2"); t=$(hundredths)
+	busy=$(delay $SECONDS_EACH)
+	b=$(cat "/sys/class/net/$dev/statistics/$2"); u=$(hundredths)
+	# ping can end early when every answer is in
+	while [ $((u - t)) -lt $((SECONDS_EACH * 100 - 100)) ]; do
+		sleep 1
+		b=$(cat "/sys/class/net/$dev/statistics/$2"); u=$(hundredths)
+	done
+	wait $pids
+	pids=
+	# bytes in hundredths of a second: *8*100/1000 is kbit/s
+	rate=$(((b - a) * 8 / (u - t) / 10))
+}
+
+say down
+idle=$(delay 3)
+fill down rx_bytes
+down=$rate down_ms=$busy
+[ "$down" -ge 200 ] || fail unreachable
+say up ",\"down\":$down"
+fill up tx_bytes
+[ "$rate" -ge 50 ] || fail unreachable
+say done ",\"down\":$down,\"up\":$rate,\"idle_ms\":${idle:-null},\"down_ms\":${down_ms:-null},\"up_ms\":${busy:-null}"

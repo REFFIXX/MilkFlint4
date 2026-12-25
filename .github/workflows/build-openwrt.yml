@@ -168,9 +168,15 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # every feature on in a virtual machine, a restart, and an upgrade
+  vm-test:
+    name: VM test
+    if: github.repository == 'REFFIXX/MilkFlint4'
+    uses: ./.github/workflows/vm-test.yml
+
   release:
     name: Publish release
-    needs: build
+    needs: [build, vm-test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

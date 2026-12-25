@@ -22,14 +22,14 @@
 
 ---
 
-**MilkFlint4 3.2.6** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.7** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & Ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
 - **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live Traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
-> **Upgrading from 2.0.0–3.2.5?** Leave **Keep settings** ON.
+> **Upgrading from 2.0.0–3.2.6?** Leave **Keep settings** ON.
 > **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
@@ -112,6 +112,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 3.2.7
+
+**Undo by itself:** a change that locks you out goes back after about a minute. **A page for each device** with its data, blocked sites, VPN, pause, and a new **speed limit**. **Alerts on your phone** for a new device, internet down, an attack blocked, and new firmware. A **Weekly Report** of data, outages, blocked threats, and Wi-Fi health. **Smart Queue** measures your line and suggests the limits. **Keep settings from 2.0.0 through 3.2.6.** See the [3.2.7 release notes](docs/RELEASE-3.2.7.md).
+
 ### 3.2.6
 
 Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. Brings **banIP 2.0.1**, which now protects every internet line, a **Live Traffic** page with filters, speeds, and replay, and **AmneziaWG** in **Send Through a VPN**, for networks that block VPNs. **USB Sharing** now shows what a format deletes, and each step of it. **Fixed:** Data Usage counted far too much with hardware flow offload on, devices went around a working VPN with the kill switch off, and Multi-WAN could cut the VPN off. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
@@ -159,7 +163,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.6** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.5**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.7** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.6**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

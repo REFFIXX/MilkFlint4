@@ -1,0 +1,308 @@
+#!/usr/bin/ucode
+// milkflint-watch: adds up the week for the Weekly Report page, and sends the
+// alerts of the Notifications page. An alert that cannot leave, as while the
+// internet is down, waits until it can. It only reads what others count:
+// nlbwmon, Network Quality, banIP, AdGuard Home, and hostapd.
+'use strict';
+
+import { access, lsdir, mkdir, popen, readfile, unlink } from 'fs';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+import * as w from '/usr/libexec/milkflint/watch.uc';
+import * as notify from '/usr/libexec/milkflint/notifications.uc';
+
+const TICK = 10;
+const COLLECT_EVERY = 1800;
+const SAVE_EVERY = 3 * 3600;
+const MAX_WAITING = 20;
+const RELEASES = 'https://api.github.com/repos/REFFIXX/MilkFlint4/releases/latest';
+// before this the clock is not set yet
+const CLOCK_SET = 1764547200;
+
+function output(cmd) {
+	const p = popen(`${cmd} 2>/dev/null`, 'r');
+	const out = p?.read('all') ?? '';
+	p?.close();
+	return out;
+}
+
+function parse(text) {
+	try { return json(text); }
+	catch (e) { return null; }
+}
+
+function ask(object, method, args) {
+	const bus = connect(null, 20);
+	const r = bus?.call(object, method, args ?? {});
+	bus?.disconnect();
+	return r;
+}
+
+while (time() < CLOCK_SET)
+	sleep(TICK * 1000);
+
+const booted_at = time();
+let state = w.load(w.RAM, time()) ?? w.load(w.SAVED, time());
+// the first look at each counter after a start only notes it
+if (!state)
+	state = w.fresh(time());
+let dirty = true, saved_at = time(), collected_at = 0;
+const waiting = [];
+
+// ---- messages ----
+
+function tell(kind, title, body) {
+	if (!notify.event_enabled(notify.load(), kind))
+		return;
+	push(waiting, { title, body, tries: 0 });
+	while (length(waiting) > MAX_WAITING)
+		shift(waiting);
+}
+
+let retry_at = 0;
+function deliver(now) {
+	if (!length(waiting) || now < retry_at)
+		return;
+	const c = notify.load();
+	if (!c.enabled) {
+		splice(waiting, 0);
+		return;
+	}
+	while (length(waiting)) {
+		if (!notify.publish(c, waiting[0].title, waiting[0].body)) {
+			// a wrong token must not make a request every ten seconds for ever
+			waiting[0].tries++;
+			retry_at = now + min(30 * waiting[0].tries, 1800);
+			return;
+		}
+		shift(waiting);
+	}
+}
+
+// ---- names ----
+
+function name_of(mac) {
+	let name;
+	const c = cursor();
+	c.foreach('dhcp', 'host', (h) => {
+		const macs = type(h.mac) == 'array' ? h.mac : split(h.mac ?? '', /\s+/);
+		if (h.name && length(filter(macs, (m) => lc(m) == mac)))
+			name = h.name;
+	});
+	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
+		const f = split(line, ' ');
+		if (!name && lc(f[1] ?? '') == mac && f[3] != '*')
+			name = f[3];
+	}
+	return name ?? mac;
+}
+
+// ---- events from the hotplug scripts: "<kind>\t<detail>…" ----
+
+function events(now) {
+	for (let file in sort(lsdir(w.EVENTS) ?? [])) {
+		if (substr(file, -4) == '.new')
+			continue;
+		const f = split(trim(readfile(`${w.EVENTS}/${file}`) ?? ''), '\t');
+		unlink(`${w.EVENTS}/${file}`);
+		if (f[0] == 'device') {
+			const mac = lc(f[1] ?? ''), ip = f[2] ?? '', host = f[3] || 'A device without a name';
+			if (!w.mac_ok(mac))
+				continue;
+			const known = state.known[mac] != null;
+			if (w.meet(state, mac, now)) {
+				push(state.week.new_devices, { mac, name: host, at: now });
+				state.week.new_devices = slice(state.week.new_devices, -50);
+				const own = match(mac, /^.[26ae]/) ? ' It uses a private address, so it can be a device you know that made a new one.' : '';
+				tell('new-device', 'New device on your network', `${host} connected for the first time. IP: ${ip}; MAC: ${mac}.${own}`);
+			}
+			if (!known) {
+				dirty = true;
+				saved_at = 0;
+			}
+		}
+		else if (f[0] == 'ifdown')
+			tell('interface-down', 'MilkFlint interface down', `Interface ${f[1]} went down.`);
+	}
+}
+
+// ---- the internet ----
+
+let was_online = false, off_since = null, off_told = false;
+
+function online() {
+	let route = false;
+	for (let i in ask('network.interface', 'dump')?.interface ?? [])
+		for (let r in i.up ? (i.route ?? []) : [])
+			route ||= (r.target == '0.0.0.0' || r.target == '::') && r.mask == 0;
+	if (!route)
+		return false;
+	// a line that is up and carries nothing. Both have to fail: some providers drop pings.
+	const now = time();
+	const samples = filter(parse(readfile('/tmp/milkflint/netquality.json') ?? 'null')?.samples ?? [], (x) => x.t > now - 90);
+	return length(samples) < 3 || length(filter(slice(samples, -3), (x) => x.internet != null || x.dns != null)) > 0;
+}
+
+function internet(now) {
+	if (online()) {
+		if (off_since != null) {
+			const s = now - off_since;
+			push(state.week.outages, { start: off_since, end: now });
+			state.week.outages = slice(state.week.outages, -100);
+			dirty = true;
+			saved_at = 0;
+			tell('internet-down', 'The internet is back', `It was down for ${w.duration(s)}, from ${w.clock_text(off_since)} to ${w.clock_text(now)}.`);
+		}
+		was_online = true;
+		off_since = null;
+		off_told = false;
+		return;
+	}
+	// a restart of the router is no outage, unless the line stays away
+	if (!was_online && now - booted_at < 300)
+		return;
+	off_since ??= now;
+	if (!off_told && now - off_since >= 30) {
+		off_told = true;
+		// reaches a phone only over a second line or a server at home. If not, the next one says it all.
+		const c = notify.load();
+		if (notify.event_enabled(c, 'internet-down'))
+			notify.publish(c, 'The internet is down', `Since ${w.clock_text(off_since)}.`);
+	}
+}
+
+// ---- counters ----
+
+function usage() {
+	const t = parse(output('nlbw -c json -g mac'));
+	const m = index(t?.columns ?? [], 'mac'), d = index(t?.columns ?? [], 'rx_bytes'), u = index(t?.columns ?? [], 'tx_bytes');
+	if (m < 0 || d < 0 || u < 0)
+		return null;
+	const out = {};
+	for (let row in t.data) {
+		const mac = lc(`${row[m]}`);
+		if (w.mac_ok(mac) && mac != '00:00:00:00:00:00')
+			out[mac] = [ (out[mac]?.[0] ?? 0) + row[d], (out[mac]?.[1] ?? 0) + row[u] ];
+	}
+	return out;
+}
+
+function collect(now) {
+	const week = state.week, last = state.last;
+	const used = usage();
+	if (used) {
+		w.add_usage(week, last.usage, used);
+		last.usage = used;
+	}
+
+	const ban = parse(readfile('/tmp/milkflint-banip/state.json') ?? 'null') ?? ask('milkflint.banip', 'status')?.state;
+	if (ban?.series) {
+		week.firewall += w.slots_since(ban.series, last.banip);
+		last.banip = ban.series.end;
+		const blocked = ban.events?.autoblocked ?? 0;
+		const more = w.grown(last.attackers, blocked);
+		last.attackers = blocked;
+		week.attackers += more;
+		if (more > 0)
+			tell('attack', 'Attack blocked', more == 1
+				? 'banIP blocked an address that tried to break in.'
+				: `banIP blocked ${more} addresses that tried to break in.`);
+	}
+
+	const dns = ask('milkflint.contentfilter', 'status')?.stats_today;
+	if (dns) {
+		week.dns += w.grown(last.dns, dns.queries);
+		week.dns_blocked += w.grown(last.dns_blocked, dns.blocked);
+		last.dns = dns.queries;
+		last.dns_blocked = dns.blocked;
+	}
+
+	const radar = +output("cat /root/milkflint-wifi/radar.log | grep -ci 'radar.detected'");
+	week.radar += w.grown(last.radar, radar);
+	last.radar = radar;
+
+	for (let ap in split(trim(output("ubus list 'hostapd.*'")), '\n'))
+		if (match(ap, /^hostapd\.[A-Za-z0-9_.-]+$/))
+			for (let mac, s in ask(ap, 'get_clients')?.clients ?? {})
+				if (type(s.signal) == 'int' && s.signal < 0 && w.mac_ok(lc(mac))) {
+					const old = week.signal[lc(mac)] ?? [ 0, 0 ];
+					week.signal[lc(mac)] = [ old[0] + s.signal, old[1] + 1 ];
+				}
+	dirty = true;
+}
+
+// typical delay and lost pings of the week, from Network Quality's own history
+function quality() {
+	const typical = [];
+	let lost = 0, asked = 0;
+	for (let b in ask('milkflint.netquality', 'history', { span: 7 * w.DAY, step: 3600 })?.buckets ?? [])
+		if (b.internet) {
+			if (b.internet[0] != null)
+				push(typical, b.internet[0]);
+			lost += b.internet[2];
+			asked += b.internet[3];
+		}
+	sort(typical, (a, b) => a - b);
+	return asked ? { ms: typical[int(length(typical) / 2)] ?? null, lost: lost / asked } : null;
+}
+
+function turn_week(now) {
+	if (w.monday(now) == state.week.start)
+		return;
+	collect(now);
+	state.week.quality = quality();
+	const report = w.summary(state.week, min(now, state.week.start + 7 * w.DAY + 3600));
+	// a clock that jumped back leaves no week to report
+	if (w.enabled() && now > state.week.start) {
+		unshift(state.reports, report);
+		state.reports = slice(state.reports, 0, w.MAX_REPORTS);
+		tell('weekly', 'Your week on MilkFlint', w.report_text(report, name_of));
+	}
+	state.week = w.new_week(now);
+	dirty = true;
+	saved_at = 0;
+}
+
+// ---- new firmware: once a day, and only if the person wants to know ----
+
+function firmware(now) {
+	if (now - (state.firmware.checked ?? 0) < w.DAY || !notify.event_enabled(notify.load(), 'firmware'))
+		return;
+	const mine = match(readfile('/etc/openwrt_release') ?? '', /DISTRIB_RELEASE='([^']*)'/)?.[1];
+	const tag = parse(output(`curl -fsS -m 15 -H 'Accept: application/vnd.github+json' ${RELEASES}`))?.tag_name;
+	// not reached: again in an hour
+	state.firmware.checked = tag ? now : now - w.DAY + 3600;
+	dirty = true;
+	if (type(tag) == 'string' && w.newer(tag, mine) && tag != state.firmware.told) {
+		state.firmware.told = tag;
+		tell('firmware', `MilkFlint ${replace(tag, /^v/, '')} is out`, `Your router has ${mine}. Open Firmware Upgrade on the router to install it.`);
+	}
+}
+
+mkdir('/tmp/milkflint', 0o755);
+mkdir(w.EVENTS, 0o700);
+while (true) {
+	const now = time();
+	// off: the alerts go on, and nothing of the week is kept
+	if (!w.enabled())
+		state.week = w.new_week(now);
+	events(now);
+	internet(now);
+	turn_week(now);
+	if (now - collected_at >= COLLECT_EVERY || now < collected_at || access('/tmp/milkflint/watch-now')) {
+		unlink('/tmp/milkflint/watch-now');
+		collect(now);
+		collected_at = now;
+	}
+	firmware(now);
+	deliver(now);
+	if (dirty) {
+		w.save(w.RAM, state);
+		if (now - saved_at >= SAVE_EVERY || now < saved_at) {
+			w.save(w.SAVED, state);
+			saved_at = now;
+		}
+		dirty = false;
+	}
+	sleep(TICK * 1000);
+}

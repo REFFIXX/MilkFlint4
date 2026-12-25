@@ -255,7 +255,7 @@ const methods = {
 	},
 
 	querylog: {
-		args: { search: 'search', person_id: 'person_id', limit: 100 },
+		args: { search: 'search', person_id: 'person_id', mac: 'mac', limit: 100 },
 		call: function(req) {
 			const search = lc(trim(req.args?.search ?? ''));
 			if (length(search) > 120 || match(search, /[[:cntrl:]]/))
@@ -263,6 +263,9 @@ const methods = {
 			const pid = req.args?.person_id;
 			if (pid != null && pid != '' && !match(pid, PERSON_ID))
 				return { ok: false, error: 'Invalid profile id.' };
+			const mac = req.args?.mac;
+			if (mac != null && mac != '' && !match(mac, /^[0-9a-fA-F:]{17}$/))
+				return { ok: false, error: 'Invalid device.' };
 			let limit = +(req.args?.limit ?? 60);
 			if (limit < 1) limit = 20;
 			if (limit > 100) limit = 100;
@@ -272,8 +275,8 @@ const methods = {
 				return { ok: true, items: [], note: 'AdGuard Home is not active.' };
 
 			const people = person_ip_map(cursor());
-			const filter_ips = pid ? (people.by_person[pid] ?? []) : null;
-			const raw = agh.api('GET', '/control/querylog?limit=250', null, API_S);
+			const filter_ips = mac ? agh.addresses_of([ mac ]) : pid ? (people.by_person[pid] ?? []) : null;
+			const raw = agh.api('GET', '/control/querylog?limit=250&response_status=filtered', null, API_S);
 			if (type(raw?.data) != 'array')
 				return { ok: true, items: [] };
 

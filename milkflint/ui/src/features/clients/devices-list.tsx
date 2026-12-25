@@ -7,6 +7,7 @@ import { SignalReading } from '@/components/charts/signal-bars';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { formatBitrate, formatDuration } from '@/lib/format';
+import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { rowClick } from '../firewall/forms';
 import { HeadRow, RowButton } from '../firewall/table-parts';
@@ -32,9 +33,15 @@ function KindIcon({ d }: { d: Device }): ReactElement {
 function Name({ d }: { d: Device }): ReactElement {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <span className={cn('truncate font-medium', d.name === undefined && 'font-normal text-muted-foreground')}>
+      <a
+        href={href('clients', d.mac)}
+        className={cn(
+          'truncate font-medium underline-offset-4 hover:underline',
+          d.name === undefined && 'font-normal text-muted-foreground',
+        )}
+      >
         {deviceLabel(d.name)}
-      </span>
+      </a>
       {reservedIp(d.reservation) !== undefined && (
         <Badge variant="secondary" className="h-5 gap-1 px-2 font-normal">
           <PinIcon /> Reserved
@@ -101,7 +108,7 @@ export function DevicesList({
   );
   const open = (d: Device): ((e: MouseEvent<HTMLElement>) => void) =>
     rowClick(() => {
-      if (!busy) onEdit(d.mac);
+      window.location.hash = href('clients', d.mac);
     });
   return (
     <Card className="gap-0 overflow-hidden py-0">

@@ -7,7 +7,9 @@ import type { Route } from '@/lib/router';
 import { refreshRouterMode } from '@/lib/router-mode';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
+import { resumeUndo } from '@/lib/undo';
 import { cn } from '@/lib/utils';
+import { UndoNotice } from '../undo-notice';
 import { PasswordBar } from './password-bar';
 import { Logo, Sidebar } from './sidebar';
 import { useStickyOffset } from './sticky-offset';
@@ -34,6 +36,8 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
     void refreshRouterMode();
     // the theme every device shows, and the custom themes, from the router
     void syncThemes();
+    // a change that waits for a page to reach the router
+    void resumeUndo();
   }, []);
 
   return (
@@ -91,6 +95,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
         {password !== 'set' && <PasswordBar password={password} />}
         {children}
       </main>
+      <UndoNotice />
     </div>
   );
 }

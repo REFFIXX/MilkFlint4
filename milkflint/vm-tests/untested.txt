@@ -1,0 +1,29 @@
+# Pages with no test of their own in vm/features/, and why. pages.mjs still
+# opens each of them. A new page needs a test or a line here: check-milkflint.py
+# fails without. When a page gets its test, delete its line.
+
+admin-password       run.py sets the password; no more to keep
+backup-reset         run.py puts a snapshot back
+burrow-vpn           needs an account at a VPN provider
+cloudflared          installs its program from the internet; milkflint/router-tests/cloudflared.sh
+dashboard            shows what others set
+dynamic-dns          needs a provider on the internet
+firewall             port-forwards, wifi-guest, and vpn-client test its rules
+internet             setup in vm/run.sh adds the second line
+lcd-setup            needs the screen of the Flint 4
+mesh                 needs a second router
+mode                 vm/mode.sh goes to access point mode and back
+network-devices      shows what others set
+network-diagnostics  shows what others set
+network-quality      needs servers on the internet
+packages             installs from the internet
+radar-scan           needs the radios of the Flint 4
+startup              defaults.sh and each test look at the services
+system-overview      shows what others set
+test-bench           needs a second computer
+upgrade              run.py does an upgrade
+vlans                needs the switch of the Flint 4
+wifi-driver          needs the radios of the Flint 4
+wifi-health          needs the radios of the Flint 4
+wifi-iot             the same settings as wifi-guest
+wifi-scan            needs the radios of the Flint 4

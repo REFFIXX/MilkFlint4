@@ -1,0 +1,25 @@
+#!/usr/bin/ucode
+// undo-timer ID: waits until the time of this change is over (undo.uc).
+// undo-timer boot: a change that nobody confirmed before a power cut.
+'use strict';
+
+import * as undo from '/usr/libexec/milkflint/undo.uc';
+
+if (ARGV[0] == 'boot') {
+	if (length(undo.after_boot()))
+		system([ 'logger', '-t', 'milkflint-undo', 'nobody confirmed the last change before the restart, so it was undone' ]);
+	exit(0);
+}
+
+while (undo.load()?.id == ARGV[0]) {
+	if (undo.left() > 0) {
+		sleep(1000);
+		continue;
+	}
+	const back = undo.undo();
+	if (length(back)) {
+		system([ 'logger', '-t', 'milkflint-undo', 'no page reached the router after the last change, so it was undone' ]);
+		undo.apply(back);
+	}
+	break;
+}
