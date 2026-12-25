@@ -1,6 +1,7 @@
 // A MilkFlint4 router with a home network and an internet, in a container:
 // milkflint/router-tests/home-network has the map. OpenWrt's own netifd,
-// fw4, rpcd and uhttpd run in it, with our plugins.
+// fw4, rpcd and uhttpd run in it. The Makefile of milkflint-ui installs our
+// package in it, so all features are there, as on a router.
 //
 // The page's own code reads from it and saves to it. Only the way there is
 // different: `docker exec` takes the page's requests to the router's /ubus.
@@ -10,7 +11,7 @@
 // To add a test, make a file next to this one, and add its name to the
 // `network` job in .github/workflows/network-tests.yml:
 //
-//   const router = await startRouter(['upnp']); // the feature's folder in milkflint-ui/files/features
+//   const router = await startRouter();
 //
 //   test('the phone is offline', async () => {
 //     await router.save(changes);               // what the page gives to useApply
@@ -74,11 +75,10 @@ function pageSave(): ReturnType<typeof useApply>['apply'] {
   return hook.apply;
 }
 
-/** Starts a router with the services of these features. */
-export async function startRouter(features: readonly string[]): Promise<Router> {
-  const tests = `${repo}milkflint/router-tests`;
+/** Starts a new router. */
+export async function startRouter(): Promise<Router> {
   // Named by its content: another checkout can build another image at the same time.
-  const dockerfile = readFileSync(`${tests}/Dockerfile`);
+  const dockerfile = readFileSync(`${repo}milkflint/router-tests/Dockerfile`);
   const image = `milkflint-router-tests-network:${createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)}`;
   execFileSync('docker', ['build', '-q', '-t', image, '--target', 'network', '-'], {
     input: dockerfile,
@@ -89,10 +89,9 @@ export async function startRouter(features: readonly string[]): Promise<Router> 
   const box = execFileSync(
     'docker',
     [
-      ...['run', '-d', '--rm', '--network', 'none', '--cap-add', 'NET_ADMIN', '--cap-add', 'SYS_ADMIN'],
+      ...['run', '-d', '--network', 'none', '--cap-add', 'NET_ADMIN', '--cap-add', 'SYS_ADMIN'],
       ...['--security-opt', 'apparmor=unconfined', '--security-opt', 'seccomp=unconfined', '--tmpfs', '/tmp'],
-      ...['-e', `FEATURES=${features.join(' ')}`],
-      ...['-v', `${tests}:/tests:ro`, '-v', `${repo}package/milkflint/milkflint-ui/files:/milkflint:ro`],
+      ...['-v', `${repo}:/repo:ro`],
       image,
     ],
     { encoding: 'utf8' },
@@ -121,7 +120,13 @@ export async function startRouter(features: readonly string[]): Promise<Router> 
   };
   const login = z.object({ ubus_rpc_session: z.string() });
   const ready = async (): Promise<void> => {
-    await until('OpenWrt has started', () => run('logread | grep -q "init complete"').ok, 60);
+    const started = (): boolean => {
+      const running = execFileSync('docker', ['inspect', '-f', '{{.State.Running}}', box], { encoding: 'utf8' });
+      if (running.trim() === 'true') return run('logread | grep -q "init complete"').ok;
+      const log = spawnSync('docker', ['logs', '--tail', '20', box], { encoding: 'utf8' });
+      throw new Error(`The router did not start:\n${log.stdout}${log.stderr}`);
+    };
+    await until('OpenWrt has started', started, 60);
     setSessionId(login.parse(JSON.parse(sh(`ubus call session login '{"username":"root","password":""}'`))).ubus_rpc_session);
   };
   await ready();

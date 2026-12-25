@@ -13,7 +13,7 @@ const PHONE = '192.168.1.101';
 const ROUTER = '192.168.1.1';
 const PUBLIC = '203.0.113.2';
 
-const router = await startRouter([]);
+const router = await startRouter();
 const factory = (await loadFirewall()).cfg.order.length;
 
 // A web server on the phone and one on the router, each with its name as the page. The router's own

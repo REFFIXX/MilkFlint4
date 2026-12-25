@@ -9,7 +9,7 @@ import { getStatus, giveExtra, loadDeviceControl, pause, resume } from '@/featur
 import { type Day, DAYS, minutesOf, personChanges, type PersonForm, type Window } from '@/features/device-control/model';
 import { MAC, startRouter, until } from './router.ts';
 
-const router = await startRouter(['device-control']);
+const router = await startRouter();
 const SAM = 'devctl_sam1';
 const phone = [MAC.phone];
 
