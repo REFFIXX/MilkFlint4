@@ -819,14 +819,15 @@ return {
 					'[ -z "$(mounts)" ] || fail busy\n' +
 					'check_id\n' +
 					'check_mark\n' +
-					unplan +
 					'step part\n' +
 					': > "$broken"\n' +
 					// sfdisk wipes only what it sees, and the memory of the router can still have the old start of the disk.
 					'blockdev --flushbufs /dev/$dev >/dev/null 2>&1\n' +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
-					// The old files are gone only now, so a format that stops earlier keeps the shares.
+					// The old files are gone only now. A format that stops earlier keeps the shares and remembers
+					// the disk, or the page could not show the shares of a disk that somebody pulled out.
+					unplan +
 					forget +
 					'rm -f /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'blockdev --rereadpt /dev/$dev >/dev/null 2>&1 || true\n' +

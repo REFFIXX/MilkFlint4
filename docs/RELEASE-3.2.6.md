@@ -2,6 +2,15 @@
 
 OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **Monokai milk** theme.
 
+**In short**
+
+- A newer OpenWrt and a newer Wi-Fi driver, moved together as one tested set.
+- **Data Usage counts right** with hardware flow offload on.
+- **banIP 2.0.1**, on every internet line.
+- **Live Traffic** with filters, speeds, and a replay of the last 10 minutes.
+- **AmneziaWG** for networks that block VPNs, and two fixes that keep your devices inside the VPN.
+- **USB Sharing** shows what a format deletes before you start it, and each step while it runs.
+
 ## Highlights
 
 ### Newer OpenWrt and Wi-Fi driver
@@ -11,6 +20,13 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 - The driver frees the beamforming state of a device that leaves. Before, a router that was up for long could stop beamforming to new devices.
 - The driver recovers better when the Wi-Fi chip stops answering, and has fixes for roaming, power saving, and radar channels.
 - The three MilkFlint fixes for `mt76` are part of the driver now.
+
+### Data Usage counts right
+
+- With hardware flow offload on, **Data Usage** could show far too much, by 4 GB or 4 billion packets at a time. The Ethernet driver lost the counters of a connection that it set up again, and the total then jumped. ([#89](https://github.com/REFFIXX/MilkFlint4/issues/89))
+- Connections that had ended are no longer counted again.
+- The same counters feed the speeds in **Live Traffic**.
+- Totals that are already too high stay in the history of that period. New traffic counts right from the first start.
 
 ### banIP 2.0.1
 
@@ -42,6 +58,15 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 - **With Kill switch off, devices went around a VPN that was working.** The check for a dead tunnel read the wrong value and always said that the tunnel was dead. Now they go out directly only while the VPN does not answer.
 - **With Multi-WAN on, the VPN keeps working when an internet line comes back.** Multi-WAN deleted the rules that send your devices into the VPN. Your existing VPN is moved to other rule numbers at the first start.
 - Deleting the last saved profile removes it, with its private key. Before, it stayed on the router.
+
+### Format a USB disk without surprises
+
+- The new format window shows the files, folders, and shares that will be deleted, and what stays. You type **erase** to confirm, and with two disks connected you also confirm which one.
+- Choose how you will use the disk: **ext4** to keep it on the router, or **exFAT** to also open it on Windows and Mac. You can give the disk a name.
+- The disk's card shows each step. You can close the page, and the router continues.
+- When a format stops, the page says at which step, whether your files are still there, and offers **Try again**.
+- A disk that is pulled out during a format keeps its card, so you can still remove its shares.
+- Thanks to **@simonsolts** for this work. ([#88](https://github.com/REFFIXX/MilkFlint4/pull/88), part of [#83](https://github.com/REFFIXX/MilkFlint4/issues/83))
 
 ### Internet port and VLANs
 

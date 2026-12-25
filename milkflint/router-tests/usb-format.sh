@@ -79,6 +79,20 @@ expect "and the router still remembers the disk" "$disk" "$(uci -q get "fstab.mf
 check "the disk is not broken" false '@.disks[0].broken' status
 exec 6<&-
 
+# Somebody pulls the disk out while the router makes the partition.
+sfdisk=$(command -v sfdisk)
+mv "$sfdisk" /tmp/sfdisk
+printf '#!/bin/sh\nexit 1\n' >"$sfdisk"
+chmod +x "$sfdisk"
+check "a format starts whose partition fails" true '@.started' format "$(format_args ext4 DATA erase)"
+format_wait
+check "it says that the files are probably gone" pulled '@.error' format_status
+expect "its share is still there after that" yes "$([ "$(section_of public)" ] && echo yes)"
+expect "and the router remembers the disk, so the page can show both" "$disk" "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
+mv /tmp/sfdisk "$sfdisk"
+check "the disk can be connected again" true '@.ok' mount '{"dev":"sda1","on":true}'
+expect "at the same place" "$disk" "$(mounted)"
+
 # The public share is the last one that is on. It goes away, and then the new file system fails.
 check "the share on the other disk is paused" true '@.ok' share_pause '{"section":"second","paused":true}'
 expect "sharing is on" 1 "$(uci get milkflint.usb.sharing)"
