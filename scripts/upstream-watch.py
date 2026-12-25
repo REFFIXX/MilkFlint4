@@ -5,8 +5,8 @@ A newer upstream version is news, not a problem: this tree and the pinned feeds
 still build what they built yesterday. It is printed as a notice and the build
 goes on. Do not update a package because of a notice.
 
-The build stops for a new security advisory nobody has read, for a missing
-decision, and for a record that does not match what this tree builds.
+The build stops for a new security advisory or security fix nobody has read, for
+a missing decision, and for a record that does not match what this tree builds.
 """
 
 from __future__ import annotations
@@ -45,6 +45,11 @@ def load_watch() -> list[dict[str, str]]:
             if len(parts) != 3:
                 raise SystemExit(f"{WATCH.name}:{lineno}: expected `security name repo`")
             rows.append({"policy": "security", "name": parts[1], "repo": parts[2]})
+            continue
+        if parts[0] == "fixes":
+            if len(parts) != 4:
+                raise SystemExit(f"{WATCH.name}:{lineno}: expected `fixes name repo path`")
+            rows.append({"policy": "fixes", "name": parts[1], "repo": parts[2], "path": parts[3]})
             continue
         if len(parts) != 6 or parts[0] not in {"hold", "take"}:
             raise SystemExit(
@@ -101,6 +106,12 @@ def judge(
         if decision != "seen":
             return "security decision must be seen"
         return None
+    if policy == "fixes":
+        if live != recorded:
+            return f"security fix {live} is newer than {recorded}, the last one read"
+        if decision != "seen":
+            return "a security fix must be recorded as seen"
+        return None
     if policy == "hold":
         if decision not in {"taken", "hold"}:
             return "decision must be taken or hold"
@@ -116,7 +127,7 @@ def judge(
 
 def moved(policy: str, live: str, recorded: str | None) -> bool:
     """Upstream has another version than the one last looked at. Never a reason to stop."""
-    return policy != "security" and recorded is not None and live != recorded
+    return policy not in {"security", "fixes"} and recorded is not None and live != recorded
 
 
 def read_url(request: urllib.request.Request, waits: tuple[int, ...] = RETRY_WAITS) -> tuple[int, str]:
@@ -190,6 +201,25 @@ def live_advisories(repo: str, token: str) -> str:
     return ",".join(found) if found else "-"
 
 
+SECURITY_FIX = re.compile(r"\bCVE-\d|\bCVEs?\b|\bvulns?\b|vulnerabilit", re.I)
+
+
+def newest_fix(commits: list[dict]) -> str:
+    """The newest commit, by its first 10 digits, whose message names a security fix."""
+    for item in commits:
+        if SECURITY_FIX.search(item["commit"]["message"]):
+            return item["sha"][:10]
+    return "-"
+
+
+def live_fix(repo: str, path: str, token: str) -> str:
+    """Many fixes never get an advisory: OpenWrt only names the CVE in the commit of the package."""
+    status, body = api(f"https://api.github.com/repos/{repo}/commits?path={path}&per_page=100", token)
+    if status != 200 or not isinstance(body, list) or not body:
+        raise RuntimeError(f"{repo} {path}: no commit list (HTTP {status})")
+    return newest_fix(body)
+
+
 def tree_version(row: dict[str, str]) -> str | None:
     if row["policy"] != "hold":
         return None
@@ -204,11 +234,16 @@ def report(rows: list[dict[str, str]], accepted: dict[str, tuple[str, str]], tok
     for row in rows:
         name = row["name"]
         try:
-            live = live_advisories(row["repo"], token) if row["policy"] == "security" else live_version(row)
+            if row["policy"] == "security":
+                live = live_advisories(row["repo"], token)
+            elif row["policy"] == "fixes":
+                live = live_fix(row["repo"], row["path"], token)
+            else:
+                live = live_version(row)
             tree = tree_version(row)
         except (urllib.error.URLError, RuntimeError, TimeoutError, OSError) as exc:
             print(f"{name} lookup-failed")
-            if row["policy"] == "security":
+            if row["policy"] in {"security", "fixes"}:
                 problems.append(f"{name}: {exc}")
             else:
                 notice(f"{name}: could not look up the upstream version ({exc})")
@@ -230,7 +265,7 @@ def notice(message: str) -> None:
 
 
 def suggest(policy: str, tree: str | None, live: str) -> str:
-    if policy == "security":
+    if policy in {"security", "fixes"}:
         return "seen"
     if policy == "take":
         return "take"
@@ -279,8 +314,17 @@ def self_test() -> int:
         ("security", "GHSA-1", "GHSA-1", "seen", None, None),
         ("security", "GHSA-1,GHSA-2", "GHSA-1", "seen", None, "new advisory"),
         ("hold", "abc", None, None, "abc", "no decision"),
+        ("fixes", "abc", "abc", "seen", None, None),
+        ("fixes", "new", "abc", "seen", None, "security fix new"),
     ]
     ok = retry_self_test()
+    log = [
+        {"sha": "1" * 40, "commit": {"message": "dnsmasq: update the init script"}},
+        {"sha": "2" * 40, "commit": {"message": "dnsmasq: cherrypick upstream to fix CVEs/vulns (3)"}},
+    ]
+    if newest_fix(log) != "2" * 10 or newest_fix(log[:1]) != "-":
+        ok = False
+        print("self-test newest_fix")
     if not moved("take", "2", "1") or moved("hold", "1", "1") or moved("security", "GHSA-2", "GHSA-1"):
         ok = False
         print("self-test moved")
@@ -309,7 +353,7 @@ def main() -> int:
         for message in problems:
             print(message)
         print(
-            "Read each new advisory first. If it does not affect this image, record it as seen in "
+            "Read each new advisory or fix first. If it does not affect this image, record it as seen in "
             "milkflint/upstream-accepted.txt. If it does, take that fix alone. "
             "Do not move mt76, hostapd, netifd, or a feed pin to get past this check: see AGENTS.md, Upgrading the core."
         )

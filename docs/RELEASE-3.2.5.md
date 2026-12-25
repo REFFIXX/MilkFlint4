@@ -31,6 +31,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - The lists are updated daily, the old rules stay until the new ones are loaded, and the page says so if a list could not be downloaded.
   - IPv6 on the WAN keeps working: neighbour discovery and the provider's router are not treated as another country.
   - Every connection in the internet zone is covered, such as a second WAN or a USB modem.
+- **Security fixes** from OpenWrt for the DNS and DHCP server (dnsmasq, among them CVE-2026-149676 and CVE-2026-133730), SSH (dropbear 2026.95), and OpenSSL 3.5.10. The firmware build now stops when OpenWrt fixes a hole in one of these packages and this firmware does not have the fix yet.
 - **IVPN sign-in works** in Burrow VPN. The request never left the router, and the page said that the connection failed.
 - **USB sharing**
   - A partitioned disk can be shared. Turning sharing on starts Samba, and a share can be added.

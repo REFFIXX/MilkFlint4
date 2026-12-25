@@ -6,6 +6,9 @@
 #       it does not use the newer version. See AGENTS.md, Upgrading the core.
 # security: published GitHub advisories. A new id stops the build until someone
 #       has read it and recorded it as seen.
+# fixes: the newest commit of that package that names a CVE. Most packages never
+#       publish an advisory. A newer one stops the build until someone has taken
+#       the fix, or found that this image is not affected, and recorded it as seen.
 
 hold ubus openwrt/openwrt main package/system/ubus/Makefile PKG_SOURCE_VERSION
 hold uci openwrt/openwrt main package/system/uci/Makefile PKG_SOURCE_VERSION
@@ -17,3 +20,12 @@ take usteer openwrt/packages master net/usteer/Makefile PKG_SOURCE_VERSION
 take mesh11sd openwrt/packages master net/mesh11sd/Makefile PKG_VERSION
 security security-openwrt openwrt/openwrt
 security security-packages openwrt/packages
+fixes fixes-dnsmasq openwrt/openwrt package/network/services/dnsmasq
+fixes fixes-dropbear openwrt/openwrt package/network/services/dropbear
+fixes fixes-odhcpd openwrt/openwrt package/network/services/odhcpd
+fixes fixes-uhttpd openwrt/openwrt package/network/services/uhttpd
+fixes fixes-ppp openwrt/openwrt package/network/services/ppp
+fixes fixes-hostapd openwrt/openwrt package/network/services/hostapd
+fixes fixes-busybox openwrt/openwrt package/utils/busybox
+fixes fixes-openssl openwrt/openwrt package/libs/openssl
+fixes fixes-mbedtls openwrt/openwrt package/libs/mbedtls
