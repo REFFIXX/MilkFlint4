@@ -16,6 +16,21 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Updates `odhcpd` (neighbour discovery relay fixes) and `ubox` (`logread` no longer hangs when the log service or a remote log server does not answer).
 - Keeps the Wi-Fi driver and core network packages of 3.2.3: `mt76`, `hostapd`, `netifd`, `uci`, and `firewall4`, with the three MilkFlint mt76 fixes.
 - Updates Burrow VPN to upstream **v0.4.1** while retaining MilkFlint's native settings RPC, Proton error details, IVPN integration, and provider package wiring.
+- **Works from the first boot**
+  - The **Firewall log**, the blocked probes on **Live traffic**, and the 24-hour data history are on after a fresh flash. The country database downloads itself, and updates itself every 30 days.
+  - The extras stay off until you turn them on: AdGuard Home, Smart Queue, banIP, Multi-WAN, Tailscale, UPnP, and USB sharing.
+- **What you turn on stays on**
+  - Multi-WAN, Tailscale, and USB sharing (Samba, network discovery, and DLNA) come back after a keep-settings upgrade. Before, their settings were kept, but the services stayed off.
+  - The firewall log starts again after an upgrade. Its switch showed on, but nothing was logged.
+- **Logs survive a restart**
+  - The system, Wi-Fi, and firewall logs are kept on the router's storage, with a limit: 3 MB for each system log, and 7 days or 32 MB for the firewall log. An upgrade to 3.2.5 turns this on once. You can turn it off on **Logs** and **Firewall log**.
+  - Saving the firewall log works. The switch was there before, but no line was ever written, and **Clear** did not clear.
+  - The **banIP** page keeps its blocked addresses and its graph.
+- **banIP: allow only these countries**
+  - The country rules are there right after a restart. They needed a download before the internet was up, so they could be missing until a setting changed.
+  - The lists are updated daily, the old rules stay until the new ones are loaded, and the page says so if a list could not be downloaded.
+  - IPv6 on the WAN keeps working: neighbour discovery and the provider's router are not treated as another country.
+  - Every connection in the internet zone is covered, such as a second WAN or a USB modem.
 - **USB sharing**
   - A partitioned disk can be shared. Turning sharing on starts Samba, and a share can be added.
   - A disk and its shares come back after a restart. A disk now has a folder with the name of its file system, such as `/mnt/usb-3f2a…`, in each USB port.
@@ -63,6 +78,8 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Settings from the previous version are still there.
 - Confirm all three Wi-Fi bands start and a client can associate on each band.
 - Set a per-VLAN DNS server and confirm a client receives it in its DHCP lease; test a server on another VLAN too.
+- Turn on Multi-WAN, Tailscale, and USB sharing in 3.2.4, upgrade with Keep settings, and confirm all three run without a visit to their pages.
+- Restart, and confirm that **Logs**, **Firewall log**, and the AdGuard Home query log still show lines from before.
 - Open **Devices**, turn a phone's Wi-Fi off, and confirm it moves to the offline group and can be cleared.
 - Open **Device control** and **Content filtering** and confirm both load without an error.
 - Confirm AdGuard Home reports v1.0.3 and opens its redesigned interface.

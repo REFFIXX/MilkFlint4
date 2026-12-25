@@ -10,6 +10,7 @@
 
 # after banIP's own (95)
 START=96
+STOP=09
 USE_PROCD=1
 
 wanted() {
@@ -30,8 +31,19 @@ start_service() {
 	procd_close_instance
 }
 
+# the router stops: keep the page's history (bin/banip-monitor brings it back)
+shutdown() {
+	wanted && /usr/bin/ucode -e 'import { keep_history } from "/usr/libexec/milkflint/banip.uc"; keep_history();'
+	stop
+}
+
 service_triggers() {
 	procd_add_reload_trigger banip milkflint network firewall
+	# a connection that comes up late (PPPoE, a USB modem) has a device only then
+	local name
+	for name in wan wan6 $(uci -q get "firewall.$(uci -q show firewall | sed -n "s/^firewall\.\(.*\)\.name='wan'$/\1/p" | head -n 1).network"); do
+		procd_add_interface_trigger "interface.*.up" "$name" /etc/init.d/milkflint-banip reload
+	done
 }
 
 reload_service() {

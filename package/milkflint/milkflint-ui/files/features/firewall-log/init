@@ -1,0 +1,41 @@
+#!/bin/sh /etc/rc.common
+# The image leaves the log's own services disabled, so a keep-settings upgrade
+# would keep the switch on and log nothing. Match them to the saved switch.
+# Also runs geoip-auto, which keeps the country database up to date.
+
+START=99
+# before log-viewer-history's own (10)
+STOP=09
+USE_PROCD=1
+
+match_switch() {
+	local name on
+	on=$(uci -q get infra-port-watch.main.enabled)
+	for name in infra-port-watch log-viewer-history; do
+		[ -x "/etc/init.d/$name" ] || continue
+		if [ "$on" = 1 ]; then
+			/etc/init.d/$name enabled || /etc/init.d/$name enable
+			/etc/init.d/$name start
+		elif /etc/init.d/$name enabled; then
+			/etc/init.d/$name stop
+			/etc/init.d/$name disable
+		fi
+	done
+}
+
+# The router stops: write the lines that are still in RAM to the saved log.
+shutdown() {
+	[ "$(uci -q get infra-port-watch.main.enabled)" != 1 ] ||
+		/usr/sbin/log-viewer-history status > /dev/null 2>&1
+	stop
+}
+
+start_service() {
+	match_switch
+	[ "$(uci -q get milkflint.geoip.auto)" != 0 ] || return 0
+	[ -x /usr/bin/flint4-geoip-update ] || return 0
+	procd_open_instance
+	procd_set_param command /usr/libexec/milkflint/geoip-auto
+	procd_set_param respawn 3600 60 5
+	procd_close_instance
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/ucode
-// banip-sync [all|networks] (ui feature "banip"): keeps what's around banIP
+// banip-sync [all|networks|geo] (ui feature "banip"): keeps what's around banIP
 // in step with the router. Run by MilkFlint's banIP init script (at boot and
 // whenever banip, milkflint, network or firewall settings change) and, for
 // the networks, every few minutes by the monitor (an IPv6 prefix can change
@@ -19,13 +19,17 @@
 // - Allow only these countries as table inet milkflint_geo (input and
 //   forward, priority -90). It drops new inbound packets on the WAN whose
 //   source is not in the selected countries. LAN and outbound stay open.
-//   An empty list, a failed download, or banIP off deletes the table.
+//   Private and link-local sources, and IPv6 neighbour discovery, are not from
+//   a country and pass. The country lists are kept in ZONES, so the table is
+//   there at boot before the internet is; `geo` (the monitor, every five
+//   minutes) downloads lists that are a day old or missing. An empty choice,
+//   or banIP off, deletes the table.
 // - the router's inside networks (home, guests, Remote access) in banIP's
 //   allowlist, as marked lines, in the file and the loaded set: banIP's log
 //   monitor then never blocks a device of your own.
 'use strict';
 
-import { readfile, access, popen } from 'fs';
+import { readfile, access, popen, stat, mkdir } from 'fs';
 import { cursor } from 'uci';
 import * as b from '/usr/libexec/milkflint/banip.uc';
 
@@ -151,7 +155,15 @@ function networks() {
 function wan_devs() {
 	const names = [];
 	const seen = {};
-	for (let iface in [ 'wan', 'wan6' ]) {
+	const ifaces = [ 'wan', 'wan6' ];
+	// every connection in the internet zone: a second WAN, a USB modem
+	c.foreach('firewall', 'zone', (z) => {
+		if (z.name == 'wan')
+			for (let n in b.as_list(z.network))
+				if (index(ifaces, n) < 0 && match(n, /^[A-Za-z0-9_]+$/))
+					push(ifaces, n);
+	});
+	for (let iface in ifaces) {
 		const st = b.ubus_call(`network.interface.${iface}`, 'status', {}) ?? {};
 		for (let key in [ 'l3_device', 'device' ]) {
 			const name = st[key];
@@ -173,22 +185,56 @@ function fetch_zone(url) {
 	return text;
 }
 
+const ZONES = `${b.SAVED}/zones`;
+const ZONE_AGE = 86400;
+const PATTERN = { ipv4: /^[0-9.]+\/[0-9]{1,2}$/, ipv6: /^[0-9A-Fa-f:]+\/[0-9]{1,3}$/ };
+
+function valid_zone(text, fam) {
+	for (let line in split(text ?? '', '\n'))
+		if (match(trim(line), PATTERN[fam]))
+			return true;
+	return false;
+}
+
+// A country's networks from ipdeny. The saved list is used first; `refresh`
+// also downloads one that is a day old, and the saved one stays if that fails.
+function ipdeny_zone(code, fam, refresh) {
+	const path = `${ZONES}/${code}.${fam}`;
+	const st = stat(path);
+	const saved = st ? readfile(path) : null;
+	const age = st ? time() - st.mtime : 0;
+	if (saved != null && !(refresh && (age >= ZONE_AGE || age < 0)))
+		return saved;
+	const text = fetch_zone(fam == 'ipv4'
+		? `https://www.ipdeny.com/ipblocks/data/aggregated/${code}-aggregated.zone`
+		: `https://www.ipdeny.com/ipv6/ipaddresses/aggregated/${code}-aggregated.zone`);
+	if (!valid_zone(text, fam))
+		return saved ?? '';
+	mkdir(b.SAVED, 0o700);
+	mkdir(ZONES, 0o700);
+	b.write_atomic(path, text, 0o600);
+	return text;
+}
+
 function geo_rules(devs, v4, v6) {
 	let rules = '    ct state established,related accept\n';
 	rules += `    iifname != { ${join(', ', devs)} } accept\n`;
-	if (length(v4)) {
+	// not from any country: the modem or router in front, the provider's
+	// DHCP, and what IPv6 needs to work at all
+	rules += '    ip saddr { 0.0.0.0, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } accept\n';
+	rules += '    ip6 saddr { fe80::/10, fc00::/7 } accept\n';
+	rules += '    icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept\n';
+	if (length(v4))
 		rules += '    ip saddr @allow4 accept\n';
-		rules += '    meta nfproto ipv4 drop\n';
-	}
-	if (length(v6)) {
+	if (length(v6))
 		rules += '    ip6 saddr @allow6 accept\n';
-		rules += '    meta nfproto ipv6 drop\n';
-	}
+	rules += '    drop\n';
 	return rules;
 }
 
 function zone_lines(code, fam) {
-	return split(readfile(`/usr/share/GeoIP/zones/${code}.${fam}`) ?? '', '\n');
+	const text = readfile(`/usr/share/GeoIP/zones/${code}.${fam}`);
+	return text == null ? null : split(text, '\n');
 }
 
 function take_prefixes(lines, seen, pattern) {
@@ -225,39 +271,40 @@ function geo_codes(mode, source) {
 	return uniq(out);
 }
 
-function geo() {
-	system('nft delete table inet milkflint_geo >/dev/null 2>&1 || true');
+// refresh: also download lists that are a day old
+function geo(refresh) {
+	const clear = () => system('nft delete table inet milkflint_geo >/dev/null 2>&1 || true');
 	const mode = c.get('milkflint', 'banip', 'country_mode') ?? 'block';
 	const source = c.get('milkflint', 'banip', 'country_source') ?? 'ipdeny';
 	const codes = geo_codes(mode, source);
 	// ipdeny block mode stays on banIP's own country feed. Allow mode, and
 	// MaxMind in either mode, use this table. An empty list installs nothing.
 	if (!wanted || !length(codes) || (mode != 'allow' && source != 'maxmind'))
-		return;
+		return clear();
 	const v4 = [];
 	const v6 = [];
 	const seen4 = {};
 	const seen6 = {};
-	const add = (into, lines, seen, pattern) => {
-		for (let prefix in take_prefixes(lines, seen, pattern))
-			push(into, prefix);
-	};
 	for (let code in codes) {
-		if (source == 'maxmind') {
-			add(v4, zone_lines(code, 'ipv4'), seen4, /^[0-9.]+\/[0-9]{1,2}$/);
-			add(v6, zone_lines(code, 'ipv6'), seen6, /^[0-9A-Fa-f:]+\/[0-9]{1,3}$/);
-		}
-		else {
-			add(v4, split(fetch_zone(`https://www.ipdeny.com/ipblocks/data/aggregated/${code}-aggregated.zone`), '\n'), seen4, /^[0-9.]+\/[0-9]{1,2}$/);
-			add(v6, split(fetch_zone(`https://www.ipdeny.com/ipv6/ipaddresses/aggregated/${code}-aggregated.zone`), '\n'), seen6, /^[0-9A-Fa-f:]+\/[0-9]{1,3}$/);
+		for (let fam in [ 'ipv4', 'ipv6' ]) {
+			// MaxMind's lists are made on the router, and are gone after an upgrade
+			// until its next download
+			const lines = (source == 'maxmind' ? zone_lines(code, fam) : null) ?? split(ipdeny_zone(code, fam, refresh), '\n');
+			const into = fam == 'ipv4' ? v4 : v6;
+			for (let prefix in take_prefixes(lines, fam == 'ipv4' ? seen4 : seen6, PATTERN[fam]))
+				push(into, prefix);
 		}
 	}
-	if (!length(v4) && !length(v6))
-		return;
+	// nothing to go by yet: the monitor tries again
+	if (!length(v4) && !length(v6)) {
+		system('logger -t milkflint-banip "The country lists could not be downloaded, so no country is blocked yet. Trying again in five minutes."');
+		return clear();
+	}
 	const devs = wan_devs();
 	const set4 = mode == 'block' ? 'block4' : 'allow4';
 	const set6 = mode == 'block' ? 'block6' : 'allow6';
-	let text = 'table inet milkflint_geo {\n';
+	// one transaction, so the old table filters until the new one does
+	let text = 'table inet milkflint_geo {}\ndelete table inet milkflint_geo\ntable inet milkflint_geo {\n';
 	if (length(v4))
 		text += `  set ${set4} { type ipv4_addr; flags interval; auto-merge; elements = { ${join(', ', v4)} } }\n`;
 	if (length(v6))
@@ -283,7 +330,7 @@ function geo() {
 	fd?.write(text);
 	fd?.close();
 	if (system('nft -f /tmp/milkflint-geo.nft') != 0)
-		system('nft delete table inet milkflint_geo >/dev/null 2>&1 || true');
+		system('logger -t milkflint-banip "The country rules could not be loaded"');
 }
 
 if (what == 'all') {
@@ -291,7 +338,11 @@ if (what == 'all') {
 	crontab();
 	if (wanted)
 		allowflag();
-	geo();
+	geo(false);
+}
+else if (what == 'geo') {
+	geo(true);
+	exit(0);
 }
 if (wanted)
 	networks();

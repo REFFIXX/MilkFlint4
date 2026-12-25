@@ -176,6 +176,11 @@ export function StatusCard({
           </div>
         )}
 
+        {on && !ap && state !== 'updating' && s.countries_ready === false && (
+          <Note tone="warning" icon={<TriangleAlertIcon />}>
+            The country lists are not downloaded yet, so no country is blocked. The router tries again every five minutes.
+          </Note>
+        )}
         {failed.length > 0 && state !== 'updating' && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
             In the last update,{' '}

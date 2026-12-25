@@ -1,7 +1,7 @@
 // Firewall log: the watch from luci-app-log-viewer, shown here instead of in
-// LuCI. Off until this page turns it on. Verdict mode logs only what the
-// firewall is about to drop. The country column stays empty until a local
-// database is downloaded on the router.
+// LuCI. On for a new install. Verdict mode logs only what the firewall is
+// about to drop. Countries come from the database in the image until the
+// router has downloaded a newer one.
 import { GlobeIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -60,7 +60,7 @@ const verdictLabel: Record<FirewallLogRow['verdict'], string> = {
 };
 
 function same(a: FirewallLogSettings, b: FirewallLogSettings): boolean {
-  return a.enabled === b.enabled && a.mode === b.mode && a.ipv6 === b.ipv6 && a.other === b.other;
+  return a.enabled === b.enabled && a.mode === b.mode && a.ipv6 === b.ipv6 && a.other === b.other && a.geoAuto === b.geoAuto;
 }
 
 function place(row: FirewallLogRow): string {
@@ -211,8 +211,8 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
             {status.geoip
               ? 'Country names come from the database on this router.'
               : 'Country stays blank until a country database is downloaded.'}{' '}
-            A new copy is downloaded from banIP, under Countries. Opening a lookup shares that one address with AbuseIPDB. Nothing
-            is sent until you press Look up.
+            The router downloads a new copy about once a month; banIP, under Countries, can do it now. Opening a lookup shares
+            that one address with AbuseIPDB. Nothing is sent until you press Look up.
           </Note>
         )}
         {status?.geo_stale === true && (
@@ -336,7 +336,7 @@ export function FirewallLogPage(): ReactElement {
                     id="fwlog-enabled"
                     label="Log dropped connections"
                     {...explain(
-                      'Leave this off until you want to see what the firewall drops from the internet. Turning it on adds log rules and starts a small collector. Turning it off removes those rules.',
+                      'Shows what the firewall drops from the internet, here and as blocked probes on Live traffic. It adds log rules and a small collector that keeps the lines in memory. Turning it off removes them.',
                       ['infra-port-watch.main.enabled'],
                     )}
                   >
@@ -404,6 +404,22 @@ export function FirewallLogPage(): ReactElement {
                         checked={form.other}
                         onCheckedChange={(on) => {
                           set('other', on);
+                        }}
+                      />
+                    </Field>
+                    <Field
+                      id="fwlog-geo"
+                      label="Update the country database"
+                      {...explain(
+                        'Downloads a new database about once a month, from GitHub, or from MaxMind when a key is saved under banIP. Off, countries still work with the database in the firmware.',
+                        ['milkflint.geoip.auto'],
+                      )}
+                    >
+                      <Switch
+                        id="fwlog-geo"
+                        checked={form.geoAuto}
+                        onCheckedChange={(on) => {
+                          set('geoAuto', on);
                         }}
                       />
                     </Field>

@@ -2,7 +2,7 @@
 // MilkFlint 24 h data-usage history (procd instance on milkflint-data-statistics).
 // Every INTERVAL seconds it snapshots nlbwmon's per-MAC totals for the current
 // accounting period and keeps the last KEEP seconds in /tmp (RAM tmpfs — not
-// flash). Off by default (milkflint.datastats.history); when off the init script
+// flash). On for a new install (milkflint.datastats.history); when off the init script
 // deletes the state file. Samples are absolute counters; the UI diffs them.
 'use strict';
 

@@ -1,18 +1,35 @@
 #!/bin/sh
-# The package ships the watch enabled. A clean flash and the first upgrade
-# that adds this package leave it off. A later keep-settings upgrade keeps
-# the choice already saved.
+# Firewall log defaults: on, so the log and the blocked probes on Live traffic
+# work from the first boot. It adds log rules only, with a limit for each
+# address. The lines are kept through a restart, for 7 days and up to 32 MB.
+# Set once: a choice saved on the page stays. The country database also updates itself (milkflint.geoip.auto).
 [ -f /etc/config/milkflint ] || touch /etc/config/milkflint
 if [ -z "$(uci -q get milkflint.defaults.firewall_log)" ]; then
 	if uci -q get infra-port-watch.main >/dev/null; then
-		uci set infra-port-watch.main.enabled='0'
+		uci set infra-port-watch.main.enabled='1'
 		uci -q commit infra-port-watch
 	fi
-	/etc/init.d/infra-port-watch disable >/dev/null 2>&1 || true
-	/etc/init.d/log-viewer-history disable >/dev/null 2>&1 || true
 	uci -q batch <<-UCI
 		set milkflint.defaults=defaults
 		set milkflint.defaults.firewall_log='1'
+		commit milkflint
+	UCI
+fi
+if [ -z "$(uci -q get milkflint.defaults.firewall_log_kept)" ]; then
+	if uci -q get log-viewer.history >/dev/null; then
+		uci set log-viewer.history.enabled='1'
+		uci -q commit log-viewer
+	fi
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.firewall_log_kept='1'
+		commit milkflint
+	UCI
+fi
+if [ -z "$(uci -q get milkflint.geoip.auto)" ]; then
+	uci -q batch <<-UCI
+		set milkflint.geoip=geoip
+		set milkflint.geoip.auto='1'
 		commit milkflint
 	UCI
 fi
@@ -25,4 +42,5 @@ case "$url" in
 		uci -q commit log-viewer
 		;;
 esac
+/etc/init.d/milkflint-firewall-log enable
 exit 0

@@ -27,6 +27,8 @@ export const STATE = DIR + '/state.json';
 export const DROPS = DIR + '/drops.tsv';
 export const DROPS_OLD = DIR + '/drops.old.tsv';
 export const EVENTS = DIR + '/events.tsv';
+// what survives a restart of the router (banip-monitor)
+export const SAVED = '/root/milkflint-banip';
 export const PROTECTED = DIR + '/protected.json';
 export const LOOKUPS = DIR + '/lookups.json';
 export const INSTALL = DIR + '/install.json';
@@ -761,6 +763,26 @@ export function apply_list(list, before, after) {
 // in RAM (SETS_DIR: "<element>\t<packets>\t<expires>"), and the small sets
 // of the allowlist and blocklist, which change any time, are read as they
 // are now (listing one set reads only that set).
+
+// Whether the country rules MilkFlint adds itself (bin/banip-sync's geo) are
+// loaded, or not asked for.
+export function country_rules_ready() {
+	const c = cursor();
+	const allow = c.get('milkflint', 'banip', 'country_mode') == 'allow';
+	if (c.get('banip', 'global', 'ban_enabled') != '1' || c.get('milkflint', 'mode', 'mode') == 'ap')
+		return true;
+	if (allow ? (c.get('milkflint', 'banip', 'country_allow') ?? '') == '' :
+		(c.get('milkflint', 'banip', 'country_source') != 'maxmind' ||
+			(c.get('banip', 'global', 'ban_country') == null && c.get('banip', 'global', 'ban_region') == null)))
+		return true;
+	return system('nft list tables inet 2> /dev/null | grep -q "table inet milkflint_geo$"') == 0;
+};
+
+export function keep_history() {
+	system(`mkdir -p -m 0700 ${SAVED} && for f in state.json drops.tsv drops.old.tsv events.tsv; do
+		[ ! -f ${DIR}/$f ] || { cp -p ${DIR}/$f ${SAVED}/$f.new && mv ${SAVED}/$f.new ${SAVED}/$f; }
+	done`);
+};
 
 export const SETS_DIR = DIR + '/sets';
 

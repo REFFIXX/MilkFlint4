@@ -2,8 +2,9 @@
 # `on`  the service may start at boot.
 # `off` include/image.mk and package/Makefile pass the name to prepare_rootfs
 #       so a clean flash leaves it disabled. The page, or the monitor that
-#       owns it, turns it on. A keep-settings upgrade keeps the symlinks the
-#       router already has.
+#       owns it, turns it on. A keep-settings upgrade does not keep /etc/rc.d,
+#       so something in milkflint-ui must also turn it on again from the saved
+#       settings (features/startup/uci-defaults-upgrade, or the feature's init).
 # A package that installs a new init script fails the wiring check until it
 # has a line here.
 
@@ -29,11 +30,13 @@ milkflint-dashboard on
 milkflint-data-statistics on
 milkflint-device-control on
 milkflint-dns on
+milkflint-firewall-log on
 milkflint-ipv6 on
 milkflint-logs on
 milkflint-luci-access on
 milkflint-mesh on
 milkflint-network-quality on
+milkflint-startup on
 milkflint-tuning on
 milkflint-upnp on
 milkflint-vpn on

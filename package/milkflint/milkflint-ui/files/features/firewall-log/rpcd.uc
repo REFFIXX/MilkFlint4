@@ -1,7 +1,7 @@
 // Firewall log. The package (luci-app-log-viewer) has no ubus object of its
 // own: it logs through nftables and answers through helper programs. This
-// wraps those helpers. The inits stay off until the page sets the watch on
-// and calls sync.
+// wraps those helpers. The inits follow the page's switch: milkflint-firewall-log
+// matches them at boot, and sync after a save.
 'use strict';
 
 import { access, chmod, open, popen, readfile, rename, unlink, mkdir, writefile } from 'fs';
@@ -98,6 +98,14 @@ function row_of(line, geo) {
 	};
 }
 
+// The downloaded database, or until there is one, the one in the image.
+function geo_env() {
+	if (access('/usr/share/GeoIP/GeoLite2-Country.mmdb', 'r') == true)
+		return '';
+	return access('/usr/share/milkflint/geoip/GeoLite2-Country.mmdb', 'r') == true
+		? 'GEOIP_DB_DIR=/usr/share/milkflint/geoip ' : '';
+}
+
 function geo_for(sources) {
 	let args = '';
 	let n = 0;
@@ -113,7 +121,7 @@ function geo_for(sources) {
 	let found = false;
 	if (n == 0 || access('/usr/bin/flint4-geoip', 'x') != true)
 		return { map: geo, found: found };
-	for (let line in split(sh('/usr/bin/flint4-geoip --batch' + args), '\n')) {
+	for (let line in split(sh(geo_env() + '/usr/bin/flint4-geoip --batch' + args), '\n')) {
 		const obj = read_json(trim(line));
 		if (type(obj) != 'object' || type(obj.ip) != 'string')
 			continue;
@@ -152,7 +160,7 @@ return {
 					watch = read_json(trim(sh('/usr/sbin/infra-port-watch get')));
 				let geo = null;
 				if (access('/usr/bin/flint4-geoip', 'x') == true)
-					geo = read_json(trim(sh('/usr/bin/flint4-geoip --status')));
+					geo = read_json(trim(sh(geo_env() + '/usr/bin/flint4-geoip --status')));
 				const upd = read_json(trim(readfile(UPDATE_STATUS) ?? ''));
 				const w = type(watch) == 'object' ? watch : {};
 				const g = type(geo) == 'object' ? geo : {};
@@ -236,6 +244,8 @@ return {
 					system('/etc/init.d/log-viewer-history stop >/dev/null 2>&1');
 					system('/etc/init.d/log-viewer-history disable >/dev/null 2>&1');
 				}
+				// starts or stops the automatic country database update
+				system('/etc/init.d/milkflint-firewall-log restart >/dev/null 2>&1');
 				return { enabled: on };
 			}
 		},

@@ -105,6 +105,7 @@ define Package/milkflint-ui/install
 	$(INSTALL_DATA) ./files/rpcd.uc $(1)/usr/share/rpcd/ucode/milkflint
 	$(INSTALL_BIN) ./files/uci-defaults.sh $(1)/etc/uci-defaults/90-milkflint-ui
 	$(INSTALL_DATA) ./files/keep.d/milkflint $(1)/lib/upgrade/keep.d/milkflint
+	$(INSTALL_BIN) ./files/features/startup/uci-defaults-upgrade $(1)/etc/uci-defaults/05-milkflint-services
 	$(INSTALL_BIN) ./files/features/mesh/uci-defaults-migrate $(1)/etc/uci-defaults/92-milkflint-mesh-migrate
 	# Footstrap Monokai milk overlays: ship privately, then copy in postinst so we
 	# do not fight luci-theme-footstrap's apk ownership of the same paths.

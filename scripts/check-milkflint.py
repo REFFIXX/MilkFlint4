@@ -516,6 +516,10 @@ def self_test() -> int:
         "feed unpinned": len(feed_problems(pin)) == 1 and len(feed_problems(pin + ";main")) == 1,
         "feed pinned": not feed_problems(f"# note\n{pin}^{'a' * 40}"),
     }
+    cases |= {
+        "restored": restores("mwan3", '[ -z "$x" ] || restore mwan3') and restores("banip", "system('/etc/init.d/banip enable');"),
+        "not restored": not restores("mwan3", "/etc/init.d/mwan3 disable\n/etc/init.d/mwan3 enabled\nrestore mwan3x"),
+    }
     bad = [name for name, ok in cases.items() if not ok]
     print(f"check-milkflint: self-test {'missed ' + ', '.join(bad) if bad else 'ok'}")
     return 1 if bad else 0
@@ -825,6 +829,43 @@ def check_version() -> None:
     missing = [line for line in ROUTER_CHECKS if line not in text]
     if missing:
         fail(f"{notes.relative_to(ROOT)} is missing the on-router checks: {'; '.join(missing)}")
+
+
+def restores(name: str, text: str) -> bool:
+    """Whether a boot script turns on a service that the image leaves disabled."""
+    service = re.escape(name)
+    return re.search(
+        rf"init\.d/{service} (?:enable|start)\b(?!d)|^\s*(?:.*\|\|\s*)?restore {service}\b|^\s*for name in [^\n;]*\b{service}\b",
+        text,
+        re.M,
+    ) is not None
+
+
+def check_restored_after_upgrade() -> None:
+    """A keep-settings upgrade drops /etc/rc.d, so a page's choice needs a boot script to bring it back."""
+    features = PKG / "milkflint-ui" / "files" / "features"
+    scripts = [*features.glob("*/init"), *features.glob("*/uci-defaults*"), *features.glob("*/bin/*")]
+    text = "\n".join(strip_hash_comments(path.read_text(errors="replace")) for path in scripts if path.is_file())
+    for name, mode in sorted(boot_policy().items()):
+        if mode == "off" and not restores(name, text):
+            fail(
+                f"{name} is off in the image, and no init, uci-defaults or bin script of milkflint-ui turns it "
+                "on again after a keep-settings upgrade (see features/startup/uci-defaults-upgrade)"
+            )
+
+
+def check_busybox_flock() -> None:
+    """BusyBox flock has no -w: the call fails at once, so a script never gets its lock."""
+    for path in sorted(PKG.rglob("*")):
+        if not path.is_file() or "htdocs" in path.parts or path.suffix in {".patch", ".md"}:
+            continue
+        for line in strip_hash_comments(path.read_text(errors="replace")).splitlines():
+            if re.search(r"\bflock\s+(?:-\w+\s+)*(?:-\w*w|--timeout|--wait)\b", line):
+                fail(f"{path.relative_to(ROOT)}: BusyBox flock has no -w: {line.strip()[:80]}")
+
+
+def strip_hash_comments(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", "//")))
 
 
 def check_boot_policy_rcd() -> None:
@@ -1160,6 +1201,8 @@ def main() -> int:
     check_sqm_sync()
     check_contracts()
     check_boot_policy_rcd()
+    check_restored_after_upgrade()
+    check_busybox_flock()
     check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()
     check_multi_radio_hostapd()
