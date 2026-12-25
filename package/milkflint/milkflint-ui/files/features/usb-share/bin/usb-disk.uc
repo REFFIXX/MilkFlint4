@@ -3,7 +3,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { popen, readfile } from 'fs';
+import { popen, readfile, unlink } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -25,6 +25,19 @@ export function disk_serial(name) {
 	return trim(readfile(`/sys/block/${name}/device/../../../../serial`) ?? '');
 };
 
+// The maker and the model, for example "Samsung SSD T7".
+export function disk_name(name) {
+	const word = (file) => trim(readfile(`/sys/block/${name}/device/${file}`) ?? '');
+	return trim(word('vendor') + ' ' + word('model'));
+};
+
+// Which drawing the page shows: a small disk with no moving parts, or a hard disk. Many
+// USB sticks say that they rotate, but they also say that they are removable.
+export function disk_ssd(name) {
+	const word = (file) => trim(readfile(`/sys/block/${name}/${file}`) ?? '');
+	return word('queue/rotational') != '1' || word('removable') == '1';
+};
+
 // The part of the UUID that names the folder of a disk and its entry in fstab.
 export function disk_key(dev) {
 	return substr(replace(blkid_field(dev, 'UUID'), /[^A-Za-z0-9]/g, ''), 0, 16);
@@ -35,6 +48,12 @@ export function disk_folder(dev) {
 	return '/mnt/usb-' + disk_key(dev);
 };
 
+// Holds the id of a disk that a person ejected, so the page can say that it can be
+// unplugged. The hotplug script removes it when the disk is removed.
+export function ejected_mark(name) {
+	return '/tmp/milkflint-usb-ejected-' + name;
+};
+
 // Mount a partition. With its entry in fstab, OpenWrt mounts it again each time it
 // appears. OpenWrt ignores the disk_ options: they name a disk that is not connected.
 export function mount_disk(dev) {
@@ -43,7 +62,8 @@ export function mount_disk(dev) {
 	if (key == '' || system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0)
 		return false;
 	const name = replace(dev, /[0-9]+$/, '');
-	const word = (file) => trim(readfile(`/sys/block/${name}/${file}`) ?? '');
+	unlink(ejected_mark(name));
+	const sectors = +trim(readfile(`/sys/block/${name}/size`) ?? '0');
 	const entry = 'mf_usb_' + key;
 	const c = cursor();
 	c.load('fstab');
@@ -51,9 +71,10 @@ export function mount_disk(dev) {
 	c.set('fstab', entry, 'enabled', '1');
 	c.set('fstab', entry, 'uuid', blkid_field(dev, 'UUID'));
 	c.set('fstab', entry, 'target', folder);
-	c.set('fstab', entry, 'disk_name', trim(word('device/vendor') + ' ' + word('device/model')));
-	c.set('fstab', entry, 'disk_size', '' + +word('size') * 512);
+	c.set('fstab', entry, 'disk_name', disk_name(name));
+	c.set('fstab', entry, 'disk_size', '' + sectors * 512);
 	c.set('fstab', entry, 'disk_serial', substr(disk_serial(name), -4));
+	c.set('fstab', entry, 'disk_ssd', disk_ssd(name) ? '1' : '0');
 	c.commit('fstab');
 	return true;
 };

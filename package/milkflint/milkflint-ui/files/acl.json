@@ -29,7 +29,7 @@
 				"milkflint.luci": [ "enable", "disable" ],
 				"milkflint.sqm": [ "sync" ],
 				"milkflint.tuning": [ "apply" ],
-				"milkflint.usb": [ "set_enabled", "mount", "save_share", "set_dlna", "format", "save_account", "delete_account" ],
+				"milkflint.usb": [ "set_enabled", "mount", "eject", "forget", "save_share", "set_dlna", "format", "save_account", "delete_account" ],
 				"milkflint.firewalllog": [ "sync", "geoip", "set_key" ],
 				"uci": [ "set", "add", "delete", "rename", "order", "revert", "apply", "confirm", "rollback" ],
 				"system": [ "reboot" ],

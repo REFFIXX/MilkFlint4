@@ -1,31 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  diskNote,
-  diskState,
-  diskStateLabel,
+  conditionOf,
+  diskName,
   diskSummary,
   accountError,
   folderNameOk,
   formatError,
   formatRefusal,
+  freeText,
+  gb,
   joinSharePath,
   sambaValues,
   shareError,
+  shareLine,
+  spaceOf,
 } from '@/features/usb-share/model';
-
-test('disk state: empty, readable, or a format the router cannot open', () => {
-  assert.equal(diskState(undefined, true), 'blank');
-  assert.equal(diskState({ fstype: 'ext4', ready: 'ready' }), 'ready');
-  assert.equal(diskState({ fstype: '' }), 'unreadable');
-  assert.equal(diskStateLabel('blank'), 'Empty — format it before you use it');
-});
-
-test('a disk is only called empty when the router found nothing on it', () => {
-  assert.equal(diskNote({ blank: true, parts: [] }), 'Empty — format it before you use it');
-  assert.match(diskNote({ blank: false, parts: [] }), /^Not empty/);
-  assert.equal(diskNote({ blank: false, parts: [{}] }), '');
-});
 
 test('format needs a USB disk name typed back, and ext4 or exFAT', () => {
   assert.equal(formatError('sda', 'ext4', 'sda'), undefined);
@@ -107,4 +97,66 @@ test('Time Machine shares are writeable, need an account, and set the Samba flag
       timemachine: '1',
     },
   );
+});
+
+test('the size of a disk is in GB or TB of 1000, as on its box', () => {
+  assert.equal(gb(388e9), '388 GB');
+  assert.equal(gb(1_000_204_886_016), '1.0 TB');
+  assert.equal(gb(4e12), '4.0 TB');
+});
+
+test('the free space is never more than there is', () => {
+  assert.equal(freeText(5e8), 'Less than 1 GB');
+  assert.equal(freeText(9.99e9), '9.9 GB');
+  assert.equal(freeText(597e9), '597 GB');
+  assert.equal(freeText(999.9e9), '999 GB');
+  assert.equal(freeText(2.55e12), '2.5 TB');
+  assert.equal(freeText(12.7e12), '12 TB');
+});
+
+test('a disk is empty, ready, unknown, ejected or absent', () => {
+  const disk = { blank: false, part: 'sda1', ejected: false };
+  assert.equal(conditionOf(disk), 'ready');
+  assert.equal(conditionOf({ ...disk, part: '' }), 'unknown');
+  assert.equal(conditionOf({ ...disk, part: '', blank: true }), 'blank');
+  assert.equal(conditionOf({ ...disk, ejected: true }), 'ejected');
+  assert.equal(conditionOf({ key: '3f2a91c0' }), 'absent');
+});
+
+test('a disk with no model is a USB disk', () => {
+  assert.equal(diskName({ model: 'Samsung T7' }), 'Samsung T7');
+  assert.equal(diskName({ model: '' }), 'USB disk');
+});
+
+test('the line of a share says what it is and who can open it', () => {
+  const share = { path: '/mnt/usb-3f2a/Family', guest: false, users: ['anna', 'ben'], kind: 'share' as const };
+  const line = (more: Partial<Parameters<typeof shareLine>[0]>): string =>
+    shareLine({ ...share, ...more }, 'Samsung T7', '/mnt/usb-3f2a');
+  assert.equal(line({}), 'Shared folder · anna, ben');
+  assert.equal(line({ kind: 'timemachine', users: ['backup'] }), 'Time Machine · backup');
+  assert.equal(line({ path: '/mnt/usb-3f2a/' }), 'All of Samsung T7 · anna, ben');
+  assert.equal(line({ guest: true }), 'Shared folder · anna, ben');
+  assert.equal(line({ guest: true, users: [] }), 'Shared folder · guests only');
+  assert.equal(line({ users: [] }), 'Shared folder · People with accounts');
+});
+
+test('the space bar warns when the disk is almost full, but not if only backups fill it', () => {
+  const part = (free: number): { bytes: number; free: number } => ({ bytes: 1000e9, free });
+  assert.deepEqual(spaceOf(part(597e9), ['share']), { percent: 40.3, warning: '', note: '' });
+  assert.deepEqual(spaceOf(part(40e9), ['share']), {
+    percent: 96,
+    warning: 'Almost full',
+    note: 'Delete files, or use another disk for new files.',
+  });
+  assert.equal(spaceOf(part(40e9), ['share', 'timemachine']).note, 'Backups and files share this disk.');
+  assert.deepEqual(spaceOf(part(5e8), ['share']), {
+    percent: 100,
+    warning: 'Full',
+    note: 'Devices cannot save more files.',
+  });
+  assert.deepEqual(spaceOf(part(5e8), ['timemachine']), {
+    percent: 100,
+    warning: '',
+    note: 'This is normal. Time Machine deletes its oldest backups when it needs space.',
+  });
 });

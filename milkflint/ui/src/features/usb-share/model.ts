@@ -16,17 +16,74 @@ const NAME = /^[A-Za-z0-9._-]{1,32}$/;
 const ACCOUNT = /^[a-z_][a-z0-9_-]{0,31}$/;
 const RESERVED_ACCOUNTS = new Set(['root', 'daemon', 'admin', 'nobody', 'ftp', 'network', 'dnsmasq', 'ntp', 'ubus']);
 
-export type DiskReady = 'blank' | 'ready' | 'unreadable';
+export type DiskCondition = 'blank' | 'ready' | 'unknown' | 'ejected' | 'absent';
 
-/** What the USB page says about a disk or partition. */
-export function diskState(
-  part: { fstype?: string | undefined; ready?: string | undefined } | undefined,
-  blank = false,
-): DiskReady {
-  if (blank || part === undefined) return 'blank';
-  if (part.ready === 'blank' || part.ready === 'ready' || part.ready === 'unreadable') return part.ready;
-  if ((part.fstype ?? '') === '') return 'unreadable';
-  return 'ready';
+/** Which card a disk gets. Only a disk that is not connected has a key. */
+export function conditionOf(
+  disk: { blank?: boolean | undefined; part: string; ejected: boolean } | { key: string },
+): DiskCondition {
+  if ('key' in disk) return 'absent';
+  if (disk.ejected) return 'ejected';
+  if (disk.blank === true) return 'blank';
+  return disk.part === '' ? 'unknown' : 'ready';
+}
+
+export function diskName(disk: { model: string }): string {
+  return disk.model === '' ? 'USB disk' : disk.model;
+}
+
+const GB = 1e9;
+
+/** A size as on the box of a disk: 1000 GB is 1.0 TB. */
+export function gb(bytes: number): string {
+  const n = bytes / GB;
+  return n >= 1000 ? `${(n / 1000).toFixed(1)} TB` : `${Math.round(n)} GB`;
+}
+
+/** Free space, always rounded down. */
+export function freeText(bytes: number): string {
+  const n = bytes / GB;
+  const tenths = (value: number): string => (Math.floor(value * 10 + 1e-6) / 10).toFixed(1);
+  if (n < 1) return 'Less than 1 GB';
+  if (n < 10) return `${tenths(n)} GB`;
+  if (n < 1000) return `${Math.floor(n + 1e-6)} GB`;
+  if (n < 10_000) return `${tenths(n / 1000)} TB`;
+  return `${Math.floor(n / 1000)} TB`;
+}
+
+/** What the space bar shows, for a disk with shares of these kinds. */
+export function spaceOf(
+  part: { bytes: number; free: number },
+  kinds: readonly UsbShare['kind'][],
+): { percent: number; warning: '' | 'Almost full' | 'Full'; note: string } {
+  const full = part.free < GB;
+  const low = full || part.free < part.bytes * 0.05;
+  const used = 100 - (part.free / part.bytes) * 100;
+  const percent = Math.round(Math.min(100, Math.max(0, used)) * 10) / 10;
+  if (!low) return { percent, warning: '', note: '' };
+  if (kinds.every((kind) => kind === 'timemachine'))
+    return { percent, warning: '', note: 'This is normal. Time Machine deletes its oldest backups when it needs space.' };
+  if (full) return { percent, warning: 'Full', note: 'Devices cannot save more files.' };
+  return {
+    percent,
+    warning: 'Almost full',
+    note: kinds.includes('timemachine')
+      ? 'Backups and files share this disk.'
+      : 'Delete files, or use another disk for new files.',
+  };
+}
+
+/** What a share is, and who can open it. Samba refuses guests if the share has accounts. */
+export function shareLine(
+  share: Pick<UsbShare, 'path' | 'guest'> & { users?: string[] | undefined; kind?: UsbShare['kind'] | undefined },
+  disk: string,
+  folder: string,
+): string {
+  const all = share.path.replace(/\/+$/, '') === folder;
+  const what = all ? `All of ${disk}` : share.kind === 'timemachine' ? 'Time Machine' : 'Shared folder';
+  const users = share.users ?? [];
+  const who = users.length > 0 ? users.join(', ') : share.guest ? 'guests only' : 'People with accounts';
+  return `${what} · ${who}`;
 }
 
 export function formatError(dev: string, fs: string, confirm: string): string | undefined {
@@ -54,19 +111,6 @@ export function formatRefusal(dev: string, error: string | undefined): string {
   if (error === 'changed')
     return `Nothing was erased. ${dev} is no longer the disk that this page showed. Look at the list of disks again.`;
   return `Could not format ${dev}.`;
-}
-
-export function diskStateLabel(state: DiskReady): string {
-  if (state === 'blank') return 'Empty — format it before you use it';
-  if (state === 'unreadable') return 'The router cannot read this format';
-  return 'Ready';
-}
-
-/** What the page says next to the disk itself. Empty when its partitions tell the rest. */
-export function diskNote(disk: { blank?: boolean | undefined; parts: readonly unknown[] }): string {
-  if (disk.blank === true) return diskStateLabel('blank');
-  if (disk.parts.length === 0) return 'Not empty — it may have files, but it has no partition to mount';
-  return '';
 }
 
 export function accountError(name: string, password: string): string | undefined {

@@ -5,8 +5,8 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { chmod, lsdir, popen, readfile, readlink, rename, stat, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_serial, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
+import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
 
 function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
@@ -42,6 +42,46 @@ function mount_of(dev) {
 	return '';
 }
 
+// The router has one USB controller for each port. 0 if the port is not known.
+function usb_port(name) {
+	const path = readlink(`/sys/block/${name}`) ?? '';
+	return index(path, '/11190000.usb/') >= 0 ? 1 : index(path, '/11200000.usb/') >= 0 ? 2 : 0;
+}
+
+// A part of a disk: a partition, or the disk itself if it has no partition table.
+function part_of(dev, bytes) {
+	const fstype = blkid_field(dev, 'TYPE');
+	const mount = mount_of(dev);
+	const space = mount == '' ? null : statvfs(mount);
+	return {
+		name: dev,
+		bytes,
+		mount,
+		folder: mount || disk_folder(dev),
+		// All are 0 if the disk is not mounted.
+		used: space ? space.totalsize - space.freesize : 0,
+		total: space?.totalsize ?? 0,
+		// Less than total - used: ext4 keeps some blocks for root.
+		free: space ? space.bavail * space.frsize : 0,
+		uuid: blkid_field(dev, 'UUID'),
+		// Only ext4 counts its errors. For the other kinds the router does not know.
+		healthy: trim(readfile(`/sys/fs/ext4/${dev}/errors_count`) ?? '') == '0',
+		fstype,
+		label: blkid_field(dev, 'LABEL'),
+		ready: fstype == '' ? 'unreadable' : 'ready',
+	};
+}
+
+// The page shows one part of each disk: the largest that the kernel of the router can open.
+function main_part(parts) {
+	let best = null;
+	for (let part in parts) {
+		if (part.fstype in [ 'ext4', 'exfat', 'ntfs', 'vfat' ] && (!best || part.bytes > best.bytes))
+			best = part;
+	}
+	return best?.name ?? '';
+}
+
 function disks() {
 	const out = [];
 	for (let name in lsdir('/sys/block') ?? []) {
@@ -53,22 +93,13 @@ function disks() {
 		for (let part in lsdir(`/sys/block/${name}`) ?? []) {
 			if (!match(part, /^sd[a-z]+[0-9]+$/) || substr(part, 0, length(name)) != name)
 				continue;
-			const psize = +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512;
-			const fstype = blkid_field(part, 'TYPE');
-			const mount = mount_of(part);
-			push(parts, {
-				name: part,
-				bytes: psize,
-				mount: mount,
-				folder: mount || disk_folder(part),
-				fstype: fstype,
-				label: blkid_field(part, 'LABEL'),
-				ready: fstype == '' ? 'unreadable' : 'ready',
-			});
+			push(parts, part_of(part, +trim(readfile(`/sys/block/${name}/${part}/size`) ?? '0') * 512));
 		}
 		// A file system can be on the disk itself, with no partition table.
-		const blank = length(parts) == 0 && blkid_field(name, 'TYPE') == '';
-		push(out, { name, id, serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, blank });
+		if (length(parts) == 0 && blkid_field(name, 'TYPE') != '')
+			push(parts, part_of(name, size));
+		const blank = length(parts) == 0;
+		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part: main_part(parts), blank, ejected: trim(readfile(ejected_mark(name)) ?? '') == id });
 	}
 	return out;
 }
@@ -101,6 +132,31 @@ function on_disk(disk, path) {
 
 function shares_on(disk) {
 	return map(filter(shares(), (share) => on_disk(disk, share.path)), (share) => share.section);
+}
+
+// The disks that the router remembers and that are not connected now.
+function absent() {
+	const connected = {};
+	for (let disk in disks()) {
+		for (let part in disk.parts)
+			connected['mf_usb_' + disk_key(part.name)] = true;
+	}
+	const out = [];
+	cursor().foreach('fstab', 'mount', function(s) {
+		if (index(s['.name'], 'mf_usb_') != 0 || connected[s['.name']])
+			return;
+		const folder = s.target ?? '';
+		push(out, {
+			key: substr(s['.name'], length('mf_usb_')),
+			model: s.disk_name ?? '',
+			bytes: +(s.disk_size ?? '0'),
+			serial: s.disk_serial ?? '',
+			ssd: s.disk_ssd != '0',
+			folder,
+			shares: shares_on({ parts: [ { folder } ] }),
+		});
+	});
+	return out;
 }
 
 function accounts() {
@@ -326,10 +382,12 @@ return {
 		status: {
 			call: function() {
 				return {
+					host: cursor().get_first('system', 'system', 'hostname') ?? '',
 					enabled: enabled(),
 					dlna: dlna_on(),
 					folders: length(media_dirs()) > 0,
 					disks: map(disks(), (disk) => ({ ...disk, shares: shares_on(disk) })),
+					absent: absent(),
 					shares: shares(),
 					accounts: accounts(),
 					dlna_path: cursor().get('milkflint', 'usb', 'dlna_path') ?? '',
@@ -393,6 +451,62 @@ return {
 				}
 				apply_dlna();
 				return { ok, mount: mount_of(dev) };
+			}
+		},
+		// Unmount all of a disk, so that a person can unplug it. The entries in fstab stay.
+		eject: {
+			args: { dev: '', id: '' },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const dev = req.args.dev;
+				const id = disk_id(dev);
+				if (id == '' || req.args.id != id)
+					return { ok: false, error: 'changed' };
+				const disk = filter(disks(), (d) => d.name == dev)[0];
+				stop_share_daemons();
+				let ok = true;
+				for (let part in disk.parts) {
+					const point = mount_of(part.name);
+					if (point == '')
+						continue;
+					// If the empty folder stays, Samba saves files in it, on the router itself.
+					if (system(`umount '${point}' >/dev/null 2>&1`) == 0)
+						system(`rmdir '${point}' >/dev/null 2>&1`);
+					else
+						ok = false;
+				}
+				if (ok)
+					writefile(ejected_mark(dev), id);
+				if (enabled())
+					service(true);
+				apply_dlna();
+				return ok ? { ok } : { ok, error: 'in_use' };
+			}
+		},
+		// Remove an absent disk and its shares from the settings. The files stay on the disk.
+		forget: {
+			args: { key: '' },
+			call: function(req) {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				const disk = filter(absent(), (d) => d.key == req.args.key)[0];
+				if (!disk)
+					return { ok: false, error: 'changed' };
+				const c = cursor();
+				c.delete('fstab', 'mf_usb_' + disk.key);
+				c.commit('fstab');
+				for (let section in disk.shares)
+					c.delete('samba4', section);
+				c.commit('samba4');
+				if (on_disk({ parts: [ disk ] }, c.get('milkflint', 'usb', 'dlna_path') ?? '')) {
+					c.delete('milkflint', 'usb', 'dlna_path');
+					c.commit('milkflint');
+				}
+				if (enabled())
+					service(true);
+				apply_dlna();
+				return { ok: true };
 			}
 		},
 		save_share: {
@@ -550,6 +664,8 @@ return {
 					'  name=${part##*/}\n' +
 					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
 					'done\n' +
+					// A disk without a partition table is mounted itself.
+					'umount /dev/$dev >/dev/null 2>&1 || true\n' +
 					'check_id\n' +
 					forget +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +

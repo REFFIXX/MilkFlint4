@@ -8,9 +8,6 @@ sleep 2
 expect "restart: anna cannot save a file before the disk is there" no "$(samba private "$anna" 'put /etc/passwd lost.txt')"
 expect "restart: the router has no folder for an absent disk" '' "$(ls /mnt)"
 
-# event ACTION PARTITION: what OpenWrt runs when a disk comes or goes.
-event() { ACTION=$1 DEVTYPE=partition DEVNAME=$2 /sbin/hotplug-call block; }
-
 loop_disk /dev/sdb1 /disk.img -o 1M --sizelimit 126M
 loop_disk /dev/sda1 /disk2.img
 event add sdb1
