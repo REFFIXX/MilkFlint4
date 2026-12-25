@@ -1,3 +1,10 @@
-# USB sharing, after 10-mount: MiniDLNA looks for its folders only when it starts.
+# USB sharing: a disk that is removed is not ejected any more. The event can name the
+# disk or one of its partitions.
+[ "$ACTION" = remove ] && rm -f "/tmp/milkflint-usb-ejected-${DEVNAME%%[0-9]*}"
+
+# USB sharing, after 10-mount: TVs get the media libraries of this disk again. During a format
+# MiniDLNA must not open a disk. The format script starts it at its end.
 [ "$ACTION" = add ] && grep -q "^/dev/$DEVNAME /mnt/usb-" /proc/mounts &&
-	/etc/init.d/minidlna running && /etc/init.d/minidlna restart
+	uci -q show milkflint | grep -q '=usb_media$' &&
+	! grep -q '"running"' /tmp/milkflint-usb-format.status 2>/dev/null &&
+	ucode -e 'import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'
