@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Page } from 'playwright';
 import type { Router } from './router.ts';
 
@@ -15,8 +16,13 @@ async function saved(router: Router): Promise<boolean> {
 }
 
 async function connectivity(router: Router, phone: boolean): Promise<void> {
+  // The card updates before fw4 finishes reloading. Only retry a valid packet result.
+  const deadline = Date.now() + 20_000;
+  while ((await router.online('phone')) !== phone) {
+    if (Date.now() > deadline) throw new Error(phone ? 'The phone is still blocked' : 'The paused phone still has internet');
+    await delay(250);
+  }
   assert.equal(await router.online('laptop'), true, 'The unrestricted laptop lost internet');
-  assert.equal(await router.online('phone'), phone, phone ? 'The phone is still blocked' : 'The paused phone still has internet');
 }
 
 export async function pausePhone(page: Page, router: Router): Promise<void> {

@@ -18,19 +18,21 @@ async function inspect(response: Response, issues: Set<string>, unavailable: Set
   } else if (pathname === '/ubus') {
     // Never put the request, session id, raw result or free-form error text into the report.
     const parsed = replies.safeParse(await response.json());
-    if (!parsed.success) issues.add('Malformed ubus reply');
-    else
-      for (const { error, id } of parsed.data) {
-        if (!error) continue;
-        const sent = calls.parse([response.request().postDataJSON()].flat());
-        const params = sent.find((item) => item.id === id)?.params;
-        // usteer does not run on a guest without radios. Still fail on any ACL error.
-        if (error.code === -32000 && params?.[1] === 'usteer') {
-          unavailable.add(`usteer.${params[2]}`);
-          continue;
-        }
-        issues.add(`ubus ${params?.[1] ?? '?'}.${params?.[2] ?? '?'} error ${error.code}`);
+    if (!parsed.success) {
+      issues.add('Malformed ubus reply');
+      return;
+    }
+    for (const { error, id } of parsed.data) {
+      if (!error) continue;
+      const sent = calls.parse([response.request().postDataJSON()].flat());
+      const params = sent.find((item) => item.id === id)?.params;
+      // usteer does not run on a guest without radios. Still fail on any ACL error.
+      if (error.code === -32000 && params?.[1] === 'usteer') {
+        unavailable.add(`usteer.${params[2]}`);
+        continue;
       }
+      issues.add(`ubus ${params?.[1] ?? '?'}.${params?.[2] ?? '?'} error ${error.code}`);
+    }
   }
 }
 
@@ -80,8 +82,16 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
     const issues = new Set<string>();
     const pending = new Set<Promise<void>>();
     page.on('pageerror', (e) => issues.add(`Browser exception: ${e.name}`));
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === 'net::ERR_ABORTED') return;
+      const { origin, pathname } = new URL(request.url());
+      if (origin === router.url) issues.add(`Request failed: ${pathname}`);
+    });
     page.on('response', (response) => {
+      const route = page.url();
       const task = inspect(response, issues, unavailable).catch(() => {
+        // Chromium discards response bodies for the previous document on navigation.
+        if (route !== page.url() || response.request().failure()) return;
         issues.add('Unreadable ubus reply');
       });
       pending.add(task);
@@ -97,15 +107,18 @@ export async function runBrowser(router: Router, options: BrowserOptions): Promi
           await page.evaluate(() => {
             sessionStorage.clear();
           });
+          await Promise.all(pending);
           await page.goto('about:blank');
           await router.restart();
         }
         if (id === 'dashboard' || id === 'after-restart') await login(page, router);
+        if (id === 'after-restart') await checkPage(page);
         // Record actions only, after login. Snapshots would include ubus traffic and session data.
         await tracing.start({ snapshots: false, screenshots: false, sources: false });
         traced = true;
         if (id !== 'dashboard') {
           // Force an independent app mount, retaining only this tab's session.
+          await Promise.all(pending);
           await page.goto('about:blank');
           await page.goto(`${router.url}/milkflint/#/${id === 'after-restart' ? 'device-control' : id}`);
         }
