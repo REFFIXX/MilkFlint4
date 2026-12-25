@@ -854,6 +854,13 @@ def check_restored_after_upgrade() -> None:
             )
 
 
+def check_burrow_http_body() -> None:
+    """Burrow's ctx.http takes the body as an object. It refuses text, and the page only says "connection failed"."""
+    for path in sorted((PKG / "burrow-ivpn").rglob("*.uc")):
+        if re.search(r"\bbody:\s*(?:sprintf\(|['\"`])", strip_comments(path.read_text())):
+            fail(f"{path.relative_to(ROOT)}: ctx.http needs the body as an object, not as text")
+
+
 def check_busybox_flock() -> None:
     """BusyBox flock has no -w: the call fails at once, so a script never gets its lock."""
     for path in sorted(PKG.rglob("*")):
@@ -1204,6 +1211,7 @@ def main() -> int:
     check_boot_policy_rcd()
     check_restored_after_upgrade()
     check_busybox_flock()
+    check_burrow_http_body()
     check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()
     check_multi_radio_hostapd()

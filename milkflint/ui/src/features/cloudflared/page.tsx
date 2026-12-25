@@ -129,8 +129,8 @@ export function CloudflaredPage(): ReactElement {
                 <AlertDescription>
                   <p>
                     {data.enabled
-                      ? 'A firmware upgrade removes programs that are not part of the image. Your token and settings are still here, and the tunnel starts when the install is done.'
-                      : 'It is not part of the image, because it is large and most routers do not need it. The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes it, and the tunnel stays down until you install it again here. Do not rely on the tunnel as your only way in.'}
+                      ? 'A firmware upgrade removes programs that are not part of the image. The router installs it again by itself when the internet is up, and the tunnel starts then. You can also start the install here.'
+                      : 'It is not part of the image, because it is large and most routers do not need it. The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes it, and the router then downloads it again by itself. Do not rely on the tunnel as your only way in.'}
                   </p>
                   {data.install_error !== '' && (
                     <>

@@ -11,6 +11,6 @@ trap 'rm -f "$PID"' EXIT
 apk update > "$OUT" 2>&1
 if apk add cloudflared >> "$OUT" 2>&1; then
 	rm -f "$OUT"
-	# a tunnel that was on before an upgrade took the program away
-	/etc/init.d/milkflint-cloudflared restart
+	# a tunnel that was on starts; cloudflared-run starts it itself
+	[ "$1" = --no-restart ] || /etc/init.d/milkflint-cloudflared restart
 fi

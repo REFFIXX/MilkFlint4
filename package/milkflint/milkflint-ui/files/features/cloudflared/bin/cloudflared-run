@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the tunnel (init script milkflint-cloudflared). A firmware upgrade keeps
+# the settings and takes the program away, so this installs it again first.
+# procd starts it again after a failure: usually the internet is not up yet.
+PROG=/usr/bin/cloudflared
+
+if [ ! -x "$PROG" ]; then
+	/usr/libexec/milkflint/cloudflared-install --no-restart
+	[ -x "$PROG" ] || { sleep 60; exit 1; }
+fi
+# --config /dev/null: a config.yml left by another setup is not used
+exec "$PROG" tunnel --no-autoupdate --config /dev/null \
+	--metrics 127.0.0.1:20250 run --token-file /etc/milkflint/cloudflared.token

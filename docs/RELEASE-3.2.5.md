@@ -31,6 +31,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - The lists are updated daily, the old rules stay until the new ones are loaded, and the page says so if a list could not be downloaded.
   - IPv6 on the WAN keeps working: neighbour discovery and the provider's router are not treated as another country.
   - Every connection in the internet zone is covered, such as a second WAN or a USB modem.
+- **IVPN sign-in works** in Burrow VPN. The request never left the router, and the page said that the connection failed.
 - **USB sharing**
   - A partitioned disk can be shared. Turning sharing on starts Samba, and a share can be added.
   - A disk and its shares come back after a restart. A disk now has a folder with the name of its file system, such as `/mnt/usb-3f2a…`, in each USB port.
@@ -47,6 +48,9 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - DLNA publishes only shares that allow guests, or the folder chosen for TVs. A read-only share stays read-only for the accounts chosen on it. A new share cannot cover all of `/mnt/`.
   - The USB sharing page does not start NFS. NFS stays in the image, and an exports file made over SSH is left alone.
   - Turning sharing on or off, or unmounting a disk, no longer waits for the wsdd2 script.
+- **Cloudflare Tunnel**
+  - A new page connects the router to a tunnel you made in the Cloudflare dashboard. Paste the token, turn it on, and the page shows the connection or the last error.
+  - The program is not in the image. The page installs it (about 9 MB), and the router installs it again by itself after a firmware upgrade.
 - **USB modem or phone as a backup connection**
   - A USB modem, or an Android phone with USB tethering, can take over when the main connection stops. Set it up in the new card on **Internet** or **Multi-WAN**.
   - Works with CDC Ethernet, RNDIS, NCM, QMI, and MBIM devices. A modem with a SIM asks for the APN, and for the PIN if the SIM has one.
@@ -96,4 +100,5 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Plug in an Android phone with USB tethering, press **Use as backup…** on **Internet**, and confirm it says **Ready** while traffic stays on the WAN.
 - Unplug the WAN cable and confirm a LAN device is back online through the phone, then plug it in and confirm new connections use the WAN.
 - Do the same with a QMI or MBIM modem. The full list is in [`PLAN-usb-modem.md`](PLAN-usb-modem.md).
+- Install Cloudflare Tunnel, save a token, turn it on, and confirm **Connected**, also after a restart.
 - Without a modem, confirm that Multi-WAN is still off after the upgrade if it was off before.
