@@ -90,5 +90,5 @@ jobs:
         run: |
           echo "Router lab result — $RESULT" >> "$GITHUB_STEP_SUMMARY"
           if [[ -f "$RUNNER_TEMP/lab.log" ]]; then
-            grep -Ex 'Passed (packets|pages|device-control)' "$RUNNER_TEMP/lab.log" >> "$GITHUB_STEP_SUMMARY" || :
+            grep -Ex 'Passed (packets|pages|port-forwards|device-control)' "$RUNNER_TEMP/lab.log" >> "$GITHUB_STEP_SUMMARY" || :
           fi
