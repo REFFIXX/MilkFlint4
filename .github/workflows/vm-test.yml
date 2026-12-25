@@ -1,0 +1,52 @@
+name: VM test
+
+# Builds the firmware's packages for a PC, starts them in a virtual machine, and
+# turns the features on, restarts, and upgrades from the last release with the
+# settings kept (milkflint/vm-tests). A release waits for this:
+# build-openwrt.yml calls it. To test a branch, push it as vm-test/<name>.
+#
+# Never add pull_request here: the images are built on a person's own PC. The
+# test itself runs on GitHub's machines.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches:
+      - "vm-test/**"
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Build the VM images
+    if: github.repository == 'REFFIXX/MilkFlint4'
+    runs-on: [self-hosted, linux, x64, openwrt]
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # WSL adds the PATH of Windows, and OpenWrt cannot build with its spaces
+      - name: Use only the tools of Linux
+        run: echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build this commit, and the last release if it is not kept yet
+        run: |
+          rm -rf vm-images
+          milkflint/vm-tests/build-images.sh vm-images
+
+      - name: Upload the images
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-images
+          path: vm-images/*
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
