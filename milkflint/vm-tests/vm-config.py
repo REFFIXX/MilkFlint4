@@ -38,8 +38,8 @@ FLINT4_ONLY = {
     "udhcpsnoop",
 }
 
-# In diffconfig, but defconfig drops it for the router too: its Makefile is not
-# in the package index. The UI has a Burrow page of its own.
+# In the diffconfig of the releases up to 3.2.6, but it was never in their images:
+# its Makefile looks for luci.mk in the wrong folder. The UI has a Burrow page of its own.
 NOT_IN_ROUTER = {"luci-app-burrow"}
 
 VM = """\

@@ -90,7 +90,6 @@ CONFIG_PACKAGE_burrow-mullvad=y
 CONFIG_PACKAGE_burrow-wireguard=y
 CONFIG_PACKAGE_burrow-airvpn=y
 CONFIG_PACKAGE_burrow-ivpn=y
-CONFIG_PACKAGE_luci-app-burrow=y
 CONFIG_PACKAGE_kmod-wireguard=y
 CONFIG_PACKAGE_wireguard-tools=y
 CONFIG_PACKAGE_luci-proto-wireguard=y
