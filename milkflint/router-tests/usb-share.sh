@@ -36,7 +36,7 @@ check "status shows the name of the router" Flint4 '@.host' status
 
 # event ACTION NAME: run our hotplug script, as OpenWrt does when a disk comes or goes.
 event() { ACTION=$1 DEVNAME=$2 sh /etc/hotplug.d/block/20-milkflint-usb-share; }
-eject='{"dev":"sda","id":"65536 A1B2"}'
+eject="{\"dev\":\"sda\",\"id\":\"$(disk_id)\"}"
 check "eject refuses a different disk" changed '@.error' eject '{"dev":"sda","id":"1000 X"}'
 check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":"65536"}'
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
@@ -62,9 +62,10 @@ check "format refuses a disk of a different size" changed '@.error' format '{"de
 check "format refuses a disk with a different serial number" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 C3D4"}'
 check "format refuses when the page does not say which disk it showed" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda"}'
 check "format refuses a disk that is not USB" changed '@.error' format '{"dev":"sdb","fs":"ext4","confirm":"sdb","id":"65536"}'
+check "format refuses a disk with other files on it" changed '@.error' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
 check "a refused format does not start" idle '@.state' format_status
 # The image has no sfdisk, so this format starts and then stops with an error.
-check "format starts on the disk that the page showed" true '@.started' format '{"dev":"sda","fs":"ext4","confirm":"sda","id":"65536 A1B2"}'
+check "format starts on the disk that the page showed" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
 i=0
 while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = running ] && [ "$i" -lt 30 ]; do
 	i=$((i + 1))
@@ -84,7 +85,7 @@ check "or on a disk that is not USB" changed '@.error' folder_list '{"dev":"sdb"
 new_disk
 check "or on a disk with no file system" mount '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm $usb/serial
-check "a disk with no serial number is known by its size" 65536 '@.disks[0].id' status
+check "an empty disk with no serial number is known by its size" 65536 '@.disks[0].id' status
 
 # Three partitions: 100 MB of vfat, 900 MB of ext4 and 2 GB that the router cannot open.
 # The image cannot make vfat, so this writes only the first sector, which blkid reads.

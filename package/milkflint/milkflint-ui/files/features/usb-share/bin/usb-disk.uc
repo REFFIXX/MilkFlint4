@@ -25,6 +25,12 @@ export function disk_serial(name) {
 	return trim(readfile(`/sys/block/${name}/device/../../../../serial`) ?? '');
 };
 
+// What is on the disk: the UUID of its partition table, or of its file system. The serial
+// number of a dock stays the same when somebody puts another disk in it, and this does not.
+export function disk_mark(name) {
+	return trim(replace(sh(`blkid -p -o value -s PTUUID -s UUID /dev/${name} 2>/dev/null`), /[ \t\r\n]+/g, ' '));
+};
+
 // The maker and the model, for example "Samsung SSD T7".
 export function disk_name(name) {
 	const word = (file) => trim(readfile(`/sys/block/${name}/device/${file}`) ?? '');
