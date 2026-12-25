@@ -2,7 +2,7 @@
 
 # format FILE-SYSTEM [NAME OF THE CASES]: format the disk, and wait until all events are done.
 format() {
-	check "${2:-$1}: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"262144 99A1B2\"}"
+	check "${2:-$1}: format starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"$1\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
 	while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
 	check "${2:-$1}: the format is complete" complete '@.state' format_status
 	sleep 6
@@ -29,6 +29,7 @@ for fs in ext4 exfat; do
 	# So that the later checks also run if the disk is not mounted.
 	[ "$(mounted)" ] || check "$fs: mount" true '@.ok' mount '{"dev":"sda1","on":true}'
 	disk=$(mounted)
+	id=$(disk_id)
 	expect "$fs: the format deletes the shares of this disk, and no other share" "second Music" "$(ubus call milkflint.usb status | jsonfilter -e '@.shares[*].name' | tr '\n' ' ' | sed 's/ $//')"
 	expect "$fs: TVs find the music on the other disk after the format" other "$(tv_finds other)"
 	mkdir $disk/Public $disk/Private
@@ -48,3 +49,13 @@ for fs in ext4 exfat; do
 	check "$fs: a share for the next format to delete" true '@.ok' share_save "$(save '' Public public guests '' false)"
 	check "$fs: and a media library" true '@.ok' share_save "$(save '' Public '' '' '' false true false media)"
 done
+
+# A person has a file of the disk open, so the format must stop and keep everything.
+exec 6<$disk/Public/hello.txt
+check "a format of a busy disk starts" true '@.started' format "{\"dev\":\"sda\",\"fs\":\"ext4\",\"confirm\":\"sda\",\"id\":\"$(disk_id)\"}"
+while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
+check "it stops because something uses the disk" busy '@.message' format_status
+expect "then the disk is still mounted" "$disk" "$(mounted)"
+expect "its share is still there" yes "$([ "$(section_of public)" ] && echo yes)"
+expect "and the router still remembers the disk" "$disk" "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
+exec 6<&-

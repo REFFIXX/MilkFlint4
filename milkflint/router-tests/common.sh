@@ -28,6 +28,9 @@ check() {
 	expect "$1" "$2" "$(echo "$answer" | jsonfilter -e "$3" 2>/dev/null)" "$3 of $answer"
 }
 
+# disk_id: what the page sends back to say which disk it showed.
+disk_id() { ubus call milkflint.usb status | jsonfilter -e '@.disks[0].id'; }
+
 # save SECTION PATH NAME ACCESS PEOPLE GUESTS-CAN-WRITE [SHOW [MAKE [TYPE]]]: the arguments of
 # share_save for the disk with the id $id. A new share has no section, and PATH is relative to the disk.
 save() {
