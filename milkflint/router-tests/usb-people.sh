@@ -50,12 +50,6 @@ for fs in ext4 exfat; do
 
 	fam=$(section_of fam)
 	expect "$fs: a share gets a section with a name that stays" mf_ "$(echo "$fam" | tr -d 0-9)"
-	[ $fs = ext4 ] && {
-		# TVs ask for no account. They get the shares that guests can open, also those with people.
-		check "$fs: TVs can use the shares for guests" true '@.ready' set_dlna '{"enabled":true,"path":""}'
-		expect "$fs: and no other share" "$disk/Public $disk/All $disk/Open" "$(uci get minidlna.config.media_dir)"
-		check "$fs: TVs get nothing again" false '@.dlna' set_dlna '{"enabled":false,"path":""}'
-	}
 	check "$fs: status shows the people" '[ { "name": "anna", "write": true }, { "name": "ben", "write": false } ]' '@.shares[@.name="fam"].people' status
 	check "$fs: and also when guests can open the share" '[ { "name": "anna", "write": true }, { "name": "ben", "write": false } ]' '@.shares[@.name="both"].people' status
 	check "$fs: status shows who can open a share" both '@.shares[@.name="both"].access' status

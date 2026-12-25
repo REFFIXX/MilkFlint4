@@ -1,13 +1,13 @@
 // USB disks, Samba shares, and MiniDLNA. Samba runs while a share is active, and
-// milkflint.usb.sharing is then 1. MiniDLNA stays off until milkflint.usb.dlna
-// is 1 and there is a folder under /mnt/.
+// milkflint.usb.sharing is then 1. MiniDLNA runs while there is a media library.
 // The NFS server is in the image too, but this page does not touch it.
 'use strict';
 
 import { cursor } from 'uci';
 import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
-import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk } from '/usr/libexec/milkflint/usb-disk.uc';
+import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk, mounted_fs } from '/usr/libexec/milkflint/usb-disk.uc';
 import { folder_list, share_folder } from '/usr/libexec/milkflint/usb-folders.uc';
+import { apply_media, media_libraries } from '/usr/libexec/milkflint/usb-media.uc';
 import { set_share, share_choices, share_uses } from '/usr/libexec/milkflint/usb-samba.uc';
 
 function enabled() {
@@ -23,16 +23,6 @@ function disk_id(name) {
 		return '';
 	const size = trim(readfile(`/sys/block/${name}/size`) ?? '');
 	return size == '' ? '' : trim(size + ' ' + disk_serial(name));
-}
-
-// The file system of the mounted USB disk that has this folder.
-function mounted_fs(path) {
-	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
-		const f = split(line, ' ');
-		if (index(f[0], '/dev/sd') == 0 && index(path + '/', f[1] + '/') == 0)
-			return f[2];
-	}
-	return '';
 }
 
 function mount_of(dev) {
@@ -141,6 +131,29 @@ function shares() {
 	return out;
 }
 
+// The shares of Samba and the media libraries.
+function all_shares() {
+	const media = map(media_libraries(), (m) => ({
+		...m,
+		type: 'media',
+		access: 'guests',
+		people: [],
+		guestWrite: false,
+		show: false,
+		missing: mounted_fs(m.path) != '' && stat(m.path)?.type != 'directory',
+	}));
+	return [ ...shares(), ...media ];
+}
+
+function is_media(section) {
+	return match(section, /^mf_media_[0-9]+$/) && cursor().get('milkflint', section) == 'usb_media';
+}
+
+// The settings file that has this share.
+function file_of(section) {
+	return is_media(section) ? 'milkflint' : 'samba4';
+}
+
 // Is this the section of a share, active or paused?
 function is_share(section) {
 	return match(section, /^[A-Za-z0-9_]+$/) && cursor().get('samba4', section) in [ 'sambashare', 'mf_paused' ];
@@ -152,7 +165,7 @@ function on_disk(disk, path) {
 }
 
 function shares_on(disk) {
-	return map(filter(shares(), (share) => on_disk(disk, share.path)), (share) => share.section);
+	return map(filter(all_shares(), (share) => on_disk(disk, share.path)), (share) => share.section);
 }
 
 // The disks that the router remembers and that are not connected now.
@@ -318,12 +331,6 @@ function format_busy() {
 	return format_status().state == 'running';
 }
 
-function restore_share_services() {
-	if (enabled())
-		service(true);
-	apply_dlna();
-}
-
 // wsdd2 shows the router to Windows. It does not know the shares and has no file open on a
 // disk, so it only starts and stops with sharing. Its start script sleeps 5 seconds, and
 // rpcd answers nobody while it waits, so this runs in the background. Each job waits for
@@ -350,23 +357,6 @@ function service(on) {
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 	}
 	follow_wsdd2();
-}
-
-// A disk under /mnt/, or a folder on it. /mnt/ itself is every disk, so it is refused.
-function safe_path(path) {
-	return type(path) == 'string' &&
-		match(path, /^\/mnt\/[^\/.]/) &&
-		index(path, '..') < 0 &&
-		index(path, "'") < 0 &&
-		index(path, '"') < 0 &&
-		index(path, '\n') < 0 &&
-		index(path, '\r') < 0 &&
-		index(path, '\0') < 0;
-}
-
-// DLNA asks for no account. It gets only shares that Samba opens without one.
-function for_guests(share) {
-	return share.guest_ok == 'yes' && (share.users ?? '') == '';
 }
 
 function safe_dev(name) {
@@ -401,54 +391,6 @@ function wait_part(disk, part) {
 	return false;
 }
 
-function dlna_on() {
-	return cursor().get('milkflint', 'usb', 'dlna') == '1';
-}
-
-function safe_media(path) {
-	return safe_path(path);
-}
-
-function media_dirs() {
-	const chosen = cursor().get('milkflint', 'usb', 'dlna_path') ?? '';
-	if (safe_media(chosen))
-		return [ chosen ];
-	const out = [];
-	const seen = {};
-	cursor().foreach('samba4', 'sambashare', function(s) {
-		const path = s.path ?? '';
-		if (!for_guests(s) || !safe_media(path) || seen[path])
-			return;
-		seen[path] = true;
-		push(out, path);
-	});
-	return out;
-}
-
-function apply_dlna() {
-	const c = cursor();
-	c.set('minidlna', 'config', 'minidlna');
-	const dirs = media_dirs();
-	if (!dlna_on() || !length(dirs)) {
-		c.set('minidlna', 'config', 'enabled', '0');
-		c.commit('minidlna');
-		system('/etc/init.d/minidlna stop >/dev/null 2>&1');
-		system('/etc/init.d/minidlna disable >/dev/null 2>&1');
-		return false;
-	}
-	c.set('minidlna', 'config', 'enabled', '1');
-	c.set('minidlna', 'config', 'user', 'root');
-	c.set('minidlna', 'config', 'friendly_name', 'MilkFlint');
-	c.set('minidlna', 'config', 'interface', 'br-lan');
-	c.set('minidlna', 'config', 'port', '8200');
-	c.set('minidlna', 'config', 'inotify', '1');
-	c.set('minidlna', 'config', 'media_dir', dirs);
-	c.commit('minidlna');
-	system('/etc/init.d/minidlna enable >/dev/null 2>&1');
-	system('/etc/init.d/minidlna restart >/dev/null 2>&1');
-	return true;
-}
-
 // The folder where the page's part of a disk is mounted. This mounts it if necessary.
 // The id must be the one that the page showed.
 function mounted_disk(dev, id) {
@@ -460,7 +402,7 @@ function mounted_disk(dev, id) {
 	if (mount_of(part) == '') {
 		if (!mount_disk(part))
 			return { error: 'mount' };
-		apply_dlna();
+		apply_media();
 	}
 	return { root: mount_of(part) };
 }
@@ -473,15 +415,32 @@ function follow_shares() {
 	c.set('milkflint', 'usb', 'sharing', active ? '1' : '0');
 	c.commit('milkflint');
 	service(active);
-	apply_dlna();
 }
 
 // OpenWrt can change an automatic name after an edit. This one stays.
-function new_section(c) {
+function new_section(c, file, prefix) {
 	let n = 1;
-	while (c.get('samba4', 'mf_' + n) != null)
+	while (c.get(file, prefix + n) != null)
 		n++;
-	return 'mf_' + n;
+	return prefix + n;
+}
+
+// Make a media library. Samba does not know it.
+function save_media(a) {
+	const found = mounted_disk(a.dev, a.id);
+	if (found.error)
+		return { ok: false, error: found.error };
+	const path = share_folder(found.root, a.path, a.make);
+	if (path == '')
+		return { ok: false, error: 'path' };
+	const c = cursor();
+	c.load('milkflint');
+	const section = new_section(c, 'milkflint', 'mf_media_');
+	c.set('milkflint', section, 'usb_media');
+	c.set('milkflint', section, 'path', path);
+	c.commit('milkflint');
+	apply_media();
+	return { ok: true, section };
 }
 
 // Why the router refuses these choices for a share, or ''. This changes nothing.
@@ -517,13 +476,10 @@ return {
 			call: function() {
 				return {
 					host: cursor().get_first('system', 'system', 'hostname') ?? '',
-					dlna: dlna_on(),
-					folders: length(media_dirs()) > 0,
 					disks: map(disks(), (disk) => ({ ...disk, shares: shares_on(disk) })),
 					absent: absent(),
-					shares: shares(),
+					shares: all_shares(),
 					accounts: accounts(),
-					dlna_path: cursor().get('milkflint', 'usb', 'dlna_path') ?? '',
 					format: format_status(),
 				};
 			}
@@ -563,7 +519,7 @@ return {
 					if (enabled())
 						service(true);
 				}
-				apply_dlna();
+				apply_media();
 				return { ok, mount: mount_of(dev) };
 			}
 		},
@@ -594,7 +550,7 @@ return {
 					writefile(ejected_mark(dev), id);
 				if (enabled())
 					service(true);
-				apply_dlna();
+				apply_media();
 				return ok ? { ok } : { ok, error: 'in_use' };
 			}
 		},
@@ -611,13 +567,11 @@ return {
 				c.delete('fstab', 'mf_usb_' + disk.key);
 				c.commit('fstab');
 				for (let section in disk.shares)
-					c.delete('samba4', section);
+					c.delete(file_of(section), section);
 				c.commit('samba4');
-				if (on_disk({ parts: [ disk ] }, c.get('milkflint', 'usb', 'dlna_path') ?? '')) {
-					c.delete('milkflint', 'usb', 'dlna_path');
-					c.commit('milkflint');
-				}
+				c.commit('milkflint');
 				follow_shares();
+				apply_media();
 				return { ok: true };
 			}
 		},
@@ -629,6 +583,8 @@ return {
 				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const a = { path: '', make: false, dev: '', id: '', guestWrite: false, ...req.args };
+				if (a.type == 'media')
+					return save_media(a);
 				a.section ??= '';
 				a.show ??= true;
 				// Guests need no account, and backups are never for guests.
@@ -654,7 +610,7 @@ return {
 				}
 				const c = cursor();
 				c.load('samba4');
-				const section = old ? a.section : new_section(c);
+				const section = old ? a.section : new_section(c, 'samba4', 'mf_');
 				if (!old)
 					c.set('samba4', section, 'sambashare');
 				set_share(c, section, { ...a, path });
@@ -670,6 +626,16 @@ return {
 				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const section = req.args.section;
+				if (is_media(section)) {
+					const c = cursor();
+					if (req.args.paused)
+						c.set('milkflint', section, 'paused_at', '' + time());
+					else
+						c.delete('milkflint', section, 'paused_at');
+					c.commit('milkflint');
+					apply_media();
+					return { ok: true };
+				}
 				if (!is_share(section))
 					return { ok: false };
 				const c = cursor();
@@ -690,6 +656,13 @@ return {
 			call: function(req) {
 				if (format_busy())
 					return { ok: false, error: 'busy' };
+				if (is_media(req.args.section)) {
+					const c = cursor();
+					c.delete('milkflint', req.args.section);
+					c.commit('milkflint');
+					apply_media();
+					return { ok: true };
+				}
 				if (!is_share(req.args.section))
 					return { ok: false };
 				const c = cursor();
@@ -702,23 +675,6 @@ return {
 				}
 				follow_shares();
 				return { ok: true };
-			}
-		},
-		set_dlna: {
-			args: { enabled: false, path: '' },
-			call: function(req) {
-				if (format_busy())
-					return { dlna: dlna_on(), ready: false, error: 'busy' };
-				const c = cursor();
-				c.set('milkflint', 'usb', 'usb');
-				c.set('milkflint', 'usb', 'dlna', req.args.enabled ? '1' : '0');
-				if (req.args.path == '')
-					c.delete('milkflint', 'usb', 'dlna_path');
-				else if (safe_path(req.args.path))
-					c.set('milkflint', 'usb', 'dlna_path', req.args.path);
-				c.commit('milkflint');
-				const running = apply_dlna();
-				return { dlna: dlna_on(), ready: running };
 			}
 		},
 		format_status: {
@@ -743,16 +699,14 @@ return {
 				const gpt = fs == 'ext4' ? '0FC63DAF-8483-4772-8E79-3D69D8477DE4' : 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7';
 				const mkfs = fs == 'ext4' ? 'mkfs.ext4 -F -L DATA' : 'mkfs.exfat -L DATA';
 				const sharing = enabled() ? '1' : '0';
-				const dlna = dlna_on() ? '1' : '0';
+				const media = `ucode -e 'import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'`;
 				// The new file system gets a new UUID, so the old entry and the old shares cannot work.
 				const disk = filter(disks(), (d) => d.name == dev)[0];
 				let forget = '';
 				for (let part in disk.parts)
 					forget += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
 				for (let section in shares_on(disk))
-					forget += `uci -q delete samba4.${section}\n`;
-				if (on_disk(disk, cursor().get('milkflint', 'usb', 'dlna_path') ?? ''))
-					forget += 'uci -q delete milkflint.usb.dlna_path\n';
+					forget += `uci -q delete ${file_of(section)}.${section}\n`;
 				forget += 'for file in fstab samba4 milkflint; do uci -q commit $file; done\n';
 				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
 				const script = '/tmp/milkflint-usb-format.sh';
@@ -764,7 +718,7 @@ return {
 					'finished=0\n' +
 					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1;' : '') +
-					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1; ' : '') +
+					media + '; ' +
 					'exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
 					'check_id() {\n' +
@@ -801,7 +755,7 @@ return {
 					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
 					`ucode -e 'import { mount_disk } from "/usr/libexec/milkflint/usb-disk.uc"; exit(mount_disk("${dev}1") ? 0 : 1);' || fail mount\n` +
 					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1\n' : '') +
-					(dlna == '1' ? '/etc/init.d/minidlna restart >/dev/null 2>&1\n' : '') +
+					media + '\n' +
 					'finished=1\n' +
 					'trap - EXIT\n' +
 					'printf \'{"state":"complete","message":"Formatted","mount":""}\\n\' > "$status"\n'
