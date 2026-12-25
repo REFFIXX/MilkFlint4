@@ -35,7 +35,9 @@ printf '\003' | dd of=/dev/sda2 bs=1 seek=1428 conv=notrunc 2>/dev/null
 check "the second partition can be mounted again" true '@.ok' mount '{"dev":"sda2","on":true}'
 expect "the kernel reads the errors" 3 "$(cat /sys/fs/ext4/sda2/errors_count)"
 check "an ext4 partition with errors is not healthy" false "$healthy" status
-check "eject unmounts the disk" true '@.ok' eject "$eject"
+# A program that closes its file a moment later, as Samba does when it stops.
+sleep 2 <$disk/Public/hello.txt &
+check "eject waits for a file that closes, and unmounts the disk" true '@.ok' eject "$eject"
 expect "nothing of the disk is mounted" '' "$(grep '^/dev/sda[0-9]* ' /proc/mounts)"
 expect "and the router has no folder for it" '' "$(ls -d $disk $part2 2>/dev/null)"
 check "the page knows that it can be unplugged" true '@.disks[0].ejected' status

@@ -375,6 +375,12 @@ function stop_share_daemons() {
 	system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 }
 
+// Unmount a folder and remove it. procd does not wait until Samba has closed its files, so
+// this tries for 3 seconds. If the empty folder stays, Samba saves files in it, on the router itself.
+function unmount(point) {
+	return point != '' && system(`for i in 1 2 3 4; do umount '${point}' && { rmdir '${point}'; exit 0; }; [ $i = 4 ] || sleep 1; done >/dev/null 2>&1; exit 1`) == 0;
+}
+
 function unmount_disk(name) {
 	for (let part in lsdir('/sys/block/' + name) ?? []) {
 		if (!match(part, /^sd[a-z]+[0-9]+$/) || substr(part, 0, length(name)) != name)
@@ -515,10 +521,7 @@ return {
 				} else {
 					system('/etc/init.d/minidlna stop >/dev/null 2>&1');
 					system('/etc/init.d/samba4 stop >/dev/null 2>&1');
-					ok = system(`umount '${point}' >/dev/null 2>&1`) == 0;
-					// If the empty folder stays, Samba saves files in it, on the router itself.
-					if (ok)
-						system(`rmdir '${point}' >/dev/null 2>&1`);
+					ok = unmount(point);
 					if (enabled())
 						service(true);
 				}
@@ -541,12 +544,7 @@ return {
 				let ok = true;
 				for (let part in disk.parts) {
 					const point = mount_of(part.name);
-					if (point == '')
-						continue;
-					// If the empty folder stays, Samba saves files in it, on the router itself.
-					if (system(`umount '${point}' >/dev/null 2>&1`) == 0)
-						system(`rmdir '${point}' >/dev/null 2>&1`);
-					else
+					if (point != '' && !unmount(point))
 						ok = false;
 				}
 				if (ok)
