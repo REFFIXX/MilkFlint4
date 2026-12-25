@@ -30,6 +30,22 @@ def checksum(path: Path) -> str:
     return digest.hexdigest()
 
 
+def has_x86_64_kernel(image: gzip.GzipFile, size: int) -> bool:
+    tail = b""
+    while size > 0:
+        chunk = image.read(min(size, 1 << 20))
+        if not chunk:
+            return False
+        data = tail + chunk
+        for match in re.finditer(rb"\x55\xaa..HdrS", data, re.DOTALL):
+            flags = match.start() + 4 + 0x34
+            if flags < len(data) and data[flags] & 1:
+                return True
+        tail = data[-0x38:]
+        size -= len(chunk)
+    return False
+
+
 def validate(path: Path) -> None:
     """Check the VM disk layout and read through gzip's CRC and optional zero padding."""
     with gzip.open(path) as image:
@@ -40,6 +56,10 @@ def validate(path: Path) -> None:
         end = (start + sectors) * 512
         if not start or not sectors or end > MAX_DISK:
             raise ValueError("Invalid VM root partition")
+        # Linux x86 boot protocol: HdrS is at 0x202 and xloadflags at
+        # 0x236. Bit zero distinguishes a 64-bit kernel from x86_32.
+        if not has_x86_64_kernel(image, start * 512 - 512):
+            raise ValueError("Expected an x86-64 Linux kernel on the boot partition")
         image.seek(start * 512)
         if image.read(4) != b"hsqs":
             raise ValueError("Expected a squashfs root partition")
