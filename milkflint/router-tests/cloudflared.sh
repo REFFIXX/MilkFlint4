@@ -51,6 +51,7 @@ expect "it starts the service" "enable restart" "$(xargs </tmp/init-calls)"
 expect "the choice is saved" 1 "$(uci -q get milkflint.cloudflared.enabled)"
 
 # the plugin reads the log only while the log service is on ubus: a stand-in
+stand_in=
 ubus list log >/dev/null 2>&1 || {
 	ucode -e '
 		import * as ubus from "ubus";
@@ -60,6 +61,7 @@ ubus list log >/dev/null 2>&1 || {
 		const log = bus.publish("log", {});
 		uloop.run();
 	' &
+	stand_in=$!
 	sleep 1
 }
 ubus list log >/dev/null || { echo "not ok - no log service to test with"; failed=1; }
@@ -83,6 +85,8 @@ expect "the last error is shown, without a token in it" "Failed with (token) con
 expect "a service that is on and does not run is stopped" stopped "$(ask state status)"
 rm -f /sbin/logread
 cp -P /tmp/logread.real /sbin/logread
+# the real logread would wait for the stand-in to answer
+[ -z "$stand_in" ] || { kill "$stand_in"; sleep 1; }
 
 : >/tmp/init-calls
 expect "a bad token leaves the saved one" bad_token "$(ask refused set_token '{"token":"x"}')"
