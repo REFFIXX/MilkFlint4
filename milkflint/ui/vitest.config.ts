@@ -18,6 +18,8 @@ export default defineConfig({
   },
   test: {
     include: ['tests/browser/**/*.test.tsx'],
+    // how long expect.element waits: the default second is too short on GitHub's runners
+    expect: { poll: { timeout: 5000 } },
     browser: {
       enabled: true,
       provider: playwright(),
