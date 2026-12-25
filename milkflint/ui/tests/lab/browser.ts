@@ -1,0 +1,114 @@
+// Exercise the UI the guest actually serves, or the same routes through Vite's proxy.
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, type Page, type Response } from 'playwright';
+import { z } from 'zod';
+import { featureIds } from '../../src/features/ids.ts';
+import type { BrowserOptions, Router } from './router.ts';
+
+const reply = z.object({ error: z.object({ code: z.number() }).optional() });
+const replies = z.union([reply.array(), reply.transform((item) => [item])]);
+
+async function inspect(response: Response, issues: Set<string>): Promise<void> {
+  const { pathname } = new URL(response.url());
+  if (response.status() >= 400) {
+    issues.add(`HTTP ${response.status()} on ${pathname}`);
+  } else if (pathname === '/ubus') {
+    // Never put the request, session id, raw result or free-form error text into the report.
+    const parsed = replies.safeParse(await response.json());
+    if (!parsed.success) issues.add('Malformed ubus reply');
+    else for (const { error } of parsed.data) if (error) issues.add(`ubus error ${error.code}`);
+  }
+}
+
+async function login(page: Page, router: Router): Promise<void> {
+  await page.goto(`${router.url}/milkflint/#/dashboard`);
+  await page.locator('input[type=password]').first().fill(router.password);
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Home', exact: true, level: 1 }).waitFor();
+}
+
+async function checkPage(page: Page): Promise<void> {
+  const main = page.getByRole('main');
+  await main.getByRole('heading', { level: 1 }).first().waitFor();
+  await main.locator('[data-slot=skeleton]:visible').first().waitFor({ state: 'hidden' });
+  const text = (await main.innerText()).trim();
+  if (text.length < 20) throw new Error('Empty page');
+  const bad =
+    /something went wrong|couldn.t (?:read|load)|method not found|is not a function|\bundefined\b|\bNaN\b|\[object |invalid argument|permission denied|unknown error/i.exec(
+      text,
+    );
+  if (bad) throw new Error(`Page shows “${bad[0]}”`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) {
+    throw new Error('Horizontal overflow');
+  }
+}
+
+export async function runBrowser(router: Router, options: BrowserOptions): Promise<void> {
+  const { out, scenario, mobile } = options;
+  if (!['smoke', 'pages'].includes(scenario)) throw new Error('Expected smoke or pages');
+  await mkdir(out, { recursive: true, mode: 0o700 });
+  const browser = await chromium.launch({ headless: !options.headed });
+  const results: { id: string; issues: string[]; ms: number }[] = [];
+  try {
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 375, height: 812 } : { width: 1300, height: 1000 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+    page.setDefaultTimeout(30_000);
+    const issues = new Set<string>();
+    const pending = new Set<Promise<void>>();
+    page.on('pageerror', (e) => issues.add(`Browser exception: ${e.name}`));
+    page.on('response', (response) => {
+      const task = inspect(response, issues).catch(() => {
+        issues.add('Unreadable ubus reply');
+      });
+      pending.add(task);
+      void task.finally(() => pending.delete(task));
+    });
+
+    for (const id of scenario === 'pages' ? featureIds : ['dashboard']) {
+      const start = Date.now();
+      const tracing = page.context().tracing;
+      let traced = false;
+      try {
+        if (id === 'dashboard') await login(page, router);
+        // Record actions only, after login. Snapshots would include ubus traffic and session data.
+        await tracing.start({ snapshots: false, screenshots: false, sources: false });
+        traced = true;
+        if (id !== 'dashboard') {
+          // Force an independent app mount, retaining only this tab's session.
+          await page.goto('about:blank');
+          await page.goto(`${router.url}/milkflint/#/${id}`);
+        }
+        await checkPage(page);
+      } catch (e) {
+        issues.add(
+          e instanceof Error ? (e.message.split('\n')[0]?.replaceAll(router.password, '[redacted]') ?? e.name) : 'Page failed',
+        );
+      }
+      await Promise.all(pending);
+      const problems = [...issues];
+      if (problems.length > 0) {
+        await page
+          .screenshot({ path: join(out, `${id}.png`), mask: [page.locator('input[type=password], textarea')] })
+          .catch(() => undefined);
+      }
+      if (traced) await tracing.stop(problems.length > 0 ? { path: join(out, `${id}.zip`) } : {});
+      results.push({ id, issues: problems, ms: Date.now() - start });
+      console.log(problems.length > 0 ? `not ok - ${id}: ${problems.join(', ')}` : `ok - ${id}`);
+      if (id === 'dashboard' && !traced) break;
+      issues.clear();
+    }
+  } finally {
+    await browser.close();
+    await writeFile(
+      join(out, 'browser.json'),
+      JSON.stringify({ backend: router.backend, url: router.url, scenario, mobile, results }, null, 2),
+      { mode: 0o600 },
+    );
+  }
+  const failed = results.filter((r) => r.issues.length > 0);
+  if (failed.length > 0) throw new Error(`${failed.length} browser checks failed. See ${join(out, 'browser.json')}`);
+}
