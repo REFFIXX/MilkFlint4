@@ -23,10 +23,11 @@ done
 : >$LIST
 [ "$1" = stop ] && exit 0
 
-# RATE in kbit/s: a tenth of a second may go at once, and at least 64 KB
+# RATE in kbit/s: a quarter of a second may go at once: with less, TCP gets only half of
+# the rate
 police() {
-	local burst=$(($1 * 125 / 10))
-	[ $burst -ge 65536 ] || burst=65536
+	local burst=$(($1 * 125 / 4))
+	[ $burst -ge 131072 ] || burst=131072
 	echo "action police rate ${1}kbit burst $burst mtu 65535 conform-exceed drop/continue"
 }
 

@@ -104,7 +104,7 @@ Shared UCI configs are mutated by multiple features. Before changing one, check 
 
 ## Current UI direction (since 3.0.0)
 
-- **Undo** (`features/undo`, `src/lib/undo.ts`): a save that can lock a person out (`network`, `wireless`, `firewall`, `dhcp`, HTTPS) goes through `useApply` or `withUndo`. `check-milkflint.py` fails for a page that applies directly.
+- **Undo** (`features/undo`, `src/lib/undo.ts`): a save that can lock a person out (`network`, `wireless`, `firewall`, HTTPS) goes through `useApply` or `withUndo`. `check-milkflint.py` fails for a page that applies directly.
 - **Watch** (`features/watch`): one daemon adds up the week and sends the alerts of **Notifications**. Hotplug scripts only leave an event file in `/tmp/milkflint/watch-events`. Add an alert to `ALERTS` in `notifications.uc`, not a second daemon.
 - **Speed limits** (`features/device-limits`): `tc` police filters on the ports of the LAN bridges, from the `device_limit` sections of `milkflint`. nft and CAKE do not see traffic of the software fast path there. `milkflint.sqm sync` keeps hardware offload off while a limit or a queue is on; call it after a change to either.
 - Images are GL-BE14000 only. The version is in `milkflint/diffconfig`.

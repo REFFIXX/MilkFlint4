@@ -18,7 +18,7 @@ check() {
 	/etc/init.d/milkflint-device-limits restart
 	is milkflint.limit_021122334450.down 8000
 	want "the ports have the limit" 'tc filter show dev home0 egress | grep -q "rate 8Mbit" && tc filter show dev home0 ingress | grep -q "rate 8Mbit"' 10
-	want "its downloads keep to 8 Mbit/s" 'n=$(down); echo "$n bytes/s"; [ "$n" -gt 300000 ] && [ "$n" -lt 1250000 ]'
-	want "its uploads keep to 8 Mbit/s" 'n=$(up); echo "$n bytes/s"; [ "$n" -gt 300000 ] && [ "$n" -lt 1250000 ]'
-	want "the router's own page is not limited" 'n=$(at_home curl -s -o /dev/null -w "%{speed_download}" http://192.168.1.1/vm-big | cut -d . -f 1); echo "$n bytes/s"; [ "$n" -gt 3000000 ]'
+	want "its downloads keep to 8 Mbit/s" 'n=$(down); echo "$n bytes/s"; [ "$n" -gt 600000 ] && [ "$n" -lt 1250000 ]'
+	want "its uploads keep to 8 Mbit/s" 'n=$(up); echo "$n bytes/s"; [ "$n" -gt 600000 ] && [ "$n" -lt 1250000 ]'
+	want "the router's own page is not limited" 'n=$(at_home curl -s -o /dev/null -w "%{speed_download}" http://192.168.1.1/vm-big | cut -d . -f 1); echo "$n bytes/s"; [ "$n" -gt 6000000 ]'
 }
