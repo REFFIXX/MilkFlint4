@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadClient } from '@/features/vpn-client/api';
 import { type ClientForm, fromConf, removal, toChanges } from '@/features/vpn-client/model';
-import { newKeys, parseConf } from '@/lib/api/wireguard';
+import { saveProfiles } from '@/features/vpn-client/profiles-api';
+import { syncActiveProfile } from '@/features/vpn-client/profiles';
+import { CLIENT } from '@/features/vpn-client/sections';
+import { newKeys, parseConf, renewInterface } from '@/lib/api/wireguard';
 import { type Device, MAC, startRouter, until } from './router.ts';
 
 // What the web server on the internet sees.
@@ -48,7 +51,9 @@ assert.ok(!('error' in conf));
 /** Saves the page with these settings changed. */
 async function save(edit: (form: ClientForm) => ClientForm): Promise<void> {
   const data = await loadClient();
-  await router.save(toChanges(edit(data.form), data));
+  const form = edit(data.form);
+  await saveProfiles(syncActiveProfile(data.profiles, form));
+  await router.save(toChanges(form, data));
 }
 
 const goes = (device: Device, way: string, seconds?: number): Promise<void> =>
@@ -64,14 +69,21 @@ async function loseServer(): Promise<void> {
     /\t0\n.*default dev wg_out/s.test(sh('wg show wg_out latest-handshakes; ip route show table 2100; true')),
   );
 }
-/** Looks now if the server answers, and not at the next 30 seconds. */
-const checkServer = (): string => sh('/etc/init.d/milkflint-vpn reload');
+/** Waits until the router has looked again if the server answers. It sleeps between two looks. */
+async function nextCheck(): Promise<void> {
+  const sleeping = (): string => sh('pidof sleep || true').trim();
+  await until('the router sleeps', () => sleeping() !== '');
+  const before = sleeping();
+  await until('the router has looked again', () => !['', before].includes(sleeping()), NEXT_CHECK);
+}
 
 const lookUp = (device: Device, name: string): string => sh(`ip netns exec ${device} nslookup -type=a ${name} 192.168.1.1`);
 
 test('only the chosen device goes through the VPN', async () => {
   await goes('phone', DIRECTLY);
   await save((form) => ({ ...fromConf(form, conf), enabled: true, who: 'only', macs: [MAC.phone] }));
+  // The page does this after a save with a new server.
+  await renewInterface(CLIENT);
   await goes('phone', THROUGH_VPN);
   assert.equal(addressOf('laptop'), DIRECTLY);
 });
@@ -89,7 +101,7 @@ test('with the kill switch, nothing of the device leaves when the VPN stops', as
   stopServer();
   assert.equal(addressOf('phone'), undefined);
   await loseServer();
-  checkServer();
+  await nextCheck();
   assert.equal(addressOf('phone'), undefined);
   sh('ifdown wg_out');
   assert.equal(addressOf('phone'), undefined);
@@ -103,7 +115,7 @@ test('with the kill switch, nothing of the device leaves when the VPN stops', as
 test('without the kill switch, the device stays in a VPN that works', async () => {
   await save((form) => ({ ...form, killSwitch: false }));
   await goes('phone', THROUGH_VPN);
-  checkServer();
+  await nextCheck();
   assert.equal(addressOf('phone'), THROUGH_VPN);
 });
 
