@@ -36,7 +36,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { prefixLength } from '@/lib/api/network';
+import { isUplinkInterface, prefixLength } from '@/lib/api/network';
 import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { type AdGuardStatus, getAdGuardStatus } from '../adguardhome/api';
@@ -52,6 +52,7 @@ import { CacheCard } from './cache-card';
 import { homeDhcp, loops, readDeviceDns, usesOwnDns } from './device-dns';
 import { INTERCEPT, type InterceptZone, isInterceptSection, isInterceptZone, interceptOn, interceptSection } from './intercept';
 import {
+  LAN_SERVER_RULE,
   backupPick,
   backupUseOf,
   cacheRrTypes,
@@ -238,6 +239,15 @@ async function loadDns(): Promise<DnsData> {
       'enabled',
     ),
     lanDhcp,
+    otherSubnets: network.flatMap((s) => {
+      const address = list(s, 'ipaddr')[0];
+      const name = s['.name'];
+      if (s['.type'] !== 'interface' || str(s, 'proto') !== 'static' || address === undefined) return [];
+      if (name === 'lan' || name === 'loopback' || isUplinkInterface(name)) return [];
+      const [ip = '', bits] = address.split('/');
+      return [{ name, address: ip, mask: bits === undefined ? prefixLength(str(s, 'netmask')) : Number(bits) }];
+    }),
+    serverRule: firewall.find((s) => s['.name'] === LAN_SERVER_RULE),
     routerIp: ipaddr?.split('/')[0] ?? '192.168.1.1',
     prefix: ipaddr?.includes('/') === true ? Number(ipaddr.split('/')[1]) : prefixLength(str(lan, 'netmask')),
   };

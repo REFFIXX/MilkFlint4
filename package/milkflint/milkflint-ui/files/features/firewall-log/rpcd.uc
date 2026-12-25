@@ -4,7 +4,7 @@
 // and calls sync.
 'use strict';
 
-import { access, chmod, open, popen, readfile, rename, unlink, mkdir } from 'fs';
+import { access, chmod, open, popen, readfile, rename, unlink, mkdir, writefile } from 'fs';
 import { cursor } from 'uci';
 
 function sh(cmd) {
@@ -136,6 +136,8 @@ function has_key() {
 	return access(KEY, 'r') == true;
 }
 
+const UPDATE_STATUS = '/tmp/log-viewer/geoip-update.status';
+
 function zones_ready() {
 	return access('/usr/share/GeoIP/zones/.ready', 'r') == true;
 }
@@ -151,7 +153,7 @@ return {
 				let geo = null;
 				if (access('/usr/bin/flint4-geoip', 'x') == true)
 					geo = read_json(trim(sh('/usr/bin/flint4-geoip --status')));
-				const upd = read_json(trim(readfile('/tmp/log-viewer/geoip-update.status') ?? ''));
+				const upd = read_json(trim(readfile(UPDATE_STATUS) ?? ''));
 				const w = type(watch) == 'object' ? watch : {};
 				const g = type(geo) == 'object' ? geo : {};
 				const u = type(upd) == 'object' ? upd : {};
@@ -244,7 +246,14 @@ return {
 					bin = '/usr/libexec/milkflint/maxmind-geo';
 				if (access(bin, 'x') != true)
 					return { started: false };
-				system('mkdir -p /tmp/log-viewer && ' + bin + ' </dev/null >/tmp/log-viewer/geoip-update.out 2>&1 &');
+				mkdir('/tmp/log-viewer');
+				// The job starts in the background. Without this the page can read the state
+				// of the last download first, and then it does not look again.
+				writefile(UPDATE_STATUS, '{"state":"running","message":"The download has started."}\n');
+				// A job that ends without saying why must not leave the page waiting.
+				system(`(${bin} </dev/null >/tmp/log-viewer/geoip-update.out 2>&1 ||
+					grep -qE '"state":"(error|failed|busy)"' ${UPDATE_STATUS} ||
+					printf '{"state":"failed","message":"The download stopped before it finished."}\\n' >${UPDATE_STATUS}) >/dev/null 2>&1 &`);
 				return { started: true };
 			}
 		},

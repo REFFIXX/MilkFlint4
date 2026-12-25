@@ -1,12 +1,11 @@
-# What the firmware build compares before it compiles.
-# hold: this tree keeps its own copy. A newer upstream stops the build until
-#       milkflint/upstream-accepted.txt records that exact upstream id as hold
-#       or the tree is updated and recorded as taken. The script does not
-#       rewrite these packages. mt76 also carries the MT7996 radio firmware.
-# take: the image compiles this from the packages feed. A newer version stops
-#       the build until that version is recorded as take. Check MilkFlint has
-#       to pass on that commit before a firmware build is started.
-# security: published GitHub advisories. A new id stops the build until recorded.
+# What the firmware build looks up before it compiles.
+# hold: this tree keeps its own copy (mt76 also carries the MT7996 radio firmware).
+# take: the image compiles this from the packages feed, at the commit pinned in
+#       feeds.conf.default.
+#       For both, a newer upstream is only a notice. The build goes on, because
+#       it does not use the newer version. See AGENTS.md, Upgrading the core.
+# security: published GitHub advisories. A new id stops the build until someone
+#       has read it and recorded it as seen.
 
 hold ubus openwrt/openwrt main package/system/ubus/Makefile PKG_SOURCE_VERSION
 hold uci openwrt/openwrt main package/system/uci/Makefile PKG_SOURCE_VERSION

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { loadLogStatus, setMaxMindKey, updateGeo } from '@/features/firewall-log/api';
 import { useLoad } from '@/hooks/use-load';
 
-const BUSY_STATES = new Set(['running', 'downloading', 'validating', 'applying', 'queued']);
+const BUSY_STATES = new Set(['running', 'downloading', 'validating', 'applying', 'queued', 'busy']);
 
 function updateBusy(state: string | undefined): boolean {
   return state !== undefined && BUSY_STATES.has(state);

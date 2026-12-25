@@ -477,3 +477,49 @@ test('the VLAN dialog leaves the DNS server of the main network, and one behind 
   assert.ok(pool?.op === 'add');
   assert.equal(pool.values['dhcp_option'], undefined);
 });
+
+test('a DNS server on another network of the router gets one narrow firewall rule', () => {
+  const inputs = baseInputs();
+  const state = parseVlanState(inputs);
+  const draft = { ...newVlanDraft(state), label: 'IoT', vid: '44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' };
+  const rules = (d: typeof draft, s = state) =>
+    saveVlanChanges(d, s).filter(
+      (c) =>
+        c.config === 'firewall' && ('name' in c ? c.name : 'section' in c ? c.section : '') === 'milkflint_vlan_dnssrv_vlan44',
+    );
+  const added = rules({ ...draft, dnsServers: '192.168.8.53, 192.168.44.5, 1.1.1.1' })[0];
+  assert.ok(added?.op === 'add');
+  assert.deepEqual(added.values['dest_ip'], ['192.168.8.53']);
+  assert.equal(added.values['dest_port'], '53');
+  // on its own network, on the internet, or without DHCP: no rule
+  assert.deepEqual(rules({ ...draft, dnsServers: '192.168.44.5, 1.1.1.1' }), []);
+  assert.deepEqual(rules({ ...draft, dnsServers: '192.168.8.53', dhcpEnabled: false }), []);
+  // the rule goes with the server, and router access does not take it away
+  const saved = parseVlanState({
+    ...inputs,
+    network: [
+      ...inputs.network,
+      section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+    ],
+    dhcp: [...inputs.dhcp, section('dhcp', 'vlan44', { interface: 'vlan44', dhcp_option: ['6,192.168.8.53'] })],
+    firewall: [
+      ...inputs.firewall,
+      section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', forward: 'REJECT' }),
+      section('rule', 'milkflint_vlan_dnssrv_vlan44', {
+        src: 'vlan44',
+        dest: '*',
+        dest_ip: ['192.168.8.53'],
+        dest_port: '53',
+        target: 'ACCEPT',
+      }),
+    ],
+  });
+  const net = saved.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net !== undefined);
+  const edit = draftFromVlan(net, saved);
+  assert.deepEqual(rules({ ...edit, blockRouterAdmin: false }, saved), []);
+  assert.deepEqual(
+    rules({ ...edit, dnsServers: '' }, saved).map((c) => c.op),
+    ['delete'],
+  );
+});

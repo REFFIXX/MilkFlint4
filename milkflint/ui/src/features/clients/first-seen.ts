@@ -11,7 +11,8 @@ export interface DeviceSighting {
   lastSeen: number;
 }
 
-export type FirstSeenStore = Readonly<Record<string, { firstSeen: number; lastSeen: number }>>;
+/** `hidden`: cleared from the list while offline, until it connects again. */
+export type FirstSeenStore = Readonly<Record<string, { firstSeen: number; lastSeen: number; hidden?: boolean }>>;
 
 /** Normalise a MAC the way the store keys them. */
 export function macKey(mac: string): string {

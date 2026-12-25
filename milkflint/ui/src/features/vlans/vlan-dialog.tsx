@@ -366,7 +366,7 @@ export function VlanDialog({
                   <Field
                     id="vlan-dns"
                     label="DNS servers for this VLAN"
-                    hint="Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another subnet works when routing and firewall rules allow DNS (TCP/UDP 53). The DNS page then does not catch this VLAN’s lookups."
+                    hint="Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another network of this router works too: the firewall then lets this VLAN reach only port 53 of that server. The DNS page then does not catch this VLAN’s lookups."
                     error={errors.dnsServers}
                   >
                     <Input

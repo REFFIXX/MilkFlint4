@@ -5,6 +5,11 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 ## Highlights
 
 - Carries forward the **3.2.4 VLAN DNS fixes**: per-VLAN DHCP DNS servers, including a DNS server on another subnet when routing and firewall rules permit it.
+- A VLAN, or the home network, can use a DNS server on another network of the router, such as a Pi-hole on a homelab VLAN. The firewall now opens port 53 of that one server, and nothing else there. Before, an isolated VLAN got the address and could not reach it.
+- **Devices** shows online and offline devices in two groups. **Clear** takes devices that are gone off the list. A device you named or reserved stays, and a cleared device comes back when it connects.
+- **Device control** shows its live status again. It failed on every load since 2.2.7.
+- The **Content filtering** log opens again.
+- The country database download in **banIP** ends as updated or failed. It could stay on “started” with the button locked.
 - A VLAN with its own DNS server no longer has its lookups redirected to the router when **catch devices with their own DNS** is on. The DNS server of the main network is set only on the **DNS** page, which also handles IPv6.
 - Bundles the **AdGuard Home v1.0.3** server and redesigned web interface, built with Go 1.27.5.
 - Builds that AdGuard Home web interface from `client_v2/`, which is the frontend tree the 1.0.3 source tarball actually ships.
@@ -38,6 +43,8 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - A release tag must match `CONFIG_VERSION_NUMBER` in `milkflint/diffconfig` before the firmware publish step runs.
   - dnsproxy builds with the pinned Go 1.27 toolchain, the same host compiler AdGuard Home uses.
 - **Firmware build**
+  - Pins the four OpenWrt package feeds to one commit, so the same tag always builds the same packages.
+  - A newer upstream package is a notice and no longer stops the build. A new security advisory still does.
   - Caches downloads and compiler output between firmware builds, and keeps `CONFIG_DEVEL`, `CONFIG_AUTOREMOVE`, and `CONFIG_CCACHE` through `make defconfig`.
   - Installs the feed host tools AdGuard Home and the Go toolchain need, including `node` and `golang-bootstrap`.
   - Leaves the unused video feed out, so its Qt Kconfig cycle does not break `defconfig`.
@@ -55,7 +62,9 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - The WAN link is up.
 - Settings from the previous version are still there.
 - Confirm all three Wi-Fi bands start and a client can associate on each band.
-- Set a per-VLAN DNS server and confirm a client receives it in its DHCP lease; test a server on another subnet when routing and firewall rules allow it.
+- Set a per-VLAN DNS server and confirm a client receives it in its DHCP lease; test a server on another VLAN too.
+- Open **Devices**, turn a phone's Wi-Fi off, and confirm it moves to the offline group and can be cleared.
+- Open **Device control** and **Content filtering** and confirm both load without an error.
 - Confirm AdGuard Home reports v1.0.3 and opens its redesigned interface.
 - Confirm Burrow accounts and instances are present, and that a tunnel can connect and disconnect.
 - Open **USB sharing** and confirm a plugged-in disk shows its filesystem, and that Format asks for the disk name and refuses a disk that changed.

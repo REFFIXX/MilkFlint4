@@ -2,7 +2,7 @@
 // online and how (Wi-Fi by band, or wired), then the list. A row opens the
 // device's side sheet: rename it, reserve its address, and the way to block
 // it or see its data usage. Polled every 5 s.
-import { SearchIcon, XIcon } from 'lucide-react';
+import { EraserIcon, SearchIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { PageHeader } from '@/components/layout/page-header';
@@ -12,12 +12,14 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useApply } from '@/hooks/use-apply';
 import { href } from '@/lib/router';
+import { errorMessage } from '@/lib/utils';
 import { useRouterMode } from '@/lib/router-mode';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { DeviceSheet } from './device-sheet';
 import { ImportDialog } from './import-dialog';
+import { forgetDevices } from './devices-api';
 import { DevicesList } from './devices-list';
-import { type DeviceCounts, deviceCounts, matches, placeLabel } from './model';
+import { canClear, type DeviceCounts, deviceCounts, matches, placeLabel } from './model';
 import { useClients } from './use-clients';
 
 function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
@@ -47,6 +49,14 @@ function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
   );
 }
 
+function GroupHeading({ title, count }: { title: string; count: number }): ReactElement {
+  return (
+    <h3 className="text-sm font-semibold">
+      {title} <span className="font-normal text-muted-foreground tabular">· {count}</span>
+    </h3>
+  );
+}
+
 export function ClientsPage(): ReactElement {
   const { data, error, loading, refresh } = useClients();
   const { state, apply } = useApply(refresh);
@@ -71,6 +81,23 @@ export function ClientsPage(): ReactElement {
     [data, query, activeFilter],
   );
   const counts = useMemo(() => (data === undefined ? undefined : deviceCounts(data.devices)), [data]);
+  const online = shown.filter((d) => d.online);
+  const offline = shown.filter((d) => !d.online);
+  const clearable = offline.filter(canClear);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string>();
+  const clearOffline = async (): Promise<void> => {
+    setClearing(true);
+    setClearError(undefined);
+    try {
+      await forgetDevices(clearable.map((d) => d.mac));
+      refresh();
+    } catch (err) {
+      setClearError(errorMessage(err));
+    } finally {
+      setClearing(false);
+    }
+  };
   const editingDevice = data?.devices.find((d) => d.mac === editing);
   const close = useCallback(() => {
     setEditing(undefined);
@@ -151,7 +178,48 @@ export function ClientsPage(): ReactElement {
                 </div>
               )}
               {shown.length > 0 ? (
-                <DevicesList devices={shown} vlanLabels={data.vlanLabels} busy={state.phase === 'applying'} onEdit={setEditing} />
+                <>
+                  {online.length > 0 && (
+                    <section aria-label="Online devices" className="flex flex-col gap-2">
+                      <GroupHeading title="Online" count={online.length} />
+                      <DevicesList
+                        devices={online}
+                        vlanLabels={data.vlanLabels}
+                        busy={state.phase === 'applying'}
+                        onEdit={setEditing}
+                      />
+                    </section>
+                  )}
+                  {offline.length > 0 && (
+                    <section aria-label="Offline devices" className="mt-2 flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <GroupHeading title="Offline" count={offline.length} />
+                        {clearable.length > 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={clearing}
+                            onClick={() => {
+                              void clearOffline();
+                            }}
+                          >
+                            <EraserIcon /> Clear {clearable.length === 1 ? '1 device' : `${String(clearable.length)} devices`}
+                          </Button>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        A cleared device comes back when it connects again. One that you gave a name or a reserved address stays.
+                      </p>
+                      {clearError !== undefined && <p className="text-sm text-destructive">{clearError}</p>}
+                      <DevicesList
+                        devices={offline}
+                        vlanLabels={data.vlanLabels}
+                        busy={state.phase === 'applying'}
+                        onEdit={setEditing}
+                      />
+                    </section>
+                  )}
+                </>
               ) : (
                 <Card className="items-start gap-3 px-5 py-6 text-sm">
                   {query.trim() === '' && activeFilter === 'all' ? (

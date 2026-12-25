@@ -388,10 +388,10 @@ function minute_cap(v) {
 	return (n >= 1 && n <= 1440) ? n : 0;
 }
 
-function day_stamp(now, off) {
+export function day_stamp(now, off) {
 	const tm = gmtime(now + off);
 	return sprintf('%04d-%02d-%02d', tm.year, tm.mon, tm.mday);
-}
+};
 
 export function load_usage() {
 	const raw = read_json(USAGE);

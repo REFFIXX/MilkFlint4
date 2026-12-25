@@ -64,7 +64,7 @@ function home_set(req) {
 	const text = sprintf('%J', { widgets });
 	if (length(text) > HOME_MAX_BYTES)
 		return { error: 'size' };
-	mkdir(HOME_DIR);
+	mkdir(HOME_DIR, 0o700);
 	if (!writefile(`${HOME_FILE}.tmp`, text) || !rename(`${HOME_FILE}.tmp`, HOME_FILE))
 		return { error: 'write' };
 	return { saved: true };

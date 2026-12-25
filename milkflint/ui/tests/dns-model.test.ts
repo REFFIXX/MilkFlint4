@@ -45,6 +45,8 @@ const data = (f: DnsForm = form(), over: Partial<DnsData> = {}): DnsData => ({
   proxyInstalled: true,
   proxyEnabled: false,
   lanDhcp: section('dhcp', 'lan', { interface: 'lan' }),
+  otherSubnets: [{ name: 'vlan44', address: '192.168.44.1', mask: 24 }],
+  serverRule: undefined,
   routerIp: '192.168.1.1',
   prefix: 24,
   ...over,
@@ -298,4 +300,23 @@ test("caching off stops the encrypted server's cache too, whatever its switch sa
   const off = set(toChanges(form({ ...encrypted, cacheOn: false }), data(form(), { proxyInstalled: true })), 'dnsproxy', 'cache');
   assert.equal(off['enabled'], '0');
   assert.equal(off['cache_optimistic'], '0');
+});
+
+test('a DNS server on another network of the router gets one rule for port 53, and loses it again', () => {
+  const rule = (f: DnsForm, over: Partial<DnsData> = {}): Change[] =>
+    redirects(toChanges(f, data(form(), over))).filter(
+      (c) => ('name' in c ? c.name : 'section' in c ? c.section : '') === 'milkflint_lan_dnssrv',
+    );
+  const own = (ipv4: string): DnsForm => form({ devices: { own: true, ipv4, ipv6: '' } });
+  const added = rule(own('192.168.44.53, 192.168.1.9'))[0];
+  assert.ok(added?.op === 'add');
+  assert.deepEqual(added.values['dest_ip'], ['192.168.44.53']);
+  assert.equal(added.values['src'], 'lan');
+  assert.deepEqual(rule(own('192.168.1.9')), []);
+  const saved = section('rule', 'milkflint_lan_dnssrv', { src: 'lan', dest_ip: ['192.168.44.53'], enabled: '1' });
+  assert.deepEqual(rule(own('192.168.44.53'), { serverRule: saved }), []);
+  assert.deepEqual(
+    rule(form(), { serverRule: saved }).map((c) => c.op),
+    ['delete'],
+  );
 });

@@ -13,6 +13,10 @@ FROM openwrt/rootfs:armsr-armv8-${OPENWRT} AS arm64
 FROM ${TARGETARCH} AS fast
 RUN mkdir -p /var/lock && apk update && apk add rpcd-mod-ucode blkid e2fsprogs exfat-mkfs
 
+# For run-plugins.sh: the ucode modules that the plugins import.
+FROM fast AS plugins
+RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-socket
+
 # For run-disk.sh: also the servers that share the disk.
 FROM fast AS disk
 RUN apk add losetup block-mount sfdisk blockdev samba4-server samba4-client minidlna wsdd2

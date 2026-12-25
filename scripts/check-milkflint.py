@@ -3,6 +3,10 @@
 
 Catches the misses that compiled and still shipped:
 
+- a feed that is not pinned to a commit, so the same tag could build other packages
+- a ucode module function that is called but not exported (null at runtime)
+- a NUL in a ucode regular expression (throws on every call)
+- an rpcd method that reads an argument it does not declare (rpcd refuses the call)
 - a UI ubus call with no rpcd method, or a method the admin ACL does not grant
 - an fs.* call with no import (ucode compiles that and throws when the line runs)
 - a literal mkdir/writefile whose parent OpenWrt does not ship, and this file
@@ -387,6 +391,134 @@ def check_fs_imports() -> None:
         missing = sorted(set(call_re.findall(text)) - imported - defined)
         if missing:
             fail(f"{path.relative_to(ROOT)}: fs call without import: {', '.join(missing)}")
+
+
+def module_exports(text: str) -> set[str]:
+    names = set(re.findall(r"\bexport\s+(?:function|const|let)\s+([A-Za-z_]\w*)", text))
+    for block in re.findall(r"\bexport\s*\{([^}]*)\}", text):
+        names.update(part.split(" as ")[-1].strip() for part in block.split(",") if part.strip())
+    return names
+
+
+def import_problems(text: str, exports: dict[str, set[str]]) -> list[str]:
+    """Names a script takes from a MilkFlint module that the module does not export."""
+    found: list[str] = []
+    for clause, target in re.findall(
+        r"\bimport\s+(\*\s*as\s+\w+|\{[^}]*\})\s*from\s*'/usr/libexec/milkflint/([^']+)'", text
+    ):
+        if target not in exports:
+            found.append(f"{target} is not in this tree")
+            continue
+        if clause.startswith("*"):
+            alias = clause.split()[-1]
+            used = set(re.findall(rf"(?<![\w./]){re.escape(alias)}\.([A-Za-z_]\w*)", text))
+        else:
+            used = {part.split(" as ")[0].strip() for part in clause.strip("{}").split(",") if part.strip()}
+        found += [f"{target} does not export {name}" for name in sorted(used - exports[target])]
+    return found
+
+
+def ucode_files() -> list[Path]:
+    """Every ucode script, also the ones in bin/ and cgi without the .uc ending."""
+    found = []
+    for path in sorted((ROOT / "package/milkflint").rglob("*")):
+        if "htdocs" in path.parts or not path.is_file():
+            continue
+        if path.suffix == ".uc" or path.read_bytes()[:64].startswith((b"#!/usr/bin/ucode", b"#!/usr/bin/env ucode")):
+            found.append(path)
+    return found
+
+
+def has_nul_regex(line: str) -> bool:
+    bare = re.sub(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", "''", line)
+    return re.search(r"/[^/]*\\(?:0|x00)[^/]*/", bare) is not None
+
+
+def undeclared_args(text: str) -> list[str]:
+    """Arguments an rpcd method reads and its `args` does not name."""
+    functions = {
+        match.group(1): match.group(0) for match in re.finditer(r"^function\s+(\w+)\s*\(.*?^\}", text, re.M | re.S)
+    }
+    methods = list(
+        re.finditer(r"\b(\w+):\s*\{\s*(?:args:\s*(\{.*?\}|\w+)\s*,\s*)?call:\s*(function\b|\w+)", text, re.S)
+    )
+    found: list[str] = []
+    for index, match in enumerate(methods):
+        name, args, call = match.groups()
+        after = re.match(r"\s*,\s*args:\s*(\{.*?\}|\w+)", text[match.end() :], re.S)
+        if args is None and call != "function" and after:
+            args = after.group(1)
+        if args is not None and not args.startswith("{"):
+            continue  # a shared table
+        if call == "function":
+            end = methods[index + 1].start() if index + 1 < len(methods) else len(text)
+            body = text[match.end() : end]
+        else:
+            body = functions.get(call, "")
+        declared = set(re.findall(r"(\w+)\s*:", args or ""))
+        read = set(re.findall(r"\breq\.args\??\.(\w+)", body))
+        for alias in re.findall(r"\b(?:const|let)\s+(\w+)\s*=\s*req\.args\s*(?:\?\?\s*\{\s*\})?\s*;", body):
+            read |= set(re.findall(rf"(?<![\w.]){alias}\??\.(\w+)", body))
+        missing = sorted(read - declared - {"ubus_rpc_session"})
+        if missing:
+            found.append(f"method {name} reads {', '.join(missing)}, which its args do not name")
+    return found
+
+
+def check_ucode_runtime() -> None:
+    """Mistakes that compile, and throw or are refused only when a page calls the method."""
+    files = {path: strip_comments(path.read_text(errors="replace")) for path in ucode_files()}
+    exports = {path.name: module_exports(text) for path, text in files.items() if path.parent.name == "bin"}
+    for path, text in files.items():
+        rel = path.relative_to(ROOT)
+        for problem in import_problems(text, exports):
+            fail(f"{rel}: {problem}, so it is null when the line runs")
+        for line in text.splitlines():
+            if has_nul_regex(line):
+                fail(f"{rel}: a regular expression with \\0 throws in ucode, use [[:cntrl:]]: {line.strip()}")
+        if path.name == "rpcd.uc":
+            for problem in undeclared_args(text):
+                fail(f"{rel}: {problem}, so rpcd refuses the call")
+
+
+def feed_problems(text: str) -> list[str]:
+    found = []
+    for raw in text.splitlines():
+        parts = raw.split("#", 1)[0].split()
+        if parts and re.search(r"\^[0-9a-f]{40}$", parts[-1]) is None:
+            found.append(f"feeds.conf.default: {' '.join(parts[:2])} is not pinned to a commit (url^40-digit-id)")
+    if not found and not text.strip():
+        found.append("feeds.conf.default is empty")
+    return found
+
+
+def check_feed_pins() -> None:
+    for problem in feed_problems((ROOT / "feeds.conf.default").read_text()):
+        fail(problem)
+
+
+def self_test() -> int:
+    """Each guard has to catch the bug it was written for."""
+    exports = {"m.uc": module_exports("function a() {}\nexport function b() {};\nexport { c };")}
+    use = "import * as m from '/usr/libexec/milkflint/m.uc';\n"
+    pin = "src-git x https://example.invalid/x.git"
+    method = "return { 'milkflint.x': { go: { %s call: function(req) { const a = req.args ?? {}; return a.n; } } } };"
+    named = "function go(req) {\n\treturn req.args.n;\n}\nreturn { o: { go: { %s call: go } } };"
+    cases = {
+        "export missing": len(import_problems(use + "m.a(); m.b(); m.c();", exports)) == 1,
+        "export present": not import_problems(use + "m.b();", exports),
+        "named import": len(import_problems("import { a, b } from '/usr/libexec/milkflint/m.uc';", exports)) == 1,
+        "nul regex": has_nul_regex(r"if (match(s, /[\r\n\0]/)) return;"),
+        "plain regex": not has_nul_regex(r"split(s, '\0'); match(s, /[[:cntrl:]]/);"),
+        "args missing": len(undeclared_args(method % "")) == 1 and len(undeclared_args(named % "args: { o: 0 },")) == 1,
+        "args after call": not undeclared_args((named % "").replace("call: go", "call: go, args: { n: 0 }")),
+        "args declared": not undeclared_args(method % "args: { n: 0 },") and not undeclared_args(named % "args: { n: 0 },"),
+        "feed unpinned": len(feed_problems(pin)) == 1 and len(feed_problems(pin + ";main")) == 1,
+        "feed pinned": not feed_problems(f"# note\n{pin}^{'a' * 40}"),
+    }
+    bad = [name for name, ok in cases.items() if not ok]
+    print(f"check-milkflint: self-test {'missed ' + ', '.join(bad) if bad else 'ok'}")
+    return 1 if bad else 0
 
 
 def created_dirs(text: str) -> set[str]:
@@ -841,6 +973,9 @@ def check_security_hygiene() -> None:
         text = path.read_text(errors="replace")
         if re.search(r"""mkdir\(\s*['"]/etc/milkflint['"]\s*\)""", text):
             fail(f"{rel}: mkdir('/etc/milkflint') must use mode 0o700")
+        for name in re.findall(r"const\s+(\w+)\s*=\s*'/etc/milkflint'", text):
+            if re.search(rf"mkdir\(\s*{name}\s*\)", text):
+                fail(f"{rel}: mkdir({name}) makes /etc/milkflint and must use mode 0o700")
         if re.search(r"mkdir\s+-p\s+/etc/milkflint\b", text) and "-m 700" not in text and "chmod 700 /etc/milkflint" not in text:
             fail(f"{rel}: mkdir -p /etc/milkflint must set mode 700")
 
@@ -1013,7 +1148,11 @@ def check_rpcd_no_self_call() -> None:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     check_version()
+    check_feed_pins()
+    check_ucode_runtime()
     check_fs_imports()
     check_mkdir_parents()
     check_ubus()

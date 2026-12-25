@@ -203,6 +203,9 @@ export function DeviceControlPage(): ReactElement {
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={shownState} />
+        {data !== undefined && status.data === undefined && status.error !== undefined && (
+          <LoadError error={status.error} retry={refreshStatus} />
+        )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading && data === undefined ? (

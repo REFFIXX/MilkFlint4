@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Stop a firmware build when upstream moved past what this tree has accepted.
+"""Report what moved upstream, and stop a firmware build only for a real problem.
 
-Feed packages (AdGuard Home, usteer, mesh11sd) are compiled from the OpenWrt
-packages feed. Recording a new version here is how that version is taken, and
-it has to land in a commit whose Check MilkFlint run passed. mt76, hostapd,
-ubus, uci, and netifd are not rewritten by this script.
+A newer upstream version is news, not a problem: this tree and the pinned feeds
+still build what they built yesterday. It is printed as a notice and the build
+goes on. Do not update a package because of a notice.
+
+The build stops for a new security advisory nobody has read, for a missing
+decision, and for a record that does not match what this tree builds.
 """
 
 from __future__ import annotations
@@ -89,7 +91,7 @@ def judge(
     decision: str | None,
     tree: str | None,
 ) -> str | None:
-    """Return a problem, or None when this row may be built."""
+    """Return a problem that stops the build, or None. For news, see moved()."""
     if recorded is None or decision is None:
         return "no decision in milkflint/upstream-accepted.txt"
     if policy == "security":
@@ -99,12 +101,10 @@ def judge(
         if decision != "seen":
             return "security decision must be seen"
         return None
-    if live != recorded:
-        return f"upstream {live} is not the recorded {recorded}"
     if policy == "hold":
         if decision not in {"taken", "hold"}:
             return "decision must be taken or hold"
-        if decision == "taken" and tree != live:
+        if decision == "taken" and tree != recorded:
             return f"marked taken but this tree has {tree or 'nothing'}"
         return None
     if policy == "take":
@@ -112,6 +112,11 @@ def judge(
             return "decision must be take"
         return None
     return f"unknown policy {policy}"
+
+
+def moved(policy: str, live: str, recorded: str | None) -> bool:
+    """Upstream has another version than the one last looked at. Never a reason to stop."""
+    return policy != "security" and recorded is not None and live != recorded
 
 
 def read_url(request: urllib.request.Request, waits: tuple[int, ...] = RETRY_WAITS) -> tuple[int, str]:
@@ -202,17 +207,26 @@ def report(rows: list[dict[str, str]], accepted: dict[str, tuple[str, str]], tok
             live = live_advisories(row["repo"], token) if row["policy"] == "security" else live_version(row)
             tree = tree_version(row)
         except (urllib.error.URLError, RuntimeError, TimeoutError, OSError) as exc:
-            problems.append(f"{name}: {exc}")
             print(f"{name} lookup-failed")
+            if row["policy"] == "security":
+                problems.append(f"{name}: {exc}")
+            else:
+                notice(f"{name}: could not look up the upstream version ({exc})")
             continue
         recorded, decision = accepted.get(name, (None, None))
         problem = judge(row["policy"], live, recorded, decision, tree)
         tree_note = f" tree={tree}" if tree else ""
         print(f"{name} upstream={live}{tree_note} recorded={recorded or '-'} {decision or '-'}")
+        if moved(row["policy"], live, recorded):
+            notice(f"{name}: upstream has {live}. This build does not use it.")
         if problem:
             problems.append(f"{name}: {problem}")
             print(f"  write `{name} {live} {suggest(row['policy'], tree, live)}` in milkflint/upstream-accepted.txt")
     return problems
+
+
+def notice(message: str) -> None:
+    print(f"::notice title=Upstream moved::{message}" if os.environ.get("GITHUB_ACTIONS") else f"  notice: {message}")
 
 
 def suggest(policy: str, tree: str | None, live: str) -> str:
@@ -255,17 +269,21 @@ def retry_self_test() -> bool:
 def self_test() -> int:
     cases = [
         ("take", "1.0.2", "1.0.2", "take", None, None),
-        ("take", "1.0.3", "1.0.2", "take", None, "upstream"),
+        ("take", "1.0.3", "1.0.2", "take", None, None),
         ("hold", "abc", "abc", "taken", "abc", None),
         ("hold", "abc", "abc", "hold", "old", None),
         ("hold", "abc", "abc", "taken", "old", "marked taken"),
-        ("hold", "new", "abc", "hold", "old", "upstream"),
+        ("hold", "new", "abc", "hold", "old", None),
+        ("hold", "new", "abc", "taken", "abc", None),
         ("security", "-", "-", "seen", None, None),
         ("security", "GHSA-1", "GHSA-1", "seen", None, None),
         ("security", "GHSA-1,GHSA-2", "GHSA-1", "seen", None, "new advisory"),
         ("hold", "abc", None, None, "abc", "no decision"),
     ]
     ok = retry_self_test()
+    if not moved("take", "2", "1") or moved("hold", "1", "1") or moved("security", "GHSA-2", "GHSA-1"):
+        ok = False
+        print("self-test moved")
     for policy, live, recorded, decision, tree, needle in cases:
         problem = judge(policy, live, recorded, decision, tree)
         if needle is None and problem is not None:
@@ -291,9 +309,9 @@ def main() -> int:
         for message in problems:
             print(message)
         print(
-            "A feed package recorded as take is what the next image compiles. "
-            "A hold line leaves this tree's driver or core package as it is. "
-            "Push the updated milkflint/upstream-accepted.txt and let Check MilkFlint pass before starting a firmware build."
+            "Read each new advisory first. If it does not affect this image, record it as seen in "
+            "milkflint/upstream-accepted.txt. If it does, take that fix alone. "
+            "Do not move mt76, hostapd, netifd, or a feed pin to get past this check: see AGENTS.md, Upgrading the core."
         )
         return 1
     print("upstream-watch: ok")

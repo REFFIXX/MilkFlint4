@@ -24,6 +24,7 @@ jobs:
 
       - name: UI calls, rpcd, ACLs, imports, queues
         run: |
+          python3 scripts/check-milkflint.py --self-test
           python3 scripts/check-milkflint.py
           python3 scripts/release-prep.py --self-test
           python3 scripts/release-prep.py --check

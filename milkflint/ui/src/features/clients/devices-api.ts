@@ -7,6 +7,7 @@ const sighting = z.object({
   mac: z.string(),
   first_seen: z.number(),
   last_seen: z.number(),
+  hidden: z.boolean().optional(),
 });
 
 const reply = z
@@ -19,9 +20,9 @@ const reply = z
   .loose();
 
 function toStore(devices: z.output<typeof sighting>[] | undefined): FirstSeenStore {
-  const out: Record<string, { firstSeen: number; lastSeen: number }> = {};
+  const out: Record<string, { firstSeen: number; lastSeen: number; hidden: boolean }> = {};
   for (const d of devices ?? []) {
-    out[macKey(d.mac)] = { firstSeen: d.first_seen, lastSeen: d.last_seen };
+    out[macKey(d.mac)] = { firstSeen: d.first_seen, lastSeen: d.last_seen, hidden: d.hidden === true };
   }
   return out;
 }
@@ -31,4 +32,15 @@ export async function syncFirstSeen(seen: readonly string[]): Promise<FirstSeenS
   const r = await call('milkflint.devices', 'sync', { seen: [...seen] }, reply).catch(() => undefined);
   if (r?.error !== undefined || r === undefined) return {};
   return toStore(r.devices);
+}
+
+/** Take offline devices off the list. Each comes back when it connects again. */
+export async function forgetDevices(macs: readonly string[]): Promise<void> {
+  const r = await call(
+    'milkflint.devices',
+    'forget',
+    { macs: [...macs] },
+    z.object({ ok: z.boolean(), error: z.string().optional() }),
+  );
+  if (!r.ok) throw new Error('The router could not clear the offline devices.');
 }

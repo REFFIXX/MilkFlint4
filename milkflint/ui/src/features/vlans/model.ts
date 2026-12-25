@@ -5,10 +5,18 @@
 // This stays 100% compatible with netifd, br-lan, Guest Wi-Fi, Mode switch,
 // Internet move-port, Dashboard port status, and LuCI without enabling
 // br-lan vlan_filtering behind other features' backs.
-import { type BuiltinPort, intToIp, ipToInt, type NetworkDevice, type NetworkInterface, prefixLength } from '@/lib/api/network';
+import {
+  type BuiltinPort,
+  inSubnet,
+  intToIp,
+  ipToInt,
+  type NetworkDevice,
+  type NetworkInterface,
+  prefixLength,
+} from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { BOARD_PORTS, boardPort, FLINT4_PORTS, linkSpeed, portList, ratedMbit, fastest } from '../dashboard/ports';
-import { isDnsOption, splitAddresses } from '../dns/device-dns';
+import { dnsServerRuleChanges, isDnsOption, splitAddresses } from '../dns/device-dns';
 import { addIntercept, interceptOn } from '../dns/intercept';
 import { wanPort } from '../internet/model';
 
@@ -132,6 +140,8 @@ const CUSTOM_VLAN_RE = /^vlan(\d{1,4})$/;
 const BLOCK_WAN_RULE_PREFIX = 'milkflint_vlan_nowan_';
 const DHCP_RULE_PREFIX = 'milkflint_vlan_dhcp_';
 const DNS_RULE_PREFIX = 'milkflint_vlan_dns_';
+/** Lets a VLAN reach its DNS servers on another of the router's networks, and nothing else there. */
+const DNS_SERVER_RULE_PREFIX = 'milkflint_vlan_dnssrv_';
 const FWD_WAN_PREFIX = 'milkflint_vlan_wan_';
 const FWD_LAN_PREFIX = 'milkflint_vlan_lan_';
 const DNS_INT_PREFIX = 'milkflint_dns_intercept_';
@@ -851,7 +861,10 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
     (s) =>
       s['.type'] === 'rule' &&
       (s['.name'] === dnsRuleName ||
-        (str(s, 'src') === zoneName && str(s, 'dest_port') === '53' && str(s, 'target') === 'ACCEPT')),
+        (str(s, 'src') === zoneName &&
+          str(s, 'dest') === undefined &&
+          str(s, 'dest_port') === '53' &&
+          str(s, 'target') === 'ACCEPT')),
   );
   if (d.blockRouterAdmin) {
     if (existingDhcp === undefined) {
@@ -897,6 +910,21 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
   } else if (existingBlock !== undefined) {
     changes.push({ op: 'delete', config: 'firewall', section: blockRuleName });
   }
+
+  // The firewall keeps this VLAN away from the other networks, so a DNS server there needs its own rule.
+  const serverRuleName = `${DNS_SERVER_RULE_PREFIX}${id}`;
+  changes.push(
+    ...dnsServerRuleChanges(
+      { section: serverRuleName, label: d.label.trim(), zone: zoneName },
+      d.dhcpEnabled
+        ? splitAddresses(d.dnsServers).filter((ip) => !inSubnet(ip, d.ipaddr.trim(), prefixLength(d.netmask.trim())))
+        : [],
+      state.networks
+        .filter((n) => n.id !== id && n.ipaddr !== '')
+        .map((n) => ({ name: n.id, address: n.ipaddr, mask: prefixLength(n.netmask) })),
+      state.firewallSections.find((s) => s['.name'] === serverRuleName),
+    ),
+  );
 
   // Mirror DNS intercept redirect if the user enabled DNS interception on the DNS page.
   // Not for a network with its own DNS server: the redirect would send its lookups back to the router.
