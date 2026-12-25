@@ -44,6 +44,7 @@ milkflint-tuning on
 milkflint-undo on
 milkflint-upnp on
 milkflint-vpn on
+milkflint-watch on
 milkflint-wifi on
 minidlna off
 miniupnpd off

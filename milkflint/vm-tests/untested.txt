@@ -17,7 +17,6 @@ mode                 vm/mode.sh goes to access point mode and back
 network-devices      shows what others set
 network-diagnostics  shows what others set
 network-quality      needs servers on the internet
-notifications        needs a server on the internet
 packages             installs from the internet
 radar-scan           needs the radios of the Flint 4
 startup              defaults.sh and each test look at the services

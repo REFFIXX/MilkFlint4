@@ -32,6 +32,7 @@ export const featureIds = [
   'network-diagnostics',
   'test-bench',
   'data-statistics',
+  'weekly-report',
   'sqm',
   'wifi-driver',
   'tuning',
