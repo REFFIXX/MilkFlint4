@@ -22,6 +22,7 @@ FLINT4_ONLY = {
     "kmod-drm-panel-mipi-dbi",
     "kmod-hwmon-pwmfan",
     "kmod-i2c-gpio",
+    "kmod-input-evdev",
     "kmod-input-touchscreen-hynitron-cst3530",
     "kmod-mt7996-233-firmware",
     "kmod-mt7996-firmware",
@@ -36,6 +37,10 @@ FLINT4_ONLY = {
     "rtl826x-firmware",
     "udhcpsnoop",
 }
+
+# In diffconfig, but defconfig drops it for the router too: its Makefile is not
+# in the package index. The UI has a Burrow page of its own.
+NOT_IN_ROUTER = {"luci-app-burrow"}
 
 VM = """\
 CONFIG_TARGET_x86=y
@@ -82,7 +87,7 @@ def check(diffconfig: str, config: str) -> list[str]:
     problems = [
         f"{name} is in diffconfig but not in the VM. If it is hardware of the Flint 4, add it to FLINT4_ONLY."
         for name in PACKAGE.findall(diffconfig)
-        if name not in have and name not in FLINT4_ONLY
+        if name not in have and name not in FLINT4_ONLY | NOT_IN_ROUTER
     ]
     if "CONFIG_TARGET_x86_64=y" not in config:
         problems.append("the VM configuration is not for x86_64")
