@@ -69,8 +69,13 @@ export function ejected_mark(name) {
 export function mount_disk(dev) {
 	const key = disk_key(dev);
 	const folder = disk_folder(dev);
-	if (key == '' || system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0)
+	if (key == '')
 		return false;
+	if (system(`mkdir -p '${folder}' && mount /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0) {
+		// If the empty folder stays, Samba saves files in it, on the router itself.
+		system(`rmdir '${folder}' >/dev/null 2>&1`);
+		return false;
+	}
 	const name = replace(dev, /[0-9]+$/, '');
 	unlink(ejected_mark(name));
 	const sectors = +trim(readfile(`/sys/block/${name}/size`) ?? '0');

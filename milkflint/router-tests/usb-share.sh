@@ -25,6 +25,8 @@ check "a file system without a partition table is a part of the disk" sda '@.dis
 check "with the name of the disk" sda '@.disks[0].parts[*].name' status
 check "status shows the UUID of a file system" "$(blkid -o value -s UUID /dev/sda)" '@.disks[0].parts[0].uuid' status
 check "a disk that is not mounted has no free space" 0 '@.disks[0].parts[0].free' status
+check "a disk that cannot be mounted says so" false '@.ok' mount '{"dev":"sda","on":true}'
+expect "and leaves no folder on the router" '' "$(ls -d /mnt/usb-* 2>/dev/null)"
 check "a disk with no error count is not known to be healthy" false '@.disks[0].parts[0].healthy' status
 touch /etc/config/system
 uci add system system >/dev/null

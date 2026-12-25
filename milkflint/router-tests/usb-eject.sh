@@ -64,6 +64,12 @@ expect "and the router has no folder for the disk" no "$([ -e $disk ] && echo ye
 check "the disk can be mounted again" $disk '@.mount' mount '{"dev":"sda1","on":true}'
 expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,1" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A3 Samsung | tr '\n' , | sed 's/,$//')"
 
+# OpenWrt makes the folder before it mounts a disk. If that fails, the folder must go away.
+mkdir -p /mnt/usb-gone
+event add none
+expect "a folder with no disk goes away" no "$([ -e /mnt/usb-gone ] && echo yes || echo no)"
+expect "and the folder of the mounted disk stays" $disk "$(mounted)"
+
 check "a share for the restart" true '@.ok' share_save "$(save '' Public paused guests '' false)"
 paused=$(section_of paused)
 samba_ready
