@@ -147,7 +147,7 @@ def instance(name: str, action: str, fixture: str | None, command: str | None) -
     if action == "exec":
         if not command:
             raise Broken("Missing guest command")
-        result = subprocess.run(router.ssh_command(command), capture_output=True, text=True, timeout=90)
+        result = subprocess.run(router.ssh_command(command), capture_output=True, text=True, timeout=420)
         if result.returncode == 255:
             raise Broken(f"SSH connection failed: {result.stderr}")
         print(json.dumps(dict(code=result.returncode, stdout=result.stdout, stderr=result.stderr)))
