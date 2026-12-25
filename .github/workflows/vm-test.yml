@@ -50,3 +50,62 @@ jobs:
           compression-level: 0
           retention-days: 5
           if-no-files-found: error
+
+  test:
+    name: Turn on, restart, upgrade
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: QEMU with KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 >/dev/null
+          test -w /dev/kvm
+
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.12.1
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: milkflint/ui/pnpm-lock.yaml
+
+      - name: Browser
+        working-directory: milkflint/ui
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Download the images
+        uses: actions/download-artifact@v4
+        with:
+          name: vm-images
+          path: vm-images
+
+      - name: Test
+        run: |
+          cat vm-images/old.txt
+          python3 milkflint/vm-tests/run.py vm-images --out vm-test-results
+
+      - name: Keep the logs and pictures of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-test-results
+          path: |
+            vm-test-results/*.log
+            vm-test-results/*.txt
+            vm-test-results/*-pages/
+          if-no-files-found: ignore
+          retention-days: 14
