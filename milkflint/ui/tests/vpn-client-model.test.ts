@@ -37,6 +37,7 @@ const form = (over: Partial<ClientForm> = {}): ClientForm => ({
   privateKey: KEY,
   addresses: ['10.64.12.7/32'],
   mtu: '',
+  disguise: {},
   publicKey: OTHER,
   presharedKey: '',
   endpointHost: 'vpn.example.com',
@@ -146,14 +147,14 @@ test('routing: past the main table’s own routes, then the tunnel, then nowhere
   const main = get(w, 'wg_out_main').values;
   assert.equal(main['lookup'], 'main');
   assert.equal(main['suppress_prefixlength'], '0');
-  assert.equal(main['priority'], '1000');
+  assert.equal(main['priority'], '900');
   assert.equal(main['mark'], CLIENT_MARK);
   const via = get(w, 'wg_out_via').values;
   assert.equal(via['lookup'], '2100');
-  assert.equal(via['priority'], '1001');
+  assert.equal(via['priority'], '901');
   const kill = get(w, 'wg_out_kill').values;
   assert.equal(kill['action'], 'unreachable');
-  assert.equal(kill['priority'], '1002');
+  assert.equal(kill['priority'], '902');
   assert.equal(get(w, 'wg_out').values['ip4table'], '2100');
 });
 
@@ -280,7 +281,7 @@ test('what someone changed in LuCI shows as drift; options the page doesn’t ma
   rule['priority'] = '50';
   rule['in'] = 'lan';
   assert.deepEqual(drift(data(f, { present, exists: true })), [
-    { op: 'set', config: 'network', section: 'wg_out_main', values: { priority: '1000' } },
+    { op: 'set', config: 'network', section: 'wg_out_main', values: { priority: '900' } },
   ]);
 });
 
@@ -408,6 +409,7 @@ test('a provider’s config fills in its part of the form and leaves the rest', 
     addresses: ['10.2.0.2/32'],
     dns: ['10.2.0.1', 'search.example'],
     mtu: '1400',
+    disguise: {},
     peer: { publicKey: OTHER, presharedKey: '', endpointHost: 'x.example.net', endpointPort: '', keepalive: '' },
   } as unknown as WgConf;
   const f = fromConf(form({ who: 'only', macs: [MAC], killSwitch: false }), conf);

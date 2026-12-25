@@ -1,4 +1,4 @@
-# MilkFlint4 3.2.5 build configuration for the GL.iNet GL-BE14000 (Flint 4):
+# MilkFlint4 3.2.6 build configuration for the GL.iNet GL-BE14000 (Flint 4):
 #   cp milkflint/diffconfig .config && make defconfig
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
@@ -94,6 +94,9 @@ CONFIG_PACKAGE_luci-app-burrow=y
 CONFIG_PACKAGE_kmod-wireguard=y
 CONFIG_PACKAGE_wireguard-tools=y
 CONFIG_PACKAGE_luci-proto-wireguard=y
+# WireGuard with its packets disguised, for Send Through a VPN. Its module has to be in this image too.
+CONFIG_PACKAGE_kmod-amneziawg=y
+CONFIG_PACKAGE_amneziawg-tools=y
 CONFIG_PACKAGE_curl=y
 CONFIG_PACKAGE_unzip=y
 # TUN is a kernel module, so it has to ship in this image. The public feed's

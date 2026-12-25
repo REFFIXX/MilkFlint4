@@ -47,6 +47,7 @@ const form = (over: Partial<ClientForm> = {}): ClientForm => ({
   privateKey: KEY,
   addresses: ['10.64.12.7/32'],
   mtu: '',
+  disguise: {},
   publicKey: OTHER,
   presharedKey: '',
   endpointHost: 'us.vpn.example.com',

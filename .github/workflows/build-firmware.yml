@@ -184,7 +184,7 @@ jobs:
               exit 1
             fi
           done
-          for pkg in kmod-mt7996e kmod-mt7996-firmware kmod-mt7996-233-firmware kmod-mt7996-firmware-common wpad-mbedtls hostapd-common glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb blkid sfdisk blockdev e2fsprogs exfat-mkfs; do
+          for pkg in kmod-mt7996e kmod-mt7996-firmware kmod-mt7996-233-firmware kmod-mt7996-firmware-common wpad-mbedtls hostapd-common glinet-panel-ui ucode-mod-lvgl milkflint4-lcd-control udhcpsnoop milkflint-ui burrow burrow-airvpn burrow-ivpn kmod-amneziawg amneziawg-tools mwan3 gre video-support input-support sqm-scripts kmod-sched-cake kmod-sched-flower kmod-sched-bpf kmod-sched-act-vlan kmod-ifb kmod-nft-tproxy kmod-nft-socket kmod-tcp-bbr uhttpd-mod-ucode samba4-server kmod-usb-storage minidlna miniupnpd-nftables banip adguardhome dnsmasq-full tailscale kmod-tun kmod-inet-diag kmod-netlink-diag kmod-gre6 luci-app-log-viewer libmaxminddb blkid sfdisk blockdev e2fsprogs exfat-mkfs; do
             if ! grep -qx "CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "::error::Missing CONFIG_PACKAGE_${pkg}=y in .config after make defconfig"
               grep -E "CONFIG_PACKAGE_${pkg}(=| )" .config || true

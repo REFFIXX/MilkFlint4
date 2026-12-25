@@ -31,6 +31,18 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 - IPv6 devices, a second internet line, and connections that start from the internet show correctly.
 - Reads up to 16,000 connections, and stops drawing while it is off the screen.
 
+### AmneziaWG in Send Through a VPN
+
+- AmneziaWG is WireGuard with its packets disguised, for networks and countries that block VPNs.
+- Import your provider's AmneziaWG `.conf` file, as you do for WireGuard. The page shows **Disguise (AmneziaWG)** when the file has it.
+- Profiles, the kill switch, VPN DNS, and the Smart Queue in the tunnel work the same. Plain WireGuard does not change.
+
+### Send Through a VPN fixes
+
+- **With Kill switch off, devices went around a VPN that was working.** The check for a dead tunnel read the wrong value and always said that the tunnel was dead. Now they go out directly only while the VPN does not answer.
+- **With Multi-WAN on, the VPN keeps working when an internet line comes back.** Multi-WAN deleted the rules that send your devices into the VPN. Your existing VPN is moved to other rule numbers at the first start.
+- Deleting the last saved profile removes it, with its private key. Before, it stayed on the router.
+
 ### Internet port and VLANs
 
 - **Use as internet** says which cable to move, and refuses a port that carries a second internet line.
@@ -51,7 +63,7 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 - USB Sharing answers about twice as fast.
 - **Startup** no longer switches off `boot`, `done`, `network`, or `rpcd`: without them, the router starts without DNS or network. An upgrade turns them on again. More services ask before they stop.
 - **Mesh** asks first before Auto-config gives the router another address and other Wi-Fi names.
-- **Send Through a VPN** deletes the last saved profile, with its private key. Before, it stayed on the router.
+- **Smart Queue** no longer says that uploads run differently from what you saved on a gigabit line. The **Upload multi-queue** switch is gone, because the current scripts do not read it.
 - **Content Filtering** says that nothing is filtered while AdGuard Home is off.
 - **Notifications** says what is missing when it cannot be saved.
 - Page and tab names are written alike everywhere: **Live Traffic**, **Backup & Reset**, **VLANs & Ports**.

@@ -60,7 +60,7 @@ export function vpn_dns_servers(c) {
 	if (c.get('milkflint', 'mode', 'mode') == 'ap')
 		return null;
 	const iface = c.get_all('network', 'wg_out');
-	if (!iface || iface.disabled == '1' || iface.proto != 'wireguard')
+	if (!iface || iface.disabled == '1' || !(iface.proto in [ 'wireguard', 'amneziawg' ]))
 		return null;
 	const meta = c.get_all('milkflint', 'vpn_client');
 	if (!meta || meta.use_vpn_dns != '1')

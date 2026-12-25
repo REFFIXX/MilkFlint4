@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.6
 
-Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. Brings **banIP 2.0.1**, which now protects every internet line, and a **Live Traffic** page with filters, speeds, and replay. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
+Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. Brings **banIP 2.0.1**, which now protects every internet line, a **Live Traffic** page with filters, speeds, and replay, and **AmneziaWG** in **Send Through a VPN**, for networks that block VPNs. **Fixed:** with the kill switch off, devices went around a working VPN, and Multi-WAN could cut the VPN off. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
 
 ### 3.2.5
 

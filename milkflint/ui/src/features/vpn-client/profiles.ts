@@ -1,6 +1,7 @@
 // Named WireGuard profiles (USA / France…): credentials for one peer at a
 // time. The active profile's keys and endpoint are what network.wg_out holds;
 // the rest live in /etc/milkflint/vpn-profiles.json so an upgrade keeps them.
+import type { Disguise } from '@/lib/api/amneziawg';
 import type { ClientForm } from './model';
 
 export interface VpnProfile {
@@ -15,6 +16,8 @@ export interface VpnProfile {
   endpointPort: string;
   keepalive: string;
   dns: string[];
+  /** AmneziaWG's fields; empty for plain WireGuard */
+  disguise: Disguise;
 }
 
 export interface ProfileStore {
@@ -25,7 +28,16 @@ export interface ProfileStore {
 /** Fields a profile carries into / out of the page form. */
 export type ProfileFields = Pick<
   ClientForm,
-  'privateKey' | 'addresses' | 'mtu' | 'publicKey' | 'presharedKey' | 'endpointHost' | 'endpointPort' | 'keepalive' | 'dns'
+  | 'privateKey'
+  | 'addresses'
+  | 'mtu'
+  | 'publicKey'
+  | 'presharedKey'
+  | 'endpointHost'
+  | 'endpointPort'
+  | 'keepalive'
+  | 'dns'
+  | 'disguise'
 >;
 
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -67,6 +79,7 @@ export function fieldsOf(f: ProfileFields): ProfileFields {
     endpointPort: f.endpointPort,
     keepalive: f.keepalive,
     dns: [...f.dns],
+    disguise: { ...f.disguise },
   };
 }
 
@@ -87,6 +100,7 @@ export function applyProfile<T extends ProfileFields>(form: T, profile: VpnProfi
     endpointPort: profile.endpointPort,
     keepalive: profile.keepalive,
     dns: [...profile.dns],
+    disguise: { ...profile.disguise },
   };
 }
 

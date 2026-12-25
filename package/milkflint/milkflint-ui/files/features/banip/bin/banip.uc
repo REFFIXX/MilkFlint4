@@ -1003,7 +1003,7 @@ export function wireguard_ports(c) {
 	c ??= cursor();
 	const out = [];
 	c.foreach('network', 'interface', (s) => {
-		if (s.proto == 'wireguard' && s.disabled != '1' && match(s.listen_port ?? '', /^[0-9]{1,5}$/) && +s.listen_port > 0 && +s.listen_port < 65536)
+		if (s.proto in [ 'wireguard', 'amneziawg' ] && s.disabled != '1' && match(s.listen_port ?? '', /^[0-9]{1,5}$/) && +s.listen_port > 0 && +s.listen_port < 65536)
 			push(out, s.listen_port);
 	});
 	return uniq(out);

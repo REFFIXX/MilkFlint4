@@ -830,7 +830,7 @@ export function vpn_devices(c) {
 	if (!c)
 		c = cursor();
 	const iface = c.get_all('network', 'wg_out');
-	if (!iface || iface.disabled == '1' || iface.proto != 'wireguard')
+	if (!iface || iface.disabled == '1' || !(iface.proto in [ 'wireguard', 'amneziawg' ]))
 		return null;
 	const out = { home: null, macs: [], skip: [], guests: [], kill: false };
 	c.foreach('firewall', 'rule', (r) => {

@@ -47,6 +47,27 @@ dead_clear() {
 	' 2> /dev/null
 }
 
+# Up to 3.2.5 the page numbered its routing rules 1000-1002, and Multi-WAN
+# deletes 1001-3999 whenever a line comes up: with both on, the VPN's devices
+# lost their internet, or went around the VPN.
+move_rules() {
+	local name old moved
+	for name in main via kill main6 via6 kill6; do
+		old=$(uci -q get network.wg_out_$name.priority)
+		case "$old" in
+			1000|1001|1002)
+				uci -q set network.wg_out_$name.priority=$((old - 100)) && moved=1
+				;;
+		esac
+	done
+	[ -z "$moved" ] || { uci -q commit network && ubus call network reload; }
+}
+
+boot() {
+	move_rules
+	start
+}
+
 start_service() {
 	local args
 	if [ -x /usr/sbin/dnsmasq ] && grep -q '^adguardvpn:' /etc/passwd; then

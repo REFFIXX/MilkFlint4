@@ -59,6 +59,23 @@ for bad in cut other; do
 done
 rm -f $backup /tmp/whole.tar.gz
 
+# a VPN profile keeps AmneziaWG's fields, and refuses what could be a command
+profiles=/etc/milkflint/vpn-profiles.json
+[ ! -f $profiles ] || mv $profiles /tmp/profiles.kept
+profile() {
+	ubus call milkflint.vpn set_profiles '{"active":"a","profiles":[{"id":"a","name":"A","private_key":"","addresses":[],"mtu":"","public_key":"","preshared_key":"","endpoint_host":"nl.example.com","endpoint_port":"51820","keepalive":"25","dns":[],"disguise":{"awg_i1":"'"$1"'"}}]}' 2>&1
+}
+case "$(profile '<b 0xc0ff><r 16>')" in
+*'"awg_i1": "<b 0xc0ff><r 16>"'*) ;;
+*) echo "not ok - a VPN profile lost its AmneziaWG fields"; failed=1 ;;
+esac
+case "$(profile '$(reboot)')" in
+*'"error"'*) ;;
+*) echo "not ok - a VPN profile took a bad AmneziaWG field"; failed=1 ;;
+esac
+rm -f $profiles
+[ ! -f /tmp/profiles.kept ] || mv /tmp/profiles.kept $profiles
+
 [ "$tried" -ge 60 ] || { echo "not ok - only $tried methods were called"; failed=1; }
 if [ "$failed" = 0 ]; then
 	echo "ok - $tried methods answered"

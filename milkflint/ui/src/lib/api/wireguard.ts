@@ -3,6 +3,7 @@
 // .conf format (wg-quick's) that the phone apps and VPN providers use.
 import { z } from 'zod';
 import { HANDSHAKE_STALE_SECONDS, isHandshakeFresh } from '@/features/vpn-client/handshake';
+import { type Disguise, disguiseError, disguiseField } from './amneziawg';
 import { call, exec, UbusError, UbusStatus } from '@/lib/ubus';
 
 const peerSchema = z.object({
@@ -38,6 +39,8 @@ const clientSchema = z.object({
 
 const statusSchema = z.object({
   installed: z.boolean(),
+  /** AmneziaWG too */
+  amneziawg: z.boolean().optional(),
   now: z.number(),
   interfaces: z.array(ifaceSchema),
   client: clientSchema.nullish(),
@@ -126,6 +129,8 @@ export interface WgConf {
   addresses: string[];
   dns: string[];
   mtu: string;
+  /** AmneziaWG's fields, by network option; empty for plain WireGuard */
+  disguise: Disguise;
   peer: {
     publicKey: string;
     presharedKey: string;
@@ -165,11 +170,13 @@ export function joinEndpoint(host: string, port: string): string {
  * [Peer]. Keys are checked; a reason in plain words when it isn't usable.
  */
 export function parseConf(text: string): WgConf | { error: string } {
+  const disguise: Record<string, string> = {};
   const conf: WgConf = {
     privateKey: '',
     addresses: [],
     dns: [],
     mtu: '',
+    disguise,
     peer: { publicKey: '', presharedKey: '', endpointHost: '', endpointPort: '', allowedIps: [], keepalive: '' },
   };
   let section: 'interface' | 'peer' | 'other' | undefined;
@@ -193,6 +200,11 @@ export function parseConf(text: string): WgConf | { error: string } {
       else if (key === 'address') conf.addresses.push(...splitList(value));
       else if (key === 'dns') conf.dns.push(...splitList(value));
       else if (key === 'mtu') conf.mtu = value;
+      else {
+        const field = disguiseField(key);
+        // empty ones (I2 = ) are not set
+        if (field !== undefined && value !== '') disguise[field.option] = value;
+      }
     } else if (section === 'peer') {
       if (key === 'publickey') conf.peer.publicKey = value;
       else if (key === 'presharedkey') conf.peer.presharedKey = value;
@@ -210,6 +222,8 @@ export function parseConf(text: string): WgConf | { error: string } {
   if (conf.addresses.length === 0) return { error: 'Its [Interface] has no Address.' };
   if (conf.peer.presharedKey !== '' && !isKey(conf.peer.presharedKey))
     return { error: 'Its PresharedKey isn’t a WireGuard key.' };
+  const wrong = disguiseError(disguise);
+  if (wrong !== undefined) return { error: wrong };
   return conf;
 }
 

@@ -10,7 +10,8 @@ import { access, writefile, unlink, popen } from 'fs';
 import { cursor } from 'uci';
 
 export const MARK = '0x10000000/0xf0000000';
-export const PRIORITY = '999';
+// before the page's own rules (900-902)
+export const PRIORITY = '899';
 export const STALE = 180;
 export const FLAG = '/tmp/milkflint-vpn-fallthrough';
 
@@ -27,15 +28,14 @@ function run(cmd) {
 	output(cmd);
 }
 
+// When the server last answered, by the router's clock; 0 if it never did
 export function handshake_age() {
-	const line = split(output('/usr/bin/wg show wg_out dump 2>/dev/null'), '\n');
-	for (let row in line) {
-		const f = split(row, '\t');
-		// peer line: 9 fields; handshake is field 6 (0-based 5)
-		if (length(f) == 9)
-			return +f[5];
-	}
-	return 0;
+	const tool = cursor().get('network', 'wg_out', 'proto') == 'amneziawg' ? 'awg' : 'wg';
+	let last = 0;
+	// one line for each peer: its key, a tab, the time
+	for (let row in split(output(`/usr/bin/${tool} show wg_out latest-handshakes 2>/dev/null`), '\n'))
+		last = max(last, +(split(row, '\t')[1] ?? 0));
+	return last;
 };
 
 export function kill_switch_on(c) {
@@ -47,7 +47,7 @@ export function kill_switch_on(c) {
 export function client_enabled(c) {
 	c ??= cursor();
 	const iface = c.get_all('network', 'wg_out');
-	return iface != null && iface.disabled != '1' && iface.proto == 'wireguard';
+	return iface != null && iface.disabled != '1' && iface.proto in [ 'wireguard', 'amneziawg' ];
 };
 
 function rule_present(family) {

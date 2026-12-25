@@ -16,6 +16,7 @@ const profileSchema = z.object({
   endpoint_port: z.string(),
   keepalive: z.string(),
   dns: z.array(z.string()),
+  disguise: z.record(z.string(), z.string()).optional(),
 });
 
 const storeSchema = z.object({
@@ -37,6 +38,7 @@ function fromWire(p: z.output<typeof profileSchema>): VpnProfile {
     endpointPort: p.endpoint_port,
     keepalive: p.keepalive,
     dns: p.dns,
+    disguise: p.disguise ?? {},
   };
 }
 
@@ -53,6 +55,7 @@ function toWire(p: VpnProfile): z.input<typeof profileSchema> {
     endpoint_port: p.endpointPort,
     keepalive: p.keepalive,
     dns: p.dns,
+    disguise: { ...p.disguise },
   };
 }
 

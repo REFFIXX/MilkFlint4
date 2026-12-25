@@ -148,7 +148,19 @@ const FWD_LAN_PREFIX = 'milkflint_vlan_lan_';
 const DNS_INT_PREFIX = 'milkflint_dns_intercept_';
 
 const RESERVED_IFACES = new Set(['loopback', 'wan', 'wan6', 'wan_6']);
-const SKIP_PROTO = new Set(['wireguard', 'tailscale', 'dhcp', 'dhcpv6', 'pppoe', 'wwan', 'qmi', 'mbim', 'ncm', 'none']);
+const SKIP_PROTO = new Set([
+  'wireguard',
+  'amneziawg',
+  'tailscale',
+  'dhcp',
+  'dhcpv6',
+  'pppoe',
+  'wwan',
+  'qmi',
+  'mbim',
+  'ncm',
+  'none',
+]);
 
 export function netmaskToPrefix(mask: string): number {
   const n = prefixLength(mask);
