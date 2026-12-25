@@ -15,7 +15,7 @@ import { connect, control, vmDir } from './vm.ts';
 const help = `pnpm lab doctor | image list|info|pull --run ID|import FILE|select SHA
 pnpm lab up|status|open|dev|ssh|logs|restart|reset|down [--instance NAME]
   up/reset [--fixture clean|family|configured]
-pnpm lab test [all|smoke|pages|device-control|packets|fresh|upgrade]
+pnpm lab test [all|smoke|pages|device-control|port-forwards|packets|dns|vpn-client|sqm|usb-share|fresh|upgrade]
   [--ui development|packaged] [--headed] [--mobile] [--keep-on-failure]
   [--instance NAME] to use an existing VM instead of a new disposable one
 pnpm lab test packets --backend docker`;
@@ -101,14 +101,17 @@ async function main(): Promise<void> {
     return;
   }
   if (action === 'open') {
-    foreground(process.platform === 'darwin' ? 'open' : 'xdg-open', (await connect(name)).url + '/milkflint/');
+    const current = await connect(name);
+    console.log(current.url + '/milkflint/');
+    if (process.stdout.isTTY) console.log('Sign in as root with password', current.password);
+    foreground(process.platform === 'darwin' ? 'open' : 'xdg-open', current.url + '/milkflint/');
     return;
   }
   if (action === 'dev') {
     const router = await connect(name);
     const server = await vite(router, true);
     server.printUrls();
-    console.log('Development UI with VM', name);
+    console.log('Development UI with VM', name, router.url + '/milkflint/');
     return;
   }
   if (action !== 'test') throw new Error(help);
@@ -133,7 +136,11 @@ async function main(): Promise<void> {
     );
     return;
   }
-  if (!['all', 'packets', 'pages', 'device-control', 'smoke'].includes(scenario)) throw new Error(help);
+  const service = ['dns', 'vpn-client', 'sqm', 'usb-share'].includes(scenario);
+  if (service && (values.instance !== undefined || values.ui !== 'packaged' || values.fixture !== undefined))
+    throw new Error('Service scenarios require disposable family VMs');
+  if (!service && !['all', 'packets', 'pages', 'device-control', 'port-forwards', 'smoke'].includes(scenario))
+    throw new Error(help);
   const disposable = values.instance === undefined && values.backend === 'vm';
   const instance = values.instance ?? id;
   const report = {
@@ -162,8 +169,20 @@ async function main(): Promise<void> {
       router = await connect(instance);
       if (values.ui === 'development') server = await vite(router, false);
     }
-    for (const test of scenario === 'all' ? ['packets', 'pages', 'device-control'] : [scenario]) {
-      if (test === 'packets') await runPackets(router);
+    for (const test of scenario === 'all' ? ['packets', 'pages', 'port-forwards', 'device-control'] : [scenario]) {
+      if (service) {
+        // Use the release gate's guest checks. Never run setup or disk format against an interactive VM.
+        for (const phase of ['on', 'check']) {
+          const result =
+            await router.exec(`cd /tmp/vm && . ./lib.sh && feature=${scenario} && . ./features/${scenario}.sh || exit 2
+${phase} || exit 1
+exit "$failed"`);
+          const passed = result.stdout.split('\n').filter((line) => line.startsWith('ok - ')).length;
+          console.log(test, phase, passed, 'checks');
+          if (result.code !== 0 || (phase === 'check' && passed === 0)) throw new Error(`${scenario} ${phase} failed`);
+          if (phase === 'on') await router.restart();
+        }
+      } else if (test === 'packets') await runPackets(router);
       else
         await runBrowser(router, {
           scenario: test,
