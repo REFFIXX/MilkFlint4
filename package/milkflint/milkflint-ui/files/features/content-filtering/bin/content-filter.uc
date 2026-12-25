@@ -49,7 +49,7 @@ export const CURATED_LISTS = {
 export const SAFESEARCH_KEYS = [ 'bing', 'duckduckgo', 'ecosia', 'google', 'pixabay', 'yandex', 'youtube' ];
 
 // AdGuard Home's own names. It refuses a whole request for one name it doesn't
-// know: milkflint/router-tests/run-app-names.sh checks them all.
+// know: milkflint/router-tests/run-content-filtering-app-names.sh checks them all.
 export const CATEGORY_SERVICES = {
 	social: [
 		'facebook', 'instagram', 'tiktok', 'snapchat', 'twitter', 'reddit',

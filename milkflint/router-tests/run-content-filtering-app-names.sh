@@ -2,7 +2,7 @@
 # Every app name that Content Filtering sends has to be one that AdGuard Home knows, in the version
 # that we ship: it refuses all of a request for one name that it does not know. The names come from
 # AdGuard Home's source, the same download as in its Makefile. On Linux or a Mac:
-#   milkflint/router-tests/run-app-names.sh
+#   milkflint/router-tests/run-content-filtering-app-names.sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 package=$here/../../package/milkflint
