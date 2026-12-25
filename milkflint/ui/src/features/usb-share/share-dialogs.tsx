@@ -2,7 +2,7 @@
 import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Addresses } from './connect';
+import { Addresses, ConnectTv } from './connect';
 import {
   type Mistakes,
   type SaveRequest,
@@ -55,14 +55,18 @@ export function PauseDialog({
   onClose,
 }: {
   share: SavedShare;
-  /** Another share is active. Samba stops for all of them. */
+  /** Samba stops, and another share uses it. */
   others: boolean;
   onPause: () => void;
   onClose: () => void;
 }): ReactElement {
   return (
     <CardDialog open step={0} onClose={onClose} title={`Pause “${share.name}”?`}>
-      <p>Devices cannot open it until you resume. The settings, accounts and files stay.</p>
+      <p>
+        {share.type === 'media'
+          ? 'TVs and players cannot play it until you resume. The settings and files stay.'
+          : 'Devices cannot open it until you resume. The settings, accounts and files stay.'}
+      </p>
       {others && <p>{OTHERS_STOP}</p>}
       <Buttons onClose={onClose}>
         <Button className="border border-transparent" onClick={onPause}>
@@ -118,7 +122,10 @@ export function DeleteDialog({
   const canPause = disk !== undefined && share.paused === 0;
   return (
     <CardDialog open step={0} onClose={onClose} title={`Delete the share “${share.name}”?`}>
-      <p>The router forgets this share: its name, its folder and who has access.</p>
+      <p>
+        The router forgets this share:{' '}
+        {share.type === 'media' ? 'its folder and its settings' : 'its name, its folder and who has access'}.
+      </p>
       <p className="break-words">
         <b>The files stay on the disk</b>, {folder === '' ? `the ${disk?.name ?? ''}` : `in the folder ${folder}`}.
       </p>
@@ -165,16 +172,20 @@ export function DetailsDialog({
   disk,
   host,
   onEdit,
+  onAlso,
   onClose,
 }: {
   share: SavedShare;
   disk: SharePlace;
   host: string;
   onEdit: () => void;
+  /** Add a shared folder for the folder of this media library. */
+  onAlso: (() => void) | undefined;
   onClose: () => void;
 }): ReactElement {
   const state = shareState(share, disk);
   const folder = folderOf(share, disk.folder);
+  const isMedia = share.type === 'media';
   const level = (write: boolean): string => (write ? 'can change files' : 'can only read');
   const who = [
     ...share.people.map(({ name, write }) => `${name} ${share.type === 'tm' ? '(backups)' : level(write)}`),
@@ -201,18 +212,26 @@ export function DetailsDialog({
         rows={[
           ['Type', TYPES[share.type].title],
           ['Disk', `${disk.name}, ${folder === '' ? 'the whole disk' : `folder ${folder}`}`],
-          ['People', who.join(' · ')],
-          ...(share.type === 'tm'
+          isMedia ? ['Password', 'Not needed. Nobody can change the files.'] : ['People', who.join(' · ')],
+          ...(isMedia || share.type === 'tm'
             ? []
             : [['Network list', share.show ? 'Shows this share' : 'Does not show this share'] as const]),
         ]}
       />
-      <Addresses share={share} host={host} />
-      <TechnicalDetails lines={[`Folder on the router: ${share.path}`, `Settings (UCI): samba4.${share.section ?? ''}`]} />
+      {isMedia ? <ConnectTv onAlso={onAlso} /> : <Addresses share={share} host={host} />}
+      <TechnicalDetails
+        lines={[
+          `Folder on the router: ${share.path}`,
+          `Settings (UCI): ${isMedia ? 'milkflint' : 'samba4'}.${share.section ?? ''}`,
+          ...(isMedia ? ['Media server: MiniDLNA (DLNA). There is no Samba share for this folder.'] : []),
+        ]}
+      />
       <Actions>
-        <Button variant="outline" onClick={onEdit}>
-          Edit
-        </Button>
+        {!isMedia && (
+          <Button variant="outline" onClick={onEdit}>
+            Edit
+          </Button>
+        )}
         <Button className="border border-transparent" onClick={onClose}>
           Close
         </Button>

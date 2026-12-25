@@ -1,5 +1,5 @@
 // "Add a share", step by step.
-import { type ReactElement, useId, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DISCONNECTED,
@@ -16,9 +16,9 @@ import {
   saveRequest,
 } from './draft';
 import { FolderField } from './folder-field';
-import { folderError } from './folders';
+import { folderError, isChosen, targetOf } from './folders';
 import { diskName } from './model';
-import { Actions, CardDialog, Mistake, Note, RadioCard, TextField } from './parts';
+import { Actions, CardDialog, Mistake, Note, RadioCard, TechnicalDetails, TextField } from './parts';
 import { AccessQuestion, GuestQuestion, PeopleFields, ShowQuestion } from './people-fields';
 import type { UsbDisk, UsbStatus } from './schema';
 import { useFirstMistake } from './use-first-mistake';
@@ -28,6 +28,7 @@ type Step = 'type' | 'folder' | 'access' | 'who';
 
 const STEPS: Record<ShareDraft['type'], readonly Step[]> = {
   shared: ['type', 'folder', 'access', 'who'],
+  media: ['type', 'folder'],
   tm: ['type', 'folder', 'who'],
 };
 
@@ -47,6 +48,7 @@ const START: ShareDraft = {
 
 export function AddShare({
   disk,
+  at,
   connected,
   status,
   onSave,
@@ -54,6 +56,8 @@ export function AddShare({
 }: {
   /** The disk as it is now, or as it was before it was disconnected. */
   disk: UsbDisk;
+  /** Start with a shared folder at this path on the disk. */
+  at?: readonly string[] | undefined;
   connected: boolean;
   status: UsbStatus;
   /** Answers with why the router refused, or ''. While it runs, the dialog is closed and keeps its choices. */
@@ -66,12 +70,19 @@ export function AddShare({
   const [choices, setChoices] = useState<ShareDraft>(() => ({ ...START, people: [newPerson(1)] }));
   /** Until a person types a name, it follows the folder. */
   const [typedName, setTypedName] = useState<string>();
-  const [stepAt, setStepAt] = useState(0);
-  const [folderFor, setFolderFor] = useState<ShareDraft['type']>();
+  const [stepAt, setStepAt] = useState(at === undefined ? 0 : STEPS.shared.indexOf('folder'));
+  const [folderFor, setFolderFor] = useState<ShareDraft['type'] | undefined>(at === undefined ? undefined : 'shared');
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState<Mistakes>({});
   const [running, setRunning] = useState<'check' | 'save'>();
   const showMistake = useFirstMistake(form);
+
+  const start = useEffectEvent(() => {
+    if (at !== undefined) folders.read('shared', at);
+  });
+  useEffect(() => {
+    start();
+  }, []);
 
   const draft: ShareDraft = {
     ...choices,
@@ -143,7 +154,11 @@ export function AddShare({
 
   const titles: Record<Step, string> = {
     type: 'What do you want to add?',
-    folder: draft.type === 'tm' ? 'Which folder do you want to use for backups?' : 'Which folder do you want to share?',
+    folder: {
+      shared: 'Which folder do you want to share?',
+      media: 'Which folder has your media?',
+      tm: 'Which folder do you want to use for backups?',
+    }[draft.type],
     access: 'Who can open it?',
     who:
       draft.type === 'tm'
@@ -176,7 +191,7 @@ export function AddShare({
       >
         {step === 'type' && (
           <div className="grid gap-2.5" role="radiogroup" aria-label={titles.type}>
-            {(['shared', 'tm'] as const).map((type) => {
+            {(['shared', 'media', 'tm'] as const).map((type) => {
               const possible = type !== 'tm' || part?.fstype === 'ext4';
               return (
                 <RadioCard
@@ -217,17 +232,41 @@ export function AddShare({
               connected={connected}
               error={errors.folder}
             />
-            <TextField
-              id={`${id}-name`}
-              label="Name on the network"
-              hint="Other devices see this name."
-              error={errors.name}
-              value={draft.name}
-              onValue={(value) => {
-                setTypedName(value);
-                setRefused({});
-              }}
-            />
+            {draft.type === 'media' ? (
+              <>
+                <p>
+                  TVs and players on your home network can play these files. No password is needed, and nobody can change the
+                  files.
+                </p>
+                <p className="text-sm/4.5 text-muted-foreground">
+                  To add or change files from a computer, also share this folder as a Shared folder. You can do this in the next
+                  window.
+                </p>
+                {isChosen(folders.choice) && (
+                  <TechnicalDetails
+                    lines={[
+                      `Folder on the disk:  /${targetOf(folders.choice).join('/')}`,
+                      ...(part === undefined
+                        ? []
+                        : [`Full path:           ${[part.folder, ...targetOf(folders.choice)].join('/')}`]),
+                      'Media server:        MiniDLNA (DLNA)',
+                    ]}
+                  />
+                )}
+              </>
+            ) : (
+              <TextField
+                id={`${id}-name`}
+                label="Name on the network"
+                hint="Other devices see this name."
+                error={errors.name}
+                value={draft.name}
+                onValue={(value) => {
+                  setTypedName(value);
+                  setRefused({});
+                }}
+              />
+            )}
             {draft.type === 'tm' && ((part?.used ?? 0) > 1e9 || shares.length > 0) && (
               <p className="text-sm/4.5 text-muted-foreground">
                 Backups can fill this disk. Time Machine deletes its oldest backups when the disk is full.

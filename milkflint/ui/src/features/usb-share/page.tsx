@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
@@ -20,7 +19,7 @@ import { errorMessage } from '@/lib/utils';
 import { AccountsCard } from './accounts-card';
 import { AddShare } from './add-share';
 import { UsbPortArt } from './art';
-import { Connect, type Passwords } from './connect';
+import { Connect, ConnectTv, type Passwords } from './connect';
 import { DiskCard, type DiskCardProps, type ShareJob } from './disk-card';
 import { type SaveRequest, refusalText } from './draft';
 import {
@@ -29,6 +28,7 @@ import {
   diskName,
   diskSummary,
   diskTitleId,
+  folderOf,
   formatError,
   formatRefusal,
   shareTitleId,
@@ -90,7 +90,7 @@ export function UsbSharePage(): ReactElement {
   const [waitFor, setWaitFor] = useState<'format' | 'message'>();
   const { data, error, refresh: reload } = usePoll(loadStatus, READ_EVERY_MS, '', !busy && waitFor === undefined);
   /** The disk that gets a new share, as it was when the dialog opened. */
-  const [addTo, setAddTo] = useState<UsbDisk>();
+  const [addTo, setAddTo] = useState<{ disk: UsbDisk; at?: readonly string[] }>();
   const [job, setJob] = useState<ShareJob & { disk: string; done: boolean }>();
   /** now: the router changes a share. read: it did, and the page must still read the shares. */
   const [applying, setApplying] = useState<'now' | 'read'>();
@@ -259,7 +259,7 @@ export function UsbSharePage(): ReactElement {
 
   const connected = data?.disks ?? [];
   /** The same disk can get another name when it is connected again. */
-  const addToNow = connected.find((disk) => disk.id === addTo?.id && !disk.ejected);
+  const addToNow = connected.find((disk) => disk.id === addTo?.disk.id && !disk.ejected);
   const absent = (data?.absent ?? []).filter((disk) => disk.shares.length > 0);
   const shares = data?.shares ?? [];
   /** The disk of a share, connected or not. undefined for a share on no disk. */
@@ -273,7 +273,9 @@ export function UsbSharePage(): ReactElement {
   const isPlugged = (share: SavedShare): boolean => placeOf(share)?.plugged === true;
   const active = shares.filter((share) => share.paused === 0 && isPlugged(share));
   const paused = shares.filter((share) => share.paused !== 0 && isPlugged(share));
-  const hasOtherActive = (share: SavedShare): boolean => active.some((other) => other.section !== share.section);
+  /** Does another share stop when this one changes? A media library does not use Samba. */
+  const hasOtherActive = (share: SavedShare): boolean =>
+    share.type !== 'media' && active.some((other) => other.type !== 'media' && other.section !== share.section);
 
   const setPaused = (share: SavedShare, pause: boolean): void => {
     const on = isPlugged(share) ? 'is on again' : 'is not paused now';
@@ -292,6 +294,20 @@ export function UsbSharePage(): ReactElement {
     if (action === 'resume' && !hasOtherActive(share)) setPaused(share, false);
     else setDialog({ action, section: share.section ?? '' });
   };
+  /** Add a shared folder for the folder of a media library. undefined without its disk. */
+  const alsoShare = (share: SavedShare): (() => void) | undefined => {
+    const disk = connected.find((d) => !d.ejected && d.shares.includes(share.section ?? ''));
+    if (disk === undefined) return undefined;
+    return () => {
+      setDialog(undefined);
+      setAddTo({
+        disk,
+        at: folderOf(share, placeOf(share)?.folder ?? '')
+          .split('/')
+          .filter(Boolean),
+      });
+    };
+  };
   const closeDialog = (): void => {
     setDialog(undefined);
   };
@@ -300,7 +316,9 @@ export function UsbSharePage(): ReactElement {
     shares,
     locked,
     applying: applying !== undefined,
-    onAddShare: setAddTo,
+    onAddShare: (disk) => {
+      setAddTo({ disk });
+    },
     onFormat: (disk) => {
       setFormatDisk(disk);
       setFormatFs('ext4');
@@ -321,13 +339,23 @@ export function UsbSharePage(): ReactElement {
     if (data === undefined || share === undefined) return undefined;
     return (
       <NextStep
-        title={share.type === 'tm' ? 'Next: add the disk on your Mac' : `“${share.name}” is ready. This is how devices connect`}
+        title={
+          {
+            shared: `“${share.name}” is ready. This is how devices connect`,
+            media: `“${share.name}” is ready for TVs and players`,
+            tm: 'Next: add the disk on your Mac',
+          }[share.type]
+        }
         onDone={() => {
           setNewest('');
           document.getElementById(diskTitleId(disk))?.focus();
         }}
       >
-        <Connect share={share} host={data.host} passwords={passwords} onCard />
+        {share.type === 'media' ? (
+          <ConnectTv onAlso={alsoShare(share)} />
+        ) : (
+          <Connect share={share} host={data.host} passwords={passwords} onCard />
+        )}
       </NextStep>
     );
   };
@@ -411,7 +439,16 @@ export function UsbSharePage(): ReactElement {
           />
         );
       case 'details':
-        return <DetailsDialog share={share} disk={place} host={status.host} onEdit={open('edit')} onClose={closeDialog} />;
+        return (
+          <DetailsDialog
+            share={share}
+            disk={place}
+            host={status.host}
+            onEdit={open('edit')}
+            onAlso={alsoShare(share)}
+            onClose={closeDialog}
+          />
+        );
       case 'edit':
         return (
           <EditDialog
@@ -505,94 +542,6 @@ export function UsbSharePage(): ReactElement {
                 </span>
               </div>
             )}
-            <Card>
-              <CardContent>
-                <Field
-                  id="usb-dlna"
-                  label="DLNA for TVs"
-                  {...explain(
-                    'Starts MiniDLNA so a TV, including a Tizen TV with a community media app, can browse the USB folders. Off until you turn this on. It asks for no account, so it uses only shares that allow guests, or the folder that you choose below. With no folder it stays stopped, so it does not advertise an empty library. The name TVs see is MilkFlint.',
-                    ['milkflint.usb.dlna'],
-                  )}
-                >
-                  <Switch
-                    id="usb-dlna"
-                    checked={data.dlna}
-                    disabled={locked}
-                    onCheckedChange={(v) => {
-                      void run(
-                        'dlna',
-                        async () => {
-                          const res = await call(
-                            'milkflint.usb',
-                            'set_dlna',
-                            { enabled: v, path: data.dlna_path ?? '' },
-                            z.object({ dlna: z.boolean(), ready: z.boolean(), error: z.string().optional() }),
-                          );
-                          if (res.error === 'busy') throw new Error('A disk format is still running.');
-                        },
-                        v ? 'DLNA enabled.' : 'DLNA turned off.',
-                      );
-                    }}
-                  />
-                </Field>
-                {data.dlna && !data.folders && (
-                  <p className="text-sm text-warning">
-                    DLNA is on, but no share allows guests. Add one, or choose a folder for TVs, then it starts.
-                  </p>
-                )}
-                {data.dlna && data.folders && (
-                  <p className="text-sm text-muted-foreground">TVs on the LAN can browse those folders as MilkFlint.</p>
-                )}
-                <Field
-                  id="usb-dlna-path"
-                  label="Folder for TVs"
-                  {...explain(
-                    'MiniDLNA publishes this folder. Every device on the network can then read it. Leave it empty to use the shares that allow guests.',
-                    ['milkflint.usb.dlna_path', 'minidlna.config.media_dir'],
-                  )}
-                >
-                  <select
-                    id="usb-dlna-path"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                    value={data.dlna_path ?? ''}
-                    disabled={locked}
-                    onChange={(event) => {
-                      const path = event.target.value;
-                      void run(
-                        'dlna-path',
-                        async () => {
-                          const res = await call(
-                            'milkflint.usb',
-                            'set_dlna',
-                            { enabled: data.dlna, path },
-                            z.object({ dlna: z.boolean(), ready: z.boolean(), error: z.string().optional() }),
-                          );
-                          if (res.error === 'busy') throw new Error('A disk format is still running.');
-                        },
-                        path === '' ? 'TVs will use the shares that allow guests.' : `TVs will browse ${path}.`,
-                      );
-                    }}
-                  >
-                    <option value="">Shares that allow guests</option>
-                    {data.disks.flatMap((disk) =>
-                      disk.parts
-                        .filter((part) => part.mount !== '')
-                        .map((part) => (
-                          <option key={part.name} value={part.mount}>
-                            {part.mount}
-                          </option>
-                        )),
-                    )}
-                    {data.shares.map((share) => (
-                      <option key={`${share.name}-${share.path}`} value={share.path}>
-                        {share.name} · {share.path}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </CardContent>
-            </Card>
             {(data.accounts ?? []).length > 0 && (
               <AccountsCard
                 accounts={(data.accounts ?? []).map((account) => account.name)}
@@ -679,7 +628,8 @@ export function UsbSharePage(): ReactElement {
             {shareDialog(data)}
             {addTo !== undefined && (
               <AddShare
-                disk={addToNow ?? addTo}
+                disk={addToNow ?? addTo.disk}
+                at={addTo.at}
                 connected={addToNow !== undefined}
                 status={data}
                 onSave={addShare}

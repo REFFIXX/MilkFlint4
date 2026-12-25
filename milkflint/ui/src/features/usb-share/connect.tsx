@@ -1,5 +1,6 @@
 // How a device opens a share: its addresses, and the accounts to sign in with.
 import { type ReactElement, type ReactNode, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Facts, LinkButton } from './parts';
 import type { SavedShare } from './schema';
@@ -66,6 +67,21 @@ export function Connect({
         </p>
       )}
       {share.access !== 'guests' && accounts}
+    </>
+  );
+}
+
+/** How a TV plays a media library. MilkFlint is the name of the router in MiniDLNA (usb-media.uc). */
+export function ConnectTv({ onAlso }: { /** Not possible without the disk. */ onAlso: (() => void) | undefined }): ReactElement {
+  return (
+    <>
+      <p>
+        On the TV or player, open the media app and choose <b>“MilkFlint”</b>. No password is needed.
+      </p>
+      <p>To add or change files from a computer, also share this folder as a Shared folder.</p>
+      <Button variant="outline" className="w-fit" disabled={onAlso === undefined} onClick={onAlso}>
+        Also share it as a Shared folder…
+      </Button>
     </>
   );
 }

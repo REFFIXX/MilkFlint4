@@ -83,14 +83,16 @@ export function shareState(
   disk: SharePlace,
 ): { tone: 'success' | 'warning' | 'secondary'; badge: string; text: string } {
   const folder = folderOf(share, disk.folder);
-  const what = folder === '' ? `All of ${disk.name}` : share.type === 'tm' ? 'Time Machine' : 'Shared folder';
   const people = share.people.map((person) => person.name).join(', ');
   const who = share.access === 'guests' ? 'guests only' : share.access === 'both' ? `${people} and guests` : people;
-  if (!disk.plugged) return { tone: 'warning', badge: 'Not connected', text: `${what} · ${who}` };
+  const what = folder === '' ? `All of ${disk.name}` : share.type === 'tm' ? 'Time Machine' : 'Shared folder';
+  const text =
+    share.type === 'media' ? `Media library${folder === '' ? `, all of ${disk.name}` : ''} · No password` : `${what} · ${who}`;
+  if (!disk.plugged) return { tone: 'warning', badge: 'Not connected', text };
   if (share.paused !== 0)
     return { tone: 'secondary', badge: 'Paused', text: `Paused${sinceText(share.paused)}. Settings and files are safe.` };
   if (share.missing) return { tone: 'warning', badge: 'Folder not found', text: `The folder ${folder} is not on the disk.` };
-  return { tone: 'success', badge: 'On', text: `${what} · ${who}` };
+  return { tone: 'success', badge: 'On', text };
 }
 
 /** 1 is a pause with no known time. */
