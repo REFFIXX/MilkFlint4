@@ -7,6 +7,8 @@ export interface FirewallLogSettings {
   mode: 'verdict' | 'probe';
   ipv6: boolean;
   other: boolean;
+  /** Download the country database by itself, about once a month. */
+  geoAuto: boolean;
 }
 
 const statusSchema = z.object({
@@ -51,7 +53,11 @@ export interface EventQuery {
 }
 
 export async function loadLogSettings(): Promise<FirewallLogSettings | null> {
-  const s = (await getConfig('infra-port-watch').catch((): never[] => [])).find((x) => x['.name'] === 'main');
+  const [watch, milkflint] = await Promise.all([
+    getConfig('infra-port-watch').catch((): never[] => []),
+    getConfig('milkflint').catch((): never[] => []),
+  ]);
+  const s = watch.find((x) => x['.name'] === 'main');
   if (s === undefined) return null;
   const mode = str(s, 'mode');
   return {
@@ -59,6 +65,11 @@ export async function loadLogSettings(): Promise<FirewallLogSettings | null> {
     mode: mode === 'probe' ? 'probe' : 'verdict',
     ipv6: bool(s, 'ipv6', true),
     other: bool(s, 'log_other_ports'),
+    geoAuto: bool(
+      milkflint.find((x) => x['.name'] === 'geoip'),
+      'auto',
+      true,
+    ),
   };
 }
 
@@ -98,5 +109,6 @@ export function toChanges(f: FirewallLogSettings): Change[] {
         log_other_ports: f.other ? '1' : '0',
       },
     },
+    { op: 'set', config: 'milkflint', section: 'geoip', values: { auto: f.geoAuto ? '1' : '0' } },
   ];
 }

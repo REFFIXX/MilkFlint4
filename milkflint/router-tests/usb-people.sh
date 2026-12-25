@@ -175,3 +175,14 @@ expect "then it opens" yes "$(samba old -N ls)"
 uci set milkflint.usb.sharing=0
 sh /etc/uci-defaults/90-milkflint-usb-share
 expect "the change of old shares comes only one time" sambashare "$(uci get "samba4.$old")"
+
+# Up to 3.2.4 the page shared the folders with NFS too.
+echo '/mnt/mine *(ro)' >/etc/exports
+sh /etc/uci-defaults/90-milkflint-usb-share
+expect "an exports file that a person made stays" '/mnt/mine *(ro)' "$(cat /etc/exports)"
+printf '# MilkFlint USB shares. Rewritten when sharing is saved.\n/mnt/sda1 *(rw)\n' >/etc/exports
+printf '#!/bin/sh\necho $1 >>/tmp/nfsd\n' >/etc/init.d/nfsd
+chmod +x /etc/init.d/nfsd
+sh /etc/uci-defaults/90-milkflint-usb-share
+expect "the one of the old page is emptied" '' "$(cat /etc/exports)"
+expect "and its NFS server stops" 'stop disable' "$(tr '\n' ' ' </tmp/nfsd | sed 's/ $//')"

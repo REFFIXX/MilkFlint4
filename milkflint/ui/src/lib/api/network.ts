@@ -165,6 +165,9 @@ export function isUplinkInterface(name: string): boolean {
     name === 'wan6' ||
     name.startsWith('wan_') ||
     name === 'modem' ||
+    // the address of a QMI or MBIM modem is on a child interface
+    name === 'modem_4' ||
+    name === 'modem_6' ||
     name === 'wwan' ||
     name === 'loopback' ||
     name === 'lo'

@@ -36,7 +36,7 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { prefixLength } from '@/lib/api/network';
+import { isUplinkInterface, prefixLength } from '@/lib/api/network';
 import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { type AdGuardStatus, getAdGuardStatus } from '../adguardhome/api';
@@ -49,9 +49,10 @@ import { type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
-import { homeDhcp, loops, readDeviceDns } from './device-dns';
-import { INTERCEPT, type InterceptZone, isInterceptSection, interceptOn, interceptSection } from './intercept';
+import { homeDhcp, loops, readDeviceDns, usesOwnDns } from './device-dns';
+import { INTERCEPT, type InterceptZone, isInterceptSection, isInterceptZone, interceptOn, interceptSection } from './intercept';
 import {
+  LAN_SERVER_RULE,
   backupPick,
   backupUseOf,
   cacheRrTypes,
@@ -171,6 +172,28 @@ async function loadDns(): Promise<DnsData> {
   const cache = proxy.find((s) => s['.name'] === 'cache');
   const cacheRr = cacheRrTypes(list(dnsmasq, 'cache_rr'));
   const stale = str(dnsmasq, 'use_stale_cache');
+  const ownDnsZones = firewall.flatMap((s): InterceptZone[] => {
+    const zone = str(s, 'name');
+    if (s['.type'] !== 'zone' || zone === 'lan' || !isInterceptZone(zone)) return [];
+    const pool = dhcp.find((d) => d['.type'] === 'dhcp' && str(d, 'interface') === zone);
+    const iface = network.find((n) => n['.name'] === zone);
+    return usesOwnDns(pool, str(iface, 'ipaddr')?.split('/')[0]) ? [zone] : [];
+  });
+  const zones: InterceptZone[] = [
+    'lan',
+    ...firewall.flatMap((s): GuestId[] => {
+      const name = str(s, 'name');
+      return s['.type'] === 'zone' && isGuestNetwork(name) ? [name] : [];
+    }),
+    ...firewall.flatMap((s): InterceptZone[] => {
+      const name = str(s, 'name');
+      return s['.type'] === 'zone' && name !== undefined && /^vlan\d{1,4}$/.test(name) ? [name as `vlan${number}`] : [];
+    }),
+    // Remote access's zone while it's on (off, the page turns its redirect off with the rest)
+    ...firewall.flatMap((s): (typeof SERVER)[] =>
+      s['.type'] === 'zone' && str(s, 'name') === SERVER && bool(s, 'enabled', true) ? [SERVER] : [],
+    ),
+  ];
   return {
     form: {
       mode: mode === 'static' || mode === 'encrypted' ? mode : 'auto',
@@ -208,27 +231,23 @@ async function loadDns(): Promise<DnsData> {
     intercepts: firewall
       .filter((s) => s['.type'] === 'redirect' && isInterceptSection(s['.name']))
       .map((s) => ({ section: s['.name'], enabled: bool(s, 'enabled', true) })),
-    interceptZones: [
-      'lan',
-      ...firewall.flatMap((s): GuestId[] => {
-        const name = str(s, 'name');
-        return s['.type'] === 'zone' && isGuestNetwork(name) ? [name] : [];
-      }),
-      ...firewall.flatMap((s): InterceptZone[] => {
-        const name = str(s, 'name');
-        return s['.type'] === 'zone' && name !== undefined && /^vlan\d{1,4}$/.test(name) ? [name as `vlan${number}`] : [];
-      }),
-      // Remote access's zone while it's on (off, the page turns its redirect off with the rest)
-      ...firewall.flatMap((s): (typeof SERVER)[] =>
-        s['.type'] === 'zone' && str(s, 'name') === SERVER && bool(s, 'enabled', true) ? [SERVER] : [],
-      ),
-    ],
+    interceptZones: zones.filter((zone) => !ownDnsZones.includes(zone)),
+    ownDnsZones,
     proxyInstalled: proxy.some((s) => s['.name'] === 'global'),
     proxyEnabled: bool(
       proxy.find((s) => s['.name'] === 'global'),
       'enabled',
     ),
     lanDhcp,
+    otherSubnets: network.flatMap((s) => {
+      const address = list(s, 'ipaddr')[0];
+      const name = s['.name'];
+      if (s['.type'] !== 'interface' || str(s, 'proto') !== 'static' || address === undefined) return [];
+      if (name === 'lan' || name === 'loopback' || isUplinkInterface(name)) return [];
+      const [ip = '', bits] = address.split('/');
+      return [{ name, address: ip, mask: bits === undefined ? prefixLength(str(s, 'netmask')) : Number(bits) }];
+    }),
+    serverRule: firewall.find((s) => s['.name'] === LAN_SERVER_RULE),
     routerIp: ipaddr?.split('/')[0] ?? '192.168.1.1',
     prefix: ipaddr?.includes('/') === true ? Number(ipaddr.split('/')[1]) : prefixLength(str(lan, 'netmask')),
   };

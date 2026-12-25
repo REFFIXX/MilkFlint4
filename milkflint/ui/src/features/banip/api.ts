@@ -39,6 +39,8 @@ const statusSchema = z.object({
   elements: nullableNumber,
   feeds: z.array(z.string()).optional(),
   countries: z.array(z.string()).optional(),
+  /** false: the country rules are asked for, and their lists could not be downloaded yet */
+  countries_ready: z.boolean().optional(),
   run: runSchema.nullish(),
   last: runSchema.nullish(),
   last_run: z

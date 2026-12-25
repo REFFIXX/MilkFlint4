@@ -5,9 +5,18 @@
 // This stays 100% compatible with netifd, br-lan, Guest Wi-Fi, Mode switch,
 // Internet move-port, Dashboard port status, and LuCI without enabling
 // br-lan vlan_filtering behind other features' backs.
-import { type BuiltinPort, intToIp, ipToInt, type NetworkDevice, type NetworkInterface, prefixLength } from '@/lib/api/network';
+import {
+  type BuiltinPort,
+  inSubnet,
+  intToIp,
+  ipToInt,
+  type NetworkDevice,
+  type NetworkInterface,
+  prefixLength,
+} from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { BOARD_PORTS, boardPort, FLINT4_PORTS, linkSpeed, portList, ratedMbit, fastest } from '../dashboard/ports';
+import { dnsServerRuleChanges, isDnsOption, splitAddresses } from '../dns/device-dns';
 import { addIntercept, interceptOn } from '../dns/intercept';
 import { wanPort } from '../internet/model';
 
@@ -131,6 +140,8 @@ const CUSTOM_VLAN_RE = /^vlan(\d{1,4})$/;
 const BLOCK_WAN_RULE_PREFIX = 'milkflint_vlan_nowan_';
 const DHCP_RULE_PREFIX = 'milkflint_vlan_dhcp_';
 const DNS_RULE_PREFIX = 'milkflint_vlan_dns_';
+/** Lets a VLAN reach its DNS servers on another of the router's networks, and nothing else there. */
+const DNS_SERVER_RULE_PREFIX = 'milkflint_vlan_dnssrv_';
 const FWD_WAN_PREFIX = 'milkflint_vlan_wan_';
 const FWD_LAN_PREFIX = 'milkflint_vlan_lan_';
 const DNS_INT_PREFIX = 'milkflint_dns_intercept_';
@@ -425,7 +436,7 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
       ipaddr: ipPart ?? '',
       netmask,
       prefix,
-      dhcpEnabled: dhcp !== undefined && !bool(dhcp, 'ignore'),
+      dhcpEnabled: dhcp !== undefined && !bool(dhcp, 'ignore') && str(dhcp, 'dhcpv4') !== 'disabled',
       start: str(dhcp, 'start') ?? '100',
       limit: str(dhcp, 'limit') ?? '150',
       leasetime: str(dhcp, 'leasetime') ?? '12h',
@@ -639,8 +650,8 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         errors.limit = `Exceeds /${String(prefix)} subnet (${String(Math.max(1, size - 2))} usable hosts).`;
       }
     }
-    const dns = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
-    if (dns.some((ip) => ipToInt(ip) === undefined)) errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
+    if (!isMain && splitAddresses(d.dnsServers).some((ip) => ipToInt(ip) === undefined))
+      errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
   }
 
   const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) => p === state.wanPort);
@@ -850,7 +861,10 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
     (s) =>
       s['.type'] === 'rule' &&
       (s['.name'] === dnsRuleName ||
-        (str(s, 'src') === zoneName && str(s, 'dest_port') === '53' && str(s, 'target') === 'ACCEPT')),
+        (str(s, 'src') === zoneName &&
+          str(s, 'dest') === undefined &&
+          str(s, 'dest_port') === '53' &&
+          str(s, 'target') === 'ACCEPT')),
   );
   if (d.blockRouterAdmin) {
     if (existingDhcp === undefined) {
@@ -897,12 +911,33 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
     changes.push({ op: 'delete', config: 'firewall', section: blockRuleName });
   }
 
+  // The firewall keeps this VLAN away from the other networks, so a DNS server there needs its own rule.
+  const serverRuleName = `${DNS_SERVER_RULE_PREFIX}${id}`;
+  changes.push(
+    ...dnsServerRuleChanges(
+      { section: serverRuleName, label: d.label.trim(), zone: zoneName },
+      d.dhcpEnabled
+        ? splitAddresses(d.dnsServers).filter((ip) => !inSubnet(ip, d.ipaddr.trim(), prefixLength(d.netmask.trim())))
+        : [],
+      state.networks
+        .filter((n) => n.id !== id && n.ipaddr !== '')
+        .map((n) => ({ name: n.id, address: n.ipaddr, mask: prefixLength(n.netmask) })),
+      state.firewallSections.find((s) => s['.name'] === serverRuleName),
+    ),
+  );
+
   // Mirror DNS intercept redirect if the user enabled DNS interception on the DNS page.
-  if (d.isNew && state.dnsIntercept && (id === 'guest' || id === 'guest2' || id === 'guest3')) {
-    changes.push(addIntercept(id));
-  } else if (d.isNew && state.dnsIntercept) {
-    const intName = `${DNS_INT_PREFIX}${id}`;
-    if (!state.firewallSections.some((s) => s['.name'] === intName)) {
+  // Not for a network with its own DNS server: the redirect would send its lookups back to the router.
+  const intName = `${DNS_INT_PREFIX}${id}`;
+  const hasIntercept = state.firewallSections.some((s) => s['.name'] === intName);
+  const ownDns = d.dhcpEnabled && splitAddresses(d.dnsServers).some((ip) => ip !== d.ipaddr.trim());
+  const hadOwnDns = (state.networks.find((n) => n.id === d.id)?.dnsServers ?? '') !== '';
+  if (ownDns) {
+    if (hasIntercept) changes.push({ op: 'delete', config: 'firewall', section: intName });
+  } else if ((d.isNew || hadOwnDns) && state.dnsIntercept && (id === 'guest' || id === 'guest2' || id === 'guest3')) {
+    if (!hasIntercept) changes.push(addIntercept(id));
+  } else if ((d.isNew || hadOwnDns) && state.dnsIntercept) {
+    if (!hasIntercept) {
       changes.push({
         op: 'add',
         config: 'firewall',
@@ -957,14 +992,19 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
     limit: d.limit.trim() === '' ? '150' : d.limit.trim(),
     leasetime: d.leasetime.trim() === '' ? '12h' : d.leasetime.trim(),
     ignore: d.dhcpEnabled ? '0' : '1',
+    // without it, dnsmasq hands out no addresses
+    ...(d.dhcpEnabled && { dhcpv4: 'server' }),
   };
   const existingDhcp =
     current?.dhcpSection === undefined
       ? undefined
       : state.dhcpSections.find((section) => section['.name'] === current.dhcpSection);
-  const dnsOption = /^\s*(?:6|option:dns-server)\s*,/i;
-  const dhcpOptions = list(existingDhcp, 'dhcp_option').filter((option) => !dnsOption.test(option));
-  const dnsServers = d.dnsServers.split(/[\s,]+/).filter((ip) => ip !== '');
+  // The DNS page sets the server of the main network, for IPv6 devices too. With DHCP off, the
+  // dialog does not show the servers, so what is saved stays.
+  const editsDns = !isMain && d.dhcpEnabled;
+  const savedOptions = list(existingDhcp, 'dhcp_option');
+  const dhcpOptions = editsDns ? savedOptions.filter((option) => !isDnsOption(option)) : savedOptions;
+  const dnsServers = editsDns ? splitAddresses(d.dnsServers) : [];
   if (dnsServers.length > 0) dhcpOptions.push(`6,${[...new Set(dnsServers)].join(',')}`);
   if (dhcpOptions.length > 0) dhcpValues['dhcp_option'] = dhcpOptions;
   if (current?.dhcpSection !== undefined) {

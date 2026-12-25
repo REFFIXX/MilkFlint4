@@ -9,10 +9,16 @@
 /etc/milkflint/netquality.json
 # Persistent System/Kernel/Wi-Fi/Debug/DNS/banIP logs (when persist=1).
 /root/milkflint-logs
+# Firewall log history (7 days, at most 32 MB).
+/srv/log-viewer
+# banIP page history: drops, blocks and the last day's graph.
+/root/milkflint-banip
 # Wi-Fi DFS radar event log.
 /root/milkflint-wifi
 # Device Control daily traffic-minute usage tracker.
 /etc/milkflint/device-control-usage.json
+# Cloudflare Tunnel token (root-only).
+/etc/milkflint/cloudflared.token
 # 10G WAN / PHY health history and on-router config snapshots.
 /etc/milkflint/wan-phy-history.json
 /etc/milkflint/snapshots

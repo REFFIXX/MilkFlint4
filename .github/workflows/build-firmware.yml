@@ -2,7 +2,8 @@ name: Build GL-BE14000 firmware
 
 # Full OpenWrt world builds are expensive. Do not run on every main push
 # (docs/README merges were cancelling each other and racing release tags).
-# Build on version tags (publish release) or manual workflow_dispatch only.
+# Manual runs only. A v* tag is built and released by build-openwrt.yml, which
+# also runs the feed, configure, and build steps of this file by their names.
 # A dispatch with publish=true creates the version tag and GitHub release
 # after the build succeeds. The publish job waits until Check MilkFlint is
 # green on this commit, and reruns that check once if it failed. Deleting
@@ -19,9 +20,6 @@ on:
         required: false
         default: false
         type: boolean
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: write
@@ -36,15 +34,29 @@ jobs:
     name: Build glinet_gl-be14000 (kernel 6.18)
     runs-on: ubuntu-latest
     env:
-      # OpenWrt's host ccache writes here by default. Cap the cache so the
-      # GitHub 10 GB repository cache still has room for downloaded sources.
+      # OpenWrt's host ccache writes here by default. One full build has to
+      # fit, or the LLVM objects, which are compiled first, are evicted before
+      # the next run. The objects are not compressed here; the upload is.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
+      CCACHE_MAXSIZE: 6G
+      # The cross compiler is built again in every run, so its file time always
+      # differs and the default check would miss on every target object. The
+      # cache key below changes when the toolchain sources change.
+      CCACHE_COMPILERCHECK: "%compiler% -v"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Version, notes, and tag agree
+        run: |
+          python3 scripts/release-prep.py --check
+          cfg=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$cfg" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match CONFIG_VERSION_NUMBER=${cfg} in milkflint/diffconfig"
+            exit 1
+          fi
 
       - name: Free runner disk
         run: |
@@ -75,9 +87,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-firmware-${{ runner.os }}-${{ github.sha }}
+          key: ccache-firmware-v2-${{ runner.os }}-${{ hashFiles('toolchain/**', 'tools/llvm-bpf/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ccache-firmware-${{ runner.os }}-
+            ccache-firmware-v2-${{ runner.os }}-${{ hashFiles('toolchain/**', 'tools/llvm-bpf/**') }}-
 
       - name: Upstream packages, drivers, and security advisories
         env:
@@ -86,7 +98,7 @@ jobs:
 
       - name: Feeds (packages / luci / …)
         run: |
-          ./scripts/feeds update -a
+          ./scripts/feeds update -a || { sleep 30; ./scripts/feeds update -a; }
           # MilkFlint patches on the pinned Burrow tree: native settings methods,
           # and the Proton client version Proton currently accepts.
           for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-burrow/*.patch; do
@@ -181,8 +193,10 @@ jobs:
           done
 
       - name: Build
+        id: build
         run: |
-          make -j"$(nproc)" world V=s IGNORE_ERRORS='n m'
+          set -o pipefail
+          make -j"$(nproc)" world V=s IGNORE_ERRORS='n m' 2>&1 | tee "$RUNNER_TEMP/build.log"
           test -x staging_dir/host/bin/ccache
           staging_dir/host/bin/ccache -s
           du -sh .ccache || true
@@ -267,6 +281,26 @@ jobs:
           done
           rm -rf "$uc_stubs"
 
+      - name: Name the package that failed
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          test -f "$log" || exit 0
+          grep -E '^ *ERROR: .* failed to build' "$log" | sort -u | while read -r line; do
+            echo "::error::${line}"
+          done
+          echo "Compiler, patch, and download errors:"
+          grep -nE '(: (fatal )?error: |Hunk #[0-9]+ FAILED|Patch failed|Hash of the .* does not match|undefined reference|No space left)' "$log" | tail -n 60 || true
+
+      - name: Upload the log of a failed build
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Collect artifacts
         run: |
           mkdir -p out
@@ -298,15 +332,23 @@ jobs:
             echo "OpenWrt host ccache was not built"
           fi
 
+      - name: Find the caches to save
+        id: caches
+        if: always()
+        run: |
+          for d in dl .ccache; do
+            if [ -d "$d" ] && [ -n "$(ls -A "$d")" ]; then echo "${d#.}=yes" >> "$GITHUB_OUTPUT"; fi
+          done
+
       - name: Save OpenWrt downloads
-        if: always() && hashFiles('dl/**') != ''
+        if: always() && steps.caches.outputs.dl == 'yes' && steps.dl-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: dl
           key: ${{ steps.dl-cache.outputs.cache-primary-key }}
 
       - name: Save ccache
-        if: always() && hashFiles('.ccache/**') != ''
+        if: always() && steps.caches.outputs.ccache == 'yes' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ccache
@@ -355,6 +397,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.rel.outputs.version }}
+          # Without this, a dispatch tags whatever main is when the build ends.
+          target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
           name: MilkFlint4 ${{ steps.rel.outputs.version }}

@@ -1,0 +1,23 @@
+Subject: [PATCH] wifi: mt76: mt7996: finish a TX free event that ends early
+
+mt7996_mac_tx_free() returned when the event ended before its MSDU
+count. Frames already on the local free list were then never consumed.
+Stop the walk and finish the entries read so far.
+
+This patch changes mt7996 only. The same one-word fix exists upstream
+for mt7915 and mt7925, and those drivers are not in this image.
+
+Upstream 0794d9b9264e.
+
+---
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -1402,7 +1402,7 @@
+ 		u8 i;
+ 
+ 		if (WARN_ON_ONCE((void *)cur_info >= end))
+-			return;
++			break;
+ 		/* 1'b1: new wcid pair.
+ 		 * 1'b0: msdu_id with the same 'wcid pair' as above.
+ 		 */

@@ -5,7 +5,7 @@
 			"ubus": { "milkflint.devices": [ "get", "sync" ] }
 		},
 		"write": {
-			"ubus": { "milkflint.devices": [ "sync" ] }
+			"ubus": { "milkflint.devices": [ "sync", "forget" ] }
 		}
 	}
 }

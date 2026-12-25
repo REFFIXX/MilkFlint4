@@ -5,6 +5,7 @@ import {
   diskName,
   diskSummary,
   formatError,
+  formatFailure,
   formatRefusal,
   freeText,
   gb,
@@ -28,6 +29,14 @@ test('the format dialog names the disk by size, label and serial number', () => 
 test('a refused format says when another disk took the name', () => {
   assert.match(formatRefusal('sda', 'changed'), /Nothing was erased.*Look at the list of disks again/);
   assert.equal(formatRefusal('sda', 'busy'), 'Could not format sda.');
+});
+
+test('a format that stopped says why', () => {
+  assert.match(formatFailure('busy'), /still uses the disk.*Nothing was erased/);
+  assert.match(formatFailure('changed'), /another disk took its place/);
+  assert.match(formatFailure('interrupted'), /Format the disk again/);
+  assert.equal(formatFailure('partition'), 'Format failed: partition.');
+  assert.equal(formatFailure(''), 'Format failed.');
 });
 
 test('the size of a disk is in GB or TB of 1000, as on its box', () => {

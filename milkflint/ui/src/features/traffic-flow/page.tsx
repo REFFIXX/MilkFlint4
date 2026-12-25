@@ -469,7 +469,7 @@ export function TrafficFlowPage(): ReactElement {
               <CardContent className="flex flex-col gap-2 pt-3">
                 {data.probes.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No blocked probes recorded yet. Turn on verdict logging in Firewall Log to watch inbound scans hit the globe.
+                    No blocked probes recorded yet. They show here and on the globe while Firewall Log is on.
                   </p>
                 ) : (
                   data.probes.slice(0, 10).map((p, i) => (

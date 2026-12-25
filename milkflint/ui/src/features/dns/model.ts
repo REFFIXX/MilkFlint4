@@ -1,9 +1,9 @@
 // The DNS page's settings and the UCI changes that make them: what dnsmasq
 // and dnsproxy forward to, the devices' DNS server, and the redirects that
 // catch devices with their own DNS.
-import { ipToInt } from '@/lib/api/network';
+import { type Ipv4Subnet, ipToInt } from '@/lib/api/network';
 import type { Change, Section } from '@/lib/api/uci';
-import { type DeviceDns, deviceDnsChanges, validateDeviceDns } from './device-dns';
+import { type DeviceDns, deviceDnsChanges, dnsServerRuleChanges, splitAddresses, validateDeviceDns } from './device-dns';
 import { addIntercept, type InterceptZone, interceptSection } from './intercept';
 import { protoOf, type Proto, type ProviderId } from './providers';
 import {
@@ -71,6 +71,9 @@ export interface DnsForm {
   devices: DeviceDns;
 }
 
+/** Lets the home network reach a DNS server on another of the router's networks. */
+export const LAN_SERVER_RULE = 'milkflint_lan_dnssrv';
+
 export interface DnsData {
   form: DnsForm;
   dnsmasq: string | undefined;
@@ -86,10 +89,16 @@ export interface DnsData {
   intercepts: { section: string; enabled: boolean }[];
   /** Where the switch catches devices: the home network and each guest network's zone. */
   interceptZones: InterceptZone[];
+  /** Networks whose DHCP settings name their own DNS server: a redirect would catch its lookups. */
+  ownDnsZones: InterceptZone[];
   proxyInstalled: boolean;
   proxyEnabled: boolean;
   /** The home network's DHCP section, where the devices' DNS server is set. */
   lanDhcp: Section | undefined;
+  /** The router's other networks, where the devices' DNS server can be. */
+  otherSubnets: Ipv4Subnet[];
+  /** The rule that lets the home network reach that server. */
+  serverRule: Section | undefined;
   routerIp: string;
   prefix: number;
 }
@@ -266,10 +275,19 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
   }
 
   if (data.lanDhcp !== undefined) changes.push(...deviceDnsChanges(data.lanDhcp['.name'], data.lanDhcp, f.devices));
+  changes.push(
+    ...dnsServerRuleChanges(
+      { section: LAN_SERVER_RULE, label: 'Home network', zone: 'lan' },
+      f.devices.own ? splitAddresses(f.devices.ipv4) : [],
+      data.otherSubnets,
+      data.serverRule,
+    ),
+  );
 
   // one redirect per zone: the home network's and each guest network's; none
   // while devices use another server, whose own lookups it would catch too
   const wanted = f.intercept && !f.devices.own ? data.interceptZones : [];
+  const ownDns = new Set(data.ownDnsZones.map(interceptSection));
   for (const zone of wanted) {
     const s = data.intercepts.find((x) => x.section === interceptSection(zone));
     if (s === undefined) changes.push(addIntercept(zone));
@@ -279,7 +297,7 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
   const keep = new Set(wanted.map(interceptSection));
   for (const s of data.intercepts) {
     const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
-    if (f.intercept && !f.devices.own && isCustomVlanIntercept) {
+    if (f.intercept && !f.devices.own && isCustomVlanIntercept && !ownDns.has(s.section)) {
       if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
       continue;
     }

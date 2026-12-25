@@ -18,6 +18,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/browser/**/*.test.tsx'],
+    setupFiles: ['tests/browser/setup.ts'],
     browser: {
       enabled: true,
       provider: playwright(),

@@ -223,6 +223,7 @@ function status() {
 		elements: rt?.counts?.elements ?? null,
 		feeds,
 		countries: as_codes(c),
+		countries_ready: b.country_rules_ready(),
 		run,
 		last: st.last ?? null,
 		last_run: rt?.last ?? null,

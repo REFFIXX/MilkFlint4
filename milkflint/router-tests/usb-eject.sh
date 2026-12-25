@@ -35,7 +35,9 @@ printf '\003' | dd of=/dev/sda2 bs=1 seek=1428 conv=notrunc 2>/dev/null
 check "the second partition can be mounted again" true '@.ok' mount '{"dev":"sda2","on":true}'
 expect "the kernel reads the errors" 3 "$(cat /sys/fs/ext4/sda2/errors_count)"
 check "an ext4 partition with errors is not healthy" false "$healthy" status
-check "eject unmounts the disk" true '@.ok' eject "$eject"
+# A program that closes its file a moment later, as Samba does when it stops.
+sleep 2 <$disk/Public/hello.txt &
+check "eject waits for a file that closes, and unmounts the disk" true '@.ok' eject "$eject"
 expect "nothing of the disk is mounted" '' "$(grep '^/dev/sda[0-9]* ' /proc/mounts)"
 expect "and the router has no folder for it" '' "$(ls -d $disk $part2 2>/dev/null)"
 check "the page knows that it can be unplugged" true '@.disks[0].ejected' status
@@ -63,6 +65,12 @@ expect "while the share on the other disk opens" yes "$(samba second "$anna" ls)
 expect "and the router has no folder for the disk" no "$([ -e $disk ] && echo yes || echo no)"
 check "the disk can be mounted again" $disk '@.mount' mount '{"dev":"sda1","on":true}'
 expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,1" "$(uci show fstab | sed -n "s/.*\.disk_[a-z]*='\(.*\)'/\1/p" | grep -A3 Samsung | tr '\n' , | sed 's/,$//')"
+
+# OpenWrt makes the folder before it mounts a disk. If that fails, the folder must go away.
+mkdir -p /mnt/usb-gone
+event add none
+expect "a folder with no disk goes away" no "$([ -e /mnt/usb-gone ] && echo yes || echo no)"
+expect "and the folder of the mounted disk stays" $disk "$(mounted)"
 
 check "a share for the restart" true '@.ok' share_save "$(save '' Public paused guests '' false)"
 paused=$(section_of paused)

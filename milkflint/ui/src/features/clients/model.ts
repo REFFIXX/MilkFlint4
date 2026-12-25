@@ -36,6 +36,14 @@ export function editChanges(section: string | undefined, mac: string, name: stri
   return changes;
 }
 
+type ClearFacts = Pick<Device, 'online' | 'reservation'>;
+
+/** Whether an offline device can be cleared from the list. One with a name or an address you gave it stays. */
+export const canClear = (d: ClearFacts): boolean => !d.online && d.reservation === undefined;
+
+/** Whether a device stays off the list: it was cleared, and nothing has changed since. */
+export const isCleared = (d: ClearFacts, hidden: boolean | undefined): boolean => hidden === true && canClear(d);
+
 export interface DeviceCounts {
   known: number;
   online: number;

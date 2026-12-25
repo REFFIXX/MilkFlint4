@@ -51,8 +51,8 @@ test('key bits: ed25519 is 256, rsa is 2048', () => {
   assert.equal(keyBits(rsa.type, rsa.blob), 2048);
 });
 
-test('parseAuthorizedKeys matches OpenSSH SHA256 fingerprint and round-trips', async () => {
-  const keys = await parseAuthorizedKeys(`${ED25519}\n# skip\n\n${RSA}\n`);
+test('parseAuthorizedKeys matches OpenSSH SHA256 fingerprint and round-trips', () => {
+  const keys = parseAuthorizedKeys(`${ED25519}\n# skip\n\n${RSA}\n`);
   assert.equal(keys.length, 2);
   const [edKey, rsaKey] = keys;
   assert.ok(edKey);

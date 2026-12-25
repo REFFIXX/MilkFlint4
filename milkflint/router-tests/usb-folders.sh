@@ -51,3 +51,9 @@ for fs in ext4 exfat; do
 	check "$fs: a disk that is not mounted is mounted first" true '@.ok' folder_list "$(list '')"
 	expect "$fs: in its own folder" "$disk" "$(mounted)"
 done
+
+# Without the option, the kernel gives Samba the names on a FAT disk as Latin-1.
+mount -t vfat /dev/sda1 /mnt 2>/dev/null # Here the kernel loads vfat for this, which must fail.
+new_disk vfat
+expect "vfat: names with accents are UTF-8" yes "$(grep -q '^/dev/sda1 .*utf8' /proc/mounts && echo yes)" "$(grep '^/dev/sda1 ' /proc/mounts)"
+expect "vfat: also when OpenWrt mounts the disk" utf8 "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.options")"

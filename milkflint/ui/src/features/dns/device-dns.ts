@@ -9,7 +9,7 @@
 //   server off): otherwise odhcpd announces the router, and devices that
 //   prefer IPv6 skip the other server.
 // Other DHCP options, and DNS options with a tag (tag:guest,6,…), stay.
-import { ipToInt } from '@/lib/api/network';
+import { inAnySubnet, type Ipv4Subnet, ipToInt } from '@/lib/api/network';
 import { type Change, list, type Section, str } from '@/lib/api/uci';
 
 export interface DeviceDns {
@@ -23,6 +23,19 @@ export interface DeviceDns {
 
 /** An untagged DNS server option, as dnsmasq takes it: 6,a,b or option:dns-server,a,b. */
 const DNS_OPTION = /^\s*(?:6|option:dns-server)\s*,(.*)$/i;
+
+export const isDnsOption = (option: string): boolean => DNS_OPTION.test(option);
+
+/**
+ * The DHCP server of this network tells its devices to use another DNS server,
+ * not the router at `routerIp`. A redirect of port 53 to the router would catch
+ * their lookups, so such a network gets none.
+ */
+export function usesOwnDns(dhcp: Section | undefined, routerIp: string | undefined): boolean {
+  if (dhcp === undefined || str(dhcp, 'ignore') === '1') return false;
+  const servers = splitAddresses(readDeviceDns(dhcp).ipv4);
+  return servers.some((ip) => ip !== routerIp);
+}
 
 export const splitAddresses = (v: string): string[] => v.split(/[\s,]+/).filter((s) => s !== '');
 
@@ -101,4 +114,36 @@ export function loops(d: DeviceDns, routerServers: readonly string[]): boolean {
   if (!d.own) return false;
   const own = new Set([...splitAddresses(d.ipv4), ...splitAddresses(d.ipv6)]);
   return routerServers.some((s) => own.has(s.split('#')[0] ?? ''));
+}
+
+/**
+ * The firewall rule that lets the devices of `zone` reach DNS servers on
+ * another of the router's networks: port 53 of those servers, and nothing
+ * else there. `others` are the networks they can't reach without it.
+ * `existing` is the rule as saved.
+ */
+export function dnsServerRuleChanges(
+  rule: { section: string; label: string; zone: string },
+  servers: readonly string[],
+  others: readonly Ipv4Subnet[],
+  existing: Section | undefined,
+): Change[] {
+  const { section, label, zone } = rule;
+  const reach = [...new Set(servers)].filter((ip) => inAnySubnet(ip, others));
+  if (reach.length === 0) return existing === undefined ? [] : [{ op: 'delete', config: 'firewall', section }];
+  const values = {
+    name: `Allow DNS servers (${label})`,
+    src: zone,
+    dest: '*',
+    dest_ip: reach,
+    dest_port: '53',
+    proto: 'tcp udp',
+    family: 'ipv4',
+    target: 'ACCEPT',
+    enabled: '1',
+  };
+  if (existing === undefined) return [{ op: 'add', config: 'firewall', type: 'rule', name: section, values }];
+  const same =
+    list(existing, 'dest_ip').join() === reach.join() && str(existing, 'src') === zone && str(existing, 'enabled') !== '0';
+  return same ? [] : [{ op: 'set', config: 'firewall', section, values }];
 }

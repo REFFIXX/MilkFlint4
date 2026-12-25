@@ -3,6 +3,8 @@
 # networks created before the page stored a label should show as Smart home.
 # Missing pools are always created. ignore=1 is cleared once, so a later
 # LuCI choice to turn guest DHCP off stays off across upgrades.
+# dnsmasq hands out no addresses without dhcpv4, which the Guest Wi-Fi and
+# VLANs pages did not save before 3.2.5. Off is ignore=1 or dhcpv4=disabled.
 
 ensure_pool() {
 	id=$1
@@ -20,6 +22,7 @@ ensure_pool() {
 		fi
 		uci set "dhcp.$id.ignore=0"
 	fi
+	uci -q get "dhcp.$id.dhcpv4" >/dev/null || uci set "dhcp.$id.dhcpv4=server"
 }
 
 for id in guest guest2 guest3; do
@@ -30,6 +33,11 @@ for id in guest guest2 guest3; do
 		uci -q get "milkflint.$id" >/dev/null || uci set "milkflint.$id=guest_network"
 		uci set "milkflint.$id.label=Smart home"
 	fi
+done
+
+for id in $(uci -q show milkflint | sed -n "s/^milkflint\.\([a-z0-9_]*\)=vlan$/\1/p"); do
+	uci -q get "dhcp.$id" >/dev/null || continue
+	uci -q get "dhcp.$id.dhcpv4" >/dev/null || uci set "dhcp.$id.dhcpv4=server"
 done
 
 [ -f /etc/config/milkflint ] || touch /etc/config/milkflint

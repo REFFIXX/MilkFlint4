@@ -1,0 +1,40 @@
+#!/bin/sh
+# Keeps the country and network database up to date: downloads it when there is
+# none (a new flash, or an upgrade, which removes it), and again when it is over
+# 30 days old, so it is written to flash about once a month. Until the first
+# download works, lookups use the database that ships in the image.
+# milkflint-firewall-log runs this while milkflint.geoip.auto is not 0.
+# "geoip-auto once" checks one time: exit 0 up to date, 1 failed, 2 no internet.
+
+DB=/usr/share/GeoIP/GeoLite2-Country.mmdb
+MAX_DAYS=30
+
+check() {
+	[ -s "$DB" ] && [ -z "$(find "$DB" -mtime "+$MAX_DAYS")" ] && return 0
+	[ -n "$(ip -4 route show default; ip -6 route show default)" ] || return 2
+	local update=/usr/bin/flint4-geoip-update
+	[ ! -r /etc/milkflint/maxmind.key ] || update=/usr/libexec/milkflint/maxmind-geo
+	mkdir -p /tmp/log-viewer
+	"$update" </dev/null >/tmp/log-viewer/geoip-update.out 2>&1 || return 1
+	logger -t milkflint-geoip "The country database is up to date"
+}
+
+if [ "$1" = once ]; then
+	check
+	exit
+fi
+
+tries=0
+sleep 30
+while true; do
+	check
+	case $? in
+		0) tries=0; sleep 86400 ;;
+		2) sleep 60 ;;
+		*)
+			tries=$((tries + 1))
+			# a few quick tries for a slow connection at boot, then four a day
+			if [ "$tries" -lt 4 ]; then sleep 300; else sleep 21600; fi
+			;;
+	esac
+done

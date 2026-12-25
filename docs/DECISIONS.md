@@ -16,3 +16,13 @@ One row per decision, grouped by phase. Code and briefs point here instead of re
 | M8 | Radios Multi-Link stops needing | When MLO is turned off or a band is unpicked and that band's own network is off, saving turns its radio off too (`disabled '1'`), so guest networks on it stop as the UI says. |
 | M9 | Hand-made MLO setups | An untouched MLO network never blocks a save. Its security is kept; only WPA2-only (`psk*`) becomes `sae`, and only when a new password or turning it on needs it. `owe`, enterprise and `none` are never rewritten. The card states the security it really has. |
 | M10 | Devices when every band's own network is off | The card warns that devices without WPA3 can't join, and that older devices join the Multi-Link network on one band only. |
+
+## Phase "Cloudflare Tunnel" (3.2.5)
+
+| No. | Question | Decision |
+| --- | --- | --- |
+| C1 | Is `cloudflared` in the image? | No. The page installs it. Version 2026.12.2 for `aarch64_cortex-a53` is a 26.0 MB binary, a 9.2 MB download, and 7.1 MB in a squashfs like the image's (xz, 256 KB blocks). The 3.2.3 sysupgrade image is 68.3 MB, so every router would get an image about 10% larger for a program that is off by default. It needs only `ca-bundle` and no kernel module, so the public package works on this kernel, unlike Tailscale's `kmod-tun`. |
+| C2 | What does an upgrade do? | It removes the program, as it does every installed package. The token and the on/off choice are kept. `milkflint-cloudflared` then installs it again when the tunnel is on, every two minutes until that works, and the tunnel starts. Until then a router that is reached only through the tunnel cannot be reached. |
+| C3 | Which init script runs it? | MilkFlint's own, `milkflint-cloudflared`. The package's script puts the token on the command line and in `/etc/config/cloudflared`. Ours passes `--token-file`. The package's script stays at `enabled 0`. |
+| C4 | Where is the token? | `/etc/milkflint/cloudflared.token`, 0600 in a 0700 folder, listed in `keep.d/milkflint`, where `scripts/check-milkflint.py` guards the line. |
+| C5 | Which tunnels? | Those managed in the Cloudflare dashboard, by token. Tunnels described in a local `config.yml` are not supported, and that file is not read. |

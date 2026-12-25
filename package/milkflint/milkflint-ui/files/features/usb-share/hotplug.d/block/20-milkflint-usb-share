@@ -2,6 +2,10 @@
 # disk or one of its partitions.
 [ "$ACTION" = remove ] && rm -f "/tmp/milkflint-usb-ejected-${DEVNAME%%[0-9]*}"
 
+# After 10-mount: if the mount failed, its empty folder stays, and Samba would save files in
+# it, on the router itself. A folder with a mounted disk is not removed.
+[ "$ACTION" = add ] && rmdir /mnt/usb-* 2>/dev/null
+
 # USB sharing, after 10-mount: TVs get the media libraries of this disk again. During a format
 # MiniDLNA must not open a disk. The format script starts it at its end.
 [ "$ACTION" = add ] && grep -q "^/dev/$DEVNAME /mnt/usb-" /proc/mounts &&

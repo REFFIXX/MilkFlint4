@@ -83,7 +83,14 @@ export function toChanges(f: LanForm, before: LanForm): Change[] {
     op: 'set',
     config: 'dhcp',
     section: 'lan',
-    values: { ignore: f.dhcp ? '0' : '1', start: f.start, limit: f.limit, leasetime: f.leasetime },
+    values: {
+      ignore: f.dhcp ? '0' : '1',
+      // without it, dnsmasq hands out no addresses
+      ...(f.dhcp && { dhcpv4: 'server' }),
+      start: f.start,
+      limit: f.limit,
+      leasetime: f.leasetime,
+    },
   });
   return changes;
 }

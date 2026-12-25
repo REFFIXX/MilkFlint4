@@ -3,6 +3,7 @@
 // keys in /etc/dropbear/authorized_keys. Lockout guards keep password
 // logins available until at least one public key is present.
 import { bool, type Change, type Section, str } from '@/lib/api/uci';
+import { sha256 } from '@/lib/sha256';
 
 export const KEYS_PATH = '/etc/dropbear/authorized_keys';
 
@@ -163,23 +164,21 @@ function b64NoPad(bytes: Uint8Array): string {
 }
 
 /** OpenSSH SHA256 fingerprint of the key blob (`SHA256:…`). */
-export async function fingerprintOf(blob: string): Promise<string | undefined> {
+export function fingerprintOf(blob: string): string | undefined {
   const buf = decodeBlob(blob);
   if (buf === undefined) return undefined;
-  const copy = new Uint8Array(buf);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', copy));
-  return `SHA256:${b64NoPad(digest)}`;
+  return `SHA256:${b64NoPad(sha256(buf))}`;
 }
 
-/** Parse authorized_keys text into rows (fingerprints filled asynchronously). */
-export async function parseAuthorizedKeys(text: string): Promise<SshKey[]> {
+/** Parse authorized_keys text into rows with their fingerprints. */
+export function parseAuthorizedKeys(text: string): SshKey[] {
   const lines = text.split(/\r?\n/);
   const out: SshKey[] = [];
   let n = 0;
   for (const raw of lines) {
     const parsed = parsePublicKeyLine(raw);
     if (parsed === undefined) continue;
-    const fingerprint = (await fingerprintOf(parsed.blob)) ?? '';
+    const fingerprint = fingerprintOf(parsed.blob) ?? '';
     out.push({
       id: String(n++),
       line: parsed.line,

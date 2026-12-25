@@ -553,6 +553,8 @@ test('the lease time: a new pool starts with the kind’s, a changed one is set,
   const pool = toChanges(f, blankNet(f, data()), data()).find((c) => c.op === 'add' && c.config === 'dhcp');
   assert.equal(pool?.op === 'add' ? pool.values['leasetime'] : undefined, '1h');
   assert.equal(pool?.op === 'add' ? pool.values['ignore'] : undefined, '0');
+  // dnsmasq hands out no addresses without it
+  assert.equal(pool?.op === 'add' ? pool.values['dhcpv4'] : undefined, 'server');
   const net = existing(f);
   assert.deepEqual(
     toChanges(form({ leasetime: '12h' }), net, data()).filter((c) => c.config === 'dhcp'),
@@ -566,7 +568,7 @@ test('the lease time: a new pool starts with the kind’s, a changed one is set,
   const ignored = { ...net, dhcp: section('dhcp', net.dhcp['.name'], { ignore: '1' }) };
   assert.deepEqual(
     toChanges(f, ignored, data()).filter((c) => c.config === 'dhcp'),
-    [{ op: 'set', config: 'dhcp', section: 'guest', values: { ignore: '0' } }],
+    [{ op: 'set', config: 'dhcp', section: 'guest', values: { ignore: '0', dhcpv4: 'server' } }],
   );
 });
 

@@ -121,6 +121,7 @@ test('saveVlanChanges creates bridge, tagged trunk entry, interface, DHCP, firew
   const dhcp = changes.find((c) => c.op === 'add' && c.config === 'dhcp' && c.name === 'vlan44');
   assert.ok(dhcp?.op === 'add');
   assert.deepEqual(dhcp.values['dhcp_option'], ['6,192.168.44.153,1.1.1.1']);
+  assert.equal(dhcp.values['dhcpv4'], 'server', 'dnsmasq hands out no addresses without it');
   assert.ok(changes.some((c) => c.op === 'add' && c.config === 'milkflint' && c.name === 'vlan44'));
   assert.ok(
     changes.some((c) => c.op === 'set' && c.config === 'wireless' && c.section === 'iot_2g' && c.values['network'] === 'vlan44'),
@@ -420,5 +421,106 @@ test('saveVlanChanges preserves AP mode DHCP addressing on Main Network and dete
   assert.equal(
     changes.some((c) => c.config === 'network' && 'section' in c && c.section === 'lan'),
     false,
+  );
+});
+
+test('a VLAN with its own DNS server gets no redirect of port 53, and gets it back without that server', () => {
+  const name = 'milkflint_dns_intercept_vlan44';
+  const inputs = baseInputs();
+  inputs.firewall.push(section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT' }));
+  const draft = { ...newVlanDraft(parseVlanState(inputs)), label: 'Lab', vid: '44', ipaddr: '192.168.44.1' };
+  const redirect = (d: typeof draft, state = parseVlanState(inputs)): string[] =>
+    saveVlanChanges(d, state).flatMap((c) =>
+      c.config === 'firewall' && ((c.op === 'add' && c.name === name) || (c.op === 'delete' && c.section === name)) ? [c.op] : [],
+    );
+  assert.deepEqual(redirect(draft), ['add']);
+  assert.deepEqual(redirect({ ...draft, dnsServers: '192.168.8.53' }), []);
+  // the router itself is not another server
+  assert.deepEqual(redirect({ ...draft, dnsServers: '192.168.44.1' }), ['add']);
+
+  inputs.network.push(
+    section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+  );
+  inputs.milkflint.push(section('vlan', 'vlan44', { label: 'Lab', vid: '44' }));
+  const saved = (options: Record<string, string | string[]>, extra: ReturnType<typeof section>[] = []) =>
+    parseVlanState({
+      ...inputs,
+      dhcp: [...inputs.dhcp, section('dhcp', 'vlan44', { interface: 'vlan44', ...options })],
+      firewall: [...inputs.firewall, ...extra],
+    });
+  const edit = (state: ReturnType<typeof saved>): typeof draft => {
+    const net = state.networks.find((n) => n.id === 'vlan44');
+    assert.ok(net !== undefined);
+    return draftFromVlan(net, state);
+  };
+  const caught = saved({}, [section('redirect', name, { src: 'vlan44', src_dport: '53', target: 'DNAT' })]);
+  assert.deepEqual(redirect({ ...edit(caught), dnsServers: '192.168.8.53' }, caught), ['delete']);
+  const own = saved({ dhcp_option: ['6,192.168.8.53'] });
+  assert.deepEqual(redirect({ ...edit(own), dnsServers: '' }, own), ['add']);
+});
+
+test('the VLAN dialog leaves the DNS server of the main network, and one behind DHCP that is off', () => {
+  const inputs = baseInputs();
+  inputs.dhcp = [
+    section('dhcp', 'lan', { interface: 'lan', dhcp_option: ['6,192.168.8.53', '42,192.168.8.2'], dns_service: '0' }),
+  ];
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  const set = saveVlanChanges({ ...draftFromVlan(main, state), dnsServers: '' }, state).find(
+    (c) => c.op === 'set' && c.config === 'dhcp',
+  );
+  assert.ok(set?.op === 'set');
+  assert.deepEqual(set.values['dhcp_option'], ['6,192.168.8.53', '42,192.168.8.2']);
+
+  const off = { ...newVlanDraft(state), label: 'Lab', vid: '44', dhcpEnabled: false, dnsServers: 'foo' };
+  const pool = saveVlanChanges(off, state).find((c) => c.op === 'add' && c.config === 'dhcp');
+  assert.ok(pool?.op === 'add');
+  assert.equal(pool.values['dhcp_option'], undefined);
+});
+
+test('a DNS server on another network of the router gets one narrow firewall rule', () => {
+  const inputs = baseInputs();
+  const state = parseVlanState(inputs);
+  const draft = { ...newVlanDraft(state), label: 'IoT', vid: '44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' };
+  const rules = (d: typeof draft, s = state) =>
+    saveVlanChanges(d, s).filter(
+      (c) =>
+        c.config === 'firewall' && ('name' in c ? c.name : 'section' in c ? c.section : '') === 'milkflint_vlan_dnssrv_vlan44',
+    );
+  const added = rules({ ...draft, dnsServers: '192.168.8.53, 192.168.44.5, 1.1.1.1' })[0];
+  assert.ok(added?.op === 'add');
+  assert.deepEqual(added.values['dest_ip'], ['192.168.8.53']);
+  assert.equal(added.values['dest_port'], '53');
+  // on its own network, on the internet, or without DHCP: no rule
+  assert.deepEqual(rules({ ...draft, dnsServers: '192.168.44.5, 1.1.1.1' }), []);
+  assert.deepEqual(rules({ ...draft, dnsServers: '192.168.8.53', dhcpEnabled: false }), []);
+  // the rule goes with the server, and router access does not take it away
+  const saved = parseVlanState({
+    ...inputs,
+    network: [
+      ...inputs.network,
+      section('interface', 'vlan44', { proto: 'static', device: 'br-vlan44', ipaddr: '192.168.44.1', netmask: '255.255.255.0' }),
+    ],
+    dhcp: [...inputs.dhcp, section('dhcp', 'vlan44', { interface: 'vlan44', dhcp_option: ['6,192.168.8.53'] })],
+    firewall: [
+      ...inputs.firewall,
+      section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', forward: 'REJECT' }),
+      section('rule', 'milkflint_vlan_dnssrv_vlan44', {
+        src: 'vlan44',
+        dest: '*',
+        dest_ip: ['192.168.8.53'],
+        dest_port: '53',
+        target: 'ACCEPT',
+      }),
+    ],
+  });
+  const net = saved.networks.find((n) => n.id === 'vlan44');
+  assert.ok(net !== undefined);
+  const edit = draftFromVlan(net, saved);
+  assert.deepEqual(rules({ ...edit, blockRouterAdmin: false }, saved), []);
+  assert.deepEqual(
+    rules({ ...edit, dnsServers: '' }, saved).map((c) => c.op),
+    ['delete'],
   );
 });

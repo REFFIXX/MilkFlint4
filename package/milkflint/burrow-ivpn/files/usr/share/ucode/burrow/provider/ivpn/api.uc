@@ -46,10 +46,10 @@ function post_json(ctx, url, body) {
 		method: 'POST',
 		url: url,
 		headers: {
-			'Accept': 'application/json',
-			'Content-Type': 'application/json'
+			'Accept': 'application/json'
 		},
-		body: sprintf('%J', body),
+		// an object: ctx.http makes the JSON, and refuses anything else
+		body: body,
 		timeout: 30
 	});
 }
@@ -86,7 +86,7 @@ function session_new(ctx, account_id, confirmation_2fa) {
 		return fail('device_limit', clean_msg(j ? j.message : null, 'IVPN device limit reached; remove a session in your IVPN account area'));
 	if (st == 70004)
 		return fail('account_inactive', clean_msg(j ? j.message : null, 'IVPN account is inactive or expired'));
-	if (st == 601 || st == 70001 || res.status == 401 || res.status == 403)
+	if (st == 401 || st == 601 || st == 70001 || res.status == 401 || res.status == 403)
 		return fail('bad_credentials', clean_msg(j ? j.message : null, 'IVPN did not accept this account ID'));
 
 	if (res.status != 200 || !j || st != 200)
@@ -112,7 +112,7 @@ function session_status_api(ctx, token) {
 	let j = (type(res.json) == 'object') ? res.json : null;
 	let st = j && type(j.status) == 'int' ? j.status : res.status;
 
-	if (res.status == 401 || st == 601 || st == 70001)
+	if (res.status == 401 || st == 401 || st == 601 || st == 70001)
 		return fail('session_expired', 'IVPN session expired; sign in again');
 	if (res.status != 200 || !j || st != 200)
 		return map_http_failure(res, 'IVPN session check');
@@ -144,7 +144,7 @@ function wg_set(ctx, token, pubkey, prev_pubkey) {
 	let j = (type(res.json) == 'object') ? res.json : null;
 	let st = j && type(j.status) == 'int' ? j.status : res.status;
 
-	if (res.status == 401 || st == 601 || st == 70001)
+	if (res.status == 401 || st == 401 || st == 601 || st == 70001)
 		return fail('session_expired', 'IVPN session expired; sign in again');
 	if (st == 70002)
 		return fail('device_limit', clean_msg(j ? j.message : null, 'IVPN device limit reached'));

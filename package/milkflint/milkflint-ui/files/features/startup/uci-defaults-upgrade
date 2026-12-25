@@ -1,0 +1,34 @@
+#!/bin/sh
+# A keep-settings upgrade, or a restored backup, brings back /etc/config but
+# not the start links in /etc/rc.d. The image leaves the optional services
+# disabled, so Multi-WAN, Tailscale and USB sharing would stay off afterwards.
+# sysupgrade puts a list in every backup of the services that were disabled
+# when it was made. One of these services that is not on that list was on.
+# Installed as 05-, because that list deletes itself when it runs as 10-.
+LIST="${1:-/etc/uci-defaults/10_disable_services}"
+START="${2:-/tmp/milkflint-start-services}"
+
+[ -f "$LIST" ] || exit 0
+
+was_on() {
+	[ -x "/etc/init.d/$1" ] && ! grep -q "/etc/init.d/$1 disable" "$LIST"
+}
+
+restore() {
+	was_on "$1" || return 0
+	"/etc/init.d/$1" enable
+	echo "$1" >> "$START"
+}
+
+# A service the old firmware did not have is not on its list either. So each
+# one also needs a setting that shows the old firmware had it.
+[ -z "$(uci -q get milkflint.defaults.mwan3_off)" ] || restore mwan3
+[ -z "$(uci -q get milkflint.defaults.tailscale_off)" ] || restore tailscale
+[ -z "$(uci -q get milkflint.defaults.usb_share_off)" ] || {
+	restore samba4
+	restore nfsd
+}
+[ "$(uci -q get milkflint.usb.sharing)" != 1 ] || restore wsdd2
+[ "$(uci -q get adguardhome.config.enabled)" != 1 ] || restore adguardhome
+[ "$(uci -q get minidlna.config.enabled)" != 1 ] || restore minidlna
+exit 0

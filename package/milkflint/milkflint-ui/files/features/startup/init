@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+# The first boot after a keep-settings upgrade: starts the services that
+# 05-milkflint-services turned on again. procd lists what to start before that
+# script runs, so without this they would wait for the next restart.
+
+START=99
+
+LIST=/tmp/milkflint-start-services
+
+boot() {
+	local name
+	[ -f "$LIST" ] || return 0
+	while read -r name; do
+		/etc/init.d/$name enabled && /etc/init.d/$name start < /dev/null
+	done < "$LIST"
+	rm -f "$LIST"
+}
+
+start() {
+	return 0
+}

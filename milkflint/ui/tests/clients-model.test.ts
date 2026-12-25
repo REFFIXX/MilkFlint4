@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Device } from '../src/features/clients/api.ts';
 import {
+  canClear,
   connectionText,
   deviceCounts,
   deviceLabel,
   deviceName,
   editChanges,
+  isCleared,
   matches,
   nameError,
   reservedIp,
@@ -176,4 +178,14 @@ test('a device has one name on every page: yours, else the one it sent, else the
   assert.equal(UNNAMED_DEVICE, 'Unnamed device');
   assert.equal(deviceLabel(undefined), 'Unnamed device');
   assert.equal(deviceLabel('nas'), 'nas');
+});
+
+test('only an offline device that you did not name or reserve can be cleared, until it connects again', () => {
+  const named = section('host', 'h1', { mac: MAC, name: 'tv' });
+  assert.equal(canClear({ online: false, reservation: undefined }), true);
+  assert.equal(canClear({ online: true, reservation: undefined }), false);
+  assert.equal(canClear({ online: false, reservation: named }), false);
+  assert.equal(isCleared({ online: false, reservation: undefined }, true), true);
+  assert.equal(isCleared({ online: true, reservation: undefined }, true), false);
+  assert.equal(isCleared({ online: false, reservation: undefined }, undefined), false);
 });

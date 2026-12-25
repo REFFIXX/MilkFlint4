@@ -23,6 +23,7 @@ import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
 import { syncFirstSeen } from './devices-api';
 import { macKey, type FirstSeenStore } from './first-seen';
 import { getMeshLinks } from './mesh';
+import { isCleared } from './model';
 import { trafficRate } from './speed';
 
 export interface Device {
@@ -243,7 +244,8 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     d.firstSeen = firstSeen[d.mac]?.firstSeen;
   }
 
-  const sorted = [...devices.values()].sort((a, b) => {
+  const listed = [...devices.values()].filter((d) => !isCleared(d, firstSeen[d.mac]?.hidden));
+  const sorted = listed.sort((a, b) => {
     if (a.online !== b.online) return a.online ? -1 : 1;
     return (ipToInt(a.ip ?? '') ?? 1e10) - (ipToInt(b.ip ?? '') ?? 1e10);
   });

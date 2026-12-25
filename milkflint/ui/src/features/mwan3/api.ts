@@ -75,7 +75,7 @@ const EMPTY_SERVICE: Mwan3ServiceState = {
   running: false,
 };
 
-async function readMwan3Config(): Promise<readonly Section[]> {
+export async function readMwan3Config(): Promise<readonly Section[]> {
   try {
     return await getConfig('mwan3');
   } catch (err) {
@@ -84,7 +84,7 @@ async function readMwan3Config(): Promise<readonly Section[]> {
   }
 }
 
-async function readMwan3Service(): Promise<Mwan3ServiceState> {
+export async function readMwan3Service(): Promise<Mwan3ServiceState> {
   try {
     return await call('milkflint.mwan3', 'service', {}, serviceStateSchema);
   } catch (err) {

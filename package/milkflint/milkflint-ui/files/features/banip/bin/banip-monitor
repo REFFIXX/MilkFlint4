@@ -29,6 +29,14 @@ const REPORT_EVERY = 1800;
 
 mkdir(b.DIR, 0o755);
 
+// All of this is in RAM. A copy goes to the router's storage every few hours
+// and when the router stops (the init script), and comes back at the next boot,
+// so the page keeps its history through a restart.
+const KEEP_EVERY = 3 * 3600;
+const booted = !stat(b.STATE);
+if (booted)
+	system(`cp -p ${b.SAVED}/* ${b.DIR}/ 2> /dev/null`);
+
 let state = b.read_state();
 if (type(state) != 'object' || state.version != 1)
 	state = { version: 1, last_ms: 0 };
@@ -36,6 +44,14 @@ state.started = time();
 state.series ??= { step: STEP, end: 0, counted: [], logged: [], flood: [] };
 state.counters ??= {};
 state.events ??= { autoblocked: 0, remote: 0 };
+if (booted) {
+	// a run the restart cut short, and counters that begin at 0 again
+	state.run = null;
+	state.nft = false;
+	state.report_at = null;
+	if (state.counters.at)
+		state.counters = { at: time(), rules: {}, flood: 0 };
+}
 
 // written when something changed: at once for a run's events (the page
 // shows its progress), else every few seconds at most
@@ -343,7 +359,7 @@ kill $LR 2> /dev/null`, 'r');
 if (!src)
 	exit(1);
 
-let sampled = 0;
+let sampled = 0, kept = time(), countries = 0;
 for (let line = src.read('line'); line != null && line != ''; line = src.read('line')) {
 	line = rtrim(line, '\n');
 	const now = time();
@@ -356,6 +372,11 @@ for (let line = src.read('line'); line != null && line != ''; line = src.read('l
 		sample(now);
 		sampled = now;
 		state.nft = b.table_loaded();
+		// the country rules: their lists once a day, or as soon as a download works
+		if (now - countries >= 3600 || !b.country_rules_ready()) {
+			system('nice -n 19 /usr/libexec/milkflint/banip-sync geo > /dev/null 2>&1 &');
+			countries = now;
+		}
 	}
 	if (state.report_due && now >= state.report_due)
 		report(now);
@@ -364,6 +385,10 @@ for (let line = src.read('line'); line != null && line != ''; line = src.read('l
 	else if (!state.run && state.counters?.at && now - (state.report_at ?? 0) >= REPORT_EVERY && state.last?.ok)
 		report(now);
 	save(now);
+	if (now - kept >= KEEP_EVERY) {
+		b.keep_history();
+		kept = now;
+	}
 }
 urgent = true;
 save(time());

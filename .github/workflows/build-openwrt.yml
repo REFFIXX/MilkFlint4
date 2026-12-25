@@ -1,0 +1,211 @@
+name: Build OpenWrt (self-hosted)
+
+# Builds the GL-BE14000 firmware on our own runner, in a tree that stays between
+# runs, so only what changed is compiled again. A push to main uploads the
+# firmware as an artifact. A v* tag also publishes the GitHub release.
+#
+# Never add pull_request here: this repository is public, and the runner is a
+# person's own PC. The release job has the write token and does not run there.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: Compile everything again (the downloads and ccache stay)
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# one tree, so one build at a time, and a new push does not stop a build halfway
+concurrency:
+  group: openwrt-build-tree
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build glinet_gl-be14000
+    if: github.repository == 'REFFIXX/MilkFlint4'
+    runs-on: [self-hosted, linux, x64, openwrt]
+    timeout-minutes: 720
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # WSL adds the PATH of Windows, and OpenWrt cannot build with its spaces
+      - name: Use only the tools of Linux
+        run: echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version, notes, and tag agree
+        run: |
+          python3 scripts/release-prep.py --check
+          cfg=$(sed -n 's/^CONFIG_VERSION_NUMBER="\([^"]*\)"/\1/p' milkflint/diffconfig)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$cfg" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match CONFIG_VERSION_NUMBER=${cfg} in milkflint/diffconfig"
+            exit 1
+          fi
+
+      - name: Upstream packages, drivers, and security advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/upstream-watch.py
+
+      # git writes only the files that changed, so make sees what is new
+      - name: Sync the source into the build tree
+        env:
+          CLEAN: ${{ inputs.clean }}
+        run: |
+          tree="$HOME/openwrt-build"
+          cache="$HOME/openwrt-cache"
+          echo "TREE=$tree" >> "$GITHUB_ENV"
+          mkdir -p "$tree" "$cache/dl" "$cache/ccache"
+          cd "$tree"
+          [ -d .git ] || git init -q
+          git fetch -q --no-tags "$GITHUB_WORKSPACE" HEAD
+          git checkout -q -f --detach FETCH_HEAD
+          git clean -q -fd
+          # OpenWrt always uses .ccache in its own tree, whatever CCACHE_DIR says
+          for link in dl:dl .ccache:ccache; do
+            if [ -e "${link%%:*}" ] && [ ! -L "${link%%:*}" ]; then
+              echo "::error::$tree/${link%%:*} is a real folder. Move it to $cache/${link#*:} first."
+              exit 1
+            fi
+            ln -sfn "$cache/${link#*:}" "${link%%:*}"
+          done
+          CCACHE_DIR="$cache/ccache" ccache -M 20G
+          # nothing of an older build may end up in this image. A release, and a
+          # run that asks for it, also compiles everything again.
+          rm -rf files bin/targets
+          # A tag on the commit that was just built from nothing needs no second time.
+          if [ "$CLEAN" = true ] || { [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "$(cat "$cache/clean-commit" 2>/dev/null)" != "$GITHUB_SHA" ]; }; then
+            rm -rf bin build_dir staging_dir tmp
+          fi
+          if [ ! -e build_dir ] && [ ! -e staging_dir ]; then
+            echo "$GITHUB_SHA" > "$cache/clean-commit"
+          elif [ "$(cat "$cache/clean-commit" 2>/dev/null)" != "$GITHUB_SHA" ]; then
+            rm -f "$cache/clean-commit"
+          fi
+          # the feed step patches and moves these; put them back as they were
+          for feed in feeds/*/; do
+            [ -d "$feed/.git" ] || continue
+            pin=$(sed -n "s|^src-git $(basename "$feed") .*^||p" feeds.conf.default)
+            if [ "$pin" = "$(git -C "$feed" rev-parse HEAD)" ]; then
+              git -C "$feed" reset -q --hard
+              git -C "$feed" clean -q -fdx
+            else
+              rm -rf "$feed"
+            fi
+          done
+
+      - name: Feeds, files/, and .config
+        run: |
+          cd "$TREE"
+          export GITHUB_WORKSPACE="$TREE"
+          case "$PATH" in *" "*) echo "::error::PATH has a space: $PATH"; exit 1 ;; esac
+          for step in "Feeds (packages / luci / …)" "Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)" "Configure (GL-BE14000)"; do
+            echo "::group::$step"
+            python3 scripts/workflow-step.py build-firmware.yml "$step" > "$RUNNER_TEMP/step.sh"
+            bash -eo pipefail "$RUNNER_TEMP/step.sh"
+            echo "::endgroup::"
+          done
+          grep -qx 'CONFIG_CCACHE=y' .config
+
+      - name: Build and check the image
+        id: build
+        env:
+          # the compiler can be built again, which changes its time and not what it does
+          CCACHE_COMPILERCHECK: "%compiler% -v"
+        run: |
+          cd "$TREE"
+          export GITHUB_WORKSPACE="$TREE"
+          case "$PATH" in *" "*) echo "::error::PATH has a space: $PATH"; exit 1 ;; esac
+          python3 scripts/workflow-step.py build-firmware.yml "Build" > "$RUNNER_TEMP/step.sh"
+          bash -eo pipefail "$RUNNER_TEMP/step.sh"
+
+      - name: Name the package that failed
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          python3 scripts/workflow-step.py build-firmware.yml "Name the package that failed" > "$RUNNER_TEMP/step.sh"
+          bash "$RUNNER_TEMP/step.sh"
+
+      - name: Upload the log of a failed build
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Collect the firmware and sha256sums.txt
+        run: |
+          rm -rf out && mkdir out
+          shopt -s nullglob
+          bins=("$TREE"/bin/targets/mediatek/filogic/*glinet_gl-be14000*.bin)
+          if [ ${#bins[@]} -eq 0 ]; then
+            echo "::error::No glinet_gl-be14000 images under bin/targets/mediatek/filogic/"
+            exit 1
+          fi
+          cp -v "${bins[@]}" out/
+          cd out
+          sha256sum -- *.bin | tee sha256sums.txt
+
+      - name: Upload the firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-gl-be14000
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # to run a failed check once more
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require a green check on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/require-green-check.py
+
+      - name: Download the firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: openwrt-gl-be14000
+          path: out
+
+      - name: Check the files and find the notes
+        id: rel
+        run: |
+          (cd out && sha256sum -c sha256sums.txt)
+          notes="docs/RELEASE-${GITHUB_REF_NAME#v}.md"
+          test -f "$notes"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MilkFlint4 ${{ github.ref_name }}
+          body_path: ${{ steps.rel.outputs.notes }}
+          files: |
+            out/*.bin
+            out/sha256sums.txt
+          fail_on_unmatched_files: true
+          make_latest: true

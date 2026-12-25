@@ -30,6 +30,7 @@ import {
   diskTitleId,
   folderOf,
   formatError,
+  formatFailure,
   formatRefusal,
   shareTitleId,
 } from './model';
@@ -57,8 +58,7 @@ async function waitForFormat(): Promise<void> {
     const status = await call('milkflint.usb', 'format_status', {}, formatStatusSchema);
     if (status.state === 'complete') return;
     if (status.state === 'error' && status.message === 'mount') throw new NotMountedError('Add a share on its card to use it.');
-    if (status.state === 'error')
-      throw new FormatFailedError(status.message === '' ? 'Format failed.' : `Format failed: ${status.message}.`);
+    if (status.state === 'error') throw new FormatFailedError(formatFailure(status.message));
     await new Promise((resolve) => {
       window.setTimeout(resolve, 1000);
     });

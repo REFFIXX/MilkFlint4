@@ -83,7 +83,7 @@ function set_themes(req) {
 	const text = sprintf('%J', { theme: (theme == null || theme == '') ? null : theme, custom });
 	if (length(text) > MAX_BYTES)
 		return fail('size');
-	mkdir(DIR);
+	mkdir(DIR, 0o700);
 	if (!writefile(`${FILE}.tmp`, text) || !rename(`${FILE}.tmp`, FILE))
 		return fail('write');
 	return { saved: true };

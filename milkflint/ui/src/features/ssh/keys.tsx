@@ -19,12 +19,12 @@ import { cn, errorMessage } from '@/lib/utils';
 import { loadSsh, saveAuthorizedKeys } from './api';
 import { canRemoveKey, fingerprintOf, keyBits, looksLikePrivateKey, parsePublicKeyLine, type SshKey } from './model';
 
-async function keyFromPaste(raw: string): Promise<{ key?: SshKey; error?: string }> {
+function keyFromPaste(raw: string): { key?: SshKey; error?: string } {
   if (looksLikePrivateKey(raw))
     return { error: 'That looks like a private key. Paste the matching .pub line (it starts with ssh-ed25519 or ssh-rsa).' };
   const parsed = parsePublicKeyLine(raw);
   if (parsed === undefined) return { error: 'Paste one OpenSSH public key line, starting with ssh-ed25519 or ssh-rsa.' };
-  const fingerprint = (await fingerprintOf(parsed.blob)) ?? '';
+  const fingerprint = fingerprintOf(parsed.blob) ?? '';
   return {
     key: {
       id: `new-${String(Date.now())}`,
@@ -112,7 +112,7 @@ export function SshKeysPanel(): ReactElement {
 
   const add = async (): Promise<void> => {
     setPasteErr(undefined);
-    const { key, error: err } = await keyFromPaste(paste);
+    const { key, error: err } = keyFromPaste(paste);
     if (err !== undefined || key === undefined) {
       setPasteErr(err ?? 'Could not read that key.');
       return;

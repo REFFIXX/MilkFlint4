@@ -132,6 +132,15 @@ export function formatRefusal(dev: string, error: string | undefined): string {
   return `Could not format ${dev}.`;
 }
 
+/** Why a format that started has stopped, from the word that the router saved. */
+export function formatFailure(message: string): string {
+  if (message === 'busy')
+    return 'Something still uses the disk, for example an open SSH session. Nothing was erased. Close it and try again.';
+  if (message === 'changed') return 'Nothing more was written, because another disk took its place.';
+  if (message === 'interrupted') return 'The format stopped before it was complete. Format the disk again.';
+  return message === '' ? 'Format failed.' : `Format failed: ${message}.`;
+}
+
 /** The shares that an account is for. */
 export function usersOf<T extends Pick<SavedShare, 'people'>>(shares: readonly T[], account: string): T[] {
   return shares.filter((share) => share.people.some((person) => person.name === account));

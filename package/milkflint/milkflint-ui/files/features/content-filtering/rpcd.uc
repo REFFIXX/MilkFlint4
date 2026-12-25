@@ -258,7 +258,7 @@ const methods = {
 		args: { search: 'search', person_id: 'person_id', limit: 100 },
 		call: function(req) {
 			const search = lc(trim(req.args?.search ?? ''));
-			if (length(search) > 120 || match(search, /[\r\n\0]/))
+			if (length(search) > 120 || match(search, /[[:cntrl:]]/))
 				return { ok: false, error: 'Invalid search filter.' };
 			const pid = req.args?.person_id;
 			if (pid != null && pid != '' && !match(pid, PERSON_ID))

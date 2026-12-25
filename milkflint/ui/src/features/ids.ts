@@ -25,6 +25,7 @@ export const featureIds = [
   'vpn-client',
   'burrow-vpn',
   'tailscale',
+  'cloudflared',
   'notifications',
   'traffic-flow',
   'network-quality',
