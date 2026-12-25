@@ -23,6 +23,7 @@ import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
+import { UsbModemCard } from '../modem/card';
 import { internetQueue } from '../sqm/model';
 import { withSqmSync } from '../sqm/sync';
 import { explain } from '@/components/explain';
@@ -282,6 +283,7 @@ export function InternetPage(): ReactElement {
             return true;
           }}
         />
+        <UsbModemCard busy={state.phase === 'applying'} />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || form === undefined ? (

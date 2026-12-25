@@ -7,7 +7,7 @@ import type { FeatureId } from './ids';
 export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   dashboard: 'overview status dashboard home',
   internet:
-    'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy sfp port lan move wan port wan/lan1 case motorcomm',
+    'wan pppoe dhcp vlan provider isp connection link speed duplex 10g phy sfp port lan move wan port wan/lan1 case motorcomm usb modem phone tether 4g 5g lte sim apn mobile backup',
   dns: 'resolver nameserver doh dot quad9 cloudflare pi-hole encrypted',
   mode: 'access point ap bridge router mode',
   wifi: 'wireless ssid password network name channel band 2.4 5 ghz radio country transmit power dfs',
