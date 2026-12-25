@@ -4,7 +4,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, writefile } from 'fs';
+import { chmod, lsdir, popen, readfile, readlink, rename, stat, statvfs, unlink, writefile } from 'fs';
 import { blkid_field, disk_folder, disk_key, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk, mounted_fs } from '/usr/libexec/milkflint/usb-disk.uc';
 import { folder_list, share_folder } from '/usr/libexec/milkflint/usb-folders.uc';
 import { apply_media, media_libraries } from '/usr/libexec/milkflint/usb-media.uc';
@@ -316,6 +316,9 @@ function format_status() {
 		return { state: 'idle', message: '', mount: '' };
 	try {
 		const obj = json(raw);
+		// The script did not get the chance to say that it stopped.
+		if (type(obj) == 'object' && obj.state == 'running' && type(obj.pid) == 'int' && !stat('/proc/' + obj.pid))
+			return { state: 'error', message: 'interrupted', mount: '' };
 		if (type(obj) == 'object')
 			return {
 				state: type(obj.state) == 'string' ? obj.state : 'idle',
@@ -712,9 +715,10 @@ return {
 				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
 				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
 				const script = '/tmp/milkflint-usb-format.sh';
-				writefile(script,
+				const written = writefile(script,
 					'#!/bin/sh\n' +
 					'status=/tmp/milkflint-usb-format.status\n' +
+					'printf \'{"state":"running","message":"Formatting","mount":"","pid":%d}\\n\' $$ > "$status"\n' +
 					'dev=' + dev + '\n' +
 					'want=\'' + replace(id, "'", "'\\''") + '\'\n' +
 					'finished=0\n' +
@@ -723,6 +727,7 @@ return {
 					media + '; ' +
 					'exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
+					'trap \'exit 1\' TERM INT HUP\n' +
 					'check_id() {\n' +
 					'  size=\n' +
 					'  serial=\n' +
@@ -766,6 +771,10 @@ return {
 					'trap - EXIT\n' +
 					'printf \'{"state":"complete","message":"Formatted","mount":""}\\n\' > "$status"\n'
 				);
+				if (!written) {
+					unlink('/tmp/milkflint-usb-format.status');
+					return { ok: false, error: 'start' };
+				}
 				system('chmod 700 /tmp/milkflint-usb-format.sh; /tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &');
 				return { ok: true, started: true };
 			}

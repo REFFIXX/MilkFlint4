@@ -136,6 +136,7 @@ export function formatRefusal(dev: string, error: string | undefined): string {
 export function formatFailure(message: string): string {
   if (message === 'busy')
     return 'Something still uses the disk, for example an open SSH session. Nothing was erased. Close it and try again.';
+  if (message === 'interrupted') return 'The format stopped before it was complete. Format the disk again.';
   return message === '' ? 'Format failed.' : `Format failed: ${message}.`;
 }
 

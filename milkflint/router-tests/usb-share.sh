@@ -71,6 +71,12 @@ while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = r
 	sleep 1
 done
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
+check "a format with no process number is still running" running '@.state' format_status
+printf '{"state":"running","message":"Formatting","mount":"","pid":%d}\n' $$ >/tmp/milkflint-usb-format.status
+check "and so is one whose script runs" running '@.state' format_status
+printf '{"state":"running","message":"Formatting","mount":"","pid":99999999}\n' >/tmp/milkflint-usb-format.status
+check "a format whose script is gone is not running" interrupted '@.message' format_status
+printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
 check "folders cannot be listed while a format is running" busy '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm -f /tmp/milkflint-usb-format.status
 check "folders cannot be listed on a different disk" changed '@.error' folder_list '{"dev":"sda","id":"1000 X","path":""}'
