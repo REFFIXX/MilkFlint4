@@ -8,7 +8,7 @@
 // packets of a device.
 //
 // To add a test, make a file next to this one, and add its name to the
-// `network` job in .github/workflows/router-tests.yml:
+// `network` job in .github/workflows/network-tests.yml:
 //
 //   const router = await startRouter(['upnp']); // the feature's folder in milkflint-ui/files/features
 //
