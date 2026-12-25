@@ -28,15 +28,35 @@ function run(cmd) {
 	output(cmd);
 }
 
+function tool() {
+	return cursor().get('network', 'wg_out', 'proto') == 'amneziawg' ? '/usr/bin/awg' : '/usr/bin/wg';
+}
+
 // When the server last answered, by the router's clock; 0 if it never did
 export function handshake_age() {
-	const tool = cursor().get('network', 'wg_out', 'proto') == 'amneziawg' ? 'awg' : 'wg';
 	let last = 0;
 	// one line for each peer: its key, a tab, the time
-	for (let row in split(output(`/usr/bin/${tool} show wg_out latest-handshakes 2>/dev/null`), '\n'))
+	for (let row in split(output(`${tool()} show wg_out latest-handshakes 2>/dev/null`), '\n'))
 		last = max(last, +(split(row, '\t')[1] ?? 0));
 	return last;
 };
+
+// A tunnel that nobody uses sends nothing, so it looks as dead as one whose
+// server is gone, and once devices go around it nothing would ever wake it.
+// Turning the keepalive on is what makes WireGuard ask the server at once.
+function wake() {
+	const wg = tool();
+	for (let row in split(output(`${wg} show wg_out persistent-keepalive 2>/dev/null`), '\n')) {
+		const [ peer, every ] = split(row, '\t');
+		if (!length(peer) || !length(every))
+			continue;
+		const set = (value) => system([ wg, 'set', 'wg_out', 'peer', peer, 'persistent-keepalive', value ]);
+		set('off');
+		set(every == 'off' ? '25' : every);
+		if (every == 'off')
+			set('off');
+	}
+}
 
 export function kill_switch_on(c) {
 	c ??= cursor();
@@ -72,18 +92,29 @@ function del_rules() {
 	unlink(FLAG);
 }
 
+function is_stale() {
+	const last = handshake_age();
+	return last <= 0 || time() - last >= STALE;
+}
+
 /**
- * Apply or clear fallthrough. Returns 'direct' | 'block' | 'none'.
+ * Apply or clear fallthrough. Returns 'direct' | 'block' | 'none', or 'asked'
+ * with wait = false: the server is asked, and the timer looks for its answer.
  */
-export function check() {
+export function check(wait) {
 	const c = cursor();
 	if (!client_enabled(c)) {
 		del_rules();
 		return 'none';
 	}
-	const now = time();
-	const hs = handshake_age();
-	const stale = hs <= 0 || (now - hs) >= STALE;
+	let stale = is_stale();
+	if (stale) {
+		wake();
+		for (let i = 0; i < 4 && stale && wait !== false; i++) {
+			sleep(1000);
+			stale = is_stale();
+		}
+	}
 	if (!stale) {
 		del_rules();
 		return 'none';
@@ -92,6 +123,8 @@ export function check() {
 		del_rules();
 		return 'block';
 	}
+	if (wait === false)
+		return 'asked';
 	add_rules();
 	return 'direct';
 };

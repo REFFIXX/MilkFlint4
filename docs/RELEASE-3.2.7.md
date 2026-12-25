@@ -43,6 +43,10 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 - Press **Measure** in **Smart Queue**. The router fills the line for about 25 seconds, and shows the speeds and how much slower everything gets.
 - It suggests limits, and tells you if you can leave Smart Queue off. Nothing changes before you save.
 
+## Fixed
+
+- **Send Through a VPN with Kill switch off: devices could go around a VPN that worked.** When nobody used the VPN for about three minutes, the router took it for dead, and nothing woke it again. Now the router asks the server first, and devices go out directly only when it does not answer. With **Kill switch** on, nothing went around the VPN.
+
 ## Safer releases
 
 - Before a release, a test turns the features on in a virtual machine, restarts it, cuts its power, and upgrades it from the last release with the settings kept. A release waits for that test.

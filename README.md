@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.7
 
-**Undo by itself:** a change that locks you out goes back after about a minute. **A page for each device** with its data, blocked sites, VPN, pause, and a new **speed limit**. **Alerts on your phone** for a new device, internet down, an attack blocked, and new firmware. A **Weekly Report** of data, outages, blocked threats, and Wi-Fi health. **Smart Queue** measures your line and suggests the limits. **Keep settings from 2.0.0 through 3.2.6.** See the [3.2.7 release notes](docs/RELEASE-3.2.7.md).
+**Undo by itself:** a change that locks you out goes back after about a minute. **A page for each device** with its data, blocked sites, VPN, pause, and a new **speed limit**. **Alerts on your phone** for a new device, internet down, an attack blocked, and new firmware. A **Weekly Report** of data, outages, blocked threats, and Wi-Fi health. **Smart Queue** measures your line and suggests the limits. **Fixed:** with the kill switch off, devices could go around a working VPN that was quiet for a while. **Keep settings from 2.0.0 through 3.2.6.** See the [3.2.7 release notes](docs/RELEASE-3.2.7.md).
 
 ### 3.2.6
 

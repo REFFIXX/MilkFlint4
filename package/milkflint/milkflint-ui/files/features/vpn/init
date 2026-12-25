@@ -36,7 +36,7 @@ clear_nft() {
 dead_check() {
 	ucode -e '
 		import * as d from "/usr/libexec/milkflint/vpn-dead.uc";
-		d.check();
+		d.check(false);
 	' 2> /dev/null
 }
 
