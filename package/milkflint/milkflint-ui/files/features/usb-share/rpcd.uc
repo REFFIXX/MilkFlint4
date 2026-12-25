@@ -25,6 +25,13 @@ function disk_id(name) {
 	return size == '' ? '' : join(' ', filter([ size, disk_serial(name), disk_mark(name) ], (word) => word != ''));
 }
 
+// Is there while the router makes a new file system on this disk, and stays if that failed. The size
+// and the serial number stay the same when somebody unplugs the disk and connects it again.
+function broken_mark(name) {
+	const disk = trim(readfile(`/sys/block/${name}/size`) ?? '') + ' ' + disk_serial(name);
+	return '/tmp/milkflint-usb-broken-' + replace(disk, /[^A-Za-z0-9]/g, '-');
+}
+
 function mount_of(dev) {
 	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
 		const f = split(line, ' ');
@@ -91,7 +98,10 @@ function disks() {
 		if (length(parts) == 0 && blkid_field(name, 'TYPE') != '')
 			push(parts, part_of(name, size));
 		const blank = length(parts) == 0;
-		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part: main_part(parts), blank, ejected: trim(readfile(ejected_mark(name)) ?? '') == id });
+		const part = main_part(parts);
+		// The last format of this disk did not finish.
+		const broken = part == '' && stat(broken_mark(name)) != null;
+		push(out, { name, id, model: disk_name(name), ssd: disk_ssd(name), port: usb_port(name), serial: disk_serial(name), label: blkid_field(name, 'LABEL'), bytes: size, parts, part, blank, broken, ejected: trim(readfile(ejected_mark(name)) ?? '') == id });
 	}
 	return out;
 }
@@ -311,24 +321,33 @@ function account_used(name) {
 	return used;
 }
 
+const FORMAT_STATUS = '/tmp/milkflint-usb-format.status';
+
+// Seconds since the router started. The time of day can change during a format.
+function uptime() {
+	return int(split(readfile('/proc/uptime') ?? '0', '.')[0]);
+}
+
+// What a format that stopped at this step means for the files on the disk.
+const FORMAT_ERRORS = { check: 'check', stop: 'check', unmount: 'check', part: 'pulled', format: 'pulled', mount: 'mount' };
+
+// The last format: its disk, its steps, and the step where it is now. error is check if nothing
+// was erased, busy if something still used the disk, pulled if the files are gone, and mount if
+// only the last step failed.
 function format_status() {
-	const raw = trim(readfile('/tmp/milkflint-usb-format.status') ?? '');
-	if (raw == '')
-		return { state: 'idle', message: '', mount: '' };
+	const none = { state: 'idle', dev: '', steps: [], at: 0, seconds: 0, error: '' };
+	let job;
 	try {
-		const obj = json(raw);
-		// The script did not get the chance to say that it stopped.
-		if (type(obj) == 'object' && obj.state == 'running' && type(obj.pid) == 'int' && !stat('/proc/' + obj.pid))
-			return { state: 'error', message: 'interrupted', mount: '' };
-		if (type(obj) == 'object')
-			return {
-				state: type(obj.state) == 'string' ? obj.state : 'idle',
-				message: type(obj.message) == 'string' ? obj.message : '',
-				mount: type(obj.mount) == 'string' ? obj.mount : '',
-			};
+		job = json(readfile(FORMAT_STATUS) ?? '');
 	} catch (e) {
+		return none;
 	}
-	return { state: 'idle', message: '', mount: '' };
+	// The script did not get the chance to say that it stopped.
+	const gone = job.state == 'running' && job.pid && !stat('/proc/' + job.pid);
+	const state = gone ? 'error' : job.state;
+	const seconds = job.start == null ? 0 : uptime() - job.start;
+	const error = state != 'error' ? '' : job.error == 'busy' ? 'busy' : FORMAT_ERRORS[job.steps[job.at]] ?? 'check';
+	return { ...none, dev: job.dev ?? '', steps: job.steps, at: job.at, disk: job.disk, state, seconds, error };
 }
 
 function format_busy() {
@@ -339,8 +358,7 @@ function format_busy() {
 // disk, so it only starts and stops with sharing. Its start script sleeps 5 seconds, and
 // rpcd answers nobody while it waits, so this runs in the background. Each job waits for
 // the one before it, and then reads the saved switch. So the last change wins.
-function follow_wsdd2() {
-	system(`(
+const FOLLOW_WSDD2 = `(
 		flock 9
 		if [ "$(uci -q get milkflint.usb.sharing)" = 1 ]; then
 			/etc/init.d/wsdd2 enable
@@ -349,8 +367,7 @@ function follow_wsdd2() {
 			/etc/init.d/wsdd2 stop
 			/etc/init.d/wsdd2 disable
 		fi
-	) 9>/tmp/milkflint-usb-wsdd2.lock >/dev/null 2>&1 &`);
-}
+	) 9>/tmp/milkflint-usb-wsdd2.lock >/dev/null 2>&1 &`;
 
 function service(on) {
 	if (on) {
@@ -360,7 +377,7 @@ function service(on) {
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 	}
-	follow_wsdd2();
+	system(FOLLOW_WSDD2);
 }
 
 function safe_dev(name) {
@@ -686,49 +703,89 @@ return {
 				return format_status();
 			}
 		},
+		// Forget how the last format ended.
+		format_close: {
+			call: function() {
+				if (format_busy())
+					return { ok: false, error: 'busy' };
+				unlink(FORMAT_STATUS);
+				return { ok: true };
+			}
+		},
+		// Erase a disk. confirm is the word erase, or empty for a disk with nothing on it.
 		format: {
-			args: { dev: '', fs: 'ext4', confirm: '', id: '' },
+			args: { dev: '', id: '', fs: 'ext4', label: '', confirm: '' },
 			call: function(req) {
 				const dev = req.args.dev;
 				const fs = req.args.fs;
-				if (!usb_disk_name(dev) || req.args.confirm != dev)
-					return { ok: false, error: 'confirm' };
+				const label = req.args.label ?? '';
 				if (fs != 'ext4' && fs != 'exfat')
 					return { ok: false, error: 'fs' };
+				if (!match(label, /^[A-Za-z0-9-]{1,11}$/))
+					return { ok: false, error: 'label' };
 				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const id = disk_id(dev);
 				if (id == '' || req.args.id != id)
 					return { ok: false, error: 'changed' };
+				const disk = filter(disks(), (d) => d.name == dev)[0];
+				if (req.args.confirm != 'erase' && !(disk.blank && !req.args.confirm))
+					return { ok: false, error: 'confirm' };
 				const gpt = fs == 'ext4' ? '0FC63DAF-8483-4772-8E79-3D69D8477DE4' : 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7';
-				const mkfs = fs == 'ext4' ? 'mkfs.ext4 -F -L DATA' : 'mkfs.exfat -L DATA';
+				const mkfs = fs == 'ext4' ? 'mkfs.ext4 -F -L ' + label : 'mkfs.exfat -L ' + label;
 				const sharing = enabled() ? '1' : '0';
 				const media = `ucode -e 'import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'`;
 				// The new file system gets a new UUID, so the old entry and the old shares cannot work.
-				const disk = filter(disks(), (d) => d.name == dev)[0];
 				let unplan = '';
 				for (let part in disk.parts)
 					unplan += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
 				unplan += 'uci -q commit fstab\n';
 				let forget = '';
-				for (let section in shares_on(disk))
+				const its_shares = shares_on(disk);
+				for (let section in its_shares)
 					forget += `uci -q delete ${file_of(section)}.${section}\n`;
 				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
-				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
+				// Only the steps that this disk needs.
+				const mounted = length(filter(disk.parts, (part) => part.mount != '')) > 0;
+				const steps = [ 'check', ...(length(its_shares) ? [ 'stop' ] : []), ...(mounted ? [ 'unmount' ] : []), 'part', 'format', 'mount' ];
+				// The page must also know the disk when somebody unplugs it.
+				const shown = { model: disk.model, bytes: disk.bytes, serial: substr(disk.serial, -4), ssd: disk.ssd };
+				const job = { dev, steps, start: uptime(), disk: shown };
+				writefile(FORMAT_STATUS, sprintf('%J\n', { ...job, state: 'running', at: 0 }));
 				const script = '/tmp/milkflint-usb-format.sh';
 				const quote = (word) => "'" + replace(word, /'/g, "'\\''") + "'";
 				const written = writefile(script,
 					'#!/bin/sh\n' +
-					'status=/tmp/milkflint-usb-format.status\n' +
-					'printf \'{"state":"running","message":"Formatting","mount":"","pid":%d}\\n\' $$ > "$status"\n' +
+					'status=' + FORMAT_STATUS + '\n' +
+					'job=' + quote(replace(sprintf('%J', job), /\}$/, '')) + '\n' +
+					'steps="' + join(' ', steps) + '"\n' +
+					'broken=' + quote(broken_mark(dev)) + '\n' +
+					'at=0\n' +
+					// Replace the file in one step, so that the page never reads a part of it.
+					'save() { printf \'%s,"state":"%s","at":%d,"error":"%s","pid":%d}\\n\' "$job" "$1" "$at" "$2" $$ > "$status.new" && mv "$status.new" "$status"; }\n' +
+					'step() {\n' +
+					'  n=0\n' +
+					'  for s in $steps; do [ "$s" = "$1" ] && at=$n; n=$((n+1)); done\n' +
+					'  save running\n' +
+					'}\n' +
+					// After the shares of this disk are gone: sharing stays on only while a share is active.
+					'follow() {\n' +
+					(sharing == '1' ?
+						'  if uci -q show samba4 | grep -q "=sambashare$"; then\n' +
+						'    /etc/init.d/samba4 restart >/dev/null 2>&1\n' +
+						'  else\n' +
+						'    uci set milkflint.usb.sharing=0; uci commit milkflint\n' +
+						'    /etc/init.d/samba4 stop >/dev/null 2>&1; /etc/init.d/samba4 disable >/dev/null 2>&1\n' +
+						FOLLOW_WSDD2 + '\n' +
+						'  fi\n' : '') +
+					'  ' + media + '\n' +
+					'}\n' +
+					'save running\n' +
 					'dev=' + dev + '\n' +
 					'want=' + quote(trim(trim(readfile(`/sys/block/${dev}/size`) ?? '') + ' ' + disk_serial(dev))) + '\n' +
 					'want_mark=' + quote(disk_mark(dev)) + '\n' +
 					'finished=0\n' +
-					'fail() { finished=1; printf \'{"state":"error","message":"%s","mount":""}\\n\' "$1" > "$status"; ' +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1;' : '') +
-					media + '; ' +
-					'exit 1; }\n' +
+					'fail() { finished=1; follow; save error "$1"; exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
 					'trap \'exit 1\' TERM INT HUP\n' +
 					'check_id() {\n' +
@@ -747,8 +804,10 @@ return {
 					'}\n' +
 					'check_id\n' +
 					'check_mark\n' +
+					'step stop\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
+					'step unmount\n' +
 					// The partitions, or the disk itself if it has no partition table. procd does not wait
 					// until Samba has closed its files, so try for 10 seconds.
 					'mounts() { sed -n "s|^/dev/$dev[0-9]* \\([^ ]*\\) .*|\\1|p" /proc/mounts; }\n' +
@@ -761,6 +820,10 @@ return {
 					'check_id\n' +
 					'check_mark\n' +
 					unplan +
+					'step part\n' +
+					': > "$broken"\n' +
+					// sfdisk wipes only what it sees, and the memory of the router can still have the old start of the disk.
+					'blockdev --flushbufs /dev/$dev >/dev/null 2>&1\n' +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
 					// The old files are gone only now, so a format that stops earlier keeps the shares.
@@ -770,19 +833,22 @@ return {
 					'i=0; while [ ! -b /dev/${dev}1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
 					'[ -b /dev/${dev}1 ] || fail partition\n' +
 					'check_id\n' +
+					'step format\n' +
 					mkfs + ' /dev/${dev}1 >/dev/null 2>&1 || fail format\n' +
+					'rm -f "$broken"\n' +
+					'step mount\n' +
 					// After a new partition table, OpenWrt unmounts the old partition, often late. It starts one
 					// hotplug-call for each event, so wait until there is none two times in sequence.
 					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
 					`ucode -e 'import { mount_disk } from "/usr/libexec/milkflint/usb-disk.uc"; exit(mount_disk("${dev}1") ? 0 : 1);' || fail mount\n` +
-					(sharing == '1' ? '/etc/init.d/samba4 restart >/dev/null 2>&1\n' : '') +
-					media + '\n' +
+					'follow\n' +
 					'finished=1\n' +
 					'trap - EXIT\n' +
-					'printf \'{"state":"complete","message":"Formatted","mount":""}\\n\' > "$status"\n'
+					'at=' + length(steps) + '\n' +
+					'save complete\n'
 				);
 				if (!written) {
-					unlink('/tmp/milkflint-usb-format.status');
+					unlink(FORMAT_STATUS);
 					return { ok: false, error: 'start' };
 				}
 				system('chmod 700 /tmp/milkflint-usb-format.sh; /tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &');

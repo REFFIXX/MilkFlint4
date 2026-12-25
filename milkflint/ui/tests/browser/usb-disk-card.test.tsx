@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { DiskCard, type DiskCardProps } from '@/features/usb-share/disk-card';
 import { NetworkCard } from '@/features/usb-share/network-card';
 import type { AbsentDisk, DiskPart, SavedShare, UsbDisk } from '@/features/usb-share/schema';
+import { formatting } from './usb-fixtures';
 
 const part: DiskPart = {
   name: 'sda1',
@@ -32,6 +33,7 @@ const disk: UsbDisk = {
   label: '',
   bytes: 1000e9,
   blank: false,
+  broken: false,
   part: 'sda1',
   ejected: false,
   shares: [],
@@ -97,6 +99,8 @@ const card = (of: UsbDisk | AbsentDisk, more: Partial<DiskCardProps> = {}): Retu
         shares={shares}
         onAddShare={vi.fn()}
         onFormat={vi.fn()}
+        onCloseFormat={vi.fn()}
+        onRetryFormat={vi.fn()}
         onEject={() => Promise.resolve(undefined)}
         onForget={vi.fn()}
         onAction={vi.fn()}
@@ -172,6 +176,13 @@ test('a disk with shares shows its space and its own shares, without technical n
   expect(screen.container.textContent).not.toMatch(/\/mnt\/|sda1/);
   await screen.getByRole('button', { name: 'Edit Family' }).click();
   expect(onAction).toHaveBeenCalledExactlyOnceWith('edit', shares[1]);
+});
+
+test('a disk whose format did not finish asks for a format again', async () => {
+  const screen = await card({ ...disk, part: '', broken: true, parts: [] });
+  await expect.element(screen.getByText('Not ready to use')).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'The format did not finish' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Format this disk…' })).toBeVisible();
 });
 
 test('a disk that the router cannot open can be checked again or erased', async () => {
@@ -285,7 +296,7 @@ test('a disk with no serial number and no known port leaves those lines out', as
 });
 
 test('the buttons are off while the router works, and a format shows on its disk', async () => {
-  const screen = await card(shared, { locked: true, working: true });
+  const screen = await card(shared, { locked: true, format: formatting() });
   await expect.element(screen.getByText('Working', { exact: true })).toBeVisible();
   for (const button of screen.getByRole('button').elements()) expect(button).toBeDisabled();
 });

@@ -1,18 +1,48 @@
 // The rules and texts of the cards. Kept pure, so that they can be tested without a router.
 
-import { formatBytes } from '@/lib/format';
-import type { SavedShare } from './schema';
+import type { FormatStatus, SavedShare } from './schema';
 
-export type DiskCondition = 'blank' | 'ready' | 'unknown' | 'ejected' | 'absent';
+export type DiskCondition = 'blank' | 'broken' | 'ready' | 'unknown' | 'ejected' | 'absent';
 
 /** Which card a disk gets. Only a disk that is not connected has a key. */
 export function conditionOf(
-  disk: { blank?: boolean | undefined; part: string; ejected: boolean } | { key: string },
+  disk: { blank?: boolean | undefined; broken: boolean; part: string; ejected: boolean } | { key: string },
 ): DiskCondition {
   if ('key' in disk) return 'absent';
   if (disk.ejected) return 'ejected';
+  if (disk.broken) return 'broken';
   if (disk.blank === true) return 'blank';
   return disk.part === '' ? 'unknown' : 'ready';
+}
+
+/** The end of a serial number, as on the label of the disk. */
+export const lastFour = (serial: string): string => serial.slice(-4);
+
+/** Is this the disk of the last format? Its id is different after the erase, and its name after it is connected again. */
+export function isFormatted(
+  disk: { model: string; bytes: number; serial: string; name?: string },
+  { dev, disk: formatted }: FormatStatus,
+): boolean {
+  if (formatted === undefined || formatted === null) return disk.name === dev;
+  return (
+    disk.model === formatted.model &&
+    disk.bytes === formatted.bytes &&
+    lastFour(disk.serial) === formatted.serial &&
+    // Without a serial number, two disks can look the same.
+    (formatted.serial !== '' || disk.name === undefined || disk.name === dev)
+  );
+}
+
+/** What is wrong in the format dialog. */
+export function formatMistakes(
+  draft: { label: string; sure: boolean; word: string },
+  needs: { word: boolean; sure: boolean },
+): { label?: string; sure?: string; word?: string } {
+  return {
+    ...(/^[A-Za-z0-9-]{1,11}$/.test(draft.label) ? {} : { label: 'Use 1 to 11 letters, numbers or dashes.' }),
+    ...(needs.sure && !draft.sure ? { sure: 'Confirm which disk to erase.' } : {}),
+    ...(needs.word && draft.word.trim().toLowerCase() !== 'erase' ? { word: 'Type the word erase to confirm.' } : {}),
+  };
 }
 
 export function diskName(disk: { model: string }): string {
@@ -103,42 +133,6 @@ function sinceText(paused: number): string {
 
 export function listed(names: readonly string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
-}
-
-export function formatError(dev: string, fs: string, confirm: string): string | undefined {
-  if (!/^sd[a-z]+$/.test(dev)) return 'Only a USB disk can be formatted.';
-  if (fs !== 'ext4' && fs !== 'exfat') return 'Choose ext4 for the router, or exFAT for a disk you also plug into a PC.';
-  if (confirm !== dev) return `Type ${dev} to confirm. Formatting deletes everything on that disk.`;
-  return undefined;
-}
-
-/** The disk in words that help a person recognize it. */
-export function diskSummary(disk: {
-  name: string;
-  bytes: number;
-  serial: string;
-  label: string;
-  parts: readonly { label?: string | undefined }[];
-}): string {
-  const labels = [disk.label, ...disk.parts.map((part) => part.label ?? '')];
-  const serial = disk.serial === '' ? '' : `serial number ${disk.serial}`;
-  return [disk.name, formatBytes(disk.bytes), ...labels, serial].filter((word) => word !== '').join(' · ');
-}
-
-/** What the page says when the router does not start a format. */
-export function formatRefusal(dev: string, error: string | undefined): string {
-  if (error === 'changed')
-    return `Nothing was erased. ${dev} is no longer the disk that this page showed. Look at the list of disks again.`;
-  return `Could not format ${dev}.`;
-}
-
-/** Why a format that started has stopped, from the word that the router saved. */
-export function formatFailure(message: string): string {
-  if (message === 'busy')
-    return 'Something still uses the disk, for example an open SSH session. Nothing was erased. Close it and try again.';
-  if (message === 'changed') return 'Nothing more was written, because another disk took its place.';
-  if (message === 'interrupted') return 'The format stopped before it was complete. Format the disk again.';
-  return message === '' ? 'Format failed.' : `Format failed: ${message}.`;
 }
 
 /** The shares that an account is for. */

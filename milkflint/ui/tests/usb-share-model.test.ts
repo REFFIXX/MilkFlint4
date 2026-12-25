@@ -3,40 +3,39 @@ import { test } from 'node:test';
 import {
   conditionOf,
   diskName,
-  diskSummary,
-  formatError,
-  formatFailure,
-  formatRefusal,
+  formatMistakes,
   freeText,
   gb,
+  isFormatted,
   shareState,
   spaceOf,
 } from '@/features/usb-share/model';
 
-test('format needs a USB disk name typed back, and ext4 or exFAT', () => {
-  assert.equal(formatError('sda', 'ext4', 'sda'), undefined);
-  assert.equal(formatError('sda1', 'ext4', 'sda1') !== undefined, true);
-  assert.equal(formatError('sda', 'ntfs', 'sda') !== undefined, true);
-  assert.equal(formatError('sda', 'ext4', 'yes') !== undefined, true);
+test('the format dialog asks only for what this disk needs', () => {
+  const draft = { label: 'DATA', sure: false, word: '' };
+  assert.deepEqual(formatMistakes(draft, { word: false, sure: false }), {});
+  assert.deepEqual(Object.keys(formatMistakes(draft, { word: true, sure: true })), ['sure', 'word']);
+  assert.deepEqual(formatMistakes({ ...draft, sure: true, word: ' Erase ' }, { word: true, sure: true }), {});
+  for (const label of ['', 'two words', 'ABCDEFGHIJKL'])
+    assert.deepEqual(Object.keys(formatMistakes({ ...draft, label }, { word: false, sure: false })), ['label']);
 });
 
-test('the format dialog names the disk by size, label and serial number', () => {
-  const disk = { name: 'sda', bytes: 64 * 1024 ** 3, serial: 'A1B2', label: '', parts: [{ label: 'PHOTOS' }, { label: '' }] };
-  assert.equal(diskSummary(disk), 'sda · 64 GB · PHOTOS · serial number A1B2');
-  assert.equal(diskSummary({ ...disk, serial: '', label: 'STICK', parts: [] }), 'sda · 64 GB · STICK');
-});
-
-test('a refused format says when another disk took the name', () => {
-  assert.match(formatRefusal('sda', 'changed'), /Nothing was erased.*Look at the list of disks again/);
-  assert.equal(formatRefusal('sda', 'busy'), 'Could not format sda.');
-});
-
-test('a format that stopped says why', () => {
-  assert.match(formatFailure('busy'), /still uses the disk.*Nothing was erased/);
-  assert.match(formatFailure('changed'), /another disk took its place/);
-  assert.match(formatFailure('interrupted'), /Format the disk again/);
-  assert.equal(formatFailure('partition'), 'Format failed: partition.');
-  assert.equal(formatFailure(''), 'Format failed.');
+test('the disk of a format is found by its size and serial number, also under another name', () => {
+  const format = {
+    state: 'error' as const,
+    dev: 'sda',
+    steps: [],
+    at: 0,
+    seconds: 0,
+    error: 'pulled' as const,
+    disk: { model: 'Samsung T7', bytes: 1e12, serial: '4F2A', ssd: true },
+  };
+  const disk = { name: 'sdb', model: 'Samsung T7', bytes: 1e12, serial: 'S5T74F2A' };
+  assert.equal(isFormatted(disk, format), true);
+  assert.equal(isFormatted({ ...disk, serial: '91C0' }, format), false);
+  const noSerial = { ...format, disk: { ...format.disk, serial: '' } };
+  assert.equal(isFormatted({ ...disk, serial: '' }, noSerial), false);
+  assert.equal(isFormatted({ ...disk, serial: '', name: 'sda' }, noSerial), true);
 });
 
 test('the size of a disk is in GB or TB of 1000, as on its box', () => {
@@ -55,10 +54,11 @@ test('the free space is never more than there is', () => {
 });
 
 test('a disk is empty, ready, unknown, ejected or absent', () => {
-  const disk = { blank: false, part: 'sda1', ejected: false };
+  const disk = { blank: false, broken: false, part: 'sda1', ejected: false };
   assert.equal(conditionOf(disk), 'ready');
   assert.equal(conditionOf({ ...disk, part: '' }), 'unknown');
   assert.equal(conditionOf({ ...disk, part: '', blank: true }), 'blank');
+  assert.equal(conditionOf({ ...disk, part: '', blank: true, broken: true }), 'broken');
   assert.equal(conditionOf({ ...disk, ejected: true }), 'ejected');
   assert.equal(conditionOf({ key: '3f2a91c0' }), 'absent');
 });

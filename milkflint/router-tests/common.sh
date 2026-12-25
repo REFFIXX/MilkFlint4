@@ -31,6 +31,9 @@ check() {
 # disk_id: what the page sends back to say which disk it showed.
 disk_id() { ubus call milkflint.usb status | jsonfilter -e '@.disks[0].id'; }
 
+# format_args FILE-SYSTEM LABEL WORD: the arguments of format, for the disk that is there now.
+format_args() { printf '{"dev":"sda","id":"%s","fs":"%s","label":"%s","confirm":"%s"}' "$(disk_id)" "$1" "$2" "$3"; }
+
 # save SECTION PATH NAME ACCESS PEOPLE GUESTS-CAN-WRITE [SHOW [MAKE [TYPE]]]: the arguments of
 # share_save for the disk with the id $id. A new share has no section, and PATH is relative to the disk.
 save() {

@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { UsbSharePage } from '@/features/usb-share/page';
 import type { UsbStatus } from '@/features/usb-share/schema';
 import type * as Ubus from '@/lib/ubus';
-import { absent, disk, off, part, share, status } from './usb-fixtures';
+import { absent, disk, formatting, off, part, share, status } from './usb-fixtures';
 
 type Params = Record<string, unknown>;
 type Answer = (method: string, params: Params) => unknown;
@@ -488,71 +488,141 @@ test('check again reads the disks again', async () => {
   await expect.element(screen.getByRole('heading', { name: 'This disk is ready' })).toBeVisible();
 });
 
-/** Open the format dialog from the details of the disk, and start the format. */
-const startFormat = async (screen: Awaited<ReturnType<typeof show>>): Promise<void> => {
+/** Open the format dialog from the details of the disk. */
+const openFormat = async (screen: Awaited<ReturnType<typeof show>>): Promise<void> => {
   await screen.getByRole('button', { name: 'Details of Samsung T7' }).click();
   await screen.getByText('Advanced').click();
   await screen.getByRole('button', { name: 'Format this disk…' }).click();
-  await expect.element(screen.getByText('sda · 59.6 GB · DATA · serial number A1B2')).toBeVisible();
-  await expect.element(screen.getByText('This also deletes the shares of this disk: usb, photos.')).toBeVisible();
-  await screen.getByLabelText('Type sda to confirm').fill('sda');
-  await screen.getByRole('button', { name: 'Format disk' }).click();
 };
+const eraseAndFormat = async (screen: Awaited<ReturnType<typeof show>>): Promise<void> => {
+  await openFormat(screen);
+  await screen.getByLabelText('Type erase to confirm').fill('erase');
+  await screen.getByRole('button', { name: 'Erase and format' }).click();
+};
+const elements = { ...disk, name: 'sdb', id: '7813969920 91C0', model: 'WD Elements', port: 2, serial: '91C0', shares: [] };
 
-test('format sends the disk that the dialog shows, and says when it changed', async () => {
-  router.answer.mockReturnValueOnce({ ok: false, error: 'changed' });
+test('the format dialog says what goes away and what stays', async () => {
+  has({ disks: [disk, elements] });
+  router.answer.mockReturnValue({ ok: true, mode: 'tree', folders: ['Music', 'Photos', 'Photos/2024'] });
   const screen = await show();
-  await startFormat(screen);
-  await expect.element(screen.getByText(/Nothing was erased/)).toBeVisible();
-  await expect.element(screen.getByText(/The router settings did not change/)).toBeVisible();
-  await expect.element(screen.getByText('The disk is not formatted')).toBeVisible();
-  await expect.element(screen.getByText(/previous working config/)).not.toBeInTheDocument();
-  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
-  expect(router.answer).toHaveBeenCalledExactlyOnceWith('format', {
+  await openFormat(screen);
+  const dialog = screen.getByRole('dialog');
+  await expect.element(dialog.getByRole('heading', { name: 'Format Samsung T7 again?' })).toHaveFocus();
+  await expect.element(dialog.getByText('64 GB · serial ends in A1B2 · USB port 1')).toBeVisible();
+  await expect.element(dialog.getByText('This deletes everything on the disk:')).toBeVisible();
+  await expect.element(dialog.getByText('388 GB in Music, Photos', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('usb, photos', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('This stays:')).toBeVisible();
+  await expect.element(dialog.getByText('anna', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('WD Elements', { exact: true })).toBeVisible();
+});
+
+test('with two disks, a person confirms which one to erase', async () => {
+  has({ disks: [disk, elements] });
+  const screen = await show();
+  await openFormat(screen);
+  await screen.getByRole('button', { name: 'Erase and format' }).click();
+  await expect.element(screen.getByText('Confirm which disk to erase.')).toBeVisible();
+  await expect.element(screen.getByText('Type the word erase to confirm.')).toBeVisible();
+  const sure = screen.getByRole('checkbox', { name: 'I want to erase the Samsung T7, not the WD Elements.' });
+  await expect.element(sure).toHaveFocus();
+  expect(router.answer.mock.calls.map(([method]) => method)).not.toContain('format');
+});
+
+test('a new disk needs no word, and gets the chosen name and format', async () => {
+  has({ disks: [{ ...disk, blank: true, part: '', parts: [], shares: [] }], shares: [] });
+  router.answer.mockImplementation((method) => (method === 'format' ? { ok: true } : formatting({ state: 'complete', at: 6 })));
+  const screen = await show();
+  await screen.getByRole('button', { name: 'Format this disk…' }).click();
+  await expect.element(screen.getByText('The disk is empty, so nothing is lost.')).toBeVisible();
+  await expect.element(screen.getByLabelText('Type erase to confirm')).not.toBeInTheDocument();
+  await screen.getByRole('radio', { name: /^Move it between/ }).click();
+  await screen.getByLabelText('Name of the disk').fill('CAMERA');
+  has({ disks: [{ ...disk, shares: [] }], shares: [] });
+  await screen.getByRole('button', { name: 'Format', exact: true }).click();
+  await expect.element(screen.getByText('Samsung T7 is empty and ready.')).toBeVisible();
+  expect(router.answer).toHaveBeenCalledWith('format', {
     dev: 'sda',
-    fs: 'ext4',
-    confirm: 'sda',
     id: '125000000 A1B2',
+    fs: 'exfat',
+    label: 'CAMERA',
+    confirm: '',
   });
+  await screen.getByRole('button', { name: 'Add a share', exact: true }).click();
+  await expect.element(screen.getByText('What do you want to add?')).toBeVisible();
 });
 
-test('a format that worked is not called a failed format when only the mount failed', async () => {
-  router.answer.mockImplementation((method) =>
-    method === 'format' ? { ok: true, started: true } : { state: 'error', message: 'mount', mount: '' },
-  );
+test('a refused format says why, and what a person typed stays', async () => {
+  router.answer.mockImplementation((method) => (method === 'format' ? { ok: false, error: 'changed' } : { ok: false }));
   const screen = await show();
-  await startFormat(screen);
-  await expect.element(screen.getByText('The disk is formatted, but not mounted')).toBeVisible();
-  await expect.element(screen.getByText('The disk is not formatted')).not.toBeInTheDocument();
-  await expect.element(screen.getByText(/A format deletes the shares/)).toBeVisible();
-  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  await eraseAndFormat(screen);
+  await expect.element(screen.getByText('The disk was disconnected. Connect it again to continue.')).toBeVisible();
+  await expect.element(screen.getByLabelText('Type erase to confirm')).toHaveValue('erase');
 });
 
-test('while the page formats a disk, its card says so', async () => {
-  let state = 'running';
-  router.answer.mockImplementation((method) =>
-    method === 'format' ? { ok: true, started: true } : { state, message: '', mount: '' },
-  );
+test('the card shows each step of a format and its time, and then that the disk is ready', async () => {
+  let state = formatting();
+  router.answer.mockImplementation((method) => (method === 'format' ? { ok: true } : state));
   const screen = await show();
-  await startFormat(screen);
-  await expect.element(screen.getByText('Working', { exact: true })).toBeInTheDocument();
-  await expect.element(screen.getByText('Formatting a USB disk')).toBeInTheDocument();
-  // The dialog hides the page from screen readers, so look at the button itself.
-  expect(screen.container.querySelector('[aria-label="Eject Samsung T7"]')).toBeDisabled();
-  // End the format, or the page asks for its state during the next tests too.
-  state = 'complete';
-  await expect.element(screen.getByText('sda formatted and mounted.')).toBeVisible();
-  await expect.element(screen.getByText('Working', { exact: true })).not.toBeInTheDocument();
-});
-
-test('after a reload the page does not know which disk is formatted, so all buttons are off', async () => {
-  has({ format: { state: 'running', message: 'Formatting', mount: '' } });
-  router.answer.mockReturnValue({ state: 'running', message: 'Formatting', mount: '' });
-  const screen = await show();
-  await expect.element(screen.getByText('Formatting a USB disk')).toBeVisible();
-  await expect.element(screen.getByText('Working', { exact: true })).not.toBeInTheDocument();
-  for (const name of ['Eject Samsung T7', 'Details of Samsung T7', 'Edit usb', 'Add a share on Samsung T7'])
+  await eraseAndFormat(screen);
+  await expect.element(screen.getByRole('heading', { name: 'Formatting Samsung T7' })).toBeVisible();
+  await expect.element(screen.getByText('Made a partition')).toBeVisible();
+  await expect.element(screen.getByText('Make the file system')).toBeVisible();
+  await expect.element(screen.getByText('Time: 1 min 05 s')).toBeVisible();
+  await expect.element(screen.getByText('Working', { exact: true })).toBeVisible();
+  for (const name of ['Eject Samsung T7', 'Details of Samsung T7'])
     await expect.element(screen.getByRole('button', { name })).toBeDisabled();
+  has({ disks: [{ ...disk, shares: [] }], shares: [] });
+  // End the format, or the page asks for its state during the next tests too.
+  state = formatting({ state: 'complete', at: 6 });
+  await expect.element(screen.getByText('Samsung T7 is empty and ready.')).toBeVisible();
+  await expect.element(screen.getByText('Working', { exact: true })).not.toBeInTheDocument();
+});
+
+test('after a reload, a format that runs shows its steps, and the other disk cannot change', async () => {
+  has({ disks: [disk, elements], format: formatting() });
+  router.answer.mockReturnValue(formatting());
+  const screen = await show();
+  await expect.element(screen.getByRole('heading', { name: 'Formatting Samsung T7' })).toBeVisible();
+  await expect.element(screen.getByText('Time: 1 min 05 s')).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Eject WD Elements' })).toBeDisabled();
+});
+
+test('a disk that is unplugged during its format keeps its card, until a person closes it', async () => {
+  has({ disks: [], shares: [], format: formatting({ state: 'error', error: 'pulled' }) });
+  router.answer.mockImplementation(() => {
+    has({ disks: [], shares: [] });
+    return { ok: true };
+  });
+  const screen = await show();
+  await expect.element(screen.getByRole('heading', { name: 'The disk was removed' })).toBeVisible();
+  await expect.element(screen.getByText('It is not ready to use. Its files are probably gone.')).toBeVisible();
+  await expect.element(screen.getByText('Make the file system: stopped here')).toBeVisible();
+  await expect.element(screen.getByText('Not connected', { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/Nothing was erased/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+  await screen.getByRole('button', { name: 'Close' }).click();
+  await expect.element(screen.getByRole('heading', { name: 'Samsung T7' })).not.toBeInTheDocument();
+  expect(router.answer).toHaveBeenCalledExactlyOnceWith('format_close', {});
+});
+
+test.each([
+  ['check', 'The format did not start', true],
+  ['busy', 'A device is using this disk now', true],
+  ['pulled', 'The format did not finish', false],
+  ['mount', 'The router cannot open the disk', false],
+] as const)('a format that stopped with %s says what it means for the files', async (error, title, kept) => {
+  has({ format: formatting({ state: 'error', error }) });
+  router.answer.mockImplementation(() => {
+    has({});
+    return { ok: true };
+  });
+  const screen = await show();
+  await expect.element(screen.getByRole('heading', { name: title })).toBeVisible();
+  await expect.element(screen.getByText('Working', { exact: true })).not.toBeInTheDocument();
+  expect(screen.getByText('Nothing was erased.').elements()).toHaveLength(kept ? 1 : 0);
+  await screen.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(screen.getByRole('dialog').getByText('Format Samsung T7 again?')).toBeVisible();
 });
 
 test('a disk shows by itself after a person connects it', async () => {
@@ -604,23 +674,16 @@ test('what a person types and opens stays when the page reads the disks again', 
   await expect.element(screen.getByLabelText('Name on the network')).toHaveValue('holiday');
 });
 
-test('an open format dialog keeps the disk that it showed', async () => {
+test('an open format dialog keeps the disk that it showed, and stops when that disk is gone', async () => {
   stopTime();
-  router.answer.mockReturnValueOnce({ ok: false, error: 'changed' });
   const screen = await show();
-  await screen.getByRole('button', { name: 'Details of Samsung T7' }).click();
-  await screen.getByText('Advanced').click();
-  await screen.getByRole('button', { name: 'Format this disk…' }).click();
-  await screen.getByLabelText('Type sda to confirm').fill('sda');
+  await openFormat(screen);
+  await screen.getByLabelText('Type erase to confirm').fill('erase');
   has({ disks: [{ ...disk, id: '999 ZZZZ', model: 'Other disk', serial: 'ZZZZ', shares: [] }] });
   await seconds(5);
-  await vi.waitFor(() => {
-    expect(screen.container.textContent).toContain('Other disk');
-  });
-  await expect.element(screen.getByText('sda · 59.6 GB · DATA · serial number A1B2')).toBeVisible();
-  await screen.getByRole('button', { name: 'Format disk' }).click();
-  await expect.element(screen.getByText(/Nothing was erased/)).toBeVisible();
-  expect(router.answer.mock.calls[0]?.[1]).toMatchObject({ dev: 'sda', id: '125000000 A1B2' });
+  await expect.element(screen.getByText('The disk was disconnected. Connect it again to continue.')).toBeVisible();
+  await expect.element(screen.getByText('64 GB · serial ends in A1B2 · USB port 1')).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Erase and format' })).toBeDisabled();
 });
 
 test('the page stays when the router does not answer for a moment', async () => {
@@ -658,16 +721,16 @@ test('the page does not read the disks while it ejects one, and reads them at on
 
 test('while a format runs the page asks only for the format, and reads the disks when it ends', async () => {
   stopTime();
-  has({ format: { state: 'running', message: 'Formatting', mount: '' } });
-  let state = 'running';
-  router.answer.mockImplementation(() => ({ state, message: '', mount: '' }));
+  has({ format: formatting() });
+  let state = formatting();
+  router.answer.mockImplementation(() => state);
   const screen = await show();
-  await expect.element(screen.getByText('Formatting a USB disk')).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'Formatting Samsung T7' })).toBeVisible();
   await seconds(20);
   expect(router.reads).toBe(1);
-  state = 'complete';
+  state = formatting({ state: 'complete', at: 6 });
   has({ disks: [{ ...disk, shares: [] }], shares: [] });
   await seconds(1);
   await expect.element(screen.getByRole('heading', { name: 'This disk is ready' })).toBeVisible();
-  await expect.element(screen.getByText('Formatting a USB disk')).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('heading', { name: 'Formatting Samsung T7' })).not.toBeInTheDocument();
 });
