@@ -22,14 +22,14 @@
 
 ---
 
-**MilkFlint4 3.2.5** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
+**MilkFlint4 3.2.6** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
 - **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
 - **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
-> **Upgrading from 2.0.0–3.2.4?** Leave **Keep settings** ON.
+> **Upgrading from 2.0.0–3.2.5?** Leave **Keep settings** ON.
 > **Coming from GL.iNet stock, official OpenWrt, or 1.x?** Uncheck **Keep settings** (or run `sysupgrade -n`).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ff6188?style=flat-square" alt=""> Features</h2>
@@ -112,6 +112,10 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 3.2.6
+
+Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
+
 ### 3.2.5
 
 **New:** a rebuilt **USB sharing** page, a USB modem or Android phone as a backup internet connection, **Cloudflare Tunnel**, and AdGuard Home 1.0.3 with its redesigned interface. **Devices** shows online and offline devices apart. **Fixed:** guest, IoT, and VLAN devices get an address, SSH keys on **Router access** work over HTTP, a DNS server on another network can be used, and IVPN sign-in works. Multi-WAN, Tailscale, USB sharing, and the logs stay on after an upgrade. Includes security fixes for dnsmasq, dropbear, and OpenSSL. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`, `firewall4`) are the same as in 3.2.3. **Keep settings from 2.0.0 through 3.2.4**, and make your USB shares again after the upgrade. See the [3.2.5 release notes](docs/RELEASE-3.2.5.md).
@@ -155,7 +159,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.5** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.4**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.6** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.5**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|

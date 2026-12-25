@@ -1098,17 +1098,14 @@ def makefile_field(path: Path, key: str) -> str | None:
 
 # The revisions of 3.2.3, the last image that was built and flashed.
 HELD_PINS = {
-    "mt76": ("package/kernel/mt76/Makefile", "0936617dc529ff9da0385221d3fa6de732231177"),
-    "hostapd": ("package/network/services/hostapd/Makefile", "831364bf02710ad09c2f27d3efa92abeeb5634c0"),
-    "netifd": ("package/network/config/netifd/Makefile", "bd6f4d48123b8056edbe93819bd398d52035cc7e"),
-    "uci": ("package/system/uci/Makefile", "66127cd76c5d0bd46d5a90302cc6110f53a4e2f8"),
-    "firewall4": ("package/network/config/firewall4/Makefile", "3722eadc088c3ab81389596ca9796112b436583a"),
+    "mt76": ("package/kernel/mt76/Makefile", "8ff5a5a13ace9dc7156bd53644243b30d9ef7df9"),
+    "hostapd": ("package/network/services/hostapd/Makefile", "96e58eab7e597c0e4ba5cc5a931df9b4b20057e6"),
+    "netifd": ("package/network/config/netifd/Makefile", "58202c3dcd34f5dab9e9ecc60ef82adcbae29d36"),
+    "uci": ("package/system/uci/Makefile", "74f6277aabffc943d026f406df57c22595134c42"),
+    "firewall4": ("package/network/config/firewall4/Makefile", "59a9db83258a532563e12eb61baac54f839d6634"),
 }
-MT76_LOCAL_PATCHES = (
-    "102-wifi-mt76-mt7996-vht-mcs10-11-power.patch",
-    "103-wifi-mt76-mt7996-tx-free-short-event.patch",
-    "104-wifi-mt76-mt7996-init-before-register.patch",
-)
+# The three fixes of 3.2.5 are in this mt76. A local patch that must not get lost goes here.
+MT76_LOCAL_PATCHES: tuple[str, ...] = ()
 
 
 def check_wifi_makefiles_and_pins() -> None:
