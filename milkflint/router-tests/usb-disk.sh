@@ -65,11 +65,14 @@ music() { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100
 
 # tv_finds NAMES: ask MiniDLNA for all music, as a TV does, until it has these names, or 20 seconds
 # are over, or it does not run. Prints the names, A to Z.
+# The request has a Content-Length, as from a TV. wget sends the body in chunks, and MiniDLNA refuses
+# that with error 400 if it reads the headers before the body is there.
 tv_finds() {
 	service=urn:schemas-upnp-org:service:ContentDirectory:1
+	body='<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:Browse xmlns:u="'$service'"><ObjectID>1$4</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>'
 	for i in $(seq 20); do
-		found=$(wget -qO- --header='Content-Type: text/xml' --header="SOAPAction: \"$service#Browse\"" --post-data='<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:Browse xmlns:u="'$service'"><ObjectID>1$4</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>' \
-			http://192.168.1.1:8200/ctl/ContentDir 2>/dev/null | sed 's/&lt;dc:title&gt;/\n&/g' | sed -n 's/^&lt;dc:title&gt;\(.*\)&lt;\/dc:title.*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')
+		found=$(printf 'POST /ctl/ContentDir HTTP/1.1\r\nHost: 192.168.1.1:8200\r\nContent-Type: text/xml\r\nSOAPAction: "%s#Browse"\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' "$service" ${#body} "$body" |
+			nc 192.168.1.1 8200 2>/dev/null | sed 's/&lt;dc:title&gt;/\n&/g' | sed -n 's/^&lt;dc:title&gt;\(.*\)&lt;\/dc:title.*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')
 		[ "$found" = "$1" ] && break
 		[ "$i" -gt 3 ] && ! pgrep minidlnad >/dev/null && break
 		sleep 1
