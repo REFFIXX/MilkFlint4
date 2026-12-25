@@ -702,12 +702,14 @@ return {
 				const media = `ucode -e 'import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'`;
 				// The new file system gets a new UUID, so the old entry and the old shares cannot work.
 				const disk = filter(disks(), (d) => d.name == dev)[0];
-				let forget = '';
+				let unplan = '';
 				for (let part in disk.parts)
-					forget += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
+					unplan += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
+				unplan += 'uci -q commit fstab\n';
+				let forget = '';
 				for (let section in shares_on(disk))
 					forget += `uci -q delete ${file_of(section)}.${section}\n`;
-				forget += 'for file in fstab samba4 milkflint; do uci -q commit $file; done\n';
+				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
 				writefile('/tmp/milkflint-usb-format.status', '{"state":"running","message":"Formatting","mount":""}\n');
 				const script = '/tmp/milkflint-usb-format.sh';
 				writefile(script,
@@ -733,17 +735,21 @@ return {
 					'check_id\n' +
 					'/etc/init.d/minidlna stop >/dev/null 2>&1\n' +
 					'/etc/init.d/samba4 stop >/dev/null 2>&1\n' +
-					'for part in /sys/block/$dev/${dev}[0-9]*; do\n' +
-					'  [ -e "$part" ] || continue\n' +
-					'  name=${part##*/}\n' +
-					'  umount "/dev/$name" >/dev/null 2>&1 || umount "/mnt/$name" >/dev/null 2>&1 || true\n' +
+					// The partitions, or the disk itself if it has no partition table. procd does not wait
+					// until Samba has closed its files, so try for 10 seconds.
+					'mounts() { sed -n "s|^/dev/$dev[0-9]* \\([^ ]*\\) .*|\\1|p" /proc/mounts; }\n' +
+					'i=0; while [ -n "$(mounts)" ] && [ "$i" -lt 10 ]; do\n' +
+					'  [ "$i" = 0 ] || sleep 1\n' +
+					'  i=$((i+1))\n' +
+					'  for point in $(mounts); do umount "$point" >/dev/null 2>&1 && rmdir "$point" >/dev/null 2>&1; done\n' +
 					'done\n' +
-					// A disk without a partition table is mounted itself.
-					'umount /dev/$dev >/dev/null 2>&1 || true\n' +
+					'[ -z "$(mounts)" ] || fail busy\n' +
 					'check_id\n' +
-					forget +
+					unplan +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
+					// The old files are gone only now, so a format that stops earlier keeps the shares.
+					forget +
 					'rm -f /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'blockdev --rereadpt /dev/$dev >/dev/null 2>&1 || true\n' +
 					'i=0; while [ ! -b /dev/${dev}1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done\n' +
