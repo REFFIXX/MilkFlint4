@@ -9,6 +9,10 @@ on:
       - .github/workflows/router-tests.yml
       - milkflint/router-tests/**
       - package/milkflint/milkflint-ui/files/**
+      - milkflint/ui/src/**/*.ts
+      - milkflint/ui/tests/router/**
+      - milkflint/ui/tests/resolve.ts
+      - milkflint/ui/pnpm-lock.yaml
   push:
     branches:
       - main
@@ -16,6 +20,10 @@ on:
       - .github/workflows/router-tests.yml
       - milkflint/router-tests/**
       - package/milkflint/milkflint-ui/files/**
+      - milkflint/ui/src/**/*.ts
+      - milkflint/ui/tests/router/**
+      - milkflint/ui/tests/resolve.ts
+      - milkflint/ui/pnpm-lock.yaml
 
 permissions:
   contents: read
@@ -84,3 +92,36 @@ jobs:
 
       - name: Find the modems in OpenWrt
         run: milkflint/router-tests/run-modem.sh
+
+  network:
+    name: Packets, ${{ matrix.test }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The files in milkflint/ui/tests/router.
+        test:
+          - device-control
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.12.1
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: milkflint/ui/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+        working-directory: milkflint/ui
+
+      - name: Save with the page's code and send packets
+        run: milkflint/router-tests/run-network.sh ${{ matrix.test }}

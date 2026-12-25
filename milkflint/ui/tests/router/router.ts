@@ -7,7 +7,8 @@
 // So a test can save what a person would, and then look at what happens to the
 // packets of a device.
 //
-// To add a test, make a file next to this one:
+// To add a test, make a file next to this one, and add its name to the
+// `network` job in .github/workflows/router-tests.yml:
 //
 //   const router = await startRouter(['upnp']); // the feature's folder in milkflint-ui/files/features
 //
@@ -19,16 +20,21 @@
 //
 // A file has one router, and its tests run in order. The container goes away
 // when the file ends. A package that the feature needs goes in the `network`
-// stage of milkflint/router-tests/Dockerfile.
+// stage of milkflint/router-tests/Dockerfile. To run a file:
+// milkflint/router-tests/run-network.sh NAME.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
-import { applyWithRollback, type Change, confirm, firewallError, stage } from '@/lib/api/uci';
+import { useApply } from '@/hooks/use-apply';
+import type { Change } from '@/lib/api/uci';
 import { setSessionId } from '@/lib/ubus';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
-const IMAGE = 'milkflint-router-tests-network';
 
 export type Device = 'phone' | 'laptop';
 export const MAC: Record<Device, string> = { phone: '02:00:00:00:00:01', laptop: '02:00:00:00:00:02' };
@@ -36,7 +42,7 @@ export const MAC: Record<Device, string> = { phone: '02:00:00:00:00:01', laptop:
 export interface Router {
   /** Runs a command on the router, and gives what it printed. Throws when it fails. */
   sh: (command: string) => string;
-  /** Saves as a page does (hooks/use-apply.ts), and waits until the firewall has reloaded if its settings changed. */
+  /** Saves with the page's own code, and waits until the firewall has reloaded if its settings changed. */
   save: (changes: readonly Change[]) => Promise<void>;
   /** The address that a web server on the internet sees when the device opens a page. Undefined: it cannot open it. */
   addressOf: (device: Device) => string | undefined;
@@ -55,11 +61,28 @@ export async function until(what: string, isTrue: () => boolean, seconds = 20): 
   }
 }
 
+/** The save of every settings page. It is a React hook, so it needs a page around it. */
+function pageSave(): ReturnType<typeof useApply>['apply'] {
+  const hooks: ReturnType<typeof useApply>[] = [];
+  function Page({ onReady }: { onReady: (hook: ReturnType<typeof useApply>) => void }): null {
+    onReady(useApply());
+    return null;
+  }
+  renderToStaticMarkup(createElement(Page, { onReady: (hook) => hooks.push(hook) }));
+  const [hook] = hooks;
+  if (hook === undefined) throw new Error('The page did not render.');
+  return hook.apply;
+}
+
 /** Starts a router with the services of these features. */
 export async function startRouter(features: readonly string[]): Promise<Router> {
   const tests = `${repo}milkflint/router-tests`;
-  execFileSync('docker', ['build', '-q', '-t', IMAGE, '--target', 'network', '-f', `${tests}/Dockerfile`, tests], {
-    stdio: ['ignore', 'ignore', 'inherit'],
+  // Named by its content: another checkout can build another image at the same time.
+  const dockerfile = readFileSync(`${tests}/Dockerfile`);
+  const image = `milkflint-router-tests-network:${createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)}`;
+  execFileSync('docker', ['build', '-q', '-t', image, '--target', 'network', '-'], {
+    input: dockerfile,
+    stdio: ['pipe', 'ignore', 'inherit'],
   });
   // The rights are for the namespaces, the firewall and OpenWrt's own services. Never --privileged:
   // it gives the container the disks of this computer.
@@ -70,7 +93,7 @@ export async function startRouter(features: readonly string[]): Promise<Router> 
       ...['--security-opt', 'apparmor=unconfined', '--security-opt', 'seccomp=unconfined', '--tmpfs', '/tmp'],
       ...['-e', `FEATURES=${features.join(' ')}`],
       ...['-v', `${tests}:/tests:ro`, '-v', `${repo}package/milkflint/milkflint-ui/files:/milkflint:ro`],
-      IMAGE,
+      image,
     ],
     { encoding: 'utf8' },
   ).trim();
@@ -102,19 +125,16 @@ export async function startRouter(features: readonly string[]): Promise<Router> 
     setSessionId(login.parse(JSON.parse(sh(`ubus call session login '{"username":"root","password":""}'`))).ubus_rpc_session);
   };
   await ready();
+  const apply = pageSave();
 
   return {
     sh,
     addressOf,
     online: (device) => addressOf(device) !== undefined,
     save: async (changes) => {
-      await stage(changes);
       // A reload of the firewall removes this rule.
       sh('nft add rule inet fw4 forward counter comment before-save');
-      if (!(await applyWithRollback(60))) throw new Error('The router had nothing to change.');
-      const fault = await firewallError();
-      if (fault !== undefined) throw new Error(`The firewall cannot load this: ${fault}`);
-      await confirm();
+      if (!(await apply(changes))) throw new Error(`The page could not save this: ${JSON.stringify(changes)}`);
       if (!changes.some((c) => c.config === 'firewall')) return;
       await until('the firewall has reloaded', () => !run('nft list chain inet fw4 forward | grep before-save').ok);
       // fw4 has this lock until its include scripts are done too.
