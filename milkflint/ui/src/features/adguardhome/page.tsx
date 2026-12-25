@@ -128,11 +128,13 @@ function RouterPasswordNote(): ReactElement | null {
       <TriangleAlertIcon />
       <AlertTitle>{old ? 'Your router still uses the default password' : 'Your router has no admin password yet'}</AlertTitle>
       <AlertDescription>
-        Anyone who can sign in here can open AdGuard Home too. {old ? 'Change it' : 'Set one'} on{' '}
-        <a href={href('admin-password')} className={link}>
-          Router Access
-        </a>
-        .
+        <p>
+          Anyone who can sign in here can open AdGuard Home too. {old ? 'Change it' : 'Set one'} on{' '}
+          <a href={href('admin-password')} className={link}>
+            Router Access
+          </a>
+          .
+        </p>
       </AlertDescription>
     </Alert>
   );

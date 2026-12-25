@@ -25,8 +25,8 @@
 **MilkFlint4 3.2.6** is open-source, stock-based **OpenWrt `main`** firmware tuned specifically for the **GL.iNet Flint 4 (`GL-BE14000`)** — pairing kernel **6.18** and upstream **mt76** Wi‑Fi 7 with a fast, touchscreen-matched **Monokai milk** web UI.
 
 - **Pure Flint 4 focus:** GL-BE14000 only, clean OpenWrt `main` drivers, no closed `mt_wifi` blobs, no ported sysctl hacks.
-- **Everyday power-user UI:** Dedicated **VLANs & ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
-- **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
+- **Everyday power-user UI:** Dedicated **VLANs & Ports**, live **10G WAN / PHY** health, native **Software & Packages (`apk`)**, **Performance tuning** with live readback, and **LuCI App Launcher** when you need it.
+- **Built-in stack:** Persistent **AdGuard Home**, **Burrow VPN** (AirVPN, ProtonVPN, IVPN, Mullvad, NordVPN, WireGuard), **banIP**, **Live Traffic** (3D globe & pipeline), **Wi‑Fi Radar & Mesh**, **Smart Queue (CAKE)**, and **TProxy / BBR** kernel modules ready to go.
 
 > [!TIP]
 > **Upgrading from 2.0.0–3.2.5?** Leave **Keep settings** ON.
@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.6
 
-Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
+Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`) and the network packages that belong to it. Brings **banIP 2.0.1**, which now protects every internet line, and a **Live Traffic** page with filters, speeds, and replay. **Keep settings from 2.0.0 through 3.2.5.** See the [3.2.6 release notes](docs/RELEASE-3.2.6.md).
 
 ### 3.2.5
 

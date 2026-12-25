@@ -236,6 +236,7 @@ function write_users(passwd, group) {
 	// writefile creates 0600 files. ubusd runs as ubus and must keep reading these.
 	if (!chmod(passwd_tmp, 0o644) || !chmod(group_tmp, 0o644))
 		return false;
+	system([ 'fsync', passwd_tmp, group_tmp ]);
 	return rename(passwd_tmp, '/etc/passwd') && rename(group_tmp, '/etc/group');
 }
 

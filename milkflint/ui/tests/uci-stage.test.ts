@@ -13,7 +13,7 @@ const request = z.object({
 const realFetch = globalThis.fetch;
 
 // rpcd as far as stage() sees it: `staged` is what this session has staged
-function fakeRpcd(staged: Record<string, unknown[]>): string[] {
+function fakeRpcd(staged: Record<string, unknown[]>, availKb?: number): string[] {
   const calls: string[] = [];
   globalThis.fetch = (_input, init) => {
     const body: unknown = JSON.parse(typeof init?.body === 'string' ? init.body : 'null');
@@ -21,7 +21,12 @@ function fakeRpcd(staged: Record<string, unknown[]>): string[] {
       const { id, params } = request.parse(item);
       const [, object, method, args] = params;
       calls.push(`${object}.${method} ${JSON.stringify(args)}`);
-      const result = object === 'uci' && method === 'changes' ? [0, { changes: staged }] : [0];
+      const result =
+        object === 'uci' && method === 'changes'
+          ? [0, { changes: staged }]
+          : object === 'system' && availKb !== undefined
+            ? [0, { root: { free: availKb + 50, avail: availKb } }]
+            : [0];
       return { jsonrpc: '2.0', id, result };
     });
     return Promise.resolve(Response.json(replies));
@@ -62,7 +67,20 @@ test('with nothing staged, it reverts only the configs it changes', async () => 
 test('the reverts come before the first change', async () => {
   const calls = fakeRpcd({ wireless: [] });
   await stage([{ op: 'set', config: 'system', section: 'ntp', values: { enabled: '1' } }]);
-  const firstChange = calls.findIndex((c) => !c.startsWith('uci.revert') && !c.startsWith('uci.changes'));
+  const firstChange = calls.findIndex((c) => c.startsWith('uci.set'));
   const lastRevert = calls.findLastIndex((c) => c.startsWith('uci.revert'));
   assert.ok(lastRevert < firstChange, calls.join('\n'));
+});
+
+test('a full disk stops a save before anything is staged, and says so', async () => {
+  const calls = fakeRpcd({}, 0);
+  const change = { op: 'set', config: 'dhcp', section: 'lan', values: { ignore: '1' } } as const;
+  await assert.rejects(stage([change]), /storage is full/);
+  assert.equal(
+    calls.some((c) => c.startsWith('uci.set')),
+    false,
+  );
+  const roomy = fakeRpcd({}, 5000);
+  await stage([change]);
+  assert.ok(roomy.some((c) => c.startsWith('uci.set')));
 });

@@ -83,7 +83,7 @@ function set_keys(req) {
 	const body = length(lines) == 0 ? '' : join('\n', lines) + '\n';
 	mkdir(KEYS_DIR, 0o700);
 	chmod(KEYS_DIR, 0o700);
-	if (!writefile(`${KEYS}.tmp`, body) || !chmod(`${KEYS}.tmp`, 0o600) || !rename(`${KEYS}.tmp`, KEYS))
+	if (!writefile(`${KEYS}.tmp`, body) || !chmod(`${KEYS}.tmp`, 0o600) || system([ 'fsync', `${KEYS}.tmp` ]) != 0 || !rename(`${KEYS}.tmp`, KEYS))
 		return fail('write');
 	return { saved: true };
 }

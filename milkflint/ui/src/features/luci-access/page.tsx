@@ -160,7 +160,9 @@ export function LuciAccessPage(): ReactElement {
             <ClockIcon />
             <AlertTitle>LuCI Access turned off automatically</AlertTitle>
             <AlertDescription>
-              Your maintenance timer ended, so <code className="font-mono">/cgi-bin/luci/</code> redirects back to MilkFlint4.
+              <p>
+                Your maintenance timer ended, so <code className="font-mono">/cgi-bin/luci/</code> redirects back to MilkFlint4.
+              </p>
             </AlertDescription>
           </Alert>
         )}

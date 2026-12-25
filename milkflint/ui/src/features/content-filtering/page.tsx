@@ -287,16 +287,18 @@ export function ContentFilteringPage(): ReactElement {
                   title="Filtering"
                   value={
                     <div className="flex items-center gap-2">
-                      <Figure>{form.enabled ? 'Active' : 'Off'}</Figure>
-                      <Badge variant={form.enabled ? 'success' : 'secondary'}>
+                      <Figure>{!form.enabled ? 'Off' : data.ready.enabled ? 'Active' : 'Not filtering'}</Figure>
+                      <Badge variant={!form.enabled ? 'secondary' : data.ready.enabled ? 'success' : 'warning'}>
                         {form.enabled ? (form.preset === 'custom' ? 'Custom' : form.preset.toUpperCase()) : 'Off'}
                       </Badge>
                     </div>
                   }
                 >
                   {data.ready.enabled
-                    ? 'DNS filtering is on. Flow offload and Smart Queue stay as you set them.'
-                    : 'Needs AdGuard Home enabled'}
+                    ? form.enabled
+                      ? 'DNS filtering is on. Flow offload and Smart Queue stay as you set them.'
+                      : 'Nothing is filtered.'
+                    : 'Nothing is filtered until AdGuard Home is on.'}
                 </AnswerCell>
                 <AnswerCell title="Per-person profiles" value={<Figure>{String(summary?.activeProfiles ?? 0)}</Figure>}>
                   {`Out of ${String(data.people.length)} Device Control group${data.people.length === 1 ? '' : 's'}`}

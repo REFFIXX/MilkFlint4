@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { firstBootScript, portalDetectFor, readForm, type MeshForm, validateForm } from '../src/features/mesh/model.ts';
+import {
+  firstBootScript,
+  portalDetectFor,
+  readForm,
+  takesOver,
+  type MeshForm,
+  validateForm,
+} from '../src/features/mesh/model.ts';
 
 const base: MeshForm = {
   enabled: true,
@@ -46,4 +53,14 @@ test('first-boot script stays in confidence-test mode', () => {
   assert.match(script, /^uci set mesh11sd\.setup\.portal_detect='1'$/m);
   assert.doesNotMatch(script, /portal_detect='5'/);
   assert.match(script, /^uci set milkflint\.mesh\.role='peer'$/m);
+});
+
+test('asks first when a save hands the whole network to mesh11sd, and only then', () => {
+  const off = readForm([]);
+  const on = { ...off, enabled: true, autoConfig: true };
+  assert.equal(takesOver(on, off), true);
+  assert.equal(takesOver(on, { ...off, autoConfig: true }), true);
+  assert.equal(takesOver({ ...on, band: '5g' }, on), false);
+  assert.equal(takesOver({ ...off, enabled: true }, off), false);
+  assert.equal(takesOver(off, on), false);
 });

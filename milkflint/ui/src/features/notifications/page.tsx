@@ -152,6 +152,7 @@ export function NotificationsPage(): ReactElement {
               ['milkflint.notifications.server'],
               { recommended: 'https://ntfy.sh or your self-hosted HTTPS URL' },
             )}
+            error={form.enabled && !serverOk ? 'Enter an address that starts with https:// or http://.' : undefined}
           >
             <Input
               id="notifications-server"
@@ -171,6 +172,7 @@ export function NotificationsPage(): ReactElement {
               ['milkflint.notifications.topic'],
               { recommended: 'Random 16+ character string' },
             )}
+            error={form.enabled && !topicOk ? 'Enter a topic: letters, digits, - and _ only.' : undefined}
           >
             <Input
               id="notifications-topic"

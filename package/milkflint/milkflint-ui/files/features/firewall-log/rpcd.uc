@@ -289,10 +289,11 @@ return {
 				const f = open(tmp, 'w', 0o600);
 				if (!f)
 					return { ok: false, error: 'write' };
-				f.write(key + '\n');
-				f.close();
-				chmod(tmp, 0o600);
-				rename(tmp, KEY);
+				const all = f.write(key + '\n') == length(key) + 1;
+				if (f.close() != true || !all || !chmod(tmp, 0o600) || system([ 'fsync', tmp ]) != 0 || !rename(tmp, KEY)) {
+					unlink(tmp);
+					return { ok: false, error: 'write' };
+				}
 				return { ok: true };
 			}
 		}

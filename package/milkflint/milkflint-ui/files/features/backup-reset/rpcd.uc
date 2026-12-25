@@ -49,6 +49,7 @@ function write_index(items) {
 		return false;
 	}
 	chmod(tmp, 0o600);
+	system([ 'fsync', tmp ]);
 	if (!rename(tmp, SNAP_INDEX)) {
 		unlink(tmp);
 		return false;

@@ -166,8 +166,11 @@ export function PackagesPage(): ReactElement {
           <ShieldAlertIcon />
           <AlertTitle>Kernel modules stay built into firmware</AlertTitle>
           <AlertDescription>
-            Kernel packages (<code>kmod-*</code>) from public snapshots do not match MilkFlint4’s kernel 6.18 and are blocked
-            here. Core packages patched by MilkFlint4 ({pinnedCount} pinned) are locked so upgrades cannot break Wi-Fi or the UI.
+            <p>
+              Kernel packages (<code>kmod-*</code>) from public snapshots do not match MilkFlint4’s kernel 6.18 and are blocked
+              here. Core packages patched by MilkFlint4 ({pinnedCount} pinned) are locked so upgrades cannot break Wi-Fi or the
+              UI.
+            </p>
           </AlertDescription>
         </Alert>
 

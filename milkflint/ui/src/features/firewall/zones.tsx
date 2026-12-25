@@ -659,11 +659,13 @@ function DefaultsSheet({
             {f.offloadHw && (
               <Alert variant="warning">
                 <AlertDescription>
-                  Smart Queue can’t shape what bypasses the CPU: latency under load comes back (
-                  <a href={href('sqm')} className="underline">
-                    Smart Queue
-                  </a>
-                  ).
+                  <p>
+                    Smart Queue can’t shape what bypasses the CPU: latency under load comes back (
+                    <a href={href('sqm')} className="underline">
+                      Smart Queue
+                    </a>
+                    ).
+                  </p>
                 </AlertDescription>
               </Alert>
             )}

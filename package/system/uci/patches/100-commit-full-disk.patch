@@ -1,0 +1,39 @@
+A commit on a full disk left an empty /etc/config file: the new file was not checked
+before it replaced the old one, and the caller was told that all went well.
+
+--- a/file.c
++++ b/file.c
+@@ -742,6 +742,7 @@
+ 	char *filename = NULL;
+ 	struct stat statbuf;
+ 	volatile bool do_rename = false;
++	volatile bool disk_full = false;
+ 	const char *confdir;
+ 	int fd, sz;
+ 
+@@ -805,11 +806,11 @@
+ 
+ 	uci_export(ctx, f2, p, false);
+ 
+-	fflush(f2);
+-	fsync(fileno(f2));
++	/* a part of the new file must not replace the old one */
++	disk_full = ferror(f2) || fflush(f2) || fsync(fileno(f2));
+ 	uci_close_stream(f2);
+ 
+-	do_rename = true;
++	do_rename = !disk_full;
+ 
+ 	UCI_TRAP_RESTORE(ctx);
+ 
+@@ -825,6 +826,10 @@
+ 		}
+ 		free(path);
+ 	}
++	if (disk_full) {
++		unlink(filename);
++		UCI_THROW(ctx, UCI_ERR_IO);
++	}
+ 	if (ctx->err)
+ 		UCI_THROW(ctx, ctx->err);
+ }

@@ -47,7 +47,7 @@ function save_store(devices) {
 	if (length(text) > MAX_BYTES)
 		return { error: 'size' };
 	mkdir(DIR, 0o700);
-	if (!writefile(`${FILE}.tmp`, text) || !rename(`${FILE}.tmp`, FILE))
+	if (!writefile(`${FILE}.tmp`, text) || system([ 'fsync', `${FILE}.tmp` ]) != 0 || !rename(`${FILE}.tmp`, FILE))
 		return { error: 'write' };
 	return null;
 }

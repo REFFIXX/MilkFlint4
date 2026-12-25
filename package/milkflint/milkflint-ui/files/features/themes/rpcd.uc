@@ -84,7 +84,7 @@ function set_themes(req) {
 	if (length(text) > MAX_BYTES)
 		return fail('size');
 	mkdir(DIR, 0o700);
-	if (!writefile(`${FILE}.tmp`, text) || !rename(`${FILE}.tmp`, FILE))
+	if (!writefile(`${FILE}.tmp`, text) || system([ 'fsync', `${FILE}.tmp` ]) != 0 || !rename(`${FILE}.tmp`, FILE))
 		return fail('write');
 	return { saved: true };
 }

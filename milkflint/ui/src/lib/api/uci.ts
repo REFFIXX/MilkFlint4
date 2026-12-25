@@ -83,6 +83,21 @@ export function sectionChanges(
   return changes;
 }
 
+/** Less than this and a settings file may not fit: rpcd would say it saved, and keep the old one. */
+const ROOM_KB = 128;
+
+function storageFull(): Promise<boolean> {
+  return call('system', 'info', {}, z.object({ root: z.object({ avail: z.number().optional(), free: z.number() }) }))
+    .then(({ root }) => (root.avail ?? root.free) < ROOM_KB)
+    .catch(() => false);
+}
+
+function stagedConfigs(): Promise<string[]> {
+  return call('uci', 'changes', {}, z.object({ changes: z.record(z.string(), z.unknown()) }))
+    .then((r) => Object.keys(r.changes))
+    .catch((): string[] => []);
+}
+
 /**
  * Stage changes after dropping everything this session already has staged.
  * rpcd applies all of a session's staged changes, and a rollback stages
@@ -90,9 +105,10 @@ export function sectionChanges(
  * would apply the undone change too, without that page's checks.
  */
 export async function stage(changes: readonly Change[]): Promise<void> {
-  const staged = await call('uci', 'changes', {}, z.object({ changes: z.record(z.string(), z.unknown()) }))
-    .then((r) => Object.keys(r.changes))
-    .catch((): string[] => []);
+  const [full, staged] = await Promise.all([storageFull(), stagedConfigs()]);
+  if (full) {
+    throw new Error('The router’s storage is full. Clear the saved logs or remove a package, then save again.');
+  }
   const configs = [...new Set([...staged, ...changes.map((c) => c.config)])];
   await Promise.all(configs.map((config) => exec('uci', 'revert', { config }).catch(() => undefined)));
   for (const c of changes) {

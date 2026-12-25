@@ -28,7 +28,7 @@
 // firewall. Without kept router settings it puts OpenWrt's defaults back.
 'use strict';
 
-import { access, mkdir, popen, readfile, readlink, rename, unlink, writefile } from 'fs';
+import { access, chmod, mkdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 
@@ -392,10 +392,16 @@ function apply() {
 function put_back() {
 	for (let cfg in CONFIGS) {
 		const text = readfile(`${COPY}/${cfg}`);
-		if (text != null)
-			writefile(`/etc/config/${cfg}`, text);
+		const path = `/etc/config/${cfg}`;
+		if (text != null) {
+			// a full disk: half a file must not replace the settings
+			if (writefile(`${path}.tmp`, text) == length(text) && chmod(`${path}.tmp`, stat(path)?.mode ?? 0o600))
+				rename(`${path}.tmp`, path);
+			else
+				unlink(`${path}.tmp`);
+		}
 		else
-			unlink(`/etc/config/${cfg}`);
+			unlink(path);
 	}
 	apply();
 }

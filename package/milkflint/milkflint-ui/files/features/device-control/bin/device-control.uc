@@ -12,7 +12,7 @@
 // STATE either way.
 'use strict';
 
-import { readfile, writefile, open, rename, mkdir, popen, chmod } from 'fs';
+import { chmod, mkdir, open, popen, readfile, rename, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 
 export const STATE = '/etc/milkflint/device-control.json';
@@ -45,8 +45,15 @@ export function write_atomic(path, data, mode) {
 	const f = open(tmp, 'w', mode ?? 0o644);
 	if (!f)
 		return false;
-	f.write(data);
-	f.close();
+	// a full disk: half a file must not replace the old one
+	const all = f.write(data) == length(data);
+	if (f.close() != true || !all) {
+		unlink(tmp);
+		return false;
+	}
+	// on the flash before the name: a power cut must not leave an empty file
+	if (match(path, /^\/(etc|srv)\//))
+		system([ 'fsync', tmp ]);
 	return rename(tmp, path);
 };
 

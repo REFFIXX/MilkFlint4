@@ -31,8 +31,12 @@ export function CardAction({ className, ...props }: ComponentProps<'div'>): Reac
   return <div data-slot="card-action" className={cn('ml-auto flex items-center gap-2', className)} {...props} />;
 }
 
+/** A CardHeader in here (straight, or in a row of its own) lines up with the content: no second padding. */
+const INNER_HEADER =
+  '*:data-[slot=card-header]:px-0 [&>div>[data-slot=card-header]]:px-0 has-[>[data-slot=card-header]]:pt-0 has-[>div>[data-slot=card-header]]:pt-0';
+
 export function CardContent({ className, ...props }: ComponentProps<'div'>): ReactElement {
-  return <div data-slot="card-content" className={cn('px-5', className)} {...props} />;
+  return <div data-slot="card-content" className={cn('px-5', INNER_HEADER, className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: ComponentProps<'div'>): ReactElement {

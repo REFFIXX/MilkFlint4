@@ -167,7 +167,7 @@ function set_rc_local(req) {
 	text = replace(text, /\r/g, '\n');
 	if (length(text) == 0 || substr(text, -1) != '\n')
 		text += '\n';
-	if (!writefile(`${RC_LOCAL}.tmp`, text) || !rename(`${RC_LOCAL}.tmp`, RC_LOCAL))
+	if (!writefile(`${RC_LOCAL}.tmp`, text) || system([ 'fsync', `${RC_LOCAL}.tmp` ]) != 0 || !rename(`${RC_LOCAL}.tmp`, RC_LOCAL))
 		return fail('write');
 	return { saved: true };
 }

@@ -37,9 +37,11 @@ export function save(c) {
 		rmdir(dir);
 		return false;
 	}
-	f.write(sprintf('%J\n', c));
-	f.close();
-	const saved = rename(tmp, CONFIG);
+	const text = sprintf('%J\n', c);
+	const all = f.write(text) == length(text);
+	const closed = f.close() == true;
+	system([ 'fsync', tmp ]);
+	const saved = closed && all && rename(tmp, CONFIG);
 	unlink(tmp);
 	rmdir(dir);
 	return saved;

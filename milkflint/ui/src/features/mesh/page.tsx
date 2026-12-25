@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
@@ -35,6 +36,7 @@ import {
   type MeshForm,
   type MeshRole,
   readForm,
+  takesOver,
   toChanges,
   validateForm,
 } from './model';
@@ -109,6 +111,7 @@ export function MeshPage(): ReactElement {
     });
   });
   const status = usePoll(getMeshStatus, 8000, data !== undefined ? 'on' : 'off').data;
+  const [ask, setAsk] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -160,6 +163,21 @@ export function MeshPage(): ReactElement {
     );
   }
 
+  const save = (): void => {
+    setAsk(false);
+    void apply(toChanges(current, data.mesh, data.milkflint), {
+      after: async () => {
+        const res = await call(
+          'milkflint.mesh',
+          'sync',
+          {},
+          z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean() }),
+        );
+        if (!res.ok) throw new Error('Could not start or stop mesh11sd.');
+      },
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -181,9 +199,11 @@ export function MeshPage(): ReactElement {
         <Alert variant="warning" className="mb-4">
           <AlertTitle>mesh11sd owns wireless and network</AlertTitle>
           <AlertDescription>
-            With auto-config on, do not hand-edit wireless or network for the mesh. Change role and identity here, then reboot if
-            portal detection does not take effect. Pair with <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> on the
-            gate SSIDs so phones roam across APs.
+            <p>
+              It sets this router’s address (192.168.x.1), its name, and its Wi-Fi names and security, so changes on other pages
+              do not last. Turn Auto-config off and restart to get your own settings back. Pair with{' '}
+              <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> on the gate SSIDs so phones roam across APs.
+            </p>
           </AlertDescription>
         </Alert>
       )}
@@ -231,10 +251,12 @@ export function MeshPage(): ReactElement {
               <Alert variant="warning">
                 <AlertTitle>Keep WAN unplugged on this Access point</AlertTitle>
                 <AlertDescription>
-                  MilkFlint stores “Access point” as <code className="font-mono">milkflint.mesh.role=peer</code> while mesh11sd
-                  still uses <code className="font-mono">portal_detect=1</code> (same as Main · auto). That is intentional: code{' '}
-                  <code className="font-mono">5</code> is a specialised TPE trunk peer, not a home AP. With WAN up, mesh11sd may
-                  promote this node to Main — leave WAN empty so it stays a Mesh Peer.
+                  <p>
+                    MilkFlint stores “Access point” as <code className="font-mono">milkflint.mesh.role=peer</code> while mesh11sd
+                    still uses <code className="font-mono">portal_detect=1</code> (same as Main · auto). That is intentional: code{' '}
+                    <code className="font-mono">5</code> is a specialised TPE trunk peer, not a home AP. With WAN up, mesh11sd may
+                    promote this node to Main — leave WAN empty so it stays a Mesh Peer.
+                  </p>
                 </AlertDescription>
               </Alert>
             )}
@@ -242,7 +264,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-auto`}
               label="Auto-config (mesh11sd)"
               {...explain(
-                'When on, mesh11sd builds the wireless and network settings for the mesh for you. Recommended: Off (confidence-test) on brand-new hardware until mesh11sd status looks healthy, then On for day-to-day use.',
+                'When on, mesh11sd takes over this router’s network: it gets another address, and its Wi-Fi gets the names and the security set on this page. Good for an access point that only does mesh. On a router you use every day, keep it off and add a mesh network yourself. To undo it, turn it off and restart the router.',
                 ['mesh11sd.setup.auto_config'],
               )}
               status={
@@ -566,23 +588,44 @@ export function MeshPage(): ReactElement {
         invalid={loading || formError !== undefined || !data.compatible}
         onSave={() => {
           if (formError !== undefined || !data.compatible) return;
-          void apply(toChanges(current, data.mesh, data.milkflint), {
-            after: async () => {
-              const res = await call(
-                'milkflint.mesh',
-                'sync',
-                {},
-                z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean() }),
-              );
-              if (!res.ok) throw new Error('Could not start or stop mesh11sd.');
-            },
-          });
+          if (takesOver(current, data.form)) setAsk(true);
+          else save();
         }}
         onRevert={() => {
           setForm(undefined);
           reset();
         }}
       />
+
+      <Dialog open={ask} onOpenChange={setAsk}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Let mesh11sd take over this router’s network?</DialogTitle>
+            <DialogDescription asChild>
+              <div className="grid gap-2">
+                <p>
+                  Within a minute, this router gets another address (192.168.x.1) and its Wi-Fi gets the names and the security
+                  from this page. This page stops answering, and your devices have to join again.
+                </p>
+                <p>To undo it: turn Auto-config off, then restart the router. Your own settings come back.</p>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAsk(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={save}>
+              Turn on
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

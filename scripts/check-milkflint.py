@@ -440,6 +440,14 @@ def waits_for_log(text: str) -> bool:
     return any("ubus list log" not in command for command in commands)
 
 
+def careless_replace(text: str) -> bool:
+    """A file put in place without a look at whether it was written: a full disk leaves an empty one."""
+    closed = re.search(r"^\s*\w+\.close\(\);\s*(?:chmod\([^;]*\);\s*)?(?:return |const \w+ = )?rename\((?:tmp|[^,;]*\.tmp)", text, re.M)
+    written = re.search(r"^\s*writefile\((?:SAVED_\w+|[`'\"]/etc/)[^;]*;\s*rename\(", text, re.M)
+    direct = re.search(r"writefile\([`'\"]/etc/config/\$\{(?!SAVED\})", text)
+    return bool(closed or written or direct)
+
+
 def undeclared_args(text: str) -> list[str]:
     """Arguments an rpcd method reads and its `args` does not name."""
     functions = {
@@ -482,6 +490,8 @@ def check_ucode_runtime() -> None:
         for line in text.splitlines():
             if has_nul_regex(line):
                 fail(f"{rel}: a regular expression with \\0 throws in ucode, use [[:cntrl:]]: {line.strip()}")
+        if careless_replace(text):
+            fail(f"{rel}: replaces a saved file without checking that the new one was written (a full disk empties it)")
         if path.name == "rpcd.uc":
             if waits_for_log(text):
                 fail(f"{rel}: logread without `ubus list log >/dev/null 2>&1 && ` holds up every page while the log service is off")
@@ -521,6 +531,9 @@ def self_test() -> int:
         "args missing": len(undeclared_args(method % "")) == 1 and len(undeclared_args(named % "args: { o: 0 },")) == 1,
         "args after call": not undeclared_args((named % "").replace("call: go", "call: go, args: { n: 0 }")),
         "args declared": not undeclared_args(method % "args: { n: 0 },") and not undeclared_args(named % "args: { n: 0 },"),
+        "full disk": careless_replace("\tf.write(data);\n\tf.close();\n\treturn rename(tmp, path);")
+        and careless_replace("\twritefile(SAVED_STATE + '.tmp', x);\n\trename(SAVED_STATE + '.tmp', SAVED_STATE);"),
+        "full disk checked": not careless_replace("\tif (f.close() != true || !all) {\n\t\tunlink(tmp);\n\t}\n\treturn rename(tmp, path);"),
         "logread waits": waits_for_log("run(`logread -l 5`)") and waits_for_log("const L = 'logread';"),
         "logread asks": not waits_for_log("run(`ubus list log >/dev/null 2>&1 && logread -l 5`)"),
         "feed unpinned": len(feed_problems(pin)) == 1 and len(feed_problems(pin + ";main")) == 1,
@@ -1160,6 +1173,8 @@ def check_wifi_makefiles_and_pins() -> None:
             )
         if name in accepted and accepted[name][1] != "hold":
             fail(f"milkflint/upstream-accepted.txt must record {name} as hold")
+    if not (ROOT / "package/system/uci/patches/100-commit-full-disk.patch").is_file():
+        fail("package/system/uci/patches/100-commit-full-disk.patch is missing: a save on a full disk empties /etc/config files")
     ubus = makefile_field(ROOT / "package/system/ubus/Makefile", "PKG_SOURCE_VERSION")
     recorded, decision = accepted.get("ubus", ("", ""))
     if decision == "taken" and recorded != ubus:

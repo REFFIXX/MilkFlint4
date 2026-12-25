@@ -102,6 +102,11 @@ export function validateForm(form: MeshForm, hasMeshInterface = false): string |
   return undefined;
 }
 
+/** This save lets mesh11sd rebuild the network: a new address, Wi-Fi names and security for this router. */
+export function takesOver(form: MeshForm, saved: MeshForm): boolean {
+  return form.enabled && form.autoConfig && !(saved.enabled && saved.autoConfig);
+}
+
 export function toChanges(form: MeshForm, mesh: Section[], milkflint: Section[] = []): Change[] {
   const values: Record<string, string | undefined> = {
     enabled: form.enabled ? '1' : '0',

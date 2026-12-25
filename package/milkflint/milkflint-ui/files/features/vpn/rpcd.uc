@@ -168,6 +168,7 @@ function save_profiles(active, profiles) {
 	if (!writefile(tmp, text))
 		return { error: 'write' };
 	chmod(tmp, 0o600);
+	system([ 'fsync', tmp ]);
 	if (!rename(tmp, PROFILES)) {
 		unlink(tmp);
 		return { error: 'write' };

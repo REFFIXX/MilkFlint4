@@ -162,7 +162,7 @@ function write_token(token) {
 	if (!f)
 		return false;
 	const wrote = f.write(`${token}\n`) == length(token) + 1;
-	if (f.close() != true || !wrote || !chmod(tmp, 0o600) || !rename(tmp, TOKEN)) {
+	if (f.close() != true || !wrote || !chmod(tmp, 0o600) || system([ 'fsync', tmp ]) != 0 || !rename(tmp, TOKEN)) {
 		unlink(tmp);
 		return false;
 	}

@@ -65,7 +65,7 @@ function home_set(req) {
 	if (length(text) > HOME_MAX_BYTES)
 		return { error: 'size' };
 	mkdir(HOME_DIR, 0o700);
-	if (!writefile(`${HOME_FILE}.tmp`, text) || !rename(`${HOME_FILE}.tmp`, HOME_FILE))
+	if (!writefile(`${HOME_FILE}.tmp`, text) || system([ 'fsync', `${HOME_FILE}.tmp` ]) != 0 || !rename(`${HOME_FILE}.tmp`, HOME_FILE))
 		return { error: 'write' };
 	return { saved: true };
 }

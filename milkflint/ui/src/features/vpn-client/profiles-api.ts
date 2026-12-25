@@ -80,7 +80,8 @@ export async function saveProfiles(store: ProfileStore): Promise<ProfileStore> {
     'milkflint.vpn',
     'set_profiles',
     {
-      active: store.active ?? null,
+      // rpcd refuses the whole call for a null where it expects a string
+      active: store.active ?? '',
       profiles: store.profiles.map(toWire),
     },
     storeSchema,
