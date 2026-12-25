@@ -37,6 +37,10 @@ jobs:
       run:
         shell: bash
     steps:
+      # WSL adds the PATH of Windows, and OpenWrt cannot build with its spaces
+      - name: Use only the tools of Linux
+        run: echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -83,8 +87,14 @@ jobs:
           # nothing of an older build may end up in this image. A release, and a
           # run that asks for it, also compiles everything again.
           rm -rf files bin/targets
-          if [ "$CLEAN" = true ] || [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          # A tag on the commit that was just built from nothing needs no second time.
+          if [ "$CLEAN" = true ] || { [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "$(cat "$cache/clean-commit" 2>/dev/null)" != "$GITHUB_SHA" ]; }; then
             rm -rf bin build_dir staging_dir tmp
+          fi
+          if [ ! -e build_dir ] && [ ! -e staging_dir ]; then
+            echo "$GITHUB_SHA" > "$cache/clean-commit"
+          elif [ "$(cat "$cache/clean-commit" 2>/dev/null)" != "$GITHUB_SHA" ]; then
+            rm -f "$cache/clean-commit"
           fi
           # the feed step patches and moves these; put them back as they were
           for feed in feeds/*/; do
@@ -102,6 +112,7 @@ jobs:
         run: |
           cd "$TREE"
           export GITHUB_WORKSPACE="$TREE"
+          case "$PATH" in *" "*) echo "::error::PATH has a space: $PATH"; exit 1 ;; esac
           for step in "Feeds (packages / luci / …)" "Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)" "Configure (GL-BE14000)"; do
             echo "::group::$step"
             python3 scripts/workflow-step.py build-firmware.yml "$step" > "$RUNNER_TEMP/step.sh"
@@ -118,6 +129,7 @@ jobs:
         run: |
           cd "$TREE"
           export GITHUB_WORKSPACE="$TREE"
+          case "$PATH" in *" "*) echo "::error::PATH has a space: $PATH"; exit 1 ;; esac
           python3 scripts/workflow-step.py build-firmware.yml "Build" > "$RUNNER_TEMP/step.sh"
           bash -eo pipefail "$RUNNER_TEMP/step.sh"
 

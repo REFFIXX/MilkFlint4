@@ -436,7 +436,7 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
       ipaddr: ipPart ?? '',
       netmask,
       prefix,
-      dhcpEnabled: dhcp !== undefined && !bool(dhcp, 'ignore'),
+      dhcpEnabled: dhcp !== undefined && !bool(dhcp, 'ignore') && str(dhcp, 'dhcpv4') !== 'disabled',
       start: str(dhcp, 'start') ?? '100',
       limit: str(dhcp, 'limit') ?? '150',
       leasetime: str(dhcp, 'leasetime') ?? '12h',
@@ -992,6 +992,8 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
     limit: d.limit.trim() === '' ? '150' : d.limit.trim(),
     leasetime: d.leasetime.trim() === '' ? '12h' : d.leasetime.trim(),
     ignore: d.dhcpEnabled ? '0' : '1',
+    // without it, dnsmasq hands out no addresses
+    ...(d.dhcpEnabled && { dhcpv4: 'server' }),
   };
   const existingDhcp =
     current?.dhcpSection === undefined

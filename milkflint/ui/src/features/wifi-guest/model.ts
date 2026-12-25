@@ -406,13 +406,15 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
       config: 'dhcp',
       type: 'dhcp',
       name: id,
-      values: { interface: id, start: '100', limit: '150', leasetime: f.leasetime, ignore: '0' },
+      // without dhcpv4, dnsmasq hands out no addresses
+      values: { interface: id, start: '100', limit: '150', leasetime: f.leasetime, ignore: '0', dhcpv4: 'server' },
     });
   } else {
     const dhcpSet: Record<string, string> = {};
     if (f.leasetime !== net.form.leasetime) dhcpSet['leasetime'] = f.leasetime;
     // A pool left ignored (LuCI, or an older save) never hands out addresses.
     if (bool(net.dhcp, 'ignore')) dhcpSet['ignore'] = '0';
+    if (str(net.dhcp, 'dhcpv4') !== 'server') dhcpSet['dhcpv4'] = 'server';
     if (Object.keys(dhcpSet).length > 0) {
       changes.push({ op: 'set', config: 'dhcp', section: net.dhcp['.name'], values: dhcpSet });
     }

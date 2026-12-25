@@ -81,6 +81,15 @@ test('only the DHCP pool is written when the address stays', () => {
   assert.deepEqual(toChanges(form({ dhcp: false }), before), [
     { op: 'set', config: 'dhcp', section: 'lan', values: { ignore: '1', start: '100', limit: '150', leasetime: '12h' } },
   ]);
+  // dnsmasq hands out no addresses without dhcpv4
+  assert.deepEqual(toChanges(form({ limit: '50' }), before), [
+    {
+      op: 'set',
+      config: 'dhcp',
+      section: 'lan',
+      values: { ignore: '0', dhcpv4: 'server', start: '100', limit: '50', leasetime: '12h' },
+    },
+  ]);
   assert.equal(moves(form({ leasetime: '1h' }), before), false);
   assert.equal(moves(form({ prefix: '23' }), before), true);
 });

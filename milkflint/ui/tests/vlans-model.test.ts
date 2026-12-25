@@ -121,6 +121,7 @@ test('saveVlanChanges creates bridge, tagged trunk entry, interface, DHCP, firew
   const dhcp = changes.find((c) => c.op === 'add' && c.config === 'dhcp' && c.name === 'vlan44');
   assert.ok(dhcp?.op === 'add');
   assert.deepEqual(dhcp.values['dhcp_option'], ['6,192.168.44.153,1.1.1.1']);
+  assert.equal(dhcp.values['dhcpv4'], 'server', 'dnsmasq hands out no addresses without it');
   assert.ok(changes.some((c) => c.op === 'add' && c.config === 'milkflint' && c.name === 'vlan44'));
   assert.ok(
     changes.some((c) => c.op === 'set' && c.config === 'wireless' && c.section === 'iot_2g' && c.values['network'] === 'vlan44'),

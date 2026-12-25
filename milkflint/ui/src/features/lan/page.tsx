@@ -49,7 +49,7 @@ async function loadLan(): Promise<LanForm> {
   return {
     ipaddr: ip ?? '192.168.1.1',
     prefix: String(cidr !== undefined ? Number(cidr) : prefixLength(str(lan, 'netmask'))),
-    dhcp: pool !== undefined && !bool(pool, 'ignore'),
+    dhcp: pool !== undefined && !bool(pool, 'ignore') && str(pool, 'dhcpv4') !== 'disabled',
     start: str(pool, 'start') ?? '100',
     limit: str(pool, 'limit') ?? '150',
     leasetime: str(pool, 'leasetime') ?? '12h',
