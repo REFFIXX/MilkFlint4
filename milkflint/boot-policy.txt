@@ -48,5 +48,6 @@ nlbwmon on
 samba4 off
 sqm off
 tailscale off
+usbmode on
 usteer on
 wsdd2 off

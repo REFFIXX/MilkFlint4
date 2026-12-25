@@ -32,6 +32,12 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - DLNA publishes only shares that allow guests, or the folder chosen for TVs. A read-only share stays read-only for the accounts chosen on it. A new share cannot cover all of `/mnt/`.
   - The USB sharing page does not start NFS. NFS stays in the image, and an exports file made over SSH is left alone.
   - Turning sharing on or off, or unmounting a disk, no longer waits for the wsdd2 script.
+- **USB modem or phone as a backup connection**
+  - A USB modem, or an Android phone with USB tethering, can take over when the main connection stops. Set it up in the new card on **Internet** or **Multi-WAN**.
+  - Works with CDC Ethernet, RNDIS, NCM, QMI, and MBIM devices. A modem with a SIM asks for the APN, and for the PIN if the SIM has one.
+  - Setting one up turns Multi-WAN on. Without a modem set up, nothing changes.
+  - One modem at a time, IPv4 only. iPhones do not work.
+  - The tests of the connection use up to about 30 MB of mobile data a month.
 - **Pre-release audit and reliability fixes**
   - USB format refuses mount, share, account, sharing, and DLNA changes while a format is running. The page locks those controls, shows that a format is running, and unlocks them when it finishes.
   - The format script rechecks the disk after unmount, and its size and serial number again before `mkfs`, so a swapped disk is not erased.
@@ -70,3 +76,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 - Open **USB sharing** and confirm a plugged-in disk shows its filesystem, and that Format asks for the disk name and refuses a disk that changed.
 - After an upgrade with a USB share, press **Mount** and confirm that the old share opens again. Restart, and confirm that it comes back by itself.
 - Turn USB sharing on, add a share on a mounted disk, and confirm a LAN client can open it.
+- Plug in an Android phone with USB tethering, press **Use as backup…** on **Internet**, and confirm it says **Ready** while traffic stays on the WAN.
+- Unplug the WAN cable and confirm a LAN device is back online through the phone, then plug it in and confirm new connections use the WAN.
+- Do the same with a QMI or MBIM modem. The full list is in [`PLAN-usb-modem.md`](PLAN-usb-modem.md).
+- Without a modem, confirm that Multi-WAN is still off after the upgrade if it was off before.
