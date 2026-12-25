@@ -25,6 +25,7 @@ check() {
 	want "a fixed address has its name" 'nslookup nas.lan 127.0.0.1 | grep -q 192.168.1.55'
 	want "your SSH key" "grep -qF '$KEY' /etc/dropbear/authorized_keys"
 	want "your cron job" 'grep -q "# vm-test" /etc/crontabs/root'
+	never "a change that nobody confirmed before a power cut is gone" 'uci -q get network.vmundo'
 	never "no settings file is empty" 'find /etc/config -type f -size 0 ! -name "*apk-new" | grep -q .'
 	want "every settings file reads" 'for f in /etc/config/*; do uci -q show "${f##*/}" >/dev/null || exit 1; done'
 }

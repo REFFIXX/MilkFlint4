@@ -551,6 +551,8 @@ def self_test() -> int:
         "stale untested line": len(vm_test_problems(["a"], {"a": test}, "a  to do\nz  to do\n")) == 2,
         "untested without a reason": len(vm_test_problems(["a"], {}, "a\n")) == 1,
         "VM test that checks nothing": len(vm_test_problems(["a"], {"a": "on() {\n}\n"}, "")) == 1,
+        "save without undo": applies_directly("await applyUnchecked();") and applies_directly("exec('uci', 'apply', {})"),
+        "save with undo": not applies_directly("void apply(changes); exec('uci', 'set', x)"),
         "release without the VM test": release_without_vm(gate % "build") and release_without_vm("jobs:\n"),
         "release with the VM test": not release_without_vm(gate % "[build, vm-test]"),
     }
@@ -965,6 +967,23 @@ def release_without_vm(text: str, job: str = "release") -> bool:
     return not needs or "vm-test" not in needs[1] or "uses: ./.github/workflows/vm-test.yml" not in text
 
 
+def applies_directly(text: str) -> bool:
+    return re.search(r"\b(applyUnchecked|applyWithRollback)\b|'uci',\s*'apply'", text) is not None
+
+
+def check_undo() -> None:
+    """A save that goes around use-apply.ts has no automatic undo, and can lock a person out."""
+    ui = ROOT / "milkflint/ui/src"
+    # its firewall save is inside withUndo, and the other writes only /etc/config/milkflint
+    allowed = {"lib/api/uci.ts", "hooks/use-apply.ts", "features/content-filtering/api.ts"}
+    for path in sorted(ui.rglob("*.ts*")):
+        name = path.relative_to(ui).as_posix()
+        if name not in allowed and applies_directly(path.read_text(errors="replace")):
+            fail(f"milkflint/ui/src/{name}: save through useApply, which undoes a change that locks a person out")
+    if "armUndo" not in (ui / "hooks/use-apply.ts").read_text():
+        fail("milkflint/ui/src/hooks/use-apply.ts: a save has no automatic undo")
+
+
 def check_self_hosted_runner() -> None:
     """The repository is public: a pull request must not run code on the owner's PC."""
     for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
@@ -1309,6 +1328,7 @@ def main() -> int:
     check_contracts()
     check_boot_policy_rcd()
     check_self_hosted_runner()
+    check_undo()
     check_vm_tests()
     check_release_gate()
     check_secure_context()

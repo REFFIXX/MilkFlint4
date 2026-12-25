@@ -196,6 +196,7 @@ def fresh(router: Router, new: Path, pages: bool) -> None:
     router.run("check")
     router.run("mode")
     router.run("check")
+    router.run("undo")
     router.say("--- power cut")
     router.text("sync")
     router.cut_power()

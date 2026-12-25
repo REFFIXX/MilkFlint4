@@ -40,6 +40,8 @@ milkflint-mesh on
 milkflint-network-quality on
 milkflint-startup on
 milkflint-tuning on
+# Puts settings back that nobody confirmed before a power cut.
+milkflint-undo on
 milkflint-upnp on
 milkflint-vpn on
 milkflint-wifi on

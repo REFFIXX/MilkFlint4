@@ -15,6 +15,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { ApplyState } from '@/hooks/use-apply';
+import { withUndo } from '@/lib/undo';
 import { useLoad } from '@/hooks/use-load';
 import { formatNumber } from '@/lib/format';
 import { call } from '@/lib/ubus';
@@ -72,18 +73,20 @@ export function TuningPage(): ReactElement {
       const govChanged = live !== undefined && form.governor !== live.governor;
       const ccChanged = live !== undefined && (form.tcpCc ?? '') !== (live.tcpCc ?? '');
       const ctChanged = live !== undefined && (form.conntrackSetting ?? '') !== (live.conntrackSetting ?? '');
-      const next = await call(
-        'milkflint.tuning',
-        'apply',
-        {
-          flow: flowPair.flow,
-          flowHw: hardwareAllowed(flowPair.flowHw, form.sqmOn) ? flowPair.flowHw : false,
-          steering: steeringValue(form.steering),
-          ...(govChanged ? { governor: form.governor } : {}),
-          ...(ccChanged ? { tcpCc: form.tcpCc ?? '' } : {}),
-          ...(ctChanged ? { setConntrack: true, conntrackSetting: form.conntrackSetting ?? '' } : {}),
-        },
-        schema,
+      const next = await withUndo(['network', 'firewall'], () =>
+        call(
+          'milkflint.tuning',
+          'apply',
+          {
+            flow: flowPair.flow,
+            flowHw: hardwareAllowed(flowPair.flowHw, form.sqmOn) ? flowPair.flowHw : false,
+            steering: steeringValue(form.steering),
+            ...(govChanged ? { governor: form.governor } : {}),
+            ...(ccChanged ? { tcpCc: form.tcpCc ?? '' } : {}),
+            ...(ctChanged ? { setConntrack: true, conntrackSetting: form.conntrackSetting ?? '' } : {}),
+          },
+          schema,
+        ),
       );
       setLatest(next);
       setEdit(undefined);
