@@ -1,0 +1,82 @@
+name: Network tests
+
+# Saves settings with the pages' own code on OpenWrt in Docker, and checks which packets go
+# through. This is not in Router tests, because it must also run when the source of a page
+# changes, and those jobs do not use that source.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/network-tests.yml
+      - include/rootfs.mk
+      - milkflint/boot-policy.txt
+      - milkflint/router-tests/Dockerfile
+      - milkflint/router-tests/home-network
+      - milkflint/router-tests/network-boot.sh
+      - milkflint/router-tests/package.mk
+      - milkflint/router-tests/run-network.sh
+      - milkflint/ui/pnpm-lock.yaml
+      - milkflint/ui/src/**/*.ts
+      - milkflint/ui/tests/resolve.ts
+      - milkflint/ui/tests/router/**
+      - package/milkflint/milkflint-ui/**
+      - rules.mk
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/network-tests.yml
+      - include/rootfs.mk
+      - milkflint/boot-policy.txt
+      - milkflint/router-tests/Dockerfile
+      - milkflint/router-tests/home-network
+      - milkflint/router-tests/network-boot.sh
+      - milkflint/router-tests/package.mk
+      - milkflint/router-tests/run-network.sh
+      - milkflint/ui/pnpm-lock.yaml
+      - milkflint/ui/src/**/*.ts
+      - milkflint/ui/tests/resolve.ts
+      - milkflint/ui/tests/router/**
+      - package/milkflint/milkflint-ui/**
+      - rules.mk
+
+permissions:
+  contents: read
+
+concurrency:
+  group: network-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  network:
+    name: Packets, ${{ matrix.test }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The files in milkflint/ui/tests/router.
+        test:
+          - device-control
+          - firewall
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.12.1
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: milkflint/ui/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+        working-directory: milkflint/ui
+
+      - name: Save with the page's code and send packets
+        run: milkflint/router-tests/run-network.sh ${{ matrix.test }}

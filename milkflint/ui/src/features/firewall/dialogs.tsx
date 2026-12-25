@@ -3,14 +3,12 @@ import type { Change } from '@/lib/api/uci';
 import { ForwardSheet } from '../port-forwards/forward-sheet';
 import type { FirewallData } from './api';
 import { BlockSheet } from './blocks';
-import type { Actions } from './forms';
+import { type Actions, deleteChange } from './forms';
 import { managerOf } from './model';
 import { NatSheet } from './nat';
 import { ConfirmDialog } from './parts';
 import { RuleSheet } from './rule-sheet';
 import type { OpenDialog } from './use-actions';
-
-const deleteChange = (section: string): Change[] => [{ op: 'delete', config: 'firewall', section }];
 
 /** Whichever of the Firewall and Port forwards pages' editors (side sheets) or confirmations is open. */
 export function FirewallDialogs({

@@ -79,6 +79,8 @@ export interface Actions {
   confirm: (c: { title: string; body: string; action: string; changes: Change[] }) => void;
 }
 
+export const deleteChange = (section: string): Change[] => [{ op: 'delete', config: 'firewall', section }];
+
 const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** A counter for a table cell: 3.4k, 222.9k. */
