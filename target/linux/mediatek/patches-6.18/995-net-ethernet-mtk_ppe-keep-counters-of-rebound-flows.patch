@@ -1,0 +1,194 @@
+From: MilkFlint4 <https://github.com/REFFIXX/MilkFlint4>
+Subject: [PATCH] net: ethernet: mtk_ppe: keep the counters of a flow that is bound again
+
+mtk_flow_offload_stats() reports the difference to the last total of a flow.
+That total could go down: binding a hardware entry resets its counters, and
+so does the next owner of the entry, without adding them to prev_packets and
+prev_bytes first. The difference is then negative, nf_ct_acct_add() takes it
+as unsigned int, and conntrack (so also nlbwmon) counts 2^32 too many.
+
+A total could also grow by itself: a flow whose entry has ended kept its hash,
+so every poll added the old counters to prev_packets and prev_bytes again.
+
+Add the counters of an entry to the flow, or to the bridge flow of a subflow,
+exactly once: before the flow lets go of the entry, and before the entry is
+bound again.
+
+Reported at https://github.com/REFFIXX/MilkFlint4/issues/89
+---
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.c
+@@ -701,6 +701,29 @@
+ 	return !memcmp(&entry->data.data, &data->data, len - 4);
+ }
+ 
++/* Keep what the hardware entry has counted before the flow lets go of it */
++static void
++mtk_flow_entry_save_acct(struct mtk_ppe *ppe, struct mtk_flow_entry *entry)
++{
++	struct mtk_flow_entry *flow = entry;
++	struct mtk_foe_accounting *acct;
++
++	if (entry->type == MTK_FLOW_TYPE_L2 || entry->hash == 0xffff)
++		return;
++
++	acct = mtk_ppe_mib_entry_read(ppe, entry->hash);
++	if (!acct)
++		return;
++
++	if (entry->type == MTK_FLOW_TYPE_L2_SUBFLOW)
++		flow = entry->l2_flow;
++
++	flow->prev_packets += acct->packets;
++	flow->prev_bytes += acct->bytes;
++	acct->packets = 0;
++	acct->bytes = 0;
++}
++
+ static void
+ __mtk_foe_entry_unbind(struct mtk_ppe *ppe, struct mtk_flow_entry *entry)
+ {
+@@ -714,6 +737,7 @@
+ 	hwe->ib1 |= FIELD_PREP(MTK_FOE_IB1_STATE, MTK_FOE_STATE_INVALID);
+ 	dma_wmb();
+ 	mtk_ppe_cache_clear(ppe);
++	mtk_flow_entry_save_acct(ppe, entry);
+ 	entry->hash = 0xffff;
+ }
+ 
+@@ -824,7 +848,6 @@
+ 	struct mtk_foe_entry foe = {};
+ 	struct mtk_foe_entry *hwe;
+ 	u16 hash = entry->hash;
+-	bool ret = false;
+ 	int len;
+ 
+ 	if (hash == 0xffff)
+@@ -836,34 +859,26 @@
+ 
+ 	if (!mtk_flow_entry_match(ppe->eth, entry, &foe, len) ||
+ 	    FIELD_GET(MTK_FOE_IB1_STATE, foe.ib1) != MTK_FOE_STATE_BIND) {
+-		acct = mtk_ppe_acct_data(ppe, hash);
+-		if (acct) {
+-			entry->prev_packets += acct->packets;
+-			entry->prev_bytes += acct->bytes;
+-		}
+-
+-		goto out;
++		mtk_flow_entry_save_acct(ppe, entry);
++		entry->hash = 0xffff;
++		return false;
+ 	}
+ 
+ 	entry->data.ib1 = foe.ib1;
+ 	acct = mtk_ppe_mib_entry_read(ppe, hash);
+-	ret = true;
+-
+-out:
+ 	if (acct) {
+ 		*packets += acct->packets;
+ 		*bytes += acct->bytes;
+ 	}
+ 
+-	return ret;
++	return true;
+ }
+ 
+ static void
+-mtk_flow_entry_update_l2(struct mtk_ppe *ppe, struct mtk_flow_entry *entry)
++mtk_flow_entry_update_l2(struct mtk_ppe *ppe, struct mtk_flow_entry *entry,
++			 u64 *packets, u64 *bytes)
+ {
+ 	u32 ib1_ts_mask = mtk_get_ib1_ts_mask(ppe->eth);
+-	u64 *packets = &entry->packets;
+-	u64 *bytes = &entry->bytes;
+ 	struct mtk_flow_entry *cur;
+ 	struct hlist_node *tmp;
+ 	int idle;
+@@ -873,8 +888,6 @@
+ 		int cur_idle;
+ 
+ 		if (!mtk_flow_entry_update(ppe, cur, packets, bytes)) {
+-			entry->prev_packets += cur->prev_packets;
+-			entry->prev_bytes += cur->prev_bytes;
+ 			__mtk_foe_entry_clear(ppe, cur, false);
+ 			continue;
+ 		}
+@@ -892,15 +905,18 @@
+ void mtk_foe_entry_get_stats(struct mtk_ppe *ppe, struct mtk_flow_entry *entry,
+ 			     int *idle)
+ {
+-	entry->packets = entry->prev_packets;
+-	entry->bytes = entry->prev_bytes;
++	u64 packets = 0, bytes = 0;
+ 
+ 	spin_lock_bh(&ppe_lock);
+ 
+ 	if (entry->type == MTK_FLOW_TYPE_L2)
+-		mtk_flow_entry_update_l2(ppe, entry);
++		mtk_flow_entry_update_l2(ppe, entry, &packets, &bytes);
+ 	else
+-		mtk_flow_entry_update(ppe, entry, &entry->packets, &entry->bytes);
++		mtk_flow_entry_update(ppe, entry, &packets, &bytes);
++
++	/* after the update, which moves the counters of ended entries here */
++	entry->packets = entry->prev_packets + packets;
++	entry->bytes = entry->prev_bytes + bytes;
+ 
+ 	*idle = __mtk_foe_entry_idle_time(ppe, entry->data.ib1);
+ 
+@@ -1013,6 +1029,7 @@
+ 
+ 	flow_info->type = MTK_FLOW_TYPE_L2_SUBFLOW;
+ 	flow_info->hash = hash;
++	flow_info->l2_flow = entry;
+ 	flow_info->wed_index = entry->wed_index;
+ 	flow_info->wcid = entry->wcid;
+ 
+@@ -1089,6 +1106,11 @@
+ 
+ 	dscp = mtk_ppe_skb_dscp(skb);
+ 
++	/* The commit below resets the counters of this hardware entry */
++	hlist_for_each_entry(entry, head, list)
++		if (entry->hash == hash)
++			mtk_flow_entry_save_acct(ppe, entry);
++
+ 	hlist_for_each_entry_safe(entry, n, head, list) {
+ 		if (found ||
+ 		    !mtk_flow_entry_match(ppe->eth, entry, &foe, entry_len)) {
+@@ -1098,6 +1120,8 @@
+ 		}
+ 
+ 		found = true;
++		if (entry->hash != hash)
++			mtk_flow_entry_save_acct(ppe, entry);
+ 		if (!mtk_foe_entry_set_prio(ppe, entry, &entry->data, dscp)) {
+ 			entry->hash = 0xffff;
+ 			continue;
+--- a/drivers/net/ethernet/mediatek/mtk_ppe.h
++++ b/drivers/net/ethernet/mediatek/mtk_ppe.h
+@@ -322,6 +322,7 @@
+ 	u16 rx_wcid;
+ 	struct mtk_foe_entry data;
+ 	struct rhash_head node;
++	struct mtk_flow_entry *l2_flow; /* L2 subflows: the flow they count for */
+ 	unsigned long cookie;
+ 	u64 prev_packets, prev_bytes;
+ 	u64 packets, bytes;
+--- a/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
++++ b/drivers/net/ethernet/mediatek/mtk_ppe_offload.c
+@@ -633,8 +633,11 @@
+ 	packets = entry->packets;
+ 	bytes = entry->bytes;
+ 	mtk_foe_entry_get_stats(eth->ppe[entry->ppe_index], entry, &idle);
+-	f->stats.pkts += entry->packets - packets;
+-	f->stats.bytes += entry->bytes - bytes;
++	/* conntrack adds these as unsigned int: a step back would add 2^32 */
++	if (entry->packets > packets)
++		f->stats.pkts += entry->packets - packets;
++	if (entry->bytes > bytes)
++		f->stats.bytes += entry->bytes - bytes;
+ 	f->stats.lastused = jiffies - idle * HZ;
+ 
+ 	return 0;
