@@ -1,35 +1,48 @@
 // One USB disk: its drawing, its space and its shares, or what to do next with it.
 import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { DiskArt } from './art';
-import { conditionOf, diskName, freeText, gb, shareLine, spaceOf } from './model';
+import { DISCONNECTED } from './draft';
+import { conditionOf, diskName, diskTitleId, freeText, gb, shareState, spaceOf } from './model';
+import { Actions, CardDialog, Facts, Note, TechnicalDetails } from './parts';
 import type { AbsentDisk, DiskPart, SavedShare, UsbDisk } from './schema';
+import { type ShareAction, ShareRow } from './share-row';
 
 export interface DiskCardProps {
   disk: UsbDisk | AbsentDisk;
   /** All shares of the router. The card shows those of its disk. */
   shares: readonly SavedShare[];
-  /** The sharing switch of the router. */
-  sharing: boolean;
   /** Something runs on the router, so the buttons are off. */
   locked?: boolean;
   /** The router formats this disk. */
   working?: boolean;
+  /** The router makes a share on this disk. */
+  job?: ShareJob | undefined;
+  /** The router changes a share. */
+  applying?: boolean;
+  /** What to do next with the newest share of this disk. */
+  next?: ReactNode;
   onAddShare: (disk: UsbDisk) => void;
   onFormat: (disk: UsbDisk) => void;
   /** Answers with what stopped it, if the dialog must say so. It never rejects. */
   onEject: (disk: UsbDisk) => Promise<'in_use' | 'changed' | undefined>;
   onForget: (disk: AbsentDisk) => void;
-  onEdit: (share: SavedShare) => void;
-  onDelete: (share: SavedShare) => void;
+  onAction: (action: ShareAction, share: SavedShare) => void;
   /** Read the disks again. */
   onCheckAgain: () => void;
+}
+
+export interface ShareJob {
+  /** The router also makes its folder. */
+  makesFolder: boolean;
+  /** In milliseconds since 1970. */
+  startedAt: number;
 }
 
 type OpenDialog = 'eject' | 'in-use' | 'changed' | 'details' | 'forget';
@@ -46,10 +59,11 @@ const STATE = {
 const lastFour = (serial: string): string => serial.slice(-4);
 
 export function DiskCard(props: DiskCardProps): ReactElement {
-  const { disk, sharing, locked = false, working = false, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
+  const { disk, applying = false, locked = false, job, onAddShare, onFormat, onEject, onForget, onCheckAgain } = props;
+  const working = props.working === true || job !== undefined;
   const [dialog, setDialog] = useState<OpenDialog>();
   const [ejecting, setEjecting] = useState(false);
-  const titleId = useId();
+  const titleId = diskTitleId(disk);
 
   const name = diskName(disk);
   const condition = conditionOf(disk);
@@ -142,7 +156,7 @@ export function DiskCard(props: DiskCardProps): ReactElement {
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <h2 id={titleId} className="min-w-0 text-lg font-semibold break-words">
+                <h2 id={titleId} tabIndex={-1} className="min-w-0 text-lg font-semibold break-words">
                   {name}
                 </h2>
                 {part?.fstype === 'ntfs' && <NtfsSymbol />}
@@ -152,16 +166,16 @@ export function DiskCard(props: DiskCardProps): ReactElement {
             <Badge variant={state.variant}>{state.badge}</Badge>
           </div>
           {(working || !shared) && plugged && <Steps name={name} prepared={condition === 'ready' && !working} />}
+          {job !== undefined && <JobProgress name={name} job={job} />}
           {condition === 'ready' && shared && !working && part !== undefined && part.mount !== '' && (
             <SpaceBar name={name} part={part} shares={shares} />
           )}
           {condition === 'ejected' && (
-            <div className="flex gap-2.5 rounded-lg bg-success-subtle px-3.5 py-3">
-              <CheckIcon aria-hidden className="mt-0.5 size-4.5 shrink-0 text-success" />
+            <Note tone="success">
               <p>
                 <b>You can unplug {name} now.</b> To use it again, unplug it and plug it in.
               </p>
-            </div>
+            </Note>
           )}
           {connected !== undefined && plugged && !working && !(condition === 'ready' && shared) && (
             <NextStep
@@ -173,22 +187,22 @@ export function DiskCard(props: DiskCardProps): ReactElement {
               onCheckAgain={onCheckAgain}
             />
           )}
+          {plugged && !working && props.next}
           {shared && !working && (
             <ul className="grid gap-3">
               {shares.map((share) => (
                 <ShareRow
                   key={share.section}
                   share={share}
-                  line={shareLine(share, name, folder)}
-                  state={plugged ? (sharing ? 'On' : 'Off') : 'Not connected'}
+                  state={shareState(share, { name, folder, plugged })}
+                  applying={applying}
                   locked={locked}
-                  onEdit={props.onEdit}
-                  onDelete={props.onDelete}
+                  onAction={props.onAction}
                 />
               ))}
             </ul>
           )}
-          {connected !== undefined && condition === 'ready' && shared && !working && (
+          {connected !== undefined && condition === 'ready' && shared && !working && !applying && (
             <Button
               variant="outline"
               className="w-fit"
@@ -211,10 +225,9 @@ export function DiskCard(props: DiskCardProps): ReactElement {
       <CardDialog open={dialog === 'eject' || dialog === 'changed'} onClose={close} title={`Eject ${name}?`} described>
         <DialogDescription className="text-foreground">Its files will not be available on the network.</DialogDescription>
         {dialog === 'changed' && (
-          <div role="alert" className="flex gap-2.5 rounded-lg bg-warning-subtle px-3.5 py-3 text-sm">
-            <TriangleAlertIcon aria-hidden className="mt-0.5 size-4.5 shrink-0 text-warning" />
-            <p>The disk was disconnected. Connect it again to continue.</p>
-          </div>
+          <Note tone="warning" role="alert">
+            <p>{DISCONNECTED}</p>
+          </Note>
         )}
         <Actions>
           <Button variant="outline" disabled={ejecting} onClick={close}>
@@ -350,10 +363,59 @@ function Steps({ name, prepared }: { name: string; prepared: boolean }): ReactEl
   );
 }
 
+/** What the router does now. It answers only at the end, so the steps after the first one stay open. */
+function JobProgress({ name, job }: { name: string; job: ShareJob }): ReactElement {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    heading.current?.focus();
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - job.startedAt) / 1000));
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [job.startedAt]);
+  const steps = [...(job.makesFolder ? ['Make the folder'] : []), 'Start sharing'];
+  return (
+    <>
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
+        Setting up {name}
+      </h3>
+      <ol className="grid gap-2.5">
+        <li className="flex items-center gap-2.5">
+          <CheckIcon aria-hidden className="size-4.5 shrink-0 text-success" />
+          Checked the disk
+        </li>
+        {steps.map((step, i) => (
+          <li key={step} className={cn('flex items-center gap-2.5', i === 0 ? 'font-semibold' : 'text-muted-foreground')}>
+            <span
+              className={cn(
+                'size-4.5 shrink-0 rounded-full border-2',
+                i === 0 ? 'animate-spin border-primary border-r-transparent' : 'border-rule',
+              )}
+            />
+            {step}
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">
+        Time: {Math.floor(seconds / 60)} min {String(seconds % 60).padStart(2, '0')} s
+      </p>
+      <Note tone="warning">
+        <p>
+          <b>Do not disconnect the disk or turn off the router.</b>
+        </p>
+        <p>You can close this page. The router continues.</p>
+      </Note>
+    </>
+  );
+}
+
 function SpaceBar({ name, part, shares }: { name: string; part: DiskPart; shares: readonly SavedShare[] }): ReactElement {
   const space = spaceOf(
     part,
-    shares.map((share) => share.kind),
+    shares.map((share) => share.type),
   );
   const free = `${freeText(part.free)} free`;
   return (
@@ -440,61 +502,6 @@ function NextStep({
   );
 }
 
-function ShareRow({
-  share,
-  line,
-  state,
-  locked,
-  onEdit,
-  onDelete,
-}: {
-  share: SavedShare;
-  line: string;
-  state: 'On' | 'Off' | 'Not connected';
-  locked: boolean;
-} & Pick<DiskCardProps, 'onEdit' | 'onDelete'>): ReactElement {
-  return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t pt-3">
-      <div>
-        <b className="break-words">{share.name}</b>
-        <span className="block text-sm/4 break-words text-muted-foreground">{line}</span>
-      </div>
-      <Badge
-        variant={state === 'On' ? 'success' : state === 'Off' ? 'secondary' : 'warning'}
-        className={cn(state === 'Off' && 'before:size-1.5 before:rounded-full before:bg-current')}
-      >
-        {state}
-      </Badge>
-      <div className="col-span-full -ml-3 flex flex-wrap items-center gap-1">
-        <Button
-          size="sm"
-          variant="ghost"
-          className="border border-transparent"
-          aria-label={`Edit ${share.name}`}
-          disabled={locked}
-          onClick={() => {
-            onEdit(share);
-          }}
-        >
-          Edit
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="border border-transparent"
-          aria-label={`Delete the share ${share.name}`}
-          disabled={locked}
-          onClick={() => {
-            onDelete(share);
-          }}
-        >
-          Delete…
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 function AdvancedFormat({
   disk,
   part,
@@ -560,61 +567,8 @@ function Details({ disk, part }: { disk: UsbDisk | AbsentDisk; part: DiskPart | 
         ].filter((line) => line !== false);
   return (
     <>
-      <dl className="grid text-sm min-[701px]:grid-cols-[8.5em_minmax(0,1fr)] min-[701px]:gap-x-3.5 min-[701px]:gap-y-2">
-        {rows.map(([term, value]) => (
-          <div key={term} className="contents">
-            <dt className="text-muted-foreground">{term}</dt>
-            <dd className="mb-2 min-[701px]:mb-0">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {technical.length > 0 && (
-        <details className="text-xs">
-          <summary className="w-fit cursor-pointer py-1.5 font-medium text-muted-foreground hover:text-foreground">
-            Technical details
-          </summary>
-          <pre className="mt-1 rounded-lg bg-muted px-3.5 py-3 font-mono text-xs/4.5 [overflow-wrap:anywhere] whitespace-pre-wrap">
-            {technical.join('\n')}
-          </pre>
-        </details>
-      )}
+      <Facts rows={rows} />
+      {technical.length > 0 && <TechnicalDetails lines={technical} />}
     </>
   );
-}
-
-function CardDialog({
-  open,
-  onClose,
-  title,
-  described = false,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  /** It has a DialogDescription. */
-  described?: boolean;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent
-        showClose={false}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4.5 min-[701px]:p-6 sm:max-w-lg"
-        {...(described ? {} : { 'aria-describedby': undefined })}
-      >
-        <DialogTitle className="pr-0">{title}</DialogTitle>
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Actions({ children }: { children: ReactNode }): ReactElement {
-  return <div className="flex flex-wrap justify-end gap-2 max-[701px]:*:flex-auto">{children}</div>;
 }

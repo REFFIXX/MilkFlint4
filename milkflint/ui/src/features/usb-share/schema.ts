@@ -5,10 +5,16 @@ const shareSchema = z.object({
   section: z.string().optional(),
   name: z.string(),
   path: z.string(),
-  readOnly: z.boolean(),
-  guest: z.boolean(),
-  users: z.array(z.string()).optional(),
-  kind: z.enum(['share', 'timemachine']).optional(),
+  type: z.enum(['shared', 'tm']),
+  access: z.enum(['accounts', 'both', 'guests']),
+  people: z.array(z.object({ name: z.string(), write: z.boolean() })),
+  guestWrite: z.boolean(),
+  /** In the network list of other devices. */
+  show: z.boolean(),
+  /** Seconds since 1970. 0 is a share that is on, 1 is a pause with no known time. */
+  paused: z.number(),
+  /** The disk is there, but the folder is not. */
+  missing: z.boolean(),
 });
 
 const partSchema = z.object({
@@ -66,9 +72,22 @@ export const formatStatusSchema = z.object({
   mount: z.string(),
 });
 
+/** The folders of a disk, or of one folder on it. All paths are relative to the disk. */
+export const folderListSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().optional(),
+  mode: z.enum(['empty', 'tree', 'levels']).default('empty'),
+  folders: z.array(z.string()).default([]),
+  more: z.boolean().default(false),
+  /** Some folders are left out, because Samba cannot use their names. */
+  skipped: z.boolean().default(false),
+});
+
+/** The answer of a method that changes a share or an account. */
+export const changeSchema = z.object({ ok: z.boolean(), section: z.string().optional(), error: z.string().optional() });
+
 export const statusSchema = z.object({
   host: z.string(),
-  enabled: z.boolean(),
   dlna: z.boolean(),
   folders: z.boolean(),
   disks: z.array(diskSchema),

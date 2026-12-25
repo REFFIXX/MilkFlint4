@@ -4,8 +4,7 @@
 new_disk exfat
 mkdir $disk/Public $disk/Private
 echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
-check "a share for anna can be added" true '@.ok' save_share "$(share '' private $disk/Private false false anna)"
-section=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="private"].section')
+check "a share for anna can be added" true '@.ok' share_save "$(save '' Private private accounts "$(person anna true)" false)"
 
 # Eject, with a second partition on the disk: a loop device of its own file.
 dd if=/dev/zero of=/disk3.img bs=1M count=0 seek=32 2>/dev/null
@@ -54,7 +53,7 @@ rm -r $sda/sda2
 uci delete "fstab.mf_usb_${part2#/mnt/usb-}"
 uci commit fstab
 
-check "anna gets the complete disk" true '@.ok' save_share "$(share "$section" private $disk false false anna)"
+check "anna gets the complete disk" true '@.ok' share_save "$(save "$(section_of private)" '' private accounts "$(person anna true)" false)"
 samba_ready
 expect "anna can save a file on the disk" yes "$(samba private "$anna" 'put /etc/passwd new.txt')"
 check "the disk can be unmounted" '' '@.mount' mount '{"dev":"sda1","on":false}'
@@ -69,8 +68,8 @@ expect "the router remembers the disk for later" "Samsung SSD T7,134217728,A1B2,
 { printf 'RIFF\244\037\0\0WAVEfmt \020\0\0\0\001\0\001\0\100\037\0\0\100\037\0\0\001\0\010\0data\200\037\0\0'; head -c 8064 /dev/zero; } >$disk/Public/song.wav
 check "TVs get a folder on the first disk" true '@.ready' set_dlna "{\"enabled\":true,\"path\":\"$disk/Public\"}"
 expect "TVs find the music" yes "$(tv_music)"
-check "a share for the restart" true '@.ok' share_save '{"section":"","dev":"sda","id":"262144 99A1B2","path":"Public","type":"shared","name":"paused","access":"guests","people":[],"guestWrite":false,"show":true}'
-paused=$(ubus call milkflint.usb status | jsonfilter -e '@.shares[@.name="paused"].section')
+check "a share for the restart" true '@.ok' share_save "$(save '' Public paused guests '' false)"
+paused=$(section_of paused)
 samba_ready
 expect "opens" yes "$(samba paused -N ls)"
 check "and can be paused" true '@.ok' share_pause "{\"section\":\"$paused\",\"paused\":true}"
