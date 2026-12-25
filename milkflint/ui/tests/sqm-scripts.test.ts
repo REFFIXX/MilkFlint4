@@ -600,10 +600,37 @@ void describe('sqm-scripts', { concurrency: 8 }, () => {
     });
   }
 
-  // Known: the scripts report this one as started. ingress() ends with the
-  // redirect, which works, and its status is that of its last command. The page
-  // finds out from the qdiscs themselves (features/sqm/running.ts).
-  test('a word tc does not know in the download options: no CAKE there, and the page says so', async () => {
+  // MilkFlint's patch (110-report-a-queue-that-was-not-added): the redirect
+  // after it works, so it used to say "started successfully"
+  for (const [what, options] of [
+    ['piece_of_cake.qos', {}],
+    ['layer_cake.qos', { script: 'layer_cake.qos' }],
+    ['simple.qos', { script: 'simple.qos', qdisc: 'fq_codel', eqdisc_opts: '' }],
+    ['simple.qos with CAKE', { script: 'simple.qos' }],
+    ['simplest.qos', { script: 'simplest.qos', qdisc: 'fq_codel', eqdisc_opts: '' }],
+    ['simplest_tbf.qos', { script: 'simplest_tbf.qos', qdisc: 'fq_codel', eqdisc_opts: '' }],
+  ] as const) {
+    test(`a word tc does not know in the download options fails the start, and a stop still works: ${what}`, async () => {
+      const r = new Router();
+      r.sqm({ eth1: { ...WAN, ...options, iqdisc_opts: 'bogus' } });
+      assert.notEqual((await r.run('start')).status, 0, 'run.sh start fails');
+      const log = r.syslog();
+      assert.ok(
+        log.some((l) => l.includes('failed to start on eth1')),
+        log.join('\n'),
+      );
+      assert.ok(!log.some((l) => l.includes('started on eth1 successfully')));
+      assert.notEqual(r.qdiscs('eth1').root, undefined, 'uploads are still shaped');
+      await r.run('stop');
+      assertNothing(r, 'eth1');
+      r.sqm({ eth1: { ...WAN, ...options, iqdisc_opts: '' } });
+      const again = await r.run('start');
+      assert.equal(again.status, 0, again.out);
+      assert.ok(r.syslog().some((l) => l.includes('started on eth1 successfully')));
+    });
+  }
+
+  test('download options tc refuses: no CAKE there, and the page says so', async () => {
     const r = new Router();
     const queue = { ...WAN, iqdisc_opts: 'bogus' };
     r.sqm({ eth1: queue });

@@ -1,0 +1,43 @@
+From: MilkFlint4 <https://github.com/REFFIXX/MilkFlint4>
+Subject: [PATCH] sqm: report a queue that could not be added
+
+ingress() ends with the redirect to the IFB, and egress() of the HTB
+scripts with a filter. Their status is the one of that last command, so
+a start was "successful" when tc had refused the shaper itself.
+
+Remember a failed "tc qdisc add" and let start-sqm fail for it. Still
+write the state file, because the other direction can be shaped, and a
+stop needs the file to take that down.
+---
+--- a/src/functions.sh	2026-12-25 14:42:39.179385607 +0100
++++ b/src/functions.sh	2026-12-25 14:42:39.205134201 +0100
+@@ -165,6 +165,8 @@
+         # this went south, try to capture & report more detail
+         $ERRLOG "cmd_wrapper: ${CALLERID}: FAILURE (${RET}): ${CMD_BINARY} $@"
+         $ERRLOG "cmd_wrapper: ${CALLERID}: LAST ERROR: ${LAST_ERROR}"
++        # The start scripts go on after this, so start-sqm has to know.
++        [ "$ERRLOG" = "sqm_error" ] && [ "$1 $2" = "qdisc add" ] && QDISC_FAILED=1
+     fi
+ 
+     return $RET
+--- a/src/start-sqm	2026-12-25 14:42:39.179424151 +0100
++++ b/src/start-sqm	2026-12-25 14:42:39.205178254 +0100
+@@ -58,6 +58,7 @@
+ sqm_trace; sqm_trace "$(date): Starting." # Add some space and a date stamp to verbose log output and log files to separate runs
+ sqm_log "Starting SQM script: ${SCRIPT} on ${IFACE}, in: ${DOWNLINK} Kbps, out: ${UPLINK} Kbps"
+ 
++QDISC_FAILED=0
+ if fn_exists sqm_start ; then
+     sqm_debug "Using script specific sqm_start function overriding the generic sqm_start_default."
+     sqm_start
+@@ -72,6 +73,10 @@
+     exit "$ret"
+ fi
+ write_state_file "${STATE_FILE}" || exit 1
++if [ "$QDISC_FAILED" -eq 1 ]; then
++    sqm_error "${SCRIPT} failed to start on ${IFACE}: a queue could not be added, so a direction is not shaped"
++    exit 1
++fi
+ sqm_log "${SCRIPT} was started on ${IFACE} successfully"
+ 
+ exit 0
