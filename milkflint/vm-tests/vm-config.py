@@ -58,6 +58,8 @@ CONFIG_TARGET_KERNEL_PARTSIZE=32
 CONFIG_TARGET_ROOTFS_PARTSIZE=768
 # radios that exist only in the kernel, so that hostapd and the Wi-Fi pages have some
 CONFIG_PACKAGE_kmod-mac80211-hwsim=y
+# virtual cables to a client and to an internet provider that are inside the VM
+CONFIG_PACKAGE_kmod-veth=y
 """
 
 PACKAGE = re.compile(r"^CONFIG_PACKAGE_([^=\s]+)=y$", re.M)
@@ -84,8 +86,7 @@ def check(diffconfig: str, config: str) -> list[str]:
     ]
     if "CONFIG_TARGET_x86_64=y" not in config:
         problems.append("the VM configuration is not for x86_64")
-    if "kmod-mac80211-hwsim" not in have:
-        problems.append("the VM has no radios (kmod-mac80211-hwsim)")
+    problems += [f"the VM needs {name}" for name in ("kmod-mac80211-hwsim", "kmod-veth") if name not in have]
     return problems
 
 
