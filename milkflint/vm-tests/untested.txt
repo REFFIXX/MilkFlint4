@@ -5,7 +5,6 @@
 admin-password       run.py sets the password; no more to keep
 backup-reset         run.py puts a snapshot back
 burrow-vpn           needs an account at a VPN provider
-clients              shows what others set
 cloudflared          installs its program from the internet; milkflint/router-tests/cloudflared.sh
 dashboard            shows what others set
 dynamic-dns          needs a provider on the internet

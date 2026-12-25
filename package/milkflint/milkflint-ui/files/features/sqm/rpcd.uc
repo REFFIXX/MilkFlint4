@@ -3,7 +3,7 @@
 // hardware offload back only if this method turned it off.
 'use strict';
 
-import { popen } from 'fs';
+import { popen, readfile } from 'fs';
 import { cursor } from 'uci';
 
 function uci_get(expr) {
@@ -26,14 +26,38 @@ function any_on() {
 	return on;
 }
 
+// A device with a speed limit (features/device-limits): tc does not see its hardware-offloaded traffic either.
+function limits_on() {
+	let on = false;
+	cursor().foreach('milkflint', 'device_limit', () => { on = true; });
+	return on;
+}
+
 return {
 	'milkflint.sqm': {
+		// the line's speed, by features/sqm/bin/line-speed: one run at a time, about 25 seconds
+		measure: {
+			call: function() {
+				sh('/usr/libexec/milkflint/line-speed </dev/null &');
+				return { ok: true };
+			}
+		},
+		measured: {
+			call: function() {
+				try {
+					return { result: json(readfile('/tmp/milkflint/line-speed.json')) };
+				}
+				catch (e) {
+					return { result: null };
+				}
+			}
+		},
 		sync: {
 			call: function() {
 				const on = any_on();
 				const cur = uci_get('firewall.@defaults[0].flow_offloading_hw');
 				const was = uci_get('milkflint.sqm.hw_was');
-				if (on) {
+				if (on || limits_on()) {
 					if (cur == '1') {
 						sh('uci -q set milkflint.sqm=sqm');
 						sh("uci -q set milkflint.sqm.hw_was='1'");
@@ -42,18 +66,19 @@ return {
 						sh('uci -q commit firewall');
 						sh('/etc/init.d/firewall reload');
 					}
+				} else if (was == '1') {
+					if (uci_get('firewall.@defaults[0].flow_offloading') == '1') {
+						sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
+						sh('uci -q commit firewall');
+						sh('/etc/init.d/firewall reload');
+					}
+					sh('uci -q delete milkflint.sqm.hw_was');
+					sh('uci -q commit milkflint');
+				}
+				if (on) {
 					sh('/etc/init.d/sqm enable');
 					sh('/etc/init.d/sqm restart');
 				} else {
-					if (was == '1') {
-						if (uci_get('firewall.@defaults[0].flow_offloading') == '1') {
-							sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
-							sh('uci -q commit firewall');
-							sh('/etc/init.d/firewall reload');
-						}
-						sh('uci -q delete milkflint.sqm.hw_was');
-						sh('uci -q commit milkflint');
-					}
 					sh('/etc/init.d/sqm stop');
 					sh('/etc/init.d/sqm disable');
 				}

@@ -31,6 +31,7 @@ milkflint-cloudflared on
 milkflint-dashboard on
 milkflint-data-statistics on
 milkflint-device-control on
+milkflint-device-limits on
 milkflint-dns on
 milkflint-firewall-log on
 milkflint-ipv6 on

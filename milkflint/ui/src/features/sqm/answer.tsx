@@ -99,13 +99,13 @@ function SetUp(): ReactElement {
         <h3 className="text-sm font-medium">To set it up</h3>
         <ol className="flex max-w-prose list-decimal flex-col gap-1.5 pl-5 text-sm marker:text-muted-foreground">
           <li>
-            Measure your line’s download and upload speeds with Smart Queue off: a speed test from a device on a cable, or a run
-            on the <PageLink to="test-bench">Test Bench</PageLink>.
+            Press Measure below. The router tests your line and suggests the limits. You can also test from a device on a cable,
+            or on the <PageLink to="test-bench">Test Bench</PageLink>, and enter about 90% of each speed.
           </li>
-          <li>Enter about 90% of each below, and choose your connection type.</li>
+          <li>Choose your connection type.</li>
           <li>
-            Turn Smart Queue on at the top of the page and save. While the line is busy,{' '}
-            <PageLink to="network-quality">Network Quality</PageLink> shows whether latency stays low.
+            Save. While the line is busy, <PageLink to="network-quality">Network Quality</PageLink> shows whether latency stays
+            low.
           </li>
         </ol>
       </div>

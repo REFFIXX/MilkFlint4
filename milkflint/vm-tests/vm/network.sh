@@ -23,10 +23,15 @@ for address in $WEB 198.51.100.66; do ip -n isp addr add $address/32 dev lo; don
 ip netns exec isp sysctl -qw net.ipv4.ip_forward=1
 ip link set isp0 up
 printf '#!/bin/sh\nprintf "Content-Type: text/plain\\r\\n\\r\\n$REMOTE_ADDR"\n' >/tmp/isp/cgi-bin/ip
+dd if=/dev/zero of=/tmp/isp/big bs=1M count=4 2>/dev/null
+ln -sf /tmp/isp/big /www/vm-big
 # an ntfy server: it keeps each message
 printf '#!/bin/sh\n{ echo "== $HTTP_TITLE"; cat; echo; } >>/tmp/isp/messages\nprintf "Content-Type: text/plain\\r\\n\\r\\nok"\n' >/tmp/isp/cgi-bin/ntfy
 touch /tmp/isp/messages
-chmod 755 /tmp/isp/cgi-bin/ip /tmp/isp/cgi-bin/ntfy
+# a speed test (sqm.sh)
+printf '#!/bin/sh\nprintf "Content-Type: application/octet-stream\\r\\n\\r\\n"\ncat /tmp/isp/big\n' >/tmp/isp/cgi-bin/__down
+printf '#!/bin/sh\ncat >/dev/null\nprintf "Content-Type: text/plain\\r\\n\\r\\nok"\n' >/tmp/isp/cgi-bin/__up
+chmod 755 /tmp/isp/cgi-bin/*
 ip netns exec isp uhttpd -p 0.0.0.0:80 -h /tmp/isp -x /cgi-bin
 ip netns exec isp dnsmasq --conf-file=/dev/null --port=53 --no-resolv --no-hosts --user=root \
 	--pid-file=/tmp/isp/dns.pid --listen-address=$WEB --bind-interfaces --address=/#/$WEB

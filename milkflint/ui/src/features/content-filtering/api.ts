@@ -218,6 +218,8 @@ export async function checkHost(domain: string, personId?: string): Promise<Chec
 export async function fetchBlockedLog(params?: {
   search?: string;
   personId?: string;
+  /** one device's, by all its addresses */
+  mac?: string;
   limit?: number;
 }): Promise<BlockedLogItem[]> {
   const parsed = await call(
@@ -226,6 +228,7 @@ export async function fetchBlockedLog(params?: {
     {
       ...(params?.search !== undefined && params.search !== '' ? { search: params.search } : {}),
       ...(params?.personId !== undefined && params.personId !== '' ? { person_id: params.personId } : {}),
+      ...(params?.mac !== undefined ? { mac: params.mac } : {}),
       limit: params?.limit ?? 60,
     },
     queryLogSchema,
