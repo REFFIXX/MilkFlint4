@@ -165,7 +165,7 @@ function lines() {
 	for (let iface in wan) {
 		const st = match(iface, /^[A-Za-z0-9_]+$/) ? b.ubus_call(`network.interface.${iface}`, 'status', {}) : null;
 		if (st?.up && length(st['ipv4-address']) && index(has, st.l3_device) < 0) {
-			system('/usr/libexec/milkflint/banip-action restart > /dev/null 2>&1 &');
+			system('/usr/libexec/milkflint/banip-action renew > /dev/null 2>&1 &');
 			return;
 		}
 	}

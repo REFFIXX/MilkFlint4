@@ -11,7 +11,7 @@ lan_serving() {
 	[ "$ra" = "server" ] || [ "$ra" = "relay" ] || [ "$dhcpv6" = "server" ] || [ "$dhcpv6" = "relay" ]
 }
 
-start_service() {
+start() {
 	[ -x /etc/init.d/odhcpd ] || return 0
 	if lan_serving; then
 		/etc/init.d/odhcpd enabled || /etc/init.d/odhcpd enable
@@ -20,5 +20,5 @@ start_service() {
 }
 
 boot() {
-	start_service
+	start
 }

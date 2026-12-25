@@ -5,7 +5,7 @@
 
 START=99
 
-start_service() {
+start() {
 	[ -x /etc/init.d/miniupnpd ] || return 0
 	if [ "$(uci -q get upnpd.config.enabled)" = "1" ]; then
 		/etc/init.d/miniupnpd enabled || /etc/init.d/miniupnpd enable
@@ -17,5 +17,5 @@ start_service() {
 }
 
 boot() {
-	start_service
+	start
 }

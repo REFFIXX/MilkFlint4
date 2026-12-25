@@ -15,7 +15,7 @@ lan_serving() {
 	[ "$ra" = "server" ] || [ "$ra" = "relay" ] || [ "$dhcpv6" = "server" ] || [ "$dhcpv6" = "relay" ]
 }
 
-start_service() {
+start() {
 	[ -x /etc/init.d/mesh11sd ] || return 0
 	if mesh_wanted; then
 		/etc/init.d/mesh11sd enabled || /etc/init.d/mesh11sd enable
@@ -31,5 +31,5 @@ start_service() {
 }
 
 boot() {
-	start_service
+	start
 }

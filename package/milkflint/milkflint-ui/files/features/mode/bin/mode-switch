@@ -387,6 +387,9 @@ function apply() {
 			system('/etc/init.d/sqm disable >/dev/null 2>&1');
 		}
 	}
+	// a restart in access point mode disables miniupnpd: its switch decides here too
+	if (access('/etc/init.d/milkflint-upnp'))
+		system('/etc/init.d/milkflint-upnp start >/dev/null 2>&1');
 }
 
 function put_back() {

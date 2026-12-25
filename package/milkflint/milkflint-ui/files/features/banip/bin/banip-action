@@ -1,9 +1,12 @@
 #!/bin/sh
-# banip-action <start|restart|reload|report> (ui feature "banip"): banIP's
+# banip-action <start|restart|reload|renew|report> (ui feature "banip"): banIP's
 # init, one at a time, after a run in progress has ended: banIP refuses to
 # start, restart or reload while one runs (its lock), and a save shouldn't be
 # lost to that. Started in the background by the page's rpcd methods.
-case "$1" in start | restart | reload | report) ;; *) exit 2 ;; esac
+case "$1" in start | restart | reload | renew | report) ;; *) exit 2 ;; esac
+# the internet is on another line now: a run for the old one is of no use, and can hang
+# for minutes on a download that went over it. Ended here, and started again below.
+[ "$1" != renew ] || /etc/init.d/banip stop
 exec 9> /var/run/milkflint-banip-action.lock
 flock 9
 # banIP's lock: a directory while a run is under way, with the run's pid
@@ -21,6 +24,7 @@ fi
 [ "$(uci -q get milkflint.mode.mode)" != ap ] || exit 0
 # its rules are there already: a start would only download everything again.
 # (Its service ends after each run, so "running" does not say that.)
+[ "$1" != renew ] || set -- start
 if [ "$1" = start ] && nft -t list chain inet banIP _reject > /dev/null 2>&1; then
 	exit 0
 fi
