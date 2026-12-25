@@ -37,7 +37,7 @@ export const READING: FolderChoice = {
 };
 
 /** The folder that the router makes if a person gives no other name. */
-export const NEW_FOLDER = { shared: 'Shared', tm: 'TimeMachine' } as const;
+export const NEW_FOLDER = { shared: 'Shared', media: 'Media', tm: 'TimeMachine' } as const;
 
 /** The most folders that the router puts in one list. */
 export const LEVEL_FOLDERS = 200;
@@ -60,7 +60,7 @@ export function readyLevel(list: FolderList): FolderLevel {
 }
 
 /** The first choice, after the router has read the disk. */
-export function startFolder(type: 'shared' | 'tm', list: FolderList): FolderChoice {
+export function startFolder(type: keyof typeof NEW_FOLDER, list: FolderList): FolderChoice {
   const start: FolderChoice = { ...READING, mode: list.mode, levels: [readyLevel(list)] };
   const isNew = list.mode === 'empty' || (type === 'tm' && !list.folders.includes(NEW_FOLDER.tm));
   return isNew ? { ...start, kind: 'new', name: NEW_FOLDER[type] } : start;

@@ -25,6 +25,7 @@ export function ShareRow({
   const { name, section = '' } = share;
   const paused = share.paused !== 0;
   const active = !paused && !share.missing;
+  const isMedia = share.type === 'media';
   const action = (
     does: ShareAction,
     text: string,
@@ -68,15 +69,25 @@ export function ShareRow({
       {!applying && (
         <div className={cn('col-span-full flex flex-wrap items-center gap-1', !paused && '-ml-3')}>
           {paused && action('resume', 'Resume', `Resume ${name}`, '', 'outline')}
-          {active && action('connect', 'How to connect', `How to connect to ${name}`, 'hidden @min-[653px]:inline-flex')}
-          {active && action('pause', 'Pause', `Pause ${name}`)}
-          {action('edit', 'Edit', `Edit ${name}`)}
-          <Menu label={`More for ${name}`}>
-            {active &&
-              action('connect', 'How to connect', `How to connect to ${name}`, 'justify-start px-2.5 @min-[653px]:hidden')}
-            {action('details', 'Details', `Details of ${name}`, 'justify-start px-2.5')}
-            {action('delete', 'Delete share…', `Delete the share ${name}`, 'justify-start px-2.5')}
-          </Menu>
+          {isMedia ? (
+            <>
+              {!paused && action('pause', 'Pause', `Pause ${name}`)}
+              {action('details', 'Details', `Details of ${name}`)}
+              {action('delete', 'Delete…', `Delete the share ${name}`)}
+            </>
+          ) : (
+            <>
+              {active && action('connect', 'How to connect', `How to connect to ${name}`, 'hidden @min-[653px]:inline-flex')}
+              {active && action('pause', 'Pause', `Pause ${name}`)}
+              {action('edit', 'Edit', `Edit ${name}`)}
+              <Menu label={`More for ${name}`}>
+                {active &&
+                  action('connect', 'How to connect', `How to connect to ${name}`, 'justify-start px-2.5 @min-[653px]:hidden')}
+                {action('details', 'Details', `Details of ${name}`, 'justify-start px-2.5')}
+                {action('delete', 'Delete share…', `Delete the share ${name}`, 'justify-start px-2.5')}
+              </Menu>
+            </>
+          )}
         </div>
       )}
     </li>

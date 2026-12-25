@@ -221,9 +221,11 @@ export function FolderField({
           Some folders are not in this list, because sharing cannot use their names.
         </p>
       )}
-      {isChosen(choice) && <Summary disk={disk} choice={choice} shares={shares} same={sharedAs(targetOf(choice).join('/'))} />}
-      {error !== undefined && <Mistake>{error}</Mistake>}
       {isChosen(choice) && (
+        <Summary disk={disk} type={type} choice={choice} shares={shares} same={sharedAs(targetOf(choice).join('/'))} />
+      )}
+      {error !== undefined && <Mistake>{error}</Mistake>}
+      {isChosen(choice) && type !== 'media' && (
         <TechnicalDetails
           lines={[
             `Folder on the disk:  /${targetOf(choice).join('/')}`,
@@ -247,20 +249,26 @@ function levelNews(choice: FolderChoice): string {
 /** What the share gives access to, and which other shares overlap with it. */
 function Summary({
   disk,
+  type,
   choice,
   shares,
   same,
 }: {
   disk: { name: string; root: string };
+  type: ShareType;
   choice: FolderChoice;
   shares: readonly SavedShare[];
   same: SavedShare | undefined;
 }): ReactElement {
   const path = targetOf(choice).join('/');
   const isNew = choice.kind === 'new';
-  const others = shares.map((share) => ({ name: share.name, path: folderOf(share, disk.root) }));
+  // A media library gives nobody access to its files.
+  const others = shares
+    .filter((share) => share.type !== 'media')
+    .map((share) => ({ name: share.name, path: folderOf(share, disk.root) }));
   const inside = others.filter((share) => share.path !== '' && (path === '' || share.path.startsWith(`${path}/`)));
-  const around = path === '' ? undefined : others.find((share) => share.path === '' || path.startsWith(`${share.path}/`));
+  const around =
+    path === '' || type === 'media' ? undefined : others.find((share) => share.path === '' || path.startsWith(`${share.path}/`));
   return (
     <>
       {choice.kind === 'whole' ? (
@@ -281,8 +289,10 @@ function Summary({
       {!isNew && inside.length > 0 && (
         <Note tone="warning">
           <p>
-            It includes {inside.map((share) => `${lastName(share.path)}, shared as ${share.name}`).join('; ')}. People with access
-            to this new share can also open it.
+            It includes {inside.map((share) => `${lastName(share.path)}, shared as ${share.name}`).join('; ')}.{' '}
+            {type === 'media'
+              ? 'TVs and players can then also play the files in it.'
+              : 'People with access to this new share can also open it.'}
           </p>
         </Note>
       )}

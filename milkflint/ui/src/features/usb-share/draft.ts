@@ -33,6 +33,7 @@ export interface ShareDraft {
 
 export const TYPES = {
   shared: { title: 'Shared folder', text: 'Open, add and change files from computers and phones.' },
+  media: { title: 'Media library', text: 'Play videos, music and photos on TVs and players at home.' },
   tm: { title: 'Time Machine', text: 'Back up Macs to a folder on this disk.' },
 } as const;
 
@@ -108,7 +109,7 @@ export function madeUpPassword(): string {
 
 /** Does this share name people? Backups always need an account. */
 export function hasPeople(draft: Pick<ShareDraft, 'type' | 'access'>): boolean {
-  return draft.type === 'tm' || draft.access !== 'guests';
+  return draft.type === 'tm' || (draft.type === 'shared' && draft.access !== 'guests');
 }
 
 /** Can all people change files? Then there is no choice for each person. */
@@ -117,7 +118,7 @@ export function allWrite(draft: Pick<ShareDraft, 'type' | 'access' | 'guestWrite
 }
 
 /** A name for the share from its folder, that no other share has. */
-export function autoName(type: ShareType, folder: FolderChoice, shares: readonly { name: string }[]): string {
+export function autoName(type: ShareType, folder: FolderChoice, shares: readonly Pick<SavedShare, 'name' | 'type'>[]): string {
   const from = folder.kind === 'whole' ? 'Everything' : (targetOf(folder).at(-1) ?? '');
   const clean = from
     .replace(/['’]/g, '')
@@ -125,7 +126,7 @@ export function autoName(type: ShareType, folder: FolderChoice, shares: readonly
     .replace(/^-+|-+$/g, '')
     .slice(0, 28);
   const name = clean === '' ? NEW_FOLDER[type] : clean;
-  const used = new Set(shares.map((share) => share.name.toLowerCase()));
+  const used = new Set(shares.filter((share) => share.type !== 'media').map((share) => share.name.toLowerCase()));
   let free: string = name;
   for (let n = 2; used.has(free.toLowerCase()); n++) free = `${name}${n}`;
   return free;
@@ -139,14 +140,21 @@ function passwordError(password: string): string {
 /** What is wrong with the name and the people. */
 export function draftErrors(
   draft: ShareDraft,
-  status: { shares: readonly Pick<SavedShare, 'section' | 'name'>[]; accounts?: readonly { name: string }[] | undefined },
+  status: {
+    shares: readonly Pick<SavedShare, 'section' | 'name' | 'type'>[];
+    accounts?: readonly { name: string }[] | undefined;
+  },
 ): Mistakes {
   const errors: Mistakes = {};
+  // A media library has only a folder.
+  if (draft.type === 'media') return errors;
   const name = draft.name.toLowerCase();
   if (!/^[A-Za-z0-9._-]{1,32}$/.test(draft.name))
     errors.name = 'Use letters, numbers, dots, dashes or underscores. No spaces. At most 32.';
   else if (ROUTER_SHARES.includes(name)) errors.name = 'The router uses this name itself. Choose another.';
-  else if (status.shares.some((share) => share.section !== draft.section && share.name.toLowerCase() === name))
+  else if (
+    status.shares.some((share) => share.type !== 'media' && share.section !== draft.section && share.name.toLowerCase() === name)
+  )
     errors.name = NAME_USED;
   if (!hasPeople(draft)) return errors;
   const seen = new Set<string>();

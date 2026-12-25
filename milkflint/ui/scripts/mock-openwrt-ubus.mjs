@@ -1924,7 +1924,7 @@ function milkflintStub(object, method, params = {}) {
         url: tailscaleOn ? 'https://login.tailscale.com/a/debug' : '',
       };
     case 'milkflint.usb status':
-      return { host: 'MilkFlint4', dlna: false, folders: true, disks: [], absent: [], shares: [] };
+      return { host: 'MilkFlint4', disks: [], absent: [], shares: [] };
     case 'milkflint.firewalllog status':
       return {
         installed: true,

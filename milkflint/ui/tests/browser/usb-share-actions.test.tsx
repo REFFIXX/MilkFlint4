@@ -459,7 +459,6 @@ test('a share on no disk is under Other shares, with only Delete', async () => {
 test('the old form and its switch are gone', async () => {
   const screen = await show();
   await expect.element(screen.getByText('Family', { exact: true })).toBeVisible();
-  for (const text of ['Network sharing', 'Samba shares', 'Share accounts'])
+  for (const text of ['Network sharing', 'Samba shares', 'Share accounts', 'DLNA for TVs'])
     await expect.element(screen.getByText(text)).not.toBeInTheDocument();
-  await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();
 });

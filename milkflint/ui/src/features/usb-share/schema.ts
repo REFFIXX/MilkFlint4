@@ -5,7 +5,7 @@ const shareSchema = z.object({
   section: z.string().optional(),
   name: z.string(),
   path: z.string(),
-  type: z.enum(['shared', 'tm']),
+  type: z.enum(['shared', 'media', 'tm']),
   access: z.enum(['accounts', 'both', 'guests']),
   people: z.array(z.object({ name: z.string(), write: z.boolean() })),
   guestWrite: z.boolean(),
@@ -88,13 +88,10 @@ export const changeSchema = z.object({ ok: z.boolean(), section: z.string().opti
 
 export const statusSchema = z.object({
   host: z.string(),
-  dlna: z.boolean(),
-  folders: z.boolean(),
   disks: z.array(diskSchema),
   absent: z.array(absentSchema),
   shares: z.array(shareSchema),
   accounts: z.array(z.object({ name: z.string() })).optional(),
-  dlna_path: z.string().optional(),
   format: formatStatusSchema.optional(),
 });
 
