@@ -39,7 +39,7 @@ interface Overview {
   cores: number[] | undefined;
 }
 
-const TITLE = 'About this router';
+const TITLE = 'About This Router';
 const DESCRIPTION =
   'Everything the router reports about itself, read every 3 s: hardware, firmware, memory, storage, addresses and temperatures.';
 

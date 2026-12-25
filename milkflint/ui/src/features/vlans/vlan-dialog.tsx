@@ -191,7 +191,7 @@ export function VlanDialog({
           </div>
           {mainNotStatic && (
             <p className="-mt-3 text-xs text-muted-foreground">
-              Main Network uses {current.proto} addressing (Access Point mode). Edit addressing on the Operating mode page.
+              Main Network uses {current.proto} addressing (Access Point mode). Edit addressing on the Operating Mode page.
             </p>
           )}
 

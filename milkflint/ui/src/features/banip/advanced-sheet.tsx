@@ -171,16 +171,31 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
           unit: '/s',
         },
         {
+          name: 'ban_icmpburstlimit',
+          label: 'ICMP burst',
+          hint: 'How many may come at once before the limit above counts. 5 by default.',
+        },
+        {
           name: 'ban_synlimit',
           label: 'New TCP connections',
           hint: 'Off here: the firewall already limits them for each address (one allowance for all would let a flood shut out the rest). banIP’s default is 10.',
           unit: '/s',
         },
         {
+          name: 'ban_synburstlimit',
+          label: 'New TCP burst',
+          hint: 'How many may come at once before the limit above counts. 5 by default.',
+        },
+        {
           name: 'ban_udplimit',
           label: 'New UDP flows',
           hint: 'Off here: it would count Remote access, games and peer-to-peer traffic too. banIP’s default is 100.',
           unit: '/s',
+        },
+        {
+          name: 'ban_udpburstlimit',
+          label: 'New UDP burst',
+          hint: 'How many may come at once before the limit above counts. 5 by default.',
         },
       ],
     },
@@ -310,11 +325,6 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
           now: (c) => c.runtime?.system.fetch ?? undefined,
         },
         {
-          name: 'ban_fetchparm',
-          label: 'Its options',
-          hint: 'Instead of banIP’s own for that tool; the output option (-o or -O) last.',
-        },
-        {
           name: 'ban_fetchretry',
           label: 'Attempts',
           hint: 'Downloads tried before a list counts as failed (not with uclient-fetch). 5 by default.',
@@ -340,7 +350,6 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
           label: 'Remove duplicates',
           hint: 'An address in two lists is kept in the first only: less memory. On by default.',
         },
-        { name: 'ban_feedcomplete', label: 'Keep whole', hint: 'Lists left out of that, so each shows all its own entries.' },
         {
           name: 'ban_nicelimit',
           label: 'CPU priority',

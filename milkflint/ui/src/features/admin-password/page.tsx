@@ -31,7 +31,7 @@ const TABS = [
   { id: 'password', label: 'Password' },
   { id: 'https', label: 'HTTPS' },
   { id: 'ssh', label: 'SSH' },
-  { id: 'ssh-keys', label: 'SSH keys' },
+  { id: 'ssh-keys', label: 'SSH Keys' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -186,7 +186,7 @@ export function RouterAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Router access" description="Who can sign in to MilkFlint and SSH, HTTPS, and Dropbear’s keys." />
+      <PageHeader title="Router Access" description="Who can sign in to MilkFlint and SSH, HTTPS, and Dropbear’s keys." />
       <div className="flex flex-col gap-4">
         {h.state.phase === 'moved' ? (
           <Moved url={h.state.url} fingerprint={h.fingerprint} />
@@ -247,7 +247,7 @@ export function RouterAccessPage(): ReactElement {
 
         <Card className="gap-0 pt-4 pb-5">
           <div className="px-5">
-            <Tabs label="Router access" prefix="access" items={[...TABS]} value={tab} onChange={setTab} />
+            <Tabs label="Router Access" prefix="access" items={[...TABS]} value={tab} onChange={setTab} />
           </div>
           <TabPanel prefix="access" id="password" value={tab} className="px-5 pt-4">
             <PasswordCard

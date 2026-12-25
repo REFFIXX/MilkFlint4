@@ -74,7 +74,7 @@ export function WifiDriverPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Wi-Fi driver"
+        title="Wi-Fi Driver"
         description="How each band’s radio shares the air between devices."
         status={
           <>

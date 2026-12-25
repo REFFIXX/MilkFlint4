@@ -331,7 +331,7 @@ export function RulesTable({
     const row = dc.get(r.section);
     return (
       <RowButton
-        label={row !== undefined && !row.byHand ? `Edit ${r.name ?? r.label} on Device control` : `Edit ${r.name ?? r.label}`}
+        label={row !== undefined && !row.byHand ? `Edit ${r.name ?? r.label} on Device Control` : `Edit ${r.name ?? r.label}`}
         icon={SquarePenIcon}
         onClick={() => {
           open(r);

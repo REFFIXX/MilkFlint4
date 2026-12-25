@@ -128,9 +128,9 @@ export function LuciAccessPage(): ReactElement {
           setNotice(
             enable
               ? minutes === 0
-                ? 'LuCI access enabled (always on).'
-                : `LuCI access enabled (auto-off in ${minutes === 1440 ? '24 hours' : '1 hour'}).`
-              : 'LuCI access disabled.',
+                ? 'LuCI Access enabled (always on).'
+                : `LuCI Access enabled (auto-off in ${minutes === 1440 ? '24 hours' : '1 hour'}).`
+              : 'LuCI Access disabled.',
           );
         }
       } catch (err) {
@@ -146,7 +146,7 @@ export function LuciAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="LuCI access" description="Native LuCI and third-party LuCI app launcher." />
+      <PageHeader title="LuCI Access" description="Native LuCI and third-party LuCI app launcher." />
       <div className="flex flex-col gap-4">
         {failed !== undefined ? (
           <ApplyStatus state={{ phase: 'failed', message: failed }} />
@@ -158,7 +158,7 @@ export function LuciAccessPage(): ReactElement {
         {status?.expired === true && (
           <Alert>
             <ClockIcon />
-            <AlertTitle>LuCI access turned off automatically</AlertTitle>
+            <AlertTitle>LuCI Access turned off automatically</AlertTitle>
             <AlertDescription>
               Your maintenance timer ended, so <code className="font-mono">/cgi-bin/luci/</code> redirects back to MilkFlint4.
             </AlertDescription>
@@ -175,7 +175,7 @@ export function LuciAccessPage(): ReactElement {
                 <div className="divide-y">
                   <Field
                     id="luci-access"
-                    label="LuCI access"
+                    label="LuCI Access"
                     {...explain(
                       'While this is off, /cgi-bin/luci/ comes back to MilkFlint4. Turn it on only for third-party LuCI apps such as Adblock Lean Plus, QoS-Ex and Darkmoon. The web server restarts. Keep core router and Wi-Fi settings in MilkFlint4 so the two interfaces do not overwrite each other.',
                       ['milkflint.luci.access', 'uhttpd.main.ucode_prefix'],
@@ -195,7 +195,7 @@ export function LuciAccessPage(): ReactElement {
                     id="luci-timer"
                     label="Auto-off timer"
                     {...explain(
-                      'Automatically turns LuCI access back off after a maintenance window so it is not left exposed longer than needed.',
+                      'Automatically turns LuCI Access back off after a maintenance window so it is not left exposed longer than needed.',
                       ['milkflint.luci.until'],
                       { recommended: '1 hour' },
                     )}
@@ -247,7 +247,7 @@ export function LuciAccessPage(): ReactElement {
                     ? 'No third-party LuCI apps installed.'
                     : on
                       ? 'Jump straight to a third-party app without hunting through LuCI menus.'
-                      : 'Turn on LuCI access above to launch these installed third-party apps.'
+                      : 'Turn on LuCI Access above to launch these installed third-party apps.'
                 }
                 action={
                   apps.length > 0 ? (

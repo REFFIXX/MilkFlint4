@@ -317,7 +317,7 @@ test('the menu of a share closes with Escape and with a press outside it', async
   const details = screen.getByRole('button', { name: 'Details of Family' });
   await screen.getByLabelText('More for Family').click();
   await expect.element(details).toBeVisible();
-  await screen.getByRole('heading', { name: 'USB sharing' }).click();
+  await screen.getByRole('heading', { name: 'USB Sharing' }).click();
   await expect.element(details).not.toBeInTheDocument();
   await screen.getByLabelText('More for Family').click();
   await expect.element(details).toBeVisible();

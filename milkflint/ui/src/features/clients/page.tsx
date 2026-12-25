@@ -105,7 +105,7 @@ export function ClientsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="All devices" description="Rename devices, assign static leases, or block access." />
+      <PageHeader title="All Devices" description="Rename devices, assign static leases, or block access." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (

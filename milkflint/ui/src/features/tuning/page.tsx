@@ -142,7 +142,7 @@ export function TuningPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Performance tuning"
+        title="Performance Tuning"
         description="How the Flint 4 moves packets and tunes kernel defaults. Live readbacks confirm what is actually running right now."
       />
       <div className="flex flex-col gap-4">

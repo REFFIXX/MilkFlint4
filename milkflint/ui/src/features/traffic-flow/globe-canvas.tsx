@@ -1,7 +1,8 @@
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOnScreen } from '@/hooks/use-on-screen';
 import type { TrafficFlow, TrafficProbe } from './api';
+import { FRAME_MS, paintLayer } from './layer';
 import { readTrafficPalette, type TrafficPalette, withAlpha } from './palette';
-import type { PortSelection } from './port-treemap';
 import { countryCenter, LAND_POLYGONS } from './world-data';
 
 const DEG = Math.PI / 180;
@@ -19,6 +20,8 @@ interface GlobeArc {
   label: string;
   detail: string;
   port: number;
+  /** Its curve from home, before the globe turns: x, y, z of each step. */
+  path: Float32Array;
 }
 
 interface Vec3 {
@@ -110,22 +113,51 @@ interface GlobeCanvasProps {
   flows: readonly TrafficFlow[];
   probes: readonly TrafficProbe[];
   selectedCc: string | undefined;
-  selectedPort: PortSelection | undefined;
+  /** flows and probes are only a part of all */
+  filtered: boolean;
   paused: boolean;
   onSelectCc: (cc: string | undefined) => void;
   onClearFilters: () => void;
 }
 
-// Precompute 3D vertices for all Natural Earth land rings once at module load.
-const PRECOMPUTED_LAND: readonly (readonly Vec3[])[] = LAND_POLYGONS.map((flat) => {
-  const pts: Vec3[] = [];
-  for (let i = 0; i < flat.length; i += 2) {
-    const lon = flat[i] ?? 0;
-    const lat = flat[i + 1] ?? 0;
-    pts.push(latLonToVec3(lat, lon));
-  }
-  return pts;
-});
+/** x, y, z of each point of a line on the globe. */
+function flatten(points: readonly Vec3[]): Float32Array {
+  const out = new Float32Array(points.length * 3);
+  points.forEach((p, i) => {
+    out.set([p.x, p.y, p.z], i * 3);
+  });
+  return out;
+}
+
+// The coastlines and the grid as points in space, worked out once.
+const LAND: readonly Float32Array[] = LAND_POLYGONS.map((flat) =>
+  flatten(Array.from({ length: flat.length / 2 }, (_, i) => latLonToVec3(flat[i * 2 + 1] ?? 0, flat[i * 2] ?? 0))),
+);
+const steps = (from: number, to: number, by: number): number[] =>
+  Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
+const GRID: readonly Float32Array[] = [
+  ...steps(-60, 60, 30).map((lat) => flatten(steps(-180, 180, 6).map((lon) => latLonToVec3(lat, lon)))),
+  ...steps(-180, 150, 30).map((lon) => flatten(steps(-84, 84, 6).map((lat) => latLonToVec3(lat, lon)))),
+];
+
+const NO_PATH = new Float32Array(0);
+/** Steps of an arc's curve. */
+const ARC_STEPS = 40;
+
+function arcPath(home: Vec3, lat: number, lon: number): Float32Array {
+  const dest = latLonToVec3(lat, lon);
+  const angle = Math.acos(Math.max(-1, Math.min(1, home.x * dest.x + home.y * dest.y + home.z * dest.z)));
+  const height = 0.06 + (angle / Math.PI) * 0.24;
+  return flatten(
+    Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
+      const t = i / ARC_STEPS;
+      const v = slerp(home, dest, t);
+      const length = Math.hypot(v.x, v.y, v.z);
+      const k = (1 + Math.sin(t * Math.PI) * height) / (length > 0 ? length : 1);
+      return { x: v.x * k, y: v.y * k, z: v.z * k };
+    }),
+  );
+}
 
 function hashSeed(input: string): number {
   let h = 2166136261;
@@ -141,7 +173,7 @@ export function GlobeCanvas({
   flows,
   probes,
   selectedCc,
-  selectedPort,
+  filtered,
   paused,
   onSelectCc,
   onClearFilters,
@@ -160,80 +192,84 @@ export function GlobeCanvas({
   const homeVec = useMemo(() => latLonToVec3(homeLat, homeLon), [homeLat, homeLon]);
 
   // Build deduplicated animated arcs (grouped by destination country + category for clarity).
-  const arcs: GlobeArc[] = [];
-  const arcMap = new Map<string, GlobeArc>();
+  const arcs = useMemo(() => {
+    const list: GlobeArc[] = [];
+    const arcMap = new Map<string, GlobeArc>();
 
-  for (const f of flows) {
-    if (f.cc === '') continue;
-    if (selectedCc !== undefined && f.cc !== selectedCc) continue;
-    if (selectedPort !== undefined && (f.port !== selectedPort.port || f.proto !== selectedPort.proto)) continue;
-    const center = countryCenter(f.cc);
-    if (center === undefined) continue;
-    const kind: GlobeArc['kind'] =
-      f.category === 'web' || f.category === 'quic' || f.category === 'dns' || f.category === 'gaming' || f.category === 'vpn'
-        ? f.category
-        : 'other';
-    const key = `${f.cc}:${kind}:${String(f.port)}`;
-    const existing = arcMap.get(key);
-    const bytes = f.bytesDown + f.bytesUp;
-    if (existing !== undefined) {
-      existing.weight += Math.max(1, Math.log10(bytes + 10));
-      continue;
+    for (const f of flows) {
+      if (f.cc === '') continue;
+      const center = countryCenter(f.cc);
+      if (center === undefined) continue;
+      const kind: GlobeArc['kind'] =
+        f.category === 'web' || f.category === 'quic' || f.category === 'dns' || f.category === 'gaming' || f.category === 'vpn'
+          ? f.category
+          : 'other';
+      const key = `${f.cc}:${kind}:${String(f.port)}`;
+      const existing = arcMap.get(key);
+      const bytes = f.bytesDown + f.bytesUp;
+      if (existing !== undefined) {
+        existing.weight += Math.max(1, Math.log10(bytes + 10));
+        continue;
+      }
+      const seed = hashSeed(key);
+      const arc: GlobeArc = {
+        id: key,
+        cc: f.cc,
+        country: f.country !== '' ? f.country : center[2],
+        lat: center[0] + (seed - 0.5) * 3.5,
+        lon: center[1] + (hashSeed(key + 'x') - 0.5) * 5.0,
+        kind,
+        weight: Math.max(1, Math.log10(bytes + 10)),
+        speed: 0.18 + seed * 0.22,
+        phase: seed,
+        label: f.org !== '' ? `${f.org}${f.asn !== '' ? ` · AS${f.asn}` : ''}` : f.country !== '' ? f.country : center[2],
+        detail: `${f.proto.toUpperCase()} ${String(f.port)}${f.service !== '' ? ` (${f.service})` : ''} · ${f.device}`,
+        port: f.port,
+        path: NO_PATH,
+      };
+      arc.path = arcPath(homeVec, arc.lat, arc.lon);
+      arcMap.set(key, arc);
+      list.push(arc);
+      if (list.length >= 34) break;
     }
-    const seed = hashSeed(key);
-    const arc: GlobeArc = {
-      id: key,
-      cc: f.cc,
-      country: f.country !== '' ? f.country : center[2],
-      lat: center[0] + (seed - 0.5) * 3.5,
-      lon: center[1] + (hashSeed(key + 'x') - 0.5) * 5.0,
-      kind,
-      weight: Math.max(1, Math.log10(bytes + 10)),
-      speed: 0.18 + seed * 0.22,
-      phase: seed,
-      label: f.org !== '' ? `${f.org}${f.asn !== '' ? ` · AS${f.asn}` : ''}` : f.country !== '' ? f.country : center[2],
-      detail: `${f.proto.toUpperCase()} ${String(f.port)}${f.service !== '' ? ` (${f.service})` : ''} · ${f.device}`,
-      port: f.port,
-    };
-    arcMap.set(key, arc);
-    arcs.push(arc);
-    if (arcs.length >= 34) break;
-  }
 
-  for (const p of probes) {
-    if (p.cc === '') continue;
-    if (selectedCc !== undefined && p.cc !== selectedCc) continue;
-    if (selectedPort !== undefined && (p.port !== selectedPort.port || p.proto !== selectedPort.proto)) continue;
-    const center = countryCenter(p.cc);
-    if (center === undefined) continue;
-    const key = `probe:${p.cc}:${String(p.port)}`;
-    if (arcMap.has(key)) continue;
-    const seed = hashSeed(key);
-    const arc: GlobeArc = {
-      id: key,
-      cc: p.cc,
-      country: p.country !== '' ? p.country : center[2],
-      lat: center[0] + (seed - 0.5) * 2.5,
-      lon: center[1] + (hashSeed(key + 'p') - 0.5) * 3.5,
-      kind: 'probe',
-      weight: 2,
-      speed: 0.34 + seed * 0.18,
-      phase: seed,
-      label: `Blocked probe · ${p.country !== '' ? p.country : center[2]}`,
-      detail: `${p.proto.toUpperCase()} ${String(p.port)}${p.service !== '' ? ` (${p.service})` : ''} from ${p.ip}`,
-      port: p.port,
-    };
-    arcMap.set(key, arc);
-    arcs.push(arc);
-    if (arcs.length >= 46) break;
-  }
+    for (const p of probes) {
+      if (p.cc === '') continue;
+      const center = countryCenter(p.cc);
+      if (center === undefined) continue;
+      const key = `probe:${p.cc}:${String(p.port)}`;
+      if (arcMap.has(key)) continue;
+      const seed = hashSeed(key);
+      const arc: GlobeArc = {
+        id: key,
+        cc: p.cc,
+        country: p.country !== '' ? p.country : center[2],
+        lat: center[0] + (seed - 0.5) * 2.5,
+        lon: center[1] + (hashSeed(key + 'p') - 0.5) * 3.5,
+        kind: 'probe',
+        weight: 2,
+        speed: 0.34 + seed * 0.18,
+        phase: seed,
+        label: `Blocked probe · ${p.country !== '' ? p.country : center[2]}`,
+        detail: `${p.proto.toUpperCase()} ${String(p.port)}${p.service !== '' ? ` (${p.service})` : ''} from ${p.ip}`,
+        port: p.port,
+        path: NO_PATH,
+      };
+      arc.path = arcPath(homeVec, arc.lat, arc.lon);
+      arcMap.set(key, arc);
+      list.push(arc);
+      if (list.length >= 46) break;
+    }
+    return list;
+  }, [flows, probes, homeVec]);
 
   const arcsRef = useRef(arcs);
   useEffect(() => {
     arcsRef.current = arcs;
-  });
+  }, [arcs]);
 
   const pausedRef = useRef(paused);
+  const visibleRef = useRef(true);
   const wakeRef = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     pausedRef.current = paused;
@@ -242,7 +278,15 @@ export function GlobeCanvas({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [arcs]);
+
+  useOnScreen(
+    canvasRef,
+    useCallback((visible: boolean) => {
+      visibleRef.current = visible;
+      if (visible) wakeRef.current?.();
+    }, []),
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -255,9 +299,17 @@ export function GlobeCanvas({
     let lastTime = performance.now();
     let tGlobal = 0;
     let paletteFrame = 0;
+    const under = document.createElement('canvas');
+    const over = document.createElement('canvas');
+    let painted = '';
     let pal = readTrafficPalette();
 
     const render = (now: number): void => {
+      // It turns slowly: 30 pictures a second are as smooth as 60 here, for half the work.
+      if (!rotRef.current.dragging && now - lastTime < FRAME_MS && now > lastTime) {
+        raf = window.requestAnimationFrame(render);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -294,35 +346,119 @@ export function GlobeCanvas({
       const cy = h / 2;
       const r = Math.min(w, h) * 0.37 * rot.zoom;
 
-      // Atmospheric halo glow
-      const halo = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.38);
-      halo.addColorStop(0, withAlpha(pal.web, 18));
-      halo.addColorStop(0.55, withAlpha(pal.dns, 7));
-      halo.addColorStop(1, withAlpha(pal.bg, 0));
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
-      ctx.fill();
+      // How the globe is turned now. This runs for some 5000 points a frame, so it makes no objects.
+      const cosY = Math.cos(rot.yaw);
+      const sinY = Math.sin(rot.yaw);
+      const cosP = Math.cos(rot.pitch);
+      const sinP = Math.sin(rot.pitch);
+      let px = 0;
+      let py = 0;
+      let pz = 0;
+      const turn = (line: Float32Array, i: number): void => {
+        const x = line[i * 3] ?? 0;
+        const y = line[i * 3 + 1] ?? 0;
+        const z = line[i * 3 + 2] ?? 0;
+        const z1 = z * cosY - x * sinY;
+        px = cx + (x * cosY + z * sinY) * r;
+        py = cy - (y * cosP - z1 * sinP) * r;
+        pz = y * sinP + z1 * cosP;
+      };
+      /** The part of a line in front of the globe, added to the present path. */
+      const traceFront = (line: Float32Array, front: number): void => {
+        let drawing = false;
+        for (let i = 0; i < line.length / 3; i++) {
+          turn(line, i);
+          if (pz <= front) drawing = false;
+          else if (drawing) ctx.lineTo(px, py);
+          else {
+            ctx.moveTo(px, py);
+            drawing = true;
+          }
+        }
+      };
+      /** The outline of land, added to the present path. What is behind the globe follows its edge. */
+      const traceLand = (line: Float32Array): void => {
+        let started = false;
+        let edge: number | undefined;
+        for (let i = 0; i < line.length / 3; i++) {
+          turn(line, i);
+          if (pz <= 0) {
+            const to = Math.atan2(py - cy, px - cx);
+            const from = edge ?? to;
+            let way = to - from;
+            if (way > Math.PI) way -= 2 * Math.PI;
+            else if (way < -Math.PI) way += 2 * Math.PI;
+            for (let part = Math.ceil(Math.abs(way) / 0.1); part > 1; part--) {
+              const a = to - (way * (part - 1)) / Math.ceil(Math.abs(way) / 0.1);
+              ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            }
+            edge = to;
+            px = cx + Math.cos(to) * r;
+            py = cy + Math.sin(to) * r;
+          } else edge = undefined;
+          if (started) ctx.lineTo(px, py);
+          else {
+            ctx.moveTo(px, py);
+            started = true;
+          }
+        }
+        ctx.closePath();
+      };
 
-      // Subtle outer orbital coordinate ring
-      ctx.save();
-      ctx.strokeStyle = withAlpha(pal.web, 16);
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 7]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.11, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      // The glow and the shading do not move: they are painted once, for this size and theme.
+      const look = [w, h, dpr, r.toFixed(1), pal.bg, pal.web, pal.dns, pal.card, pal.fg].join();
+      if (look !== painted) {
+        painted = look;
+        paintLayer(under, w, h, dpr, (ctx) => {
+          // Atmospheric halo glow
+          const halo = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.38);
+          halo.addColorStop(0, withAlpha(pal.web, 18));
+          halo.addColorStop(0.55, withAlpha(pal.dns, 7));
+          halo.addColorStop(1, withAlpha(pal.bg, 0));
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
+          ctx.fill();
 
-      // Sphere body shaded from live theme tokens
-      const sphere = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.05, cx, cy, r);
-      sphere.addColorStop(0, pal.card);
-      sphere.addColorStop(0.6, pal.bg);
-      sphere.addColorStop(1, withAlpha(pal.fg, 6));
-      ctx.fillStyle = sphere;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
+          // Subtle outer orbital coordinate ring
+          ctx.save();
+          ctx.strokeStyle = withAlpha(pal.web, 16);
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 7]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 1.11, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Sphere body shaded from live theme tokens
+          const sphere = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.05, cx, cy, r);
+          sphere.addColorStop(0, pal.card);
+          sphere.addColorStop(0.6, pal.bg);
+          sphere.addColorStop(1, withAlpha(pal.fg, 6));
+          ctx.fillStyle = sphere;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        paintLayer(over, w, h, dpr, (ctx) => {
+          // Inner atmospheric rim
+          const rim = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+          rim.addColorStop(0, withAlpha(pal.bg, 0));
+          rim.addColorStop(1, withAlpha(pal.web, 22));
+          ctx.fillStyle = rim;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sphere outline
+          ctx.strokeStyle = withAlpha(pal.web, 42);
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+      ctx.drawImage(under, 0, 0, w, h);
 
       // Clip interior to sphere
       ctx.save();
@@ -333,123 +469,31 @@ export function GlobeCanvas({
       // Graticule lines
       ctx.strokeStyle = withAlpha(pal.fg, 8);
       ctx.lineWidth = 0.7;
-      for (let lat = -60; lat <= 60; lat += 30) {
-        ctx.beginPath();
-        let started = false;
-        for (let lon = -180; lon <= 180; lon += 6) {
-          const p = rotatePoint(latLonToVec3(lat, lon), rot.yaw, rot.pitch);
-          if (p.z > 0) {
-            const sx = cx + p.x * r;
-            const sy = cy - p.y * r;
-            if (!started) {
-              ctx.moveTo(sx, sy);
-              started = true;
-            } else {
-              ctx.lineTo(sx, sy);
-            }
-          } else {
-            started = false;
-          }
-        }
-        ctx.stroke();
-      }
-      for (let lon = -180; lon < 180; lon += 30) {
-        ctx.beginPath();
-        let started = false;
-        for (let lat = -84; lat <= 84; lat += 6) {
-          const p = rotatePoint(latLonToVec3(lat, lon), rot.yaw, rot.pitch);
-          if (p.z > 0) {
-            const sx = cx + p.x * r;
-            const sy = cy - p.y * r;
-            if (!started) {
-              ctx.moveTo(sx, sy);
-              started = true;
-            } else {
-              ctx.lineTo(sx, sy);
-            }
-          } else {
-            started = false;
-          }
-        }
-        ctx.stroke();
-      }
+      ctx.beginPath();
+      for (const line of GRID) traceFront(line, 0);
+      ctx.stroke();
 
-      // Natural Earth continents: project every ring vertex, clamping back-hemisphere
-      // points onto the sphere horizon circle so fills never streak across the ocean,
-      // then stroke only front-facing coastline segments for razor-sharp edges.
+      // Natural Earth's land: one fill and one coastline for all of it
       ctx.fillStyle = withAlpha(pal.muted, 24);
+      ctx.beginPath();
+      for (const ring of LAND) {
+        let front = 0;
+        for (let i = 0; i < ring.length / 3 && front === 0; i++) {
+          turn(ring, i);
+          if (pz > 0) front++;
+        }
+        if (front > 0) traceLand(ring);
+      }
+      ctx.fill();
       ctx.strokeStyle = withAlpha(pal.web, 46);
       ctx.lineWidth = 0.9;
-      for (const ring of PRECOMPUTED_LAND) {
-        let visibleCount = 0;
-        const proj: { x: number; y: number; z: number }[] = [];
-        for (const v of ring) {
-          const p = rotatePoint(v, rot.yaw, rot.pitch);
-          if (p.z > 0) visibleCount++;
-          proj.push(p);
-        }
-        if (visibleCount < 4) continue;
-
-        // Fill only when the whole ring is safely in front or cleanly bounded
-        if (visibleCount === proj.length) {
-          ctx.beginPath();
-          for (let i = 0; i < proj.length; i++) {
-            const p = proj[i];
-            if (p === undefined) continue;
-            const sx = cx + p.x * r;
-            const sy = cy - p.y * r;
-            if (i === 0) ctx.moveTo(sx, sy);
-            else ctx.lineTo(sx, sy);
-          }
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          // Subtle point-cloud land tint for partially occluded continents (zero diagonal artifacts)
-          ctx.fillStyle = withAlpha(pal.muted, 18);
-          for (const p of proj) {
-            if (p.z <= 0.01) continue;
-            ctx.fillRect(cx + p.x * r - 1, cy - p.y * r - 1, 2, 2);
-          }
-          ctx.fillStyle = withAlpha(pal.muted, 24);
-        }
-
-        // Crisp front-facing coastline strokes
-        ctx.beginPath();
-        let drawing = false;
-        for (const p of proj) {
-          if (p.z > 0) {
-            const sx = cx + p.x * r;
-            const sy = cy - p.y * r;
-            if (!drawing) {
-              ctx.moveTo(sx, sy);
-              drawing = true;
-            } else {
-              ctx.lineTo(sx, sy);
-            }
-          } else {
-            drawing = false;
-          }
-        }
-        ctx.stroke();
-      }
-
-      // Inner atmospheric rim
-      const rim = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
-      rim.addColorStop(0, withAlpha(pal.bg, 0));
-      rim.addColorStop(1, withAlpha(pal.web, 22));
-      ctx.fillStyle = rim;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
+      for (const ring of LAND) traceFront(ring, 0);
+      ctx.stroke();
 
       ctx.restore();
 
-      // Sphere outline
-      ctx.strokeStyle = withAlpha(pal.web, 42);
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.drawImage(over, 0, 0, w, h);
 
       // Draw animated 3D great-circle arcs
       const activeArcs = arcsRef.current;
@@ -457,89 +501,43 @@ export function GlobeCanvas({
       const hRot = rotatePoint(homeVec, rot.yaw, rot.pitch);
 
       for (const arc of activeArcs) {
-        const destVec = latLonToVec3(arc.lat, arc.lon);
         const colors = arcColor(arc.kind, pal);
-        const dRot = rotatePoint(destVec, rot.yaw, rot.pitch);
-        const dotDist = Math.max(-1, Math.min(1, homeVec.x * destVec.x + homeVec.y * destVec.y + homeVec.z * destVec.z));
-        const angularDist = Math.acos(dotDist);
-        const arcAlt = 0.06 + (angularDist / Math.PI) * 0.24;
-
-        const steps = 40;
-        const pts: { x: number; y: number; z: number }[] = [];
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const sv = slerp(homeVec, destVec, t);
-          const rawMag = Math.hypot(sv.x, sv.y, sv.z);
-          const mag = rawMag > 0 ? rawMag : 1;
-          const elev = 1 + Math.sin(t * Math.PI) * arcAlt;
-          const pr = rotatePoint({ x: (sv.x / mag) * elev, y: (sv.y / mag) * elev, z: (sv.z / mag) * elev }, rot.yaw, rot.pitch);
-          pts.push({ x: cx + pr.x * r, y: cy - pr.y * r, z: pr.z });
-        }
-
-        ctx.save();
         ctx.lineWidth = Math.min(2.6, 0.95 + arc.weight * 0.2);
         ctx.lineCap = 'round';
         ctx.strokeStyle = colors.stroke;
         ctx.beginPath();
-        let started = false;
-        for (const p of pts) {
-          if (p.z > -0.15) {
-            if (!started) {
-              ctx.moveTo(p.x, p.y);
-              started = true;
-            } else {
-              ctx.lineTo(p.x, p.y);
-            }
-          } else {
-            started = false;
-          }
-        }
+        traceFront(arc.path, -0.15);
         ctx.stroke();
 
-        // Traveling light comet
+        // Traveling light comet: a wide soft line under a thin bright one
         if (!reduceMotion) {
           const rawT = (tGlobal * arc.speed + arc.phase) % 1;
-          const headT = arc.kind === 'probe' ? 1 - rawT : rawT;
-          const tailLen = 0.16;
-          ctx.lineWidth = 2.6;
-          ctx.strokeStyle = colors.dot;
-          ctx.shadowColor = colors.glow;
-          ctx.shadowBlur = 10;
+          const head = Math.round((arc.kind === 'probe' ? 1 - rawT : rawT) * ARC_STEPS);
+          const tail = Math.round(0.16 * ARC_STEPS);
+          const from = arc.kind === 'probe' ? head : Math.max(0, head - tail);
+          const to = arc.kind === 'probe' ? Math.min(ARC_STEPS, head + tail) : head;
           ctx.beginPath();
-          let cStart = false;
-          for (let s = 0; s <= 12; s++) {
-            const frac = s / 12;
-            const t = arc.kind === 'probe' ? Math.min(1, headT + frac * tailLen) : Math.max(0, headT - frac * tailLen);
-            const idx = Math.min(steps, Math.max(0, Math.round(t * steps)));
-            const p = pts[idx];
-            if (p !== undefined && p.z > -0.05) {
-              if (!cStart) {
-                ctx.moveTo(p.x, p.y);
-                cStart = true;
-              } else {
-                ctx.lineTo(p.x, p.y);
-              }
-            } else {
-              cStart = false;
-            }
-          }
+          traceFront(arc.path.subarray(from * 3, (to + 1) * 3), -0.05);
+          ctx.strokeStyle = colors.glow;
+          ctx.lineWidth = 7;
           ctx.stroke();
-
-          const hi = Math.min(steps, Math.max(0, Math.round(headT * steps)));
-          const hp = pts[hi];
-          if (hp !== undefined && hp.z > -0.05) {
+          ctx.strokeStyle = colors.dot;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          turn(arc.path, head);
+          if (pz > -0.05) {
             ctx.fillStyle = pal.fg;
             ctx.beginPath();
-            ctx.arc(hp.x, hp.y, arc.kind === 'probe' ? 2.6 : 2.1, 0, Math.PI * 2);
+            ctx.arc(px, py, arc.kind === 'probe' ? 2.6 : 2.1, 0, Math.PI * 2);
             ctx.fill();
           }
         }
-        ctx.restore();
 
         // Destination endpoint beacon + ripple
-        if (dRot.z > 0.02) {
-          const dx = cx + dRot.x * r;
-          const dy = cy - dRot.y * r;
+        turn(arc.path, ARC_STEPS);
+        if (pz > 0.02) {
+          const dx = px;
+          const dy = py;
           dots.push({ x: dx, y: dy, arc });
           const pulse = reduceMotion ? 0 : (tGlobal * (arc.kind === 'probe' ? 1.8 : 0.9) + arc.phase * 3) % 1;
           ctx.strokeStyle = colors.glow;
@@ -600,7 +598,7 @@ export function GlobeCanvas({
 
       const spinning =
         (!pausedRef.current && !reduceMotion) || rot.dragging || Math.abs(rot.vx) > 0.002 || Math.abs(rot.vy) > 0.002;
-      if (spinning) {
+      if (spinning && visibleRef.current) {
         raf = window.requestAnimationFrame(render);
       } else {
         raf = 0;
@@ -608,7 +606,7 @@ export function GlobeCanvas({
     };
 
     const wake = (): void => {
-      if (raf === 0) {
+      if (raf === 0 && visibleRef.current) {
         lastTime = performance.now();
         raf = window.requestAnimationFrame(render);
       }
@@ -692,7 +690,7 @@ export function GlobeCanvas({
             }
             if (hit !== undefined) {
               onSelectCc(selectedCc === hit.cc ? undefined : hit.cc);
-            } else if (selectedCc !== undefined || selectedPort !== undefined) {
+            } else if (filtered) {
               onClearFilters();
             }
           }
@@ -731,18 +729,16 @@ export function GlobeCanvas({
 
       {/* Interactive hint */}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-popover/80 px-2 py-1 text-xs text-muted-foreground backdrop-blur-xs">
-        Drag · Scroll · Click node to filter
+        Drag to turn · Scroll to zoom · Click a dot for that country
       </div>
 
-      {/* Active filter chip */}
-      {(selectedCc !== undefined || selectedPort !== undefined) && (
+      {filtered && (
         <button
           type="button"
           className="absolute top-3 right-3 cursor-pointer rounded-full border border-primary/40 bg-popover/90 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
           onClick={onClearFilters}
         >
-          Filtered: {selectedCc ?? ''}
-          {selectedPort !== undefined ? ` ${selectedPort.proto.toUpperCase()} ${String(selectedPort.port)}` : ''} ×
+          Show all ×
         </button>
       )}
 

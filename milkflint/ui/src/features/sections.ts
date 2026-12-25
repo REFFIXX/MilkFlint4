@@ -14,24 +14,24 @@ export interface Section {
 
 export const sections: readonly Section[] = [
   // Nearby networks' tabs (wifi-scan/page.tsx)
-  { page: 'wifi-scan', id: 'radar', title: 'Radar scan', keywords: 'radar dfs weather channel check listen 5 ghz' },
+  { page: 'wifi-scan', id: 'radar', title: 'Radar Scan', keywords: 'radar dfs weather channel check listen 5 ghz' },
   // Logs' tabs (logs/page.tsx)
-  { page: 'logs', id: 'system', title: 'System log', keywords: 'syslog logread messages events' },
-  { page: 'logs', id: 'kernel', title: 'Kernel log', keywords: 'dmesg kernel driver' },
-  { page: 'logs', id: 'wifi', title: 'Wi-Fi log', keywords: 'wireless hostapd connects disconnects roaming' },
-  { page: 'logs', id: 'radar', title: 'Radar log', keywords: 'radar dfs weather channel check' },
-  { page: 'logs', id: 'debug', title: 'Debug log', keywords: 'debug counters snapshot dropout' },
-  { page: 'logs', id: 'dns', title: 'DNS log', keywords: 'dns slow lookups queries' },
-  { page: 'logs', id: 'banip', title: 'banIP log', keywords: 'banip blocked blocks' },
+  { page: 'logs', id: 'system', title: 'System Log', keywords: 'syslog logread messages events' },
+  { page: 'logs', id: 'kernel', title: 'Kernel Log', keywords: 'dmesg kernel driver' },
+  { page: 'logs', id: 'wifi', title: 'Wi-Fi Log', keywords: 'wireless hostapd connects disconnects roaming' },
+  { page: 'logs', id: 'radar', title: 'Radar Log', keywords: 'radar dfs weather channel check' },
+  { page: 'logs', id: 'debug', title: 'Debug Log', keywords: 'debug counters snapshot dropout' },
+  { page: 'logs', id: 'dns', title: 'DNS Log', keywords: 'dns slow lookups queries' },
+  { page: 'logs', id: 'banip', title: 'banIP Log', keywords: 'banip blocked blocks' },
   {
     page: 'logs',
     id: 'firewall',
-    title: 'Firewall log',
+    title: 'Firewall Log',
     keywords: 'firewall dropped probes blocked wan geoip country flag abuseipdb',
   },
-  { page: 'logs', id: 'crash', title: 'Crash reports', keywords: 'crash crashes oops panic kfence memory errors' },
+  { page: 'logs', id: 'crash', title: 'Crash Reports', keywords: 'crash crashes oops panic kfence memory errors' },
   // banIP's tabs (banip/page.tsx)
-  { page: 'banip', id: 'lists', title: 'Your lists', keywords: 'allowlist blocklist allow block own addresses' },
+  { page: 'banip', id: 'lists', title: 'Your Lists', keywords: 'allowlist blocklist allow block own addresses' },
   { page: 'banip', id: 'activity', title: 'Activity', keywords: 'blocked hits recent attacks' },
   // Firewall's tabs (firewall/page.tsx)
   { page: 'firewall', id: 'zones', title: 'Zones', keywords: 'zone lan wan guest forwarding masquerade' },
@@ -41,24 +41,24 @@ export const sections: readonly Section[] = [
   {
     page: 'admin-password',
     id: 'ssh-keys',
-    title: 'SSH keys',
+    title: 'SSH Keys',
     keywords: 'ssh keys authorized_keys dropbear public key fingerprint',
   },
   // Startup's tabs (startup/page.tsx)
   { page: 'startup', id: 'services', title: 'Services', keywords: 'init.d enable disable start stop restart reload boot' },
-  { page: 'startup', id: 'local', title: 'Local startup', keywords: 'rc.local boot script commands shell' },
+  { page: 'startup', id: 'local', title: 'Local Startup', keywords: 'rc.local boot script commands shell' },
   // Interfaces & Devices tabs (network-devices/page.tsx)
-  { page: 'network-devices', id: 'devices', title: 'Network devices', keywords: 'mac address clone override mtu vlan bridge' },
+  { page: 'network-devices', id: 'devices', title: 'Network Devices', keywords: 'mac address clone override mtu vlan bridge' },
   {
     page: 'network-devices',
     id: 'interfaces',
-    title: 'Logical interfaces',
+    title: 'Logical Interfaces',
     keywords: 'interface up down restart dhcp static proto',
   },
   {
     page: 'system-overview',
     id: 'packages',
-    title: 'Installed packages',
+    title: 'Installed Packages',
     keywords: 'software packages apk opkg installed versions',
   },
   {

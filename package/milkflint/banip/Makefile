@@ -2,17 +2,15 @@
 # Copyright (c) 2018-2026 Dirk Brenken (dev@brenken.org)
 # This is free software, licensed under the GNU General Public License v3.
 #
-# MilkFlint: the packages feed's banIP 1.9.1-5, from its openwrt-25.12
-# branch (commit 3a4c00487dda), unchanged. The 25.12.6 release pins
-# 1.9.1-2, whose urlhaus list is at an address abuse.ch has taken down; -3
-# moves it to abuse.ch's export, which needs a free personal Auth-Key
-# (ban_authkey, set on the banIP page), and skips it until one is set.
+# MilkFlint: the packages feed's banIP 2.0.1-2 (commit e79b796), unchanged.
+# What MilkFlint adds is in milkflint-ui, features/banip. The service of
+# banIP 2 ends after each run, so "banIP is on" there means its nft table.
 
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=banip
-PKG_VERSION:=1.9.1
-PKG_RELEASE:=5
+PKG_VERSION:=2.0.1
+PKG_RELEASE:=2
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=Dirk Brenken <dev@brenken.org>
 

@@ -59,7 +59,7 @@ export function UsageCard({ ap }: { ap: boolean }): ReactElement {
   if (ap) {
     return (
       <Widget>
-        <OffNote action={<WidgetLink href={href('mode')}>Operating mode</WidgetLink>}>
+        <OffNote action={<WidgetLink href={href('mode')}>Operating Mode</WidgetLink>}>
           In access point mode your main router counts the traffic.
         </OffNote>
       </Widget>
@@ -80,7 +80,7 @@ export function UsageCard({ ap }: { ap: boolean }): ReactElement {
     return (
       <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
         <OffNote
-          action={<WidgetLink href={href('data-statistics')}>{data === 'off' ? 'Turn on Data usage' : 'Data usage'}</WidgetLink>}
+          action={<WidgetLink href={href('data-statistics')}>{data === 'off' ? 'Turn on Data Usage' : 'Data Usage'}</WidgetLink>}
         >
           {data === 'off'
             ? 'It counts how much each device downloads and uploads.'

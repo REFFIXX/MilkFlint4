@@ -94,7 +94,7 @@ export function QualityOff(): ReactElement {
   return (
     <Frame badge={<Badge variant="outline">Off</Badge>} description="Nothing is measured">
       <p className="max-w-prose text-sm">
-        Turn Network quality on at the top of the page and save to measure latency continuously. Each round sends one small ping
+        Turn Network Quality on at the top of the page and save to measure latency continuously. Each round sends one small ping
         to the gateway and the internet target and a DNS query to each DNS server, and once a minute a ping to each of three test
         servers.
       </p>

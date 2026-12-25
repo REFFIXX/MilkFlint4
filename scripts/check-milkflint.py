@@ -434,6 +434,12 @@ def has_nul_regex(line: str) -> bool:
     return re.search(r"/[^/]*\\(?:0|x00)[^/]*/", bare) is not None
 
 
+def waits_for_log(text: str) -> bool:
+    """logread waits 11 s when the log service is off, and rpcd with it: it has to ask for the service first."""
+    commands = re.findall(r"""[`'"][^`'"\n]*\blogread\b(?! waits)""", text)
+    return any("ubus list log" not in command for command in commands)
+
+
 def undeclared_args(text: str) -> list[str]:
     """Arguments an rpcd method reads and its `args` does not name."""
     functions = {
@@ -477,6 +483,8 @@ def check_ucode_runtime() -> None:
             if has_nul_regex(line):
                 fail(f"{rel}: a regular expression with \\0 throws in ucode, use [[:cntrl:]]: {line.strip()}")
         if path.name == "rpcd.uc":
+            if waits_for_log(text):
+                fail(f"{rel}: logread without `ubus list log >/dev/null 2>&1 && ` holds up every page while the log service is off")
             for problem in undeclared_args(text):
                 fail(f"{rel}: {problem}, so rpcd refuses the call")
 
@@ -513,6 +521,8 @@ def self_test() -> int:
         "args missing": len(undeclared_args(method % "")) == 1 and len(undeclared_args(named % "args: { o: 0 },")) == 1,
         "args after call": not undeclared_args((named % "").replace("call: go", "call: go, args: { n: 0 }")),
         "args declared": not undeclared_args(method % "args: { n: 0 },") and not undeclared_args(named % "args: { n: 0 },"),
+        "logread waits": waits_for_log("run(`logread -l 5`)") and waits_for_log("const L = 'logread';"),
+        "logread asks": not waits_for_log("run(`ubus list log >/dev/null 2>&1 && logread -l 5`)"),
         "feed unpinned": len(feed_problems(pin)) == 1 and len(feed_problems(pin + ";main")) == 1,
         "feed pinned": not feed_problems(f"# note\n{pin}^{'a' * 40}"),
     }

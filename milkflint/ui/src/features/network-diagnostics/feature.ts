@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'network-diagnostics',
-  title: 'Network diagnostics',
+  title: 'Network Diagnostics',
   description: 'Ping, traceroute, DNS, route lookup, WAN health, and neighbours.',
   icon: ActivityIcon,
   group: 'speed',

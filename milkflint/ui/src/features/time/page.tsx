@@ -249,8 +249,8 @@ export function TimePage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Name & time"
-        description="The router’s name, time zone and clock. Scheduled tasks and the logs go by this clock."
+        title="Name & Time"
+        description="The router’s name, time zone and clock. Scheduled Tasks and the logs go by this clock."
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
@@ -348,7 +348,7 @@ export function TimePage(): ReactElement {
         <p className="text-sm text-muted-foreground">
           Restarts and Wi-Fi times you schedule are on{' '}
           <a href={href('schedules')} className="font-medium link">
-            Scheduled tasks
+            Scheduled Tasks
           </a>
           .
         </p>

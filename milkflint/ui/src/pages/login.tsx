@@ -91,7 +91,7 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
               <summary className="cursor-pointer font-medium text-foreground select-none">New router or factory reset?</summary>
               <p className="mt-2 leading-relaxed">
                 Only a brand-new or freshly reset router starts with no password yet — leave the box empty to sign in, then set an
-                administrator password under Security → Router access.
+                administrator password under Security → Router Access.
               </p>
             </details>
           </div>

@@ -87,7 +87,7 @@ function InterfaceDialogBody({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add network interface' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>Configure protocol, attached device, routing, and boot behavior.</DialogDescription>
+        <DialogDescription>Configure protocol, attached device, routing, and boot behaviour.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (

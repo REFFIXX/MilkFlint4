@@ -406,7 +406,7 @@ export function PersonSheet({
       <div className="flex flex-col gap-6 px-6 py-5">
         {taking && (
           <Note tone="info" icon={<InfoIcon />} title="Made on the Firewall page">
-            Saving moves it here: its rule is replaced by Device control’s, with the times below.
+            Saving moves it here: its rule is replaced by Device Control’s, with the times below.
             {changedMeaning.length > 0 &&
               ` Over midnight the days now mean the nights you picked (${changedMeaning.map(deviceRuleText).join('; ')} before).`}
           </Note>

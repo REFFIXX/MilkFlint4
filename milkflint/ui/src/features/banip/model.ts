@@ -579,6 +579,7 @@ export function parseLogLine(line: string): LogLine | null {
 /** a run's result for a set, in words */
 export const RESULTS: Record<string, string> = {
   download: 'its download failed (the backup was used, if there is one)',
+  partial: 'is loaded, without a part that couldn’t be downloaded',
   failed: 'couldn’t be processed',
   empty: 'was empty',
   load: 'couldn’t be loaded into the firewall',

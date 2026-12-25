@@ -1,5 +1,5 @@
 // The menu's search in a real browser: a tab or card is a result of its own
-// ("Radar log", with its page beside it), and picking it, by click or Enter,
+// ("Radar Log", with its page beside it), and picking it, by click or Enter,
 // opens that tab; the Logs page shows the log its address names, and a tab
 // picked there goes in the address.
 import 'virtual:milkflint-themes.css';
@@ -40,11 +40,11 @@ async function drawSearch(): Promise<Awaited<ReturnType<typeof render>>> {
 test('radar finds the radar log and the radar scan, each with its page, and a click opens that tab', async () => {
   const screen = await drawSearch();
   await screen.getByRole('combobox', { name: 'Find a page' }).fill('radar');
-  const log = screen.getByRole('option', { name: /^Radar log/ });
-  const scan = screen.getByRole('option', { name: /^Radar scan/ });
-  await expect.element(log).toHaveTextContent('Radar logLogs');
-  await expect.element(scan).toHaveTextContent('Radar scanNearby networks');
-  await expect.element(screen.getByRole('option', { name: /^Nearby networks/ })).toBeVisible();
+  const log = screen.getByRole('option', { name: /^Radar Log/ });
+  const scan = screen.getByRole('option', { name: /^Radar Scan/ });
+  await expect.element(log).toHaveTextContent('Radar LogLogs');
+  await expect.element(scan).toHaveTextContent('Radar ScanNearby Networks');
+  await expect.element(screen.getByRole('option', { name: /^Nearby Networks/ })).toBeVisible();
 
   // moving the pointer over a result picks it
   await userEvent.hover(scan);
@@ -67,9 +67,9 @@ test('Enter opens the best match; the arrows pick another', async () => {
 
   // the pointer rests where the last test clicked, over the list: it doesn't take the pick back from the arrows
   await box.fill('radar');
-  await expect.element(screen.getByRole('option', { name: /^Radar log/ })).toHaveAttribute('aria-selected', 'true');
+  await expect.element(screen.getByRole('option', { name: /^Radar Log/ })).toHaveAttribute('aria-selected', 'true');
   await userEvent.keyboard('{ArrowDown}');
-  await expect.element(screen.getByRole('option', { name: /^Radar scan/ })).toHaveAttribute('aria-selected', 'true');
+  await expect.element(screen.getByRole('option', { name: /^Radar Scan/ })).toHaveAttribute('aria-selected', 'true');
   await userEvent.keyboard('{Enter}');
   await expect.poll(() => window.location.hash).toBe('#/wifi-scan/radar');
 });
@@ -81,8 +81,8 @@ test('wifi and wi-fi find the Wi-Fi pages', async () => {
     await box.fill(q);
     await expect.element(screen.getByRole('option', { name: /^Guest Wi-Fi/ })).toBeVisible();
     await expect.element(screen.getByRole('option', { name: /^IoT Wi-Fi/ })).toBeVisible();
-    await expect.element(screen.getByRole('option', { name: /^Networks & radios/ })).toBeVisible();
-    await expect.element(screen.getByRole('option', { name: /^Wi-Fi log/ })).toBeVisible();
+    await expect.element(screen.getByRole('option', { name: /^Networks & Radios/ })).toBeVisible();
+    await expect.element(screen.getByRole('option', { name: /^Wi-Fi Log/ })).toBeVisible();
   }
 });
 

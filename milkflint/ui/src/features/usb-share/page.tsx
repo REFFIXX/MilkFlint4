@@ -482,7 +482,7 @@ export function UsbSharePage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="USB sharing"
+        title="USB Sharing"
         description={
           data !== undefined && connected.length + absent.length === 0
             ? 'Connect a USB disk to share it with the devices in your home.'

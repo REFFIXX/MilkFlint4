@@ -1,4 +1,4 @@
-// Wi-Fi roaming: 802.11r/k/v on AP SSIDs plus usteer for neighbor steering.
+// Wi-Fi roaming: 802.11r/k/v on AP SSIDs plus usteer for neighbour steering.
 import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useId, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -98,7 +98,7 @@ export function WifiRoamingPage(): ReactElement {
   if (error !== undefined && data === undefined) {
     return (
       <>
-        <PageHeader title="Wi-Fi roaming" description="Fast handoff between this router and your access points." />
+        <PageHeader title="Wi-Fi Roaming" description="Fast handoff between this router and your access points." />
         <LoadError
           error={error}
           retry={() => {
@@ -111,7 +111,7 @@ export function WifiRoamingPage(): ReactElement {
   if (data === undefined || current === undefined) {
     return (
       <>
-        <PageHeader title="Wi-Fi roaming" description="Fast handoff between this router and your access points." />
+        <PageHeader title="Wi-Fi Roaming" description="Fast handoff between this router and your access points." />
         <FormSkeleton />
       </>
     );
@@ -119,7 +119,7 @@ export function WifiRoamingPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Wi-Fi roaming" description="Seamless handoff between this router and your access points." />
+      <PageHeader title="Wi-Fi Roaming" description="Seamless handoff between this router and your access points." />
 
       {!data.compatible && (
         <Alert variant="destructive" className="mb-4">
@@ -214,7 +214,7 @@ export function WifiRoamingPage(): ReactElement {
 
             <Field
               id={`${id}-k`}
-              label="Neighbor reports (802.11k)"
+              label="Neighbour reports (802.11k)"
               {...explain(
                 'Lets each AP tell clients about nearby APs so they scan less and switch sooner. Recommended: On. Needs full wpad and works best with usteer steering below.',
                 ['wireless.@wifi-iface.ieee80211k'],
@@ -313,7 +313,7 @@ export function WifiRoamingPage(): ReactElement {
               id={`${id}-usteer`}
               label="Enable usteer"
               {...explain(
-                'Runs OpenWrt’s usteer daemon so this router can steer clients using 802.11k/v neighbor data. Recommended: On for multi-AP homes. Do not also run dawn. Other APs should share the SSID and FT settings, and ideally run usteer too.',
+                'Runs OpenWrt’s usteer daemon so this router can steer clients using 802.11k/v neighbour data. Recommended: On for multi-AP homes. Do not also run dawn. Other APs should share the SSID and FT settings, and ideally run usteer too.',
                 ['usteer.@usteer[-1].enabled'],
               )}
               status={
@@ -345,16 +345,16 @@ export function WifiRoamingPage(): ReactElement {
         <Card>
           <CardHeading
             title="Status"
-            description="Live check: which interfaces have Fast Transition, and which neighbor APs usteer can see."
+            description="Live check: which interfaces have Fast Transition, and which neighbour APs usteer can see."
           />
           <CardContent className="flex flex-col gap-3 text-sm">
             <p className="text-muted-foreground">
-              After you save, FT ifaces should list your AP networks. Neighbors appear once other APs share the SSID and roaming
+              After you save, FT ifaces should list your AP networks. Neighbours appear once other APs share the SSID and roaming
               settings — empty is normal on a single router.
             </p>
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline">FT ifaces: {(status?.ftIfaces ?? []).length}</Badge>
-              <Badge variant="outline">Neighbors: {(status?.neighbors ?? []).length}</Badge>
+              <Badge variant="outline">Neighbours: {(status?.neighbors ?? []).length}</Badge>
             </div>
             {(status?.ftIfaces ?? []).length > 0 && (
               <p className="font-mono text-xs text-muted-foreground">{(status?.ftIfaces ?? []).join(', ')}</p>
@@ -368,7 +368,8 @@ export function WifiRoamingPage(): ReactElement {
             ))}
             {(status?.neighbors ?? []).length === 0 && (
               <p className="text-muted-foreground">
-                No usteer neighbors yet. Enable the same roaming options on peer APs, or open Mesh → Deploy other APs to add them.
+                No usteer neighbours yet. Enable the same roaming options on peer APs, or open Mesh → Deploy other APs to add
+                them.
               </p>
             )}
           </CardContent>

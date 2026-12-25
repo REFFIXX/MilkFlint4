@@ -185,7 +185,7 @@ export function PortForwardsPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Port forwards"
+        title="Port Forwards"
         description="Let something on the internet reach a device at home, such as a game console or a camera."
       />
       <div className="flex flex-col gap-4">

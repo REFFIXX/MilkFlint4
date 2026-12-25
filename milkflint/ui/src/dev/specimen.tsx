@@ -213,7 +213,7 @@ export function SpecimenPage(): ReactElement {
           <Button variant="secondary">Scan now</Button>
           <Button variant="ghost">Cancel</Button>
           <Button variant="destructive">Factory reset</Button>
-          <Button variant="link">All devices</Button>
+          <Button variant="link">All Devices</Button>
           <Button disabled>Unavailable</Button>
           <Button size="sm">Small</Button>
           <Button size="lg">Large</Button>

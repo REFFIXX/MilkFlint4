@@ -189,7 +189,7 @@ export function WifiPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Networks & radios" description="Your Wi-Fi network on each band: its name, password and radio." />
+      <PageHeader title="Networks & Radios" description="Your Wi-Fi network on each band: its name, password and radio." />
       <div className="flex flex-col gap-4">
         {data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled && (
           <WifiOffNotice

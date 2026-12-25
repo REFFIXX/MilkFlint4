@@ -103,7 +103,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-radar"
                   label="Radar log"
                   {...explain(
-                    'The 5 GHz radar checks, radar heard and the moves after it, always on the router’s storage (/root/milkflint-wifi, 64 KB). Networks & radios shows them too.',
+                    'The 5 GHz radar checks, radar heard and the moves after it, always on the router’s storage (/root/milkflint-wifi, 64 KB). Networks & Radios shows them too.',
                     [uci('radar')],
                   )}
                 >

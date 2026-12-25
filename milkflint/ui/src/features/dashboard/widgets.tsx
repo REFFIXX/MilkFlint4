@@ -170,7 +170,7 @@ export const widgets = {
     render: ({ d }) => <DevicesTile d={d} />,
   },
   'device-control': {
-    title: 'Device control',
+    title: 'Device Control',
     description:
       'The internet now for each group of devices and single device (off until 07:00, paused, on), with Pause beside them.',
     icon: ShieldUserIcon,
@@ -180,7 +180,7 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   usage: {
-    title: 'Data usage',
+    title: 'Data Usage',
     description: 'What was downloaded and uploaded this period, and by which devices.',
     icon: ChartColumnIcon,
     group: 'Devices',
@@ -230,7 +230,7 @@ export const widgets = {
     hidden: ({ d }) => d.stats.temperatures.length === 0,
   },
   schedules: {
-    title: 'Scheduled tasks',
+    title: 'Scheduled Tasks',
     description: 'The next restart, Wi-Fi switch or other scheduled job, by the router’s clock.',
     icon: CalendarClockIcon,
     group: 'Router',

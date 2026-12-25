@@ -571,6 +571,15 @@ export function table_loaded() {
 	return system('nft -t list chain inet banIP _reject > /dev/null 2>&1') == 0;
 };
 
+// banIP is on: its rules are there, or a run is making them. Since version 2 its
+// service ends after each run, and its log monitor (a procd instance of its own)
+// runs only with log terms, so neither says whether banIP protects.
+export function running() {
+	if (table_loaded())
+		return true;
+	return ubus_call('service', 'list', { name: 'banip' })?.banip?.instances?.['banip-service']?.running == true;
+};
+
 // the table's sets: [ { name, type } ] (the set types: ipv4_addr, ipv6_addr, or concatenations)
 export function sets() {
 	const out = [];

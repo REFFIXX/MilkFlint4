@@ -52,7 +52,7 @@ type TabId = 'installed' | 'search';
 
 const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'installed', label: 'Installed' },
-  { id: 'search', label: 'Install new' },
+  { id: 'search', label: 'Install New' },
 ];
 
 function loadInstalled(): Promise<InstalledPkg[]> {
@@ -145,7 +145,7 @@ export function PackagesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Software & packages"
+        title="Software & Packages"
         description="Manage extra apk packages safely. MilkFlint’s core packages stay pinned and snapshot kernel modules are blocked."
         actions={
           <Button

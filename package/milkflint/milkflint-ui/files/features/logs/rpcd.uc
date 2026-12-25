@@ -81,6 +81,10 @@ function crash_files() {
 const DAYS = [ 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' ];
 const MONTHS = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
 
+// without its service (which the Startup page can switch off), logread waits 11 seconds
+// for it, and the whole UI with it
+const LOGREAD = 'ubus list log >/dev/null 2>&1 && logread';
+
 // a time as logread writes it (ctime), so the headers read like the lines
 function ctime(t) {
 	const l = localtime(t);
@@ -158,7 +162,7 @@ return {
 				if (kind == 'banip') {
 					if (s.persist && stat(DISK + '/system.log'))
 						return newest(run(`cat ${DISK}/system.log.old ${DISK}/system.log 2>/dev/null | grep ' banIP-' | tail -n ${n}`));
-					return newest(run(`logread -e 'banIP-' | tail -n ${n}`));
+					return newest(run(`${LOGREAD} -e 'banIP-' | tail -n ${n}`));
 				}
 				if (s.persist && stat(DISK + '/system.log')) {
 					if (kind == 'kernel')
@@ -170,8 +174,8 @@ return {
 				// with the DNS log on, dnsmasq logs every lookup: the keeper
 				// keeps those out of system.log, and they're left out here
 				if (s.dns)
-					return newest(run(`logread | grep -v -E ' dnsmasq\\[[0-9]+\\]: [0-9]+ [^ ]+/[0-9]+ ' | tail -n ${n}`));
-				return newest(run(`logread -l ${n}`));
+					return newest(run(`${LOGREAD} | grep -v -E ' dnsmasq\\[[0-9]+\\]: [0-9]+ [^ ]+/[0-9]+ ' | tail -n ${n}`));
+				return newest(run(`${LOGREAD} -l ${n}`));
 			}
 		},
 		// where the logs are kept, how big they are, and whether the keeper runs

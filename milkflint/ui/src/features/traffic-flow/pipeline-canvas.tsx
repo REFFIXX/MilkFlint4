@@ -1,11 +1,16 @@
-import { type ReactElement, useEffect, useRef } from 'react';
-import { formatBytes } from '@/lib/format';
+import { type MouseEvent, type ReactElement, useCallback, useEffect, useRef } from 'react';
+import { useOnScreen } from '@/hooks/use-on-screen';
+import { formatBitrate, formatBytes } from '@/lib/format';
 import type { TrafficSnapshot } from './api';
+import { FRAME_MS, paintLayer } from './layer';
 import { readTrafficPalette, type TrafficPalette, withAlpha } from './palette';
 
 interface PipelineCanvasProps {
   snapshot: TrafficSnapshot;
   paused: boolean;
+  /** the device that the page shows only */
+  selected: string | undefined;
+  onSelect: (device: string | undefined) => void;
 }
 
 function bandStyle(band: string, p: TrafficPalette): { label: string; color: string; glow: string } {
@@ -43,10 +48,21 @@ function bezier(
   };
 }
 
-export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): ReactElement {
+export function PipelineCanvas({ snapshot, paused, selected, onSelect }: PipelineCanvasProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const snapRef = useRef(snapshot);
   const pausedRef = useRef(paused);
+  const visibleRef = useRef(true);
+  const selectedRef = useRef(selected);
+  /** Where each device's card is, to find the one that is clicked. */
+  const cardsRef = useRef<{ id: string; x: number; y: number; w: number; h: number }[]>([]);
+  const cardAt = (e: MouseEvent<HTMLCanvasElement>): string | undefined => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    return cardsRef.current.find((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h)?.id;
+  };
+
   const wakeRef = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
@@ -60,10 +76,28 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
   }, [paused]);
 
   useEffect(() => {
+    selectedRef.current = selected;
+    wakeRef.current?.();
+  }, [selected]);
+
+  useOnScreen(
+    canvasRef,
+    useCallback((visible: boolean) => {
+      visibleRef.current = visible;
+      if (visible) wakeRef.current?.();
+    }, []),
+  );
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) return;
+    const screen = canvas.getContext('2d');
+    const layer = document.createElement('canvas');
+    const ctx = layer.getContext('2d');
+    if (screen === null || ctx === null) return;
+    /** What moves, drawn over the picture on every frame. */
+    let movers: ((t: number) => void)[] = [];
+    let painted: unknown[] = [];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
     let t = 0;
@@ -76,41 +110,37 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
       ctx.roundRect(x, y, w, h, rad);
     };
 
-    const render = (now: number): void => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-      last = now;
-      if (!pausedRef.current && !reduceMotion) t += dt;
-      if (paletteFrame++ % 30 === 0) pal = readTrafficPalette();
+    /** A dot with a soft edge. (A canvas shadow does this too, but it is the slowest thing to draw.) */
+    const glowDot = (x: number, y: number, radius: number, color: string): void => {
+      screen.fillStyle = withAlpha(color, 30);
+      screen.beginPath();
+      screen.arc(x, y, radius * 2, 0, Math.PI * 2);
+      screen.fill();
+      screen.fillStyle = color;
+      screen.beginPath();
+      screen.arc(x, y, radius, 0, Math.PI * 2);
+      screen.fill();
+    };
 
-      const s = snapRef.current;
-      const dpr = Math.min(2, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
-      const rect = canvas.getBoundingClientRect();
-      const w = Math.max(320, Math.round(rect.width));
-      const h = Math.max(320, Math.round(rect.height));
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
+    /** Paint everything that stands still, and note what moves. */
+    const paint = (s: TrafficSnapshot, w: number, h: number): void => {
+      movers = [];
 
       // Theme-matched blueprint grid backdrop
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = withAlpha(pal.fg, 4);
       ctx.lineWidth = 1;
+      ctx.beginPath();
       for (let gx = 0; gx < w; gx += 36) {
-        ctx.beginPath();
         ctx.moveTo(gx, 0);
         ctx.lineTo(gx, h);
-        ctx.stroke();
       }
       for (let gy = 0; gy < h; gy += 36) {
-        ctx.beginPath();
         ctx.moveTo(0, gy);
         ctx.lineTo(w, gy);
-        ctx.stroke();
       }
+      ctx.stroke();
 
       const midY = h * 0.5;
       const compact = w < 700;
@@ -165,17 +195,14 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         if (!reduceMotion) {
           const count = 4 + Math.round(ratio * 5);
           const speed = 0.25 + ratio * 0.65;
-          for (let i = 0; i < count; i++) {
-            const p = (((t * speed + i / count) % 1) + 1) % 1;
-            const frac = reverse ? 1 - p : p;
-            const px = x0 + (x1 - x0) * frac;
-            ctx.fillStyle = color;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 8;
-            ctx.beginPath();
-            ctx.arc(px, y0, 3 + ratio * 1.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          movers.push((t) => {
+            for (let i = 0; i < count; i++) {
+              const p = (((t * speed + i / count) % 1) + 1) % 1;
+              const frac = reverse ? 1 - p : p;
+              const px = x0 + (x1 - x0) * frac;
+              glowDot(px, y0, 3 + ratio * 1.5, color);
+            }
+          });
         }
         ctx.restore();
       };
@@ -212,24 +239,20 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.stroke();
 
         if (!reduceMotion) {
-          for (let i = 0; i < 3; i++) {
-            const p = (t * 0.35 + i / 3 + idx * 0.2) % 1;
-            const pt = bezier(rx0, ry0, cx1, ry0, cx1, by, bandX - bandR, by, p);
-            ctx.save();
-            ctx.fillStyle = meta.color;
-            ctx.shadowColor = meta.color;
-            ctx.shadowBlur = 6;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
+          movers.push((t) => {
+            for (let i = 0; i < 3; i++) {
+              const p = (t * 0.35 + i / 3 + idx * 0.2) % 1;
+              const pt = bezier(rx0, ry0, cx1, ry0, cx1, by, bandX - bandR, by, p);
+              glowDot(pt.x, pt.y, 2.5, meta.color);
+            }
+          });
         }
       });
 
       // 3. Band -> Device curves + device cards
       const devSpacing = shownDevices.length > 0 ? Math.min(54, (h - 46) / shownDevices.length) : 54;
       const devStartY = midY - ((shownDevices.length - 1) * devSpacing) / 2;
+      cardsRef.current = [];
       shownDevices.forEach((d, idx) => {
         const dy = devStartY + idx * devSpacing;
         const bKey = d.band === '6g' || d.band === '5g' || d.band === '2g' ? d.band : 'lan';
@@ -247,17 +270,20 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.stroke();
 
         if (!reduceMotion) {
-          const p = (t * (0.28 + (idx % 3) * 0.08) + idx * 0.17) % 1;
-          const pt = bezier(sx, sy, mx, sy, mx, dy, devX, dy, p);
-          ctx.fillStyle = meta.color;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
-          ctx.fill();
+          movers.push((t) => {
+            const p = (t * (0.28 + (idx % 3) * 0.08) + idx * 0.17) % 1;
+            const pt = bezier(sx, sy, mx, sy, mx, dy, devX, dy, p);
+            screen.fillStyle = meta.color;
+            screen.beginPath();
+            screen.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+            screen.fill();
+          });
         }
 
         const cardH = Math.min(44, devSpacing - 8);
         ctx.fillStyle = withAlpha(pal.card, 94);
-        ctx.strokeStyle = pal.border;
+        cardsRef.current.push({ id: d.id, x: devX, y: dy - cardH / 2, w: devW, h: cardH });
+        ctx.strokeStyle = d.id === selectedRef.current ? pal.primary : pal.border;
         ctx.lineWidth = 1;
         drawRoundRect(devX, dy - cardH / 2, devW, cardH, 10);
         ctx.fill();
@@ -281,8 +307,12 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
 
         ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
         ctx.fillStyle = pal.muted;
-        const totalB = d.rxBytes + d.txBytes;
-        const info = `${String(d.flows)} flows · ${totalB > 0 ? formatBytes(totalB) : d.topService.toUpperCase()}`;
+        const rate = d.downBps + d.upBps;
+        const total = d.rxBytes + d.txBytes;
+        const info =
+          rate >= 1000
+            ? formatBitrate(rate)
+            : `${String(d.flows)} conn. · ${total > 0 ? formatBytes(total) : d.topService.toUpperCase()}`;
         ctx.fillText(info, devX + 22, dy + 12);
         ctx.restore();
       });
@@ -322,8 +352,6 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
       ctx.fillStyle = pal.card;
       ctx.strokeStyle = withAlpha(pal.quic, 58);
       ctx.lineWidth = 1.8;
-      ctx.shadowColor = withAlpha(pal.quic, 22);
-      ctx.shadowBlur = 22;
       drawRoundRect(routerX - rw / 2, midY - rh / 2, rw, rh, 18);
       ctx.fill();
       ctx.stroke();
@@ -336,11 +364,17 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
           const i = row * 5 + col;
           const lx = routerX - ledGap * 2 + col * ledGap;
           const ly = midY - 17 + row * 11;
-          const blink = !reduceMotion && i < activeLit && Math.sin(t * 4 + i * 1.7) > -0.2;
-          ctx.fillStyle = i < activeLit ? (blink ? pal.web : pal.quic) : withAlpha(pal.fg, 10);
-          ctx.beginPath();
-          ctx.arc(lx, ly, 2.3, 0, Math.PI * 2);
-          ctx.fill();
+          const dot = (on: CanvasRenderingContext2D, color: string): void => {
+            on.fillStyle = color;
+            on.beginPath();
+            on.arc(lx, ly, 2.3, 0, Math.PI * 2);
+            on.fill();
+          };
+          dot(ctx, i < activeLit ? pal.quic : withAlpha(pal.fg, 10));
+          if (i < activeLit && !reduceMotion)
+            movers.push((t) => {
+              if (Math.sin(t * 4 + i * 1.7) > -0.2) dot(screen, pal.web);
+            });
         }
       }
 
@@ -379,7 +413,7 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         s.sqm.enabled
           ? `CAKE ${s.sqm.delayMs.toFixed(1)} ms · ${String(s.sqm.drops)} drops`
           : s.offload
-            ? 'SQM off · SW offload on'
+            ? 'SQM off · offload on'
             : 'SQM off',
         routerX,
         midY + 114,
@@ -413,10 +447,40 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
         ctx.textAlign = 'center';
         ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = pal.muted;
-        ctx.fillText('No active WAN flows yet', devX + devW / 2, midY);
+        ctx.fillText('No connections yet', devX + devW / 2, midY);
       }
+    };
 
-      if (!pausedRef.current && !reduceMotion) {
+    const render = (now: number): void => {
+      if (now - last < FRAME_MS && now > last) {
+        raf = window.requestAnimationFrame(render);
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      if (!pausedRef.current && !reduceMotion) t += dt;
+      if (paletteFrame++ % 30 === 0) {
+        const read = readTrafficPalette();
+        if (JSON.stringify(read) !== JSON.stringify(pal)) pal = read;
+      }
+      const dpr = Math.min(2, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width));
+      const h = Math.max(320, Math.round(rect.height));
+      const look = [snapRef.current, selectedRef.current, pal, w, h, dpr];
+      if (look.some((part, i) => part !== painted[i])) {
+        painted = look;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        paintLayer(layer, w, h, dpr, () => {
+          paint(snapRef.current, w, h);
+        });
+      }
+      screen.setTransform(dpr, 0, 0, dpr, 0, 0);
+      screen.drawImage(layer, 0, 0, w, h);
+      for (const move of movers) move(t);
+
+      if (!pausedRef.current && !reduceMotion && visibleRef.current) {
         raf = window.requestAnimationFrame(render);
       } else {
         raf = 0;
@@ -424,7 +488,7 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
     };
 
     const wake = (): void => {
-      if (raf === 0) {
+      if (raf === 0 && visibleRef.current) {
         last = performance.now();
         raf = window.requestAnimationFrame(render);
       }
@@ -447,6 +511,13 @@ export function PipelineCanvas({ snapshot, paused }: PipelineCanvasProps): React
       <canvas
         ref={canvasRef}
         className="block h-full w-full"
+        onMouseMove={(e) => {
+          e.currentTarget.style.cursor = cardAt(e) === undefined ? '' : 'pointer';
+        }}
+        onClick={(e) => {
+          const id = cardAt(e);
+          if (id !== undefined) onSelect(id === selected ? undefined : id);
+        }}
         aria-label="Live device traffic pipeline from internet through Flint 4 to devices"
       />
     </div>

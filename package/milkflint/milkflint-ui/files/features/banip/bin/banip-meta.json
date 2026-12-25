@@ -147,9 +147,10 @@
 			"kb": 20000
 		},
 		"urlhaus": {},
-		"urlvir": {
-			"v4": 170,
-			"kb": 3
+		"threatfox": {},
+		"abuseipdb": {
+			"v4": 131000,
+			"kb": 6900
 		},
 		"voip": {
 			"v4": 120000,

@@ -83,7 +83,7 @@ test('without a disk, the page says where one shows', async () => {
 test('connected disks come first, then absent disks with shares, then the free port', async () => {
   has({ absent: [absent, { ...absent, key: '1234', model: 'Old stick', shares: [] }] });
   const screen = await show();
-  await expect.element(screen.getByRole('heading', { name: 'USB sharing', level: 1 })).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'USB Sharing', level: 1 })).toBeVisible();
   await expect.element(screen.getByText('Share your disks with the devices in your home.')).toBeVisible();
   await expect.element(screen.getByText('One USB port is free. Connect another disk and it shows here.')).toBeVisible();
   await expect.element(screen.getByText('Old stick')).not.toBeInTheDocument();

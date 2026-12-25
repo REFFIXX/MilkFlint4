@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'usb-share',
-  title: 'USB sharing',
+  title: 'USB Sharing',
   description: 'Share folders on a USB disk with computers, phones and TVs. Nothing is shared until you add it.',
   icon: HardDriveIcon,
   group: 'system',

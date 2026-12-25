@@ -71,7 +71,7 @@ function Speed({ d }: { d: Device }): ReactElement {
   return (
     <span
       className={cn('whitespace-nowrap tabular', !shown.live && 'text-muted-foreground')}
-      title={shown.live ? 'Live traffic' : 'Link rate'}
+      title={shown.live ? 'Live Traffic' : 'Link rate'}
     >
       {shown.text}
     </span>

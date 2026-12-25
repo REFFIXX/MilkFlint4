@@ -130,7 +130,7 @@ function RouterPasswordNote(): ReactElement | null {
       <AlertDescription>
         Anyone who can sign in here can open AdGuard Home too. {old ? 'Change it' : 'Set one'} on{' '}
         <a href={href('admin-password')} className={link}>
-          Router access
+          Router Access
         </a>
         .
       </AlertDescription>
@@ -669,7 +669,7 @@ export function AdGuardHomePage(): ReactElement {
                 nothing: it stays off. Run it on that router, or on another server your devices use.
               </p>
               <a href={href('mode')} className={`mt-1 inline-flex items-center gap-0.5 ${link}`}>
-                Operating mode <ChevronRightIcon className="size-4" />
+                Operating Mode <ChevronRightIcon className="size-4" />
               </a>
             </AlertDescription>
           </Alert>

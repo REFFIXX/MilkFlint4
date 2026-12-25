@@ -23,15 +23,15 @@ const label = (c: Client): string => deviceLabel(c.name);
 function whereTheNameIsFrom(c: Client): string {
   switch (c.nameFrom) {
     case 'you':
-      return 'You named it on All devices.';
+      return 'You named it on All Devices.';
     case 'device':
       return 'It sent this name when it asked for an address.';
     case 'router':
       return 'The router knows it by this name.';
     case undefined:
       return c.privateMac
-        ? 'It sent no name, and its private address doesn’t say who made it. You can name it on All devices.'
-        : 'It sent no name. You can name it on All devices.';
+        ? 'It sent no name, and its private address doesn’t say who made it. You can name it on All Devices.'
+        : 'It sent no name. You can name it on All Devices.';
   }
 }
 
@@ -208,7 +208,7 @@ export function ClientsCard({ d, rows }: { d: Dashboard; rows: 1 | 2 }): ReactEl
   return (
     <Widget
       status={count === 0 ? undefined : 'Busiest first'}
-      aside={<WidgetLink href={href('clients')}>All devices</WidgetLink>}
+      aside={<WidgetLink href={href('clients')}>All Devices</WidgetLink>}
     >
       {count === 0 ? (
         <OffNote action={<WidgetLink href={href('wifi')}>Wi-Fi settings</WidgetLink>}>

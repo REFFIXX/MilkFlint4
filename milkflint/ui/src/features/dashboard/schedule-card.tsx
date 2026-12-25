@@ -17,7 +17,7 @@ const loadTasks = sharedCall(async (): Promise<Task[]> => tasksFrom(await readCr
 
 export function ScheduleCard({ d }: { d: Dashboard }): ReactElement {
   const { data: tasks, error } = useLoad(loadTasks);
-  const link = <WidgetLink href={href('schedules')}>Scheduled tasks</WidgetLink>;
+  const link = <WidgetLink href={href('schedules')}>Scheduled Tasks</WidgetLink>;
   if (tasks === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>

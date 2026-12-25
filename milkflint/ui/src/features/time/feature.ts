@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'time',
-  title: 'Name & time',
+  title: 'Name & Time',
   description: "The router's name, time zone and clock.",
   icon: ClockIcon,
   group: 'system',

@@ -554,9 +554,9 @@ test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules fo
   assert.equal(forwardSection('lab-zone'), 'wg_out_lab_zone');
   assert.equal(markSection('lab-zone'), 'wg_out_mark_lab_zone');
   assert.equal(leakSection('lab-zone'), 'wg_out_leak_lab_zone');
-  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
-  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
-  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'Send through a VPN' });
+  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
+  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
+  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
 });
 
 test('the devices to pick from: home-network ones, not the router’s own or what’s beyond it', () => {

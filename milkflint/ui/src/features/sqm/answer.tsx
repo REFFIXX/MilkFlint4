@@ -100,12 +100,12 @@ function SetUp(): ReactElement {
         <ol className="flex max-w-prose list-decimal flex-col gap-1.5 pl-5 text-sm marker:text-muted-foreground">
           <li>
             Measure your line’s download and upload speeds with Smart Queue off: a speed test from a device on a cable, or a run
-            on the <PageLink to="test-bench">Test bench</PageLink>.
+            on the <PageLink to="test-bench">Test Bench</PageLink>.
           </li>
           <li>Enter about 90% of each below, and choose your connection type.</li>
           <li>
             Turn Smart Queue on at the top of the page and save. While the line is busy,{' '}
-            <PageLink to="network-quality">Network quality</PageLink> shows whether latency stays low.
+            <PageLink to="network-quality">Network Quality</PageLink> shows whether latency stays low.
           </li>
         </ol>
       </div>

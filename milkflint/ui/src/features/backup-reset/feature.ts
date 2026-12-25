@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'backup-reset',
-  title: 'Backup & reset',
+  title: 'Backup & Reset',
   description: 'Save your settings, restart, or go back to factory settings.',
   icon: ArchiveRestoreIcon,
   group: 'system',

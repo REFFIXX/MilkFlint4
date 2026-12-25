@@ -88,7 +88,7 @@ test('configures device MAC override as anonymous UCI device section', async () 
     </TooltipProvider>,
   );
 
-  await expect.element(screen.getByRole('heading', { name: 'Interfaces & devices', level: 1 })).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'Interfaces & Devices', level: 1 })).toBeVisible();
   const panel = screen.getByRole('tabpanel', { name: 'Devices' });
   const ethRow = panel.getByRole('row').filter({ hasText: 'eth1' });
   await expect.element(ethRow).toBeVisible();

@@ -44,14 +44,6 @@ function background(action) {
 	system(`${ACTION} ${action} > /dev/null 2>&1 &`);
 }
 
-function service_running() {
-	const svc = b.ubus_call('service', 'list', { name: 'banip' });
-	for (let name, inst in svc?.banip?.instances ?? {})
-		if (inst.running)
-			return true;
-	return false;
-}
-
 function monitor_running() {
 	const svc = b.ubus_call('service', 'list', { name: 'milkflint-banip' });
 	return svc?.['milkflint-banip']?.instances?.monitor?.running == true;
@@ -183,7 +175,7 @@ function status() {
 	const rt = runtime_info();
 	const st = b.read_state() ?? {};
 	const loaded = b.table_loaded();
-	const running = service_running();
+	const running = b.running();
 	const version = package_version();
 	let state;
 	if (!enabled)
@@ -483,7 +475,7 @@ function action(req) {
 		return fail('off');
 	if (a != 'report' && b.router_mode(c) == 'ap')
 		return fail('access_point');
-	if (a == 'report' && !service_running())
+	if (a == 'report' && !b.running())
 		return fail('off');
 	background(a);
 	return ok();
@@ -749,7 +741,7 @@ function survey(req) {
 // banIP's report, with the rules' counters now and the flood counters
 function report(req) {
 	const c = cursor();
-	if (req.args.refresh === true && service_running() && !b.processing())
+	if (req.args.refresh === true && b.running() && !b.processing())
 		background('report');
 	const r = read_report(c);
 	const rules = b.set_rules();
@@ -862,7 +854,7 @@ function log(req) {
 	const n = +(req.args.lines ?? 200);
 	if (n != n || n < 1 || n > 2000)
 		return fail('lines');
-	const out = b.cmd(`logread -e 'banIP-' | tail -n ${n}`) ?? '';
+	const out = b.cmd(`ubus list log >/dev/null 2>&1 && logread -e 'banIP-' | tail -n ${n}`) ?? '';
 	const lines = split(out, '\n');
 	let size = 0, from = length(lines);
 	while (from > 0 && size + length(lines[from - 1]) < REPLY) {
@@ -881,7 +873,7 @@ function selected(c, name) {
 function after_feed_change(c, names) {
 	// a selected feed's list is downloaded again
 	const hit = filter(names, (n) => selected(c, n));
-	if (length(hit) && c.get('banip', 'global', 'ban_enabled') == '1' && service_running()) {
+	if (length(hit) && c.get('banip', 'global', 'ban_enabled') == '1' && b.running()) {
 		b.drop_backups(c, hit);
 		background('restart');
 		return 'restart';
@@ -922,7 +914,7 @@ function feed(req) {
 		// a feed of its own gone (not banIP's): out of the selection too
 		const builtin = b.builtin_feeds();
 		if (!builtin[name]) {
-			for (let o in [ 'ban_feed', 'ban_feedin', 'ban_feedout', 'ban_feedinout', 'ban_feedreset', 'ban_feedcomplete' ]) {
+			for (let o in [ 'ban_feed', 'ban_feedin', 'ban_feedout', 'ban_feedinout', 'ban_feedreset' ]) {
 				const l = b.as_list(c.get('banip', 'global', o));
 				if (index(l, name) >= 0) {
 					const rest = filter(l, (x) => x != name);
@@ -1261,7 +1253,7 @@ function mail_test() {
 		return fail('no_msmtp');
 	if (!c.get('banip', 'global', 'ban_mailreceiver'))
 		return fail('no_receiver');
-	if (!service_running())
+	if (!b.running())
 		return fail('off');
 	system('/etc/init.d/banip report mail > /dev/null 2>&1 &');
 	return ok();

@@ -4,10 +4,10 @@ export type Mwan3Tab = 'overview' | 'interfaces' | 'members' | 'policies' | 'rul
 
 export const MWAN3_TABS: readonly { id: Mwan3Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'interfaces', label: 'WAN interfaces' },
+  { id: 'interfaces', label: 'WAN Interfaces' },
   { id: 'members', label: 'Members' },
   { id: 'policies', label: 'Policies' },
-  { id: 'rules', label: 'Traffic rules' },
+  { id: 'rules', label: 'Traffic Rules' },
 ];
 
 export interface Mwan3Interface {

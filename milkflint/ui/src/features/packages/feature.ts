@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'packages',
-  title: 'Software & packages',
+  title: 'Software & Packages',
   description: 'Search, install, and remove non-core apk packages safely. Pinned core packages stay locked.',
   icon: PackageIcon,
   group: 'advanced',

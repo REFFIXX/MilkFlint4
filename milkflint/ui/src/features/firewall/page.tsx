@@ -96,7 +96,7 @@ export function FirewallPage(): ReactElement {
               <p className="text-sm text-muted-foreground">
                 Opening a port for a game or a camera?{' '}
                 <a href={href('port-forwards')} className="inline-flex items-center gap-0.5 font-medium link underline-offset-4">
-                  Port forwards
+                  Port Forwards
                   <ChevronRightIcon className="size-4" />
                 </a>
               </p>

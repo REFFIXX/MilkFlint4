@@ -94,7 +94,7 @@ export function ModeChoice({
   }));
   return (
     <ChoiceCards
-      label="Operating mode"
+      label="Operating Mode"
       columns={2}
       size="lg"
       value={value}

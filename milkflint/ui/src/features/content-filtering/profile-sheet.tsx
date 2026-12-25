@@ -51,8 +51,8 @@ export function ProfileSheet({
 
   return (
     <EditorSheet
-      title={`${displayName} — Content filtering`}
-      description={`Applied to ${String(person.devices.length)} device${person.devices.length === 1 ? '' : 's'} linked in Device control.`}
+      title={`${displayName} — Content Filtering`}
+      description={`Applied to ${String(person.devices.length)} device${person.devices.length === 1 ? '' : 's'} linked in Device Control.`}
       status={scheduleProblem !== undefined ? <span className="text-xs text-destructive">{scheduleProblem}</span> : undefined}
       onClose={onClose}
       actions={
@@ -81,7 +81,7 @@ export function ProfileSheet({
           }}
           title="Custom filtering for this person"
           {...explain(
-            'Overrides global category, SafeSearch and app settings specifically for their devices. When off, their devices follow the network-wide policy (or Device control SafeSearch only).',
+            'Overrides global category, SafeSearch and app settings specifically for their devices. When off, their devices follow the network-wide policy (or Device Control SafeSearch only).',
             [`milkflint.cf_${person.id}.enabled`],
           )}
         />

@@ -177,7 +177,7 @@ function Answer({
                 : `Opened by ${plural(devices, 'device', 'devices')}, listed below.`}
           </p>
           <a href={href('port-forwards')} className={link}>
-            Port forwards, which lists them too
+            Port Forwards, which lists them too
             <ChevronRightIcon className="size-4" />
           </a>
         </Cell>
@@ -210,7 +210,7 @@ function OpenPorts({
     <Card className="pb-0">
       <CardHeading
         title="Ports devices opened"
-        description="Live IPv4 mappings and IPv6 pinholes. To open a permanent port, use Port forwards."
+        description="Live IPv4 mappings and IPv6 pinholes. To open a permanent port, use Port Forwards."
         action={
           <Button variant="outline" size="sm" disabled={clearing || rows.length === 0} onClick={onClear}>
             {clearing ? <LoaderCircleIcon className="animate-spin" /> : <EraserIcon />}
@@ -534,7 +534,7 @@ export function UpnpPage(): ReactElement {
             </p>
             <Button variant="outline" size="sm" className="mt-2" asChild>
               <a href={href('port-forwards')}>
-                Port forwards <ChevronRightIcon />
+                Port Forwards <ChevronRightIcon />
               </a>
             </Button>
           </AlertDescription>

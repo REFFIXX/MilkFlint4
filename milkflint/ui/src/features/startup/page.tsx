@@ -37,7 +37,7 @@ type Tab = 'services' | 'local';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'services', label: 'Services' },
-  { id: 'local', label: 'Local startup' },
+  { id: 'local', label: 'Local Startup' },
 ];
 
 const TITLE = 'Startup';

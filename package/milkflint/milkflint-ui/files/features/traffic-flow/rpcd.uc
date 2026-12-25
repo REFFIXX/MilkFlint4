@@ -1,6 +1,7 @@
 // Live Traffic Flow telemetry for MilkFlint4.
 // Returns a single lightweight snapshot per poll combining:
-//   - active conntrack flows aggregated by country, ASN, TCP/UDP port, service, and device
+//   - every active conntrack flow, counted by country, ASN, TCP/UDP port and device,
+//     and the busiest of them (all, or those of one country, network, device or port)
 //   - cached GeoIP + ASN lookups (prefers user's MaxMind DB in /usr/share/GeoIP,
 //     falls back to bundled DB-IP Lite CC BY 4.0 DB in /usr/share/milkflint/geoip)
 //   - live WAN Mbps delta (/proc/net/dev), per-core CPU % (/proc/stat)
@@ -8,14 +9,16 @@
 //   - recent blocked inbound probes from Firewall Log (/tmp/log-viewer/events.json if present)
 'use strict';
 
-import { access, mkdir, open, popen, readfile, rename, writefile } from 'fs';
+import { access, open, popen, readfile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
-const TMP_DIR = '/tmp/milkflint';
-const PREV_FILE = `${TMP_DIR}/traffic-prev.json`;
-const GEO_CACHE_FILE = `${TMP_DIR}/geoip-cache.json`;
-const PROBES_CACHE_FILE = `${TMP_DIR}/probes-cache.json`;
+// rpcd runs one call at a time, so this stays short: one pass over the table with
+// split() (a regex for each line took 50 times as long), and what is known from the
+// call before (counters, places, names) stays in this plugin's memory.
+const SAMPLE_MIN = 0.9;
+const SAMPLE_MAX = 30;
+const CLIENTS_TTL = 10;
 const PROBES_TTL = 10;
 
 let nl80211 = null;
@@ -25,12 +28,18 @@ try {
 catch (e) {
 	// Without ucode-mod-nl80211, Wi-Fi band attribution falls back to 5g.
 }
-const MAX_CT_LINES = 2200;
-const MAX_GEO_BATCH = 40;
-const MAX_GEO_CACHE = 1500;
+const MAX_CT_LINES = 16000;
+const MAX_GEO_BATCH = 200;
+const MAX_GEO_CACHE = 6000;
 const GEO_TTL = 6 * 3600;
 const GEO_MISS_TTL = 300;
-const MAX_FLOWS_OUT = 60;
+const MAX_FLOWS_OUT = 80;
+
+let last = null;
+let geo_cache = {};
+let geo_mode = '';
+let clients_cache = null;
+let probes_cache = null;
 
 const PORT_SERVICES = {
 	'tcp:22': 'SSH',
@@ -85,11 +94,9 @@ function read_json(path) {
 	}
 }
 
-function save_json(path, obj) {
-	mkdir(TMP_DIR);
-	const tmp = `${path}.tmp`;
-	if (writefile(tmp, sprintf('%J', obj)))
-		rename(tmp, path);
+function monotonic() {
+	const c = clock(true);
+	return c[0] + c[1] / 1000000000.0;
 }
 
 function sh_rc(cmd) {
@@ -141,7 +148,8 @@ function is_private_ip(ip) {
 			if (index(tail, '.') >= 0)
 				return is_private_ip(tail);
 		}
-		if (low == '::1' || low == '::')
+		// the kernel's table has the long form
+		if (low == '::1' || low == '::' || substr(low, 0, 10) == '0000:0000:')
 			return true;
 		return match(low, /^(fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}|ff[0-9a-f]{2}):/) != null;
 	}
@@ -200,112 +208,87 @@ function geo_source() {
 	return { mode: 'none', dir: '' };
 }
 
-function resolve_geo(ips, src, now, shared_cache) {
-	const cache = shared_cache ?? (read_json(GEO_CACHE_FILE) ?? {});
-	const out = {};
+// where these addresses are: from memory, and for up to MAX_GEO_BATCH new ones from the database
+function resolve_geo(ips, src, now) {
+	if (src.mode != geo_mode) {
+		geo_cache = {};
+		geo_mode = src.mode;
+	}
+	if (src.mode == 'none')
+		return;
 	const todo = [];
-	const todo_set = {};
-	let dirty = false;
-
 	for (let ip in ips) {
-		const hit = cache[ip];
-		const ttl = (type(hit) == 'object' && hit.miss == true) ? GEO_MISS_TTL : GEO_TTL;
-		if (type(hit) == 'object' && hit.ts != null && (now - hit.ts) < ttl) {
-			out[ip] = hit;
-		}
-		else if (src.mode != 'none' && is_valid_ip(ip) && length(todo) < MAX_GEO_BATCH && !todo_set[ip]) {
-			todo_set[ip] = true;
-			push(todo, ip);
-		}
+		const hit = geo_cache[ip];
+		if (hit && now - hit.ts < (hit.miss ? GEO_MISS_TTL : GEO_TTL))
+			continue;
+		if (!is_valid_ip(ip))
+			continue;
+		push(todo, ip);
+		if (length(todo) >= MAX_GEO_BATCH)
+			break;
 	}
-
-	if (length(todo) > 0 && access('/usr/bin/flint4-geoip', 'x') == true) {
-		let args = '';
-		for (let ip in todo)
-			args += ` '${ip}'`;
-		const cmd = `timeout 2 env GEOIP_DB_DIR='${src.dir}' /usr/bin/flint4-geoip --batch${args} 2>/dev/null`;
-		const res = sh_rc(cmd);
-		const returned = {};
-		for (let line in split(res.out, '\n')) {
-			if (trim(line) == '')
-				continue;
-			let obj = null;
-			try {
-				obj = json(line);
-			}
-			catch (e) {
-				continue;
-			}
-			if (type(obj) != 'object' || type(obj.ip) != 'string')
-				continue;
-			const entry = {
-				cc: type(obj.country_code) == 'string' ? uc(obj.country_code) : '',
-				country: type(obj.country_name) == 'string' ? obj.country_name : '',
-				asn: obj.asn != null ? `${obj.asn}` : '',
-				org: type(obj.asn_organization) == 'string' ? obj.asn_organization : '',
-				ts: now
-			};
-			cache[obj.ip] = entry;
-			out[obj.ip] = entry;
-			returned[obj.ip] = true;
-			dirty = true;
+	if (!length(todo) || access('/usr/bin/flint4-geoip', 'x') != true)
+		return;
+	if (length(geo_cache) > MAX_GEO_CACHE)
+		geo_cache = {};
+	const res = sh_rc(`timeout 2 env GEOIP_DB_DIR='${src.dir}' /usr/bin/flint4-geoip --batch '${join("' '", todo)}' 2>/dev/null`);
+	// what the database does not know, and for a short time only if it did not answer
+	for (let ip in todo)
+		geo_cache[ip] = { cc: '', country: '', asn: '', org: '', ts: now, miss: res.rc != 0 };
+	for (let line in split(res.out, '\n')) {
+		let obj = null;
+		try {
+			obj = json(line);
 		}
-
-		// Negative-cache misses: full TTL on clean exit, short TTL on timeout/error
-		for (let ip in todo) {
-			if (!returned[ip]) {
-				const miss = { cc: '', country: '', asn: '', org: '', ts: now, ...(res.rc == 0 ? {} : { miss: true }) };
-				cache[ip] = miss;
-				out[ip] = miss;
-				dirty = true;
-			}
+		catch (e) {
+			continue;
 		}
-
-		if (dirty) {
-			// Bound cache size by evicting oldest entries first (trim in-place so shared_cache stays bounded)
-			const ckeys = keys(cache);
-			if (length(ckeys) > MAX_GEO_CACHE) {
-				const by_age = sort(ckeys, function(a, b) {
-					return (cache[b].ts ?? 0) - (cache[a].ts ?? 0);
-				});
-				let kept = 0;
-				for (let k in by_age) {
-					const ttl = (cache[k].miss == true) ? GEO_MISS_TTL : GEO_TTL;
-					if (cache[k].ts != null && (now - cache[k].ts) < ttl && kept < MAX_GEO_CACHE - 200)
-						kept++;
-					else
-						delete cache[k];
-				}
-			}
-			save_json(GEO_CACHE_FILE, cache);
-		}
+		if (type(obj) != 'object' || type(obj.ip) != 'string')
+			continue;
+		geo_cache[obj.ip] = {
+			cc: type(obj.country_code) == 'string' ? uc(obj.country_code) : '',
+			country: type(obj.country_name) == 'string' ? obj.country_name : '',
+			asn: obj.asn != null ? `${obj.asn}` : '',
+			org: type(obj.asn_organization) == 'string' ? obj.asn_organization : '',
+			ts: now
+		};
 	}
-
-	return out;
 }
 
-function active_wan(bus) {
-	let dev = '';
-	let ip = '';
-	try {
-		const st = bus?.call('network.interface.wan', 'status', {});
-		if (type(st) == 'object') {
-			dev = st.l3_device ?? st.device ?? '';
-			if (type(st['ipv4-address']) == 'array' && length(st['ipv4-address']) > 0)
-				ip = st['ipv4-address'][0].address ?? '';
-		}
+// IPv6 as the kernel's table writes it, and as people do
+function long_ip(ip) {
+	const a = iptoarr(ip);
+	if (length(a) != 16)
+		return ip;
+	return sprintf('%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x', ...a);
+}
+
+function short_ip(ip) {
+	return index(ip, ':') < 0 ? ip : (arrtoip(iptoarr(ip) ?? []) ?? ip);
+}
+
+// The internet connections (each interface that has a default route in the main table: a
+// second WAN or a USB modem too), the router's own addresses, and the home's IPv6 networks.
+function networks(bus) {
+	const devs = [], own = {}, lan6 = {};
+	let first = '';
+	for (let i in bus?.call('network.interface', 'dump', {})?.interface ?? []) {
+		for (let p in i['ipv6-prefix-assignment'] ?? [])
+			if (p.address)
+				lan6[substr(long_ip(p.address), 0, 19)] = true;
+		for (let a in [ ...(i['ipv4-address'] ?? []), ...(i['ipv6-address'] ?? []) ])
+			own[long_ip(a.address)] = true;
+		const dev = i.l3_device ?? i.device;
+		if (!i.up || !dev || i.proto in [ 'wireguard', 'amneziawg' ])
+			continue;
+		if (!length(filter(i.route ?? [], (r) => r.mask == 0 && r.table == null)))
+			continue;
+		if (index(devs, dev) < 0)
+			push(devs, dev);
+		if (first == '')
+			first = i['ipv4-address']?.[0]?.address ?? '';
 	}
-	catch (e) {}
-	if (dev == '') {
-		for (let line in split(readfile('/proc/net/route') ?? '', '\n')) {
-			const f = match(line, /^([^ \t]+)[ \t]+00000000[ \t]/);
-			if (f) {
-				dev = f[1];
-				break;
-			}
-		}
-	}
-	return { dev, ip };
+	return { devs, own, lan6, ip: first };
 }
 
 function read_cpu() {
@@ -321,19 +304,17 @@ function read_cpu() {
 	return out;
 }
 
-function read_dev_bytes(dev) {
-	if (dev == '')
-		return [0, 0];
+function read_dev_bytes(devs) {
+	const sum = [ 0, 0 ];
 	for (let line in split(readfile('/proc/net/dev') ?? '', '\n')) {
-		const t = trim(line);
-		if (substr(t, 0, length(dev) + 1) != `${dev}:`)
+		const at = index(line, ':');
+		if (at < 0 || index(devs, trim(substr(line, 0, at))) < 0)
 			continue;
-		const rest = trim(substr(t, length(dev) + 1));
-		const f = split(replace(rest, /[ \t]+/g, ' '), ' ');
-		if (length(f) >= 9)
-			return [num(f[0]), num(f[8])];
+		const f = split(replace(trim(substr(line, at + 1)), / +/g, ' '), ' ');
+		sum[0] += num(f[0]);
+		sum[1] += num(f[8]);
 	}
-	return [0, 0];
+	return sum;
 }
 
 function parse_delay_us(txt) {
@@ -430,57 +411,56 @@ function read_wifi_bands() {
 	return out;
 }
 
+// every device by address (IPv4 and IPv6 of the same device: the same object)
 function read_clients(bus) {
-	const by_ip = {};
-	const mac_band = {};
+	const now = monotonic();
+	if (clients_cache && now - clients_cache.at < CLIENTS_TTL)
+		return clients_cache.by_ip;
+	const by_ip = {}, by_mac = {}, mac_band = {}, names = {};
 	// Read band frequencies via nl80211 (never call ubus 'iwinfo' from inside
 	// rpcd: rpcd-mod-iwinfo shares the single-threaded rpcd event loop and a
 	// synchronous self-call deadlocks the entire admin panel).
 	const if_bands = read_wifi_bands();
 	// Wi-Fi stations via hostapd.* get_clients (separate daemon from rpcd).
-	try {
-		const objs = bus?.list('hostapd.*') ?? [];
-		for (let obj in objs) {
-			const ifname = replace(obj, /^hostapd\./, '');
-			const band = if_bands[ifname] ?? '5g';
-			const st = bus?.call(obj, 'get_clients', {});
-			for (let mac, c in (st?.clients ?? {})) {
-				mac_band[lc(mac)] = band;
-			}
-		}
+	for (let obj in bus?.list('hostapd.*') ?? []) {
+		const band = if_bands[substr(obj, 8)] ?? '5g';
+		for (let mac in bus?.call(obj, 'get_clients', {})?.clients ?? {})
+			mac_band[lc(mac)] = band;
 	}
-	catch (e) {}
 
-	// DHCP leases: ip -> { name, mac }
-	const leases = {};
+	const add = (ip, mac) => {
+		by_mac[mac] ??= { id: mac, ip: short_ip(ip), mac, name: names[mac] ?? short_ip(ip), band: mac_band[mac] ?? 'lan' };
+		by_ip[ip] = by_mac[mac];
+	};
+	const leases = [];
 	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
 		const f = split(line, ' ');
-		if (length(f) >= 4) {
-			const mac = lc(f[1]);
-			const name = (f[3] != '*' && f[3] != '') ? f[3] : '';
-			leases[f[2]] = { mac, name };
-		}
+		if (length(f) < 4 || !match(f[1], /^[0-9A-Fa-f:]{17}$/))
+			continue;
+		if (f[3] != '*' && f[3] != '')
+			names[lc(f[1])] = f[3];
+		push(leases, [ f[2], lc(f[1]) ]);
 	}
-
-	// ARP table for wired/static devices
+	// a name from the DHCP page wins
+	cursor().foreach('dhcp', 'host', (h) => {
+		if (h.name)
+			for (let mac in type(h.mac) == 'array' ? h.mac : split(h.mac ?? '', ' '))
+				if (mac != '')
+					names[lc(mac)] = h.name;
+	});
+	for (let l in leases)
+		add(l[0], l[1]);
 	for (let line in split(readfile('/proc/net/arp') ?? '', '\n')) {
-		const f = split(replace(trim(line), /[ \t]+/g, ' '), ' ');
-		if (length(f) < 6 || f[0] == 'IP')
-			continue;
-		const ip = f[0];
-		const mac = lc(f[3]);
-		if (mac == '00:00:00:00:00:00')
-			continue;
-		const l = leases[ip];
-		const band = mac_band[mac] ?? 'lan';
-		const name = (l && l.name != '') ? l.name : ip;
-		by_ip[ip] = { ip, mac, name, band };
+		const f = split(replace(trim(line), / +/g, ' '), ' ');
+		if (length(f) >= 6 && f[0] != 'IP' && f[3] != '00:00:00:00:00:00')
+			add(f[0], lc(f[3]));
 	}
-	for (let ip, l in leases) {
-		if (by_ip[ip] == null) {
-			by_ip[ip] = { ip, mac: l.mac, name: l.name != '' ? l.name : ip, band: mac_band[l.mac] ?? 'lan' };
-		}
+	for (let line in split(sh('ip -6 neigh show 2>/dev/null'), '\n')) {
+		const m = match(line, /^([0-9a-f:]+) dev [^ ]+ lladdr ([0-9a-f:]{17})/);
+		if (m && substr(m[1], 0, 4) != 'fe80')
+			add(long_ip(m[1]), m[2]);
 	}
+	clients_cache = { at: now, by_ip };
 	return by_ip;
 }
 
@@ -513,10 +493,9 @@ function log_field(line, key) {
 	return m ? m[2] : '';
 }
 
-function read_blocked_probes(geo_src, now, shared_cache) {
-	const cached = read_json(PROBES_CACHE_FILE);
-	if (type(cached) == 'object' && cached.ts != null && (now - cached.ts) < PROBES_TTL && type(cached.rows) == 'array')
-		return cached.rows;
+function read_blocked_probes(geo_src, now) {
+	if (probes_cache && now >= probes_cache.ts && now - probes_cache.ts < PROBES_TTL)
+		return probes_cache.rows;
 
 	const out = [];
 	const ips = [];
@@ -555,9 +534,9 @@ function read_blocked_probes(geo_src, now, shared_cache) {
 				break;
 		}
 	}
-	const geo = length(ips) > 0 ? resolve_geo(ips, geo_src, now, shared_cache) : {};
+	resolve_geo(ips, geo_src, now);
 	for (let p in picked) {
-		const g = geo[p.ip];
+		const g = geo_cache[p.ip];
 		push(out, {
 			ip: p.ip,
 			proto: p.proto,
@@ -569,256 +548,315 @@ function read_blocked_probes(geo_src, now, shared_cache) {
 			org: g?.org ?? ''
 		});
 	}
-	save_json(PROBES_CACHE_FILE, { ts: now, rows: out });
+	probes_cache = { ts: now, rows: out };
 	return out;
 }
 
-function snapshot() {
+// the home's country: where its internet address is, or else the one Wi-Fi is set to
+function home_country(net) {
+	const cc = is_private_ip(net.ip) ? '' : (geo_cache[net.ip]?.cc ?? '');
+	if (cc != '')
+		return cc;
+	let set = '';
+	cursor().foreach('wireless', 'wifi-device', (r) => {
+		if (set == '' && match(r.country ?? '', /^[A-Z]{2}$/))
+			set = r.country;
+	});
+	return set;
+}
+
+function top(map_, n, by) {
+	return slice(sort(values(map_), by), 0, n);
+}
+const by_speed = (a, b) => (b.downBps + b.upBps - a.downBps - a.upBps) || (b.bytes - a.bytes) || (b.flows - a.flows);
+const by_traffic = (a, b) => (b.downBps + b.upBps - a.downBps - a.upBps) || (b.rxBytes + b.txBytes - a.rxBytes - a.txBytes) || (b.flows - a.flows);
+const by_flows = (a, b) => (b.flows - a.flows) || (b.bytes - a.bytes);
+
+function snapshot(req) {
+	const want = req?.args ?? {};
 	const now = time();
+	const at = monotonic();
 	const bus = connect();
-	const wan = active_wan(bus);
-	const gsrc = geo_source();
+	const net = networks(bus);
 	const clients = read_clients(bus);
 	bus?.disconnect();
+	const gsrc = geo_source();
 
-	// CPU + WAN rate deltas (avoid inflating Mbps on same-second polls)
-	const prev = read_json(PREV_FILE) ?? {};
-	const cpu_now = read_cpu();
-	const wan_now = read_dev_bytes(wan.dev);
-	const can_delta = prev.ts != null && now > prev.ts;
-	const dt = can_delta ? (now - prev.ts) : 0;
-
-	let cpu_total = num(prev.cpu_total);
-	let cpu_cores = type(prev.cpu_cores) == 'array' ? prev.cpu_cores : [];
-	if (can_delta) {
-		cpu_cores = [];
-		for (let k in sort(keys(cpu_now))) {
-			const cur = cpu_now[k];
-			const old = prev.cpu?.[k];
-			let pct = 0;
-			if (type(old) == 'array' && length(old) == 2 && cur[0] > old[0]) {
-				const dtotal = cur[0] - old[0];
-				const didle = cur[1] - old[1];
-				pct = clamp_int(((dtotal - didle) * 100.0) / dtotal, 0, 100);
-			}
+	// Speeds are the counters' change since the sample before. Two open pages share one: a call
+	// soon after another gets that one's speeds.
+	const dt = last ? at - last.at : 0;
+	const fresh = !last || dt >= SAMPLE_MIN;
+	const usable = last != null && fresh && dt <= SAMPLE_MAX;
+	const next = fresh ? { at, bytes: {}, speeds: {}, cpu: read_cpu(), wan: read_dev_bytes(net.devs), devs: join(' ', net.devs), cores: [], total: 0, down: 0, up: 0 } : last;
+	if (usable) {
+		for (let k in sort(keys(next.cpu))) {
+			const cur = next.cpu[k], old = last.cpu[k];
+			const all = old ? cur[0] - old[0] : 0;
+			const pct = all > 0 ? clamp_int((all - cur[1] + old[1]) * 100.0 / all, 0, 100) : 0;
 			if (k == 'cpu')
-				cpu_total = pct;
+				next.total = pct;
 			else
-				push(cpu_cores, pct);
+				push(next.cores, pct);
+		}
+		if (next.devs == last.devs) {
+			next.down = max(0, next.wan[0] - last.wan[0]) / dt;
+			next.up = max(0, next.wan[1] - last.wan[1]) / dt;
 		}
 	}
 
-	let rx_bps = num(prev.rx_bps);
-	let tx_bps = num(prev.tx_bps);
-	if (can_delta && type(prev.wan) == 'array' && length(prev.wan) == 2 && prev.wan_dev == wan.dev) {
-		rx_bps = wan_now[0] >= prev.wan[0] ? (wan_now[0] - prev.wan[0]) / dt : 0;
-		tx_bps = wan_now[1] >= prev.wan[1] ? (wan_now[1] - prev.wan[1]) / dt : 0;
-	}
-	else if (prev.wan_dev != wan.dev) {
-		rx_bps = 0;
-		tx_bps = 0;
-	}
-	if (can_delta || prev.ts == null || now < prev.ts || prev.wan_dev != wan.dev)
-		save_json(PREV_FILE, { ts: now, cpu: cpu_now, wan: wan_now, wan_dev: wan.dev, cpu_total, cpu_cores, rx_bps, tx_bps });
+	const router = { id: 'router', ip: net.ip, mac: '', name: 'This router', band: '' };
+	// home: a home device's address. own: the router's. else: out on the internet.
+	const kinds = {};
+	const kind_of = (ip) => kinds[ip] = net.own[ip] ? 'own' :
+		(clients[ip] || is_private_ip(ip) || (net.lan6[substr(ip, 0, 19)] && index(ip, ':') > 0)) ? 'home' : 'away';
+	const device_of = (ip) => net.own[ip] ? router : clients[ip] ?? { id: ip, ip: short_ip(ip), mac: '', name: short_ip(ip), band: 'lan' };
+	const services = {}, remotes = {}, devices = {}, ports = {};
+	const categories = { web: 0, quic: 0, dns: 0, gaming: 0, vpn: 0, other: 0 };
+	let total = 0, matched = 0, read = 0;
+	const filtered = want.cc || want.asn || want.device || want.port;
+	const bytes_now = next.bytes, bytes_was = usable ? last.bytes : {}, speeds_now = next.speeds;
+	const track = fresh, per = dt;
 
-	// Stream /proc/net/nf_conntrack line-by-line so busy routers never load/split the entire table
-	const flows = [];
-	const remote_ips = {};
-	const dev_stats = {};
-	const tcp_ports = {};
-	const udp_ports = {};
-	const cat_counts = { web: 0, quic: 0, dns: 0, gaming: 0, vpn: 0, other: 0 };
-	let total_flows = 0;
-	let lines_read = 0;
+	// The busiest connections: only one that beats the slowest of them is kept.
+	let picked = [], floor = -1;
+	const trim_picked = () => {
+		picked = slice(sort(picked, (a, b) => b.score - a.score), 0, MAX_FLOWS_OUT);
+		floor = length(picked) < MAX_FLOWS_OUT ? -1 : picked[-1].score;
+	};
 
+	// Each connection comes by here, so this makes as few objects and calls as it can.
 	const ct = open('/proc/net/nf_conntrack', 'r');
-	if (ct) {
-		let line;
-		// ucode's file.read('line') returns "" at EOF, not null.
-		while (lines_read < MAX_CT_LINES && (line = ct.read('line')) != null && line != '') {
-			if (line == '\n')
-				continue;
-			lines_read++;
-		const mp = match(line, /[ \t](tcp|udp|icmp|icmpv6)[ \t]/);
-		if (!mp)
+	// ucode's file.read('line') returns "" at the end, not null.
+	for (let line = ct?.read('line'); line && read < MAX_CT_LINES; line = ct.read('line')) {
+		read++;
+		// "… src=A dst=B sport=C dport=D packets=E bytes=F [UNREPLIED] src=G dst=H …
+		// packets=K bytes=L …", split at the "=": each part has a value and the next name.
+		// Without counting (nf_conntrack_acct), packets and bytes are not there.
+		const f = split(line, '=');
+		const proto = index(f[0], ' tcp ') > 0 ? 'tcp' : index(f[0], ' udp ') > 0 ? 'udp' : null;
+		if (!proto)
 			continue;
-		const proto = mp[1];
-		const msrc = match(line, /src=([0-9a-fA-F:.]+)/);
-		const mdst = match(line, /dst=([0-9a-fA-F:.]+)/);
-		if (!msrc || !mdst)
-			continue;
-		const src_ip = msrc[1];
-		const dst_ip = mdst[1];
-		if (is_private_ip(dst_ip) || (wan.ip != '' && dst_ip == wan.ip))
-			continue;
-		total_flows++;
-
-		const mdp = match(line, /dport=([0-9]+)/);
-		const port = mdp ? num(mdp[1]) : 0;
-
-		// Optional byte counters (two occurrences: orig then reply)
-		let tx_b = 0;
-		let rx_b = 0;
-		let idx = index(line, 'bytes=');
-		if (idx >= 0) {
-			const tail1 = substr(line, idx + 6);
-			const m1 = match(tail1, /^([0-9]+)/);
-			if (m1) tx_b = num(m1[1]);
-			const idx2 = index(tail1, 'bytes=');
-			if (idx2 >= 0) {
-				const m2 = match(substr(tail1, idx2 + 6), /^([0-9]+)/);
-				if (m2) rx_b = num(m2[1]);
+		const src = substr(f[1], 0, -4), dst = substr(f[2], 0, -6);
+		const from = kinds[src] ?? kind_of(src), to = kinds[dst] ?? kind_of(dst);
+		const counted = length(f) > 14;
+		let up_b = 0, down_b = 0, home, remote, inbound = false;
+		if (to == 'away' && from != 'away') {
+			home = src;
+			remote = dst;
+			if (counted) {
+				up_b = int(f[6]);
+				down_b = int(f[12]);
 			}
 		}
+		// from the internet: the answer says which device it went to. Without an answer it is a probe.
+		else if (from == 'away' && to != 'away' && index(line, '[UNREPLIED]') < 0) {
+			home = substr(f[counted ? 7 : 5], 0, -4);
+			remote = src;
+			inbound = true;
+			if (counted) {
+				down_b = int(f[6]);
+				up_b = int(f[12]);
+			}
+		}
+		else
+			continue;
 
-		let state = '';
-		if (proto == 'tcp') {
-			const ms = match(line, /[ \t](ESTABLISHED|SYN_SENT|SYN_RECV|FIN_WAIT|TIME_WAIT|CLOSE_WAIT|LAST_ACK)[ \t]/);
-			if (ms) state = ms[1];
+		total++;
+		const port = int(f[4]), bytes = up_b + down_b;
+		let down = 0, up = 0;
+		if (counted) {
+			const key = proto + f[1] + f[2] + f[3] + port;
+			if (track) {
+				bytes_now[key] = [ down_b, up_b ];
+				if (usable) {
+					// one that is new since the last sample: all of it came in that time
+					const old = bytes_was[key];
+					if (!old) {
+						down = down_b / per;
+						up = up_b / per;
+					}
+					else {
+						if (down_b > old[0])
+							down = (down_b - old[0]) / per;
+						if (up_b > old[1])
+							up = (up_b - old[1]) / per;
+					}
+					if (down || up)
+						speeds_now[key] = [ down, up ];
+				}
+			}
+			else {
+				const s = speeds_now[key];
+				if (s) {
+					down = s[0];
+					up = s[1];
+				}
+			}
+		}
+		const score = (down + up) * 1000000 + bytes;
+
+		const pk = proto + port;
+		let s = services[pk];
+		if (!s) {
+			s = services[pk] = { service: service_of(proto, port), category: category_of(proto, port) };
+			ports[pk] = { port, proto, service: s.service, flows: 0, bytes: 0, downBps: 0, upBps: 0 };
+		}
+		categories[s.category]++;
+		const p = ports[pk];
+		p.flows++;
+		p.bytes += bytes;
+
+		const who = devices[home] ??= { ...device_of(home), flows: 0, rxBytes: 0, txBytes: 0, downBps: 0, upBps: 0, topService: s.service || s.category };
+		who.flows++;
+		who.rxBytes += down_b;
+		who.txBytes += up_b;
+		const r = remotes[remote] ??= { ip: remote, flows: 0, bytes: 0, downBps: 0, upBps: 0, score: -1, best: null };
+		r.flows++;
+		r.bytes += bytes;
+		if (down || up) {
+			p.downBps += down;
+			p.upBps += up;
+			who.downBps += down;
+			who.upBps += up;
+			r.downBps += down;
+			r.upBps += up;
 		}
 
-		const svc = service_of(proto, port);
-		const cat = category_of(proto, port);
-		cat_counts[cat] = (cat_counts[cat] ?? 0) + 1;
-
-		if (port > 0) {
-			const pmap = (proto == 'udp') ? udp_ports : tcp_ports;
-			const pk = `${port}`;
-			if (pmap[pk] == null)
-				pmap[pk] = { port, proto, service: svc, flows: 0, bytes: 0 };
-			pmap[pk].flows++;
-			pmap[pk].bytes += rx_b + tx_b;
+		const best = score > r.score;
+		let wanted = true;
+		if (filtered) {
+			const g = geo_cache[remote];
+			wanted = (!want.device || who.id == want.device) && (!want.port || port == want.port && proto == want.proto) &&
+				(!want.cc || g?.cc == want.cc) && (!want.asn || g?.asn == want.asn);
 		}
-
-		if (clients[src_ip] != null) {
-			if (dev_stats[src_ip] == null)
-				dev_stats[src_ip] = { ...clients[src_ip], flows: 0, rxBytes: 0, txBytes: 0, topService: svc != '' ? svc : cat };
-			dev_stats[src_ip].flows++;
-			dev_stats[src_ip].rxBytes += rx_b;
-			dev_stats[src_ip].txBytes += tx_b;
+		if (wanted)
+			matched++;
+		if (!best && (!wanted || score <= floor))
+			continue;
+		const flow = { score, down, up, down_b, up_b, who, remote, inbound, proto, port, s, line };
+		if (best) {
+			r.score = score;
+			r.best = flow;
 		}
-
-		if (remote_ips[dst_ip] == null)
-			remote_ips[dst_ip] = { ip: dst_ip, flows: 0, bytes: 0 };
-		remote_ips[dst_ip].flows++;
-		remote_ips[dst_ip].bytes += rx_b + tx_b;
-
-		if (length(flows) < 120) {
-			push(flows, {
-				srcIp: src_ip,
-				device: clients[src_ip]?.name ?? src_ip,
-				band: clients[src_ip]?.band ?? 'lan',
-				dstIp: dst_ip,
-				proto,
-				port,
-				service: svc,
-				category: cat,
-				state,
-				bytesDown: rx_b,
-				bytesUp: tx_b
-			});
+		if (wanted && score > floor) {
+			push(picked, flow);
+			if (length(picked) >= 4 * MAX_FLOWS_OUT)
+				trim_picked();
 		}
-		}
-		ct.close();
+	}
+	ct?.close();
+	trim_picked();
+	if (fresh)
+		last = next;
+
+	// one device can have more addresses (IPv4 and IPv6)
+	const homes = {};
+	for (let ip, d in devices) {
+		if (d.id == 'router')
+			continue;
+		const e = homes[d.id];
+		if (!e)
+			homes[d.id] = d;
+		else
+			for (let n in [ 'flows', 'rxBytes', 'txBytes', 'downBps', 'upBps' ])
+				e[n] += d[n];
+	}
+	const ports_of = (proto) => slice(sort(filter(values(ports), (p) => p.proto == proto && p.port > 0), by_flows), 0, 10);
+
+	// the places of the busiest new addresses first; the others follow in the next calls
+	const ips = map(sort(filter(values(remotes), (r) => !geo_cache[r.ip] || geo_cache[r.ip].miss || now - geo_cache[r.ip].ts >= GEO_TTL), by_speed), (r) => r.ip);
+	if (net.ip != '' && !is_private_ip(net.ip))
+		unshift(ips, net.ip);
+	resolve_geo(ips, gsrc, now);
+
+	const countries = {}, asns = {};
+	for (let ip, r in remotes) {
+		const g = geo_cache[ip];
+		const sum = (m, k, make) => {
+			const e = m[k] ??= { ...make, flows: 0, bytes: 0, downBps: 0, upBps: 0, best: r.best };
+			for (let n in [ 'flows', 'bytes', 'downBps', 'upBps' ])
+				e[n] += r[n];
+			if (r.best.score > e.best.score)
+				e.best = r.best;
+		};
+		if (g?.cc)
+			sum(countries, g.cc, { cc: g.cc, country: g.country || g.cc });
+		if (g?.org)
+			sum(asns, g.asn || g.org, { asn: g.asn, org: g.org, cc: g.cc });
+	}
+	const top_countries = top(countries, 14, by_speed);
+	// the globe has a line to each of these, also when others are busier
+	if (!filtered) {
+		const shown = {};
+		for (let f in picked)
+			shown[geo_cache[f.remote]?.cc ?? ''] = true;
+		for (let c in top_countries)
+			if (!shown[c.cc])
+				push(picked, c.best);
 	}
 
-	// Pick busiest unique public IPs for GeoIP/ASN lookup (share one cache read per poll)
-	const geo_cache = read_json(GEO_CACHE_FILE) ?? {};
-	const ip_list = sort(keys(remote_ips), function(a, b) {
-		return (remote_ips[b].bytes - remote_ips[a].bytes) || (remote_ips[b].flows - remote_ips[a].flows);
-	});
-	const lookup_ips = slice(ip_list, 0, 80);
-	if (wan.ip != '' && !is_private_ip(wan.ip) && index(lookup_ips, wan.ip) < 0)
-		push(lookup_ips, wan.ip);
-	const geo = resolve_geo(lookup_ips, gsrc, now, geo_cache);
-
-	// Aggregate countries & ASNs
-	const country_map = {};
-	const asn_map = {};
-	for (let ip in keys(remote_ips)) {
-		const g = geo[ip];
-		const st = remote_ips[ip];
-		if (g && g.cc != '') {
-			if (country_map[g.cc] == null)
-				country_map[g.cc] = { cc: g.cc, country: g.country != '' ? g.country : g.cc, flows: 0, bytes: 0 };
-			country_map[g.cc].flows += st.flows;
-			country_map[g.cc].bytes += st.bytes;
-		}
-		if (g && g.org != '') {
-			const ok = g.asn != '' ? `AS${g.asn}` : g.org;
-			if (asn_map[ok] == null)
-				asn_map[ok] = { asn: g.asn, org: g.org, flows: 0, bytes: 0, cc: g?.cc ?? '' };
-			asn_map[ok].flows += st.flows;
-			asn_map[ok].bytes += st.bytes;
-		}
-	}
-
-	// Attach geo info to top flows
-	const enriched = [];
-	for (let f in flows) {
-		const g = geo[f.dstIp];
-		push(enriched, {
-			...f,
-			cc: g?.cc ?? '',
-			country: g?.country ?? '',
-			asn: g?.asn ?? '',
-			org: g?.org ?? ''
-		});
-		if (length(enriched) >= MAX_FLOWS_OUT)
-			break;
-	}
-
-	const top_countries = slice(sort(values(country_map), function(a, b) {
-		return (b.bytes - a.bytes) || (b.flows - a.flows);
-	}), 0, 14);
-	const top_asns = slice(sort(values(asn_map), function(a, b) {
-		return (b.bytes - a.bytes) || (b.flows - a.flows);
-	}), 0, 10);
-	const top_tcp = slice(sort(values(tcp_ports), function(a, b) {
-		return (b.flows - a.flows) || (b.bytes - a.bytes);
-	}), 0, 10);
-	const top_udp = slice(sort(values(udp_ports), function(a, b) {
-		return (b.flows - a.flows) || (b.bytes - a.bytes);
-	}), 0, 10);
-	const devices = slice(sort(values(dev_stats), function(a, b) {
-		return ((b.rxBytes + b.txBytes) - (a.rxBytes + a.txBytes)) || (b.flows - a.flows);
-	}), 0, 14);
-
-	const wan_geo = (wan.ip != '' && geo[wan.ip] != null) ? geo[wan.ip] : null;
-	const probes = read_blocked_probes(gsrc, now, geo_cache);
-	const offload_on = cursor().get('firewall', '@defaults[0]', 'flow_offloading') == '1';
-
+	const speeds = (e) => {
+		e.downBps = int(e.downBps * 8);
+		e.upBps = int(e.upBps * 8);
+		delete e.best;
+		return e;
+	};
 	return {
 		ts: now,
 		geoSource: gsrc.mode,
-		homeCc: wan_geo?.cc ?? '',
+		homeCc: home_country(net),
 		wan: {
-			device: wan.dev,
-			downMbps: round2((rx_bps * 8.0) / 1000000.0),
-			upMbps: round2((tx_bps * 8.0) / 1000000.0),
+			device: join(', ', net.devs),
+			downMbps: round2(last.down * 8.0 / 1000000.0),
+			upMbps: round2(last.up * 8.0 / 1000000.0),
 			latencyMs: read_latency()
 		},
-		cpu: {
-			total: cpu_total,
-			cores: cpu_cores
-		},
-		sqm: read_sqm(wan.dev),
-		offload: offload_on,
-		totalFlows: total_flows,
-		categories: cat_counts,
-		countries: top_countries,
-		asns: top_asns,
-		tcpPorts: top_tcp,
-		udpPorts: top_udp,
-		devices,
-		flows: enriched,
-		probes
+		cpu: { total: last.total, cores: last.cores },
+		sqm: read_sqm(net.devs[0] ?? ''),
+		offload: cursor().get('firewall', '@defaults[0]', 'flow_offloading') == '1',
+		totalFlows: total,
+		matchedFlows: matched,
+		truncated: read >= MAX_CT_LINES,
+		totalCountries: length(countries),
+		categories,
+		countries: map(top_countries, speeds),
+		asns: map(top(asns, 10, by_speed), speeds),
+		tcpPorts: map(ports_of('tcp'), speeds),
+		udpPorts: map(ports_of('udp'), speeds),
+		devices: map(top(homes, 14, by_traffic), speeds),
+		flows: map(picked, (f) => {
+			const g = geo_cache[f.remote];
+			return {
+				srcIp: f.who.ip,
+				deviceId: f.who.id,
+				device: f.who.name,
+				band: f.who.band,
+				dstIp: short_ip(f.remote),
+				inbound: f.inbound,
+				proto: f.proto,
+				port: f.port,
+				service: f.s.service,
+				category: f.s.category,
+				state: match(f.line, / (ESTABLISHED|SYN_SENT|SYN_RECV|FIN_WAIT|TIME_WAIT|CLOSE_WAIT|LAST_ACK) /)?.[1] ?? '',
+				bytesDown: f.down_b,
+				bytesUp: f.up_b,
+				downBps: int(f.down * 8),
+				upBps: int(f.up * 8),
+				cc: g?.cc ?? '',
+				country: g?.country ?? '',
+				asn: g?.asn ?? '',
+				org: g?.org ?? ''
+			};
+		}),
+		probes: read_blocked_probes(gsrc, now)
 	};
 }
 
 return {
 	'milkflint.trafficflow': {
+		// Without arguments: the busiest of all. port goes with proto.
 		snapshot: {
+			args: { cc: '', asn: '', device: '', proto: '', port: 0 },
 			call: snapshot
 		}
 	}

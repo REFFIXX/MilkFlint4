@@ -16,7 +16,7 @@ import type { Group } from './types';
 export const groups: readonly Group[] = [
   { id: 'devices', title: 'Devices', icon: MonitorSmartphoneIcon, order: 10, band: 'everyday' },
   { id: 'wifi', title: 'Wi-Fi', icon: WifiIcon, order: 20, band: 'everyday' },
-  { id: 'speed', title: 'Speed & latency', icon: GaugeIcon, order: 40, band: 'everyday' },
+  { id: 'speed', title: 'Speed & Latency', icon: GaugeIcon, order: 40, band: 'everyday' },
   { id: 'network', title: 'Network', icon: NetworkIcon, order: 50, band: 'setup' },
   { id: 'security', title: 'Security', icon: ShieldIcon, order: 60, band: 'setup' },
   { id: 'vpn', title: 'VPN', icon: GlobeLockIcon, order: 70, band: 'setup' },

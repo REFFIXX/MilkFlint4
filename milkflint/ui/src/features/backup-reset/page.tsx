@@ -238,7 +238,7 @@ export function BackupResetPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Backup & reset"
+        title="Backup & Reset"
         description="Save your settings to a file, restart the router, or go back to factory settings."
       />
       <div className="flex flex-col gap-4">

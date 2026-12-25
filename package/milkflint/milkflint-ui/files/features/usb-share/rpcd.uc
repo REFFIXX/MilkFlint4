@@ -169,9 +169,9 @@ function shares_on(disk) {
 }
 
 // The disks that the router remembers and that are not connected now.
-function absent() {
+function absent(found) {
 	const connected = {};
-	for (let disk in disks()) {
+	for (let disk in found) {
 		for (let part in disk.parts)
 			connected['mf_usb_' + disk_key(part.name)] = true;
 	}
@@ -483,10 +483,12 @@ return {
 	'milkflint.usb': {
 		status: {
 			call: function() {
+				// Finding the disks takes the most time here, so it is done once.
+				const found = disks();
 				return {
 					host: cursor().get_first('system', 'system', 'hostname') ?? '',
-					disks: map(disks(), (disk) => ({ ...disk, shares: shares_on(disk) })),
-					absent: absent(),
+					disks: map(found, (disk) => ({ ...disk, shares: shares_on(disk) })),
+					absent: absent(found),
 					shares: all_shares(),
 					accounts: accounts(),
 					format: format_status(),
@@ -561,7 +563,7 @@ return {
 			call: function(req) {
 				if (format_busy())
 					return { ok: false, error: 'busy' };
-				const disk = filter(absent(), (d) => d.key == req.args.key)[0];
+				const disk = filter(absent(disks()), (d) => d.key == req.args.key)[0];
 				if (!disk)
 					return { ok: false, error: 'changed' };
 				const c = cursor();

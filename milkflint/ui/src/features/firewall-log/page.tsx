@@ -336,7 +336,7 @@ export function FirewallLogPage(): ReactElement {
                     id="fwlog-enabled"
                     label="Log dropped connections"
                     {...explain(
-                      'Shows what the firewall drops from the internet, here and as blocked probes on Live traffic. It adds log rules and a small collector that keeps the lines in memory. Turning it off removes them.',
+                      'Shows what the firewall drops from the internet, here and as blocked probes on Live Traffic. It adds log rules and a small collector that keeps the lines in memory. Turning it off removes them.',
                       ['infra-port-watch.main.enabled'],
                     )}
                   >

@@ -17,7 +17,7 @@ export function RouterOnly({ feature }: { feature: Feature }): ReactElement {
           <span>
             Handled by your main router in access point mode. Switch back under{' '}
             <a href={href('mode')} className="font-medium text-foreground underline underline-offset-2">
-              Operating mode
+              Operating Mode
             </a>{' '}
             to manage it here.
           </span>

@@ -74,8 +74,8 @@ test('the Firewall page knows Device control’s sections: whose they are and wh
   assert.equal(rows.get('devctl_pause')?.href, '#/device-control');
   // an older rule isn't Device control's
   assert.equal(rows.get('cfg0a'), undefined);
-  assert.deepEqual(managerOf(`${SAM}_w1`), { page: 'device-control', title: 'Device control' });
-  assert.deepEqual(managerOf('devctl_extra'), { page: 'device-control', title: 'Device control' });
+  assert.deepEqual(managerOf(`${SAM}_w1`), { page: 'device-control', title: 'Device Control' });
+  assert.deepEqual(managerOf('devctl_extra'), { page: 'device-control', title: 'Device Control' });
   assert.equal(managerOf('cfg0a'), undefined);
   // a rule given a port by hand: still Device control's section, but left alone and edited on the Firewall page
   const port: Record<string, string> = { dest_port: '443' };

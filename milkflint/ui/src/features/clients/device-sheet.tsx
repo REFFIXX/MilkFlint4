@@ -159,11 +159,11 @@ export function DeviceSheet({
           </div>
           <div className="flex flex-col gap-1">
             <GoLink href={`${href('device-control')}/${device.mac}`}>
-              {control === undefined ? 'When it may use the internet' : 'Device control'}
+              {control === undefined ? 'When it may use the internet' : 'Device Control'}
             </GoLink>
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {control === undefined
-                ? 'On Device control: a bedtime, school hours, a pause, or blocked always.'
+                ? 'On Device Control: a bedtime, school hours, a pause, or blocked always.'
                 : `${control.who === undefined ? '' : `${control.who} · `}${control.text}${control.next === undefined ? '' : `. ${control.next}`}.`}
             </p>
           </div>

@@ -41,7 +41,7 @@ const quietly = (text: string): ReactElement => <span className="text-sm font-no
 
 export const ResponsivenessCard = memo(function ResponsivenessCard({ live }: { live: Poll<Live> }): ReactElement {
   const pairs = useLoadPairs();
-  const link = <WidgetLink href={href('network-quality')}>Network quality</WidgetLink>;
+  const link = <WidgetLink href={href('network-quality')}>Network Quality</WidgetLink>;
 
   if (live.data === undefined) {
     return (

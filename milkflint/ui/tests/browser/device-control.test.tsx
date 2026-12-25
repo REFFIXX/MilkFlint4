@@ -48,7 +48,7 @@ async function drawPage(): Promise<Awaited<ReturnType<typeof render>>> {
 
 test('it opens on the answer: who’s off now and until when, and what changes next', async () => {
   const screen = await drawPage();
-  const answer = screen.getByRole('region', { name: 'Device control now' });
+  const answer = screen.getByRole('region', { name: 'Device Control now' });
   await expect.element(answer.getByText('Alexandra-Margaret Kensington: paused until 16:00')).toBeVisible();
   await expect.element(answer.getByText('16:00', { exact: true })).toBeVisible();
   await expect.element(answer.getByText(/can use the internet again/)).toBeVisible();
@@ -147,13 +147,13 @@ test('the Firewall page shows Device control’s rules as its own: badged, for S
   await expect.element(screen.getByText('Sam: off 21:00–07:00 on school nights').first()).toBeVisible();
   // Sam's rules lead to Sam on Device control; the shared pause rule to the page
   const links = screen
-    .getByRole('link', { name: 'Device control' })
+    .getByRole('link', { name: 'Device Control' })
     .elements()
     .map((a) => a.getAttribute('href'));
   expect(links).toContain('#/device-control/devctl_s4m0');
   expect(links).toContain('#/device-control');
-  await expect.element(screen.getByRole('button', { name: 'Edit Sam: School nights on Device control' }).first()).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Edit Sam: School nights on Device Control' }).first()).toBeVisible();
   await expect
-    .element(screen.getByText('Keeps devices off the internet while they’re paused on Device control.').first())
+    .element(screen.getByText('Keeps devices off the internet while they’re paused on Device Control.').first())
     .toBeVisible();
 });

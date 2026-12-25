@@ -222,7 +222,7 @@ export function VlansPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="VLANs & ports"
+        title="VLANs & Ports"
         description="Isolate networks with VLANs and assign physical Ethernet ports and Wi-Fi SSIDs to each network."
         actions={
           <Button
@@ -607,7 +607,7 @@ export function VlansPage(): ReactElement {
                         <>
                           {' '}
                           <span className="font-medium text-warning">
-                            Note: this VLAN is currently routed through Send through a VPN; deleting it removes its VPN routing
+                            Note: this VLAN is currently routed through Send Through a VPN; deleting it removes its VPN routing
                             rules too.
                           </span>
                         </>
@@ -617,7 +617,7 @@ export function VlansPage(): ReactElement {
                           {' '}
                           <span className="font-medium text-warning">
                             Warning: {deleteStaticRoutes} static route{deleteStaticRoutes === 1 ? '' : 's'} reference this VLAN —
-                            review Static routes after deleting.
+                            review Static Routes after deleting.
                           </span>
                         </>
                       )}

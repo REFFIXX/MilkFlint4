@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'port-forwards',
-  title: 'Port forwards',
+  title: 'Port Forwards',
   description: 'Let something on the internet reach a device at home, such as a game console or a camera.',
   icon: ArrowRightLeftIcon,
   group: 'security',

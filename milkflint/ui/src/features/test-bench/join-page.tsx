@@ -164,7 +164,7 @@ export function JoinPage(): ReactElement {
             <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
               <Logo className="size-8 shrink-0" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <h1 className="truncate text-sm font-semibold">{state.poll?.bench.name ?? 'Test bench'}</h1>
+                <h1 className="truncate text-sm font-semibold">{state.poll?.bench.name ?? 'Test Bench'}</h1>
                 <span className="truncate text-xs text-muted-foreground">MilkFlint test bench</span>
               </div>
               <Button type="button" size="sm" variant="ghost" onClick={() => void member.leave()}>

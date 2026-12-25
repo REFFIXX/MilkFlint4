@@ -69,7 +69,7 @@ export function InternetDetailsCard({ d, ap }: { d: Dashboard; ap: boolean }): R
         aside={
           <>
             <StateBadge tone={online ? 'success' : 'destructive'}>{online ? 'Connected' : 'Not connected'}</StateBadge>
-            <WidgetLink href={href('mode')}>Operating mode</WidgetLink>
+            <WidgetLink href={href('mode')}>Operating Mode</WidgetLink>
           </>
         }
       >

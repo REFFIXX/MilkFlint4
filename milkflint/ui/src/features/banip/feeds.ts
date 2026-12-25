@@ -1,5 +1,5 @@
 // The banIP page's words for banIP's feed catalogue (/etc/banip/banip.feeds,
-// banIP 1.9.1): each list grouped by what it holds, said plainly, with its
+// banIP 2.0.1): each list grouped by what it holds, said plainly, with its
 // chance of blocking something legitimate where that's well known, and the
 // presets built from them. Feeds not named here (the page's own, or a
 // catalogue newer than this) still show, with banIP's own description.
@@ -63,6 +63,11 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   debl: {
     category: 'attackers',
     text: 'Addresses fail2ban users reported to blocklist.de for break-in attempts, over the last two days.',
+    risk: 'low',
+  },
+  abuseipdb: {
+    category: 'attackers',
+    text: 'The addresses reported most to AbuseIPDB in the last 7 days. A big list: about 130 000 addresses.',
     risk: 'low',
   },
   turris: { category: 'attackers', text: 'Addresses Turris routers’ Sentinel network saw attacking.', risk: 'low' },
@@ -150,19 +155,24 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   urlhaus: {
     category: 'malware',
-    text: 'Servers abuse.ch’s URLhaus saw spreading malware, on web ports.',
+    text: 'Servers abuse.ch’s URLhaus saw spreading malware.',
     risk: 'low',
     keyFrom: { name: 'abuse.ch', url: 'https://auth.abuse.ch/' },
   },
-  urlvir: { category: 'malware', text: 'Hosts serving malware, on web ports.', risk: 'low' },
+  threatfox: {
+    category: 'malware',
+    text: 'The addresses abuse.ch’s ThreatFox ties to malware in the last days.',
+    risk: 'low',
+    keyFrom: { name: 'abuse.ch', url: 'https://auth.abuse.ch/' },
+  },
   webclient: {
     category: 'malware',
-    text: 'FireHOL’s list of addresses web browsers should never reach, on web ports.',
+    text: 'FireHOL’s list of addresses web browsers should never reach.',
     risk: 'low',
   },
   hagezi: {
     category: 'malware',
-    text: 'Hagezi’s threat addresses (malware, phishing, scams), on web ports.',
+    text: 'Hagezi’s threat addresses (malware, phishing, scams).',
     risk: 'some',
     riskText: 'Shared hosting can put a good site on a listed address.',
   },
@@ -264,7 +274,6 @@ export const PRESETS: readonly Preset[] = [
       'threatview',
       'threat',
       'feodo',
-      'urlvir',
       'webclient',
       'hagezi',
     ],

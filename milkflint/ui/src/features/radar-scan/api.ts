@@ -106,7 +106,7 @@ export async function startScan(radio: string, phy: string, blocks: readonly Blo
   );
   if (res.error !== undefined) {
     if (res.error === 'busy') throw new Error('A radar scan is already running.');
-    if (res.error === 'nearby-busy') throw new Error('Nearby networks is still scanning. Wait for it to finish, then try again.');
+    if (res.error === 'nearby-busy') throw new Error('Nearby Networks is still scanning. Wait for it to finish, then try again.');
     throw new Error(`The router refused the scan (${res.error}).`);
   }
 }

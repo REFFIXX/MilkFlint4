@@ -107,14 +107,14 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
   await screen.getByRole('tab', { name: 'Profiles' }).click();
   await expect.element(screen.getByText('Sam')).toBeVisible();
   await screen.getByRole('button', { name: 'Configure filter' }).click();
-  await expect.element(screen.getByText('Sam — Content filtering')).toBeVisible();
+  await expect.element(screen.getByText('Sam — Content Filtering')).toBeVisible();
   await screen.getByRole('button', { name: 'Save profile' }).click();
   await vi.waitFor(() => {
     expect(apiMocks.saveChangesAndSync).toHaveBeenCalledTimes(2);
   });
 
   // Blocked activity tab & one-click allow
-  await screen.getByRole('tab', { name: 'Blocked activity' }).click();
+  await screen.getByRole('tab', { name: 'Blocked Activity' }).click();
   await expect.element(screen.getByRole('cell', { name: 'tiktok.com' })).toBeVisible();
   await screen.getByRole('button', { name: 'Allow for person' }).click();
   await vi.waitFor(() => {
@@ -122,7 +122,7 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
   });
 
   // Enforcement & lists tab (Phase 2)
-  await screen.getByRole('tab', { name: 'Enforcement & lists' }).click();
+  await screen.getByRole('tab', { name: 'Enforcement & Lists' }).click();
   await expect.element(screen.getByText(/Block encrypted DNS bypass/)).toBeVisible();
   await expect.element(screen.getByText('Public DoH & proxy bypass')).toBeVisible();
 });

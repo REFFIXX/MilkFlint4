@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'vlans',
-  title: 'VLANs & ports',
+  title: 'VLANs & Ports',
   description: 'Isolate networks with VLANs and assign physical LAN ports and Wi-Fi SSIDs.',
   icon: LayersIcon,
   group: 'network',

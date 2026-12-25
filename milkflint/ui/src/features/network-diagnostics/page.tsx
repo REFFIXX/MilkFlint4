@@ -74,8 +74,8 @@ type DiagTab = 'tools' | 'phy' | 'neighbors' | 'routes';
 const TABS: readonly { id: DiagTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
   { id: 'phy', label: '10G WAN & PHY' },
-  { id: 'neighbors', label: 'Neighbour table' },
-  { id: 'routes', label: 'Routing table' },
+  { id: 'neighbors', label: 'Neighbour Table' },
+  { id: 'routes', label: 'Routing Table' },
 ];
 
 function msLabel(ms: number | null | undefined): string {
@@ -116,7 +116,7 @@ function HealthStrip({
             <Badge variant="destructive">Down</Badge>
           )
         }
-        action={<GoLink href={href(isAp ? 'mode' : 'internet')}>{isAp ? 'Operating mode' : 'Internet settings'}</GoLink>}
+        action={<GoLink href={href(isAp ? 'mode' : 'internet')}>{isAp ? 'Operating Mode' : 'Internet settings'}</GoLink>}
       >
         {failed ? (
           'Could not read interface status.'
@@ -890,7 +890,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Network diagnostics"
+        title="Network Diagnostics"
         description="Test reachability, latency, DNS resolution, 10G WAN PHY counters, routes, and nearby neighbours."
         actions={
           <Button

@@ -33,7 +33,7 @@ function LeaseAnswer({ leases }: { leases: readonly LanLease[] }): ReactElement 
         DHCPv6 leases and SLAAC addresses the router has seen.
       </AnswerCell>
       <AnswerCell
-        title="All devices"
+        title="All Devices"
         value={<Figure>{new Set(leases.map((l) => l.mac).filter((m): m is string => m !== undefined)).size}</Figure>}
         action={<GoLink href={href('clients')}>Rename or reserve</GoLink>}
       >
@@ -62,7 +62,7 @@ export function LanLeases(): ReactElement {
         Devices that only use SLAAC may show an IPv6 address here without an IPv4 lease. Names come from the lease or the router’s
         host hints. For renaming and reservations, use{' '}
         <a href={href('clients')} className="font-medium link">
-          All devices
+          All Devices
         </a>
         .
       </Note>

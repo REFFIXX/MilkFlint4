@@ -37,9 +37,9 @@ function buildNotices(health: HomeHealthState | undefined): HomeNotice[] {
       id: 'luci',
       tone: 'warning',
       icon: AppWindowIcon,
-      title: 'LuCI access is on',
+      title: 'LuCI Access is on',
       detail: 'Turn it off when you finish using third-party LuCI apps.',
-      actionLabel: 'LuCI access',
+      actionLabel: 'LuCI Access',
       actionHref: href('luci-access'),
     });
   }
@@ -49,8 +49,8 @@ function buildNotices(health: HomeHealthState | undefined): HomeNotice[] {
       tone: 'warning',
       icon: TriangleAlertIcon,
       title: 'Hardware offload bypasses Smart Queue',
-      detail: 'Re-save Performance tuning to turn hardware offload off so CAKE applies.',
-      actionLabel: 'Performance tuning',
+      detail: 'Re-save Performance Tuning to turn hardware offload off so CAKE applies.',
+      actionLabel: 'Performance Tuning',
       actionHref: href('tuning'),
     });
   }
@@ -75,7 +75,7 @@ function buildNotices(health: HomeHealthState | undefined): HomeNotice[] {
           ? `VLAN “${health.emptyVlanLabels[0]}” has no ports or Wi-Fi`
           : `${String(health.emptyVlanLabels.length)} VLANs have no ports or Wi-Fi`,
       detail: `Assign a port or Wi-Fi network to ${health.emptyVlanLabels.join(', ')}.`,
-      actionLabel: 'VLANs & ports',
+      actionLabel: 'VLANs & Ports',
       actionHref: href('vlans'),
     });
   }

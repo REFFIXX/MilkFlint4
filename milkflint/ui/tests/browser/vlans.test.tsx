@@ -89,7 +89,7 @@ test('shows live WAN port lock, VLAN cards, and queues port binding changes atom
     </TooltipProvider>,
   );
 
-  await expect.element(screen.getByRole('heading', { name: 'VLANs & ports', level: 1 })).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'VLANs & Ports', level: 1 })).toBeVisible();
   await expect.element(screen.getByText('Main Network')).toBeVisible();
   await expect.element(screen.getByText('Homelab Network')).toBeVisible();
   await expect.element(screen.getByText(/VLAN ID\s*:\s*44/)).toBeVisible();

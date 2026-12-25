@@ -197,9 +197,9 @@ export function DeviceControlPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Device control"
+        title="Device Control"
         description="When your devices may use the internet, one at a time or in groups: bedtimes, school hours, and a pause when it’s time for dinner."
-        actions={<GoLink href={href('content-filtering')}>Content filtering</GoLink>}
+        actions={<GoLink href={href('content-filtering')}>Content Filtering</GoLink>}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={shownState} />
@@ -454,7 +454,7 @@ function Body({
 
   return (
     <>
-      <Answer columns={3} label="Device control now">
+      <Answer columns={3} label="Device Control now">
         <AnswerCell
           title="Right now"
           value={
@@ -505,7 +505,7 @@ function Body({
           <ClockAlertIcon />
           <AlertTitle>Pause and extra time aren’t ready</AlertTitle>
           <AlertDescription>
-            The firewall hasn’t loaded Device control’s sets. Save a group or a device once, or restart the firewall.
+            The firewall hasn’t loaded Device Control’s sets. Save a group or a device once, or restart the firewall.
           </AlertDescription>
         </Alert>
       )}
@@ -635,7 +635,7 @@ function ClockAlert({ text }: { text: string }): ReactElement {
 function OutOfScope(): ReactElement {
   return (
     <p className="max-w-prose text-xs text-muted-foreground">
-      Device control works on this router’s networks only. Mobile data is outside the router. A daily minute budget counts traffic
+      Device Control works on this router’s networks only. Mobile data is outside the router. A daily minute budget counts traffic
       the router sees, and software flow offload can miss some of it. There is no per-app limit. Devices stay on your network
       while their internet is off.
     </p>

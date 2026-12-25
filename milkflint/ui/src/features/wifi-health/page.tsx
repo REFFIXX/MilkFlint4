@@ -85,7 +85,7 @@ export function WifiHealthPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Wi-Fi health"
+        title="Wi-Fi Health"
         description="Plain-language view of client link quality, roaming, steering, mesh, and disconnects."
       />
       <div className="flex flex-col gap-4">
@@ -97,7 +97,7 @@ export function WifiHealthPage(): ReactElement {
           data !== undefined &&
           summary !== undefined && (
             <>
-              <Answer columns={4} label="Wi-Fi health summary">
+              <Answer columns={4} label="Wi-Fi Health summary">
                 <AnswerCell
                   title="Overall health"
                   value={
@@ -122,7 +122,7 @@ export function WifiHealthPage(): ReactElement {
                 <AnswerCell
                   title="Weak clients"
                   value={<Figure>{String(summary.weakCount)}</Figure>}
-                  action={<GoLink href={href('clients')}>All devices</GoLink>}
+                  action={<GoLink href={href('clients')}>All Devices</GoLink>}
                 >
                   {data.clients.length === 0
                     ? 'No Wi-Fi clients connected right now.'
@@ -134,7 +134,7 @@ export function WifiHealthPage(): ReactElement {
                 <AnswerCell
                   title="Roaming & steering"
                   value={<Figure>{String(summary.roamingCount + summary.steeringCount)}</Figure>}
-                  action={<GoLink href={href('wifi-roaming')}>Wi-Fi roaming</GoLink>}
+                  action={<GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink>}
                 >
                   {`${String(summary.roamingCount)} roams · ${String(summary.steeringCount)} steering · ${String(summary.disconnectCount)} disconnects`}
                 </AnswerCell>
@@ -266,7 +266,7 @@ export function WifiHealthPage(): ReactElement {
                       id="wh-wpad"
                       label="802.11k/r/v daemon (wpad)"
                       {...explain(
-                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbor reports (802.11k), and BSS transition (802.11v) for seamless roaming.',
+                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbour reports (802.11k), and BSS transition (802.11v) for seamless roaming.',
                         [],
                       )}
                       status={
@@ -303,7 +303,7 @@ export function WifiHealthPage(): ReactElement {
                       id="wh-usteer"
                       label="Client steering (usteer)"
                       {...explain(
-                        'usteer exchanges 802.11k/v neighbor data with peer APs and suggests better APs when a client signal drops.',
+                        'usteer exchanges 802.11k/v neighbour data with peer APs and suggests better APs when a client signal drops.',
                         ['usteer.@usteer.enabled'],
                       )}
                       status={
@@ -316,7 +316,7 @@ export function WifiHealthPage(): ReactElement {
                     >
                       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {data.backend.neighbors.length === 0 ? (
-                          <span>No usteer neighbor APs seen right now (normal on a single router).</span>
+                          <span>No usteer neighbour APs seen right now (normal on a single router).</span>
                         ) : (
                           data.backend.neighbors.map((n) => (
                             <span key={n.bssid} className="font-mono text-foreground">
@@ -363,7 +363,7 @@ export function WifiHealthPage(): ReactElement {
                   <CardHeading
                     title="Radios on air"
                     description="Channel, width, transmit power, and noise floor per Flint 4 radio."
-                    action={<GoLink href={href('wifi-scan')}>Nearby networks</GoLink>}
+                    action={<GoLink href={href('wifi-scan')}>Nearby Networks</GoLink>}
                   />
                   <CardContent className="flex flex-col gap-2">
                     {data.radios.length === 0 ? (

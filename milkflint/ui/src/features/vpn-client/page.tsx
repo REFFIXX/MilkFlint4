@@ -688,7 +688,7 @@ export function VpnClientPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Send through a VPN"
+        title="Send Through a VPN"
         description="Send chosen devices’ internet traffic through a VPN provider’s WireGuard server, with a kill switch."
       />
       <div className="flex flex-col gap-4">

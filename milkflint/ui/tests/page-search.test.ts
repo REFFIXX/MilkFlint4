@@ -12,14 +12,14 @@ const fake = (id: (typeof featureIds)[number], title: string, group?: GroupId): 
   ({ id, title, description: '', order: 0, ...(group !== undefined ? { group } : {}) }) as unknown as Feature;
 const titles: Partial<Record<(typeof featureIds)[number], [string, GroupId]>> = {
   sqm: ['Smart Queue', 'speed'],
-  wifi: ['Networks & radios', 'wifi'],
+  wifi: ['Networks & Radios', 'wifi'],
   'wifi-guest': ['Guest Wi-Fi', 'wifi'],
   'wifi-iot': ['IoT Wi-Fi', 'wifi'],
-  'wifi-scan': ['Nearby networks', 'wifi'],
+  'wifi-scan': ['Nearby Networks', 'wifi'],
   firewall: ['Firewall', 'security'],
   banip: ['banIP', 'security'],
   logs: ['Logs', 'system'],
-  'admin-password': ['Router access', 'system'],
+  'admin-password': ['Router Access', 'system'],
 };
 // as the menu gives them: without the pages folded into another (inMenu: false)
 const pages = featureIds
@@ -60,7 +60,7 @@ test('a tab or card is found by its name or another word for it, and opens it', 
   assert.equal(first('dropbear'), '#/admin-password/ssh');
   assert.equal(first('diagnostics'), '#/network-diagnostics');
   const hit = searchPages('radar log', pages, groupOf)[0];
-  assert.equal(hit?.section?.title, 'Radar log');
+  assert.equal(hit?.section?.title, 'Radar Log');
   assert.equal(hit.feature.title, 'Logs', 'a section says whose it is');
   assert.equal(searchPages('logs', pages, groupOf)[0]?.section, undefined, 'a page is its own result');
 });

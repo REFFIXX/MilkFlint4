@@ -15,7 +15,7 @@ type Tab = 'networks' | 'radar';
 
 const tabs: readonly { id: Tab; label: string }[] = [
   { id: 'networks', label: 'Networks' },
-  { id: 'radar', label: 'Radar scan' },
+  { id: 'radar', label: 'Radar Scan' },
 ];
 
 function currentTab(): Tab {
@@ -40,12 +40,12 @@ export function NearbyPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Nearby networks"
+        title="Nearby Networks"
         description="The Wi-Fi around the router: who’s on your channels and which are quietest, and a radar scan of 5 GHz."
       />
       <div className="flex flex-col gap-4">
         <Tabs
-          label="Nearby networks"
+          label="Nearby Networks"
           prefix="nearby"
           items={tabs}
           value={tab}

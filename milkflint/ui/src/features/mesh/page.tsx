@@ -182,7 +182,7 @@ export function MeshPage(): ReactElement {
           <AlertTitle>mesh11sd owns wireless and network</AlertTitle>
           <AlertDescription>
             With auto-config on, do not hand-edit wireless or network for the mesh. Change role and identity here, then reboot if
-            portal detection does not take effect. Pair with <GoLink href={href('wifi-roaming')}>Wi-Fi roaming</GoLink> on the
+            portal detection does not take effect. Pair with <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> on the
             gate SSIDs so phones roam across APs.
           </AlertDescription>
         </Alert>
@@ -516,7 +516,7 @@ export function MeshPage(): ReactElement {
                 ). Keep WAN unplugged while enabling mesh auto-configuration on the remote AP.
               </li>
               <li>
-                Then open <GoLink href={href('wifi-roaming')}>Wi-Fi roaming</GoLink> and enable the same Fast Transition options
+                Then open <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> and enable the same Fast Transition options
                 on every gate SSID.
               </li>
             </ol>

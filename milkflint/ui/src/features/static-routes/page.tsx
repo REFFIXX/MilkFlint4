@@ -176,7 +176,7 @@ export function StaticRoutesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Static routes"
+        title="Static Routes"
         description="Configure persistent IPv4 and IPv6 routes for downstream routers, VLANs, and custom gateways."
       />
       <div className="flex flex-col gap-4">
@@ -193,7 +193,7 @@ export function StaticRoutesPage(): ReactElement {
               <AnswerCell
                 title="Live table"
                 value={<Badge variant="outline">Inspect</Badge>}
-                action={<GoLink href={href('network-diagnostics')}>Network diagnostics</GoLink>}
+                action={<GoLink href={href('network-diagnostics')}>Network Diagnostics</GoLink>}
               />
             </Answer>
 

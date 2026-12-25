@@ -64,7 +64,7 @@ export function VpnCard(): ReactElement {
   if (iface === undefined || peer === undefined) {
     return (
       <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('vpn-client')}>Send through a VPN</WidgetLink>}>
+        <OffNote action={<WidgetLink href={href('vpn-client')}>Send Through a VPN</WidgetLink>}>
           Sends your devices’ traffic through a VPN provider’s server.
         </OffNote>
       </Widget>

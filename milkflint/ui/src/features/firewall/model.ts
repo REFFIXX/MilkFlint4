@@ -424,7 +424,7 @@ export const managedBy: Record<string, { page: FeatureId; title: string }> = {
   ...Object.fromEntries(INTERCEPT_SECTIONS.map((section) => [section, { page: 'dns', title: 'DNS' }])),
   // the VPN pages' zones, open port, forwardings, marks and kill switch
   ...Object.fromEntries(SERVER_FIREWALL.map((section) => [section, { page: 'remote-access', title: 'WireGuard' }])),
-  ...Object.fromEntries(CLIENT_FIREWALL.map((section) => [section, { page: 'vpn-client', title: 'Send through a VPN' }])),
+  ...Object.fromEntries(CLIENT_FIREWALL.map((section) => [section, { page: 'vpn-client', title: 'Send Through a VPN' }])),
 };
 
 /**
@@ -436,12 +436,12 @@ export function managerOf(section: string): { page: FeatureId; title: string } |
   if (managedBy[section] !== undefined) return managedBy[section];
   if (isInterceptSection(section)) return { page: 'dns', title: 'DNS' };
   if (section.startsWith('milkflint_vlan_') || /^zone_vlan\d+$/.test(section)) {
-    return { page: 'vlans', title: 'VLANs & ports' };
+    return { page: 'vlans', title: 'VLANs & Ports' };
   }
   if (/^wg_out_(?:mark_|leak_)?[A-Za-z0-9_]+$/.test(section)) {
-    return { page: 'vpn-client', title: 'Send through a VPN' };
+    return { page: 'vpn-client', title: 'Send Through a VPN' };
   }
-  return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device control' };
+  return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device Control' };
 }
 
 /** Names for devices: by MAC (lower case) and by IP. */

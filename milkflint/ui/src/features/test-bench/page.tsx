@@ -34,7 +34,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): ReactElement {
-  const [name, setName] = useState('Test bench');
+  const [name, setName] = useState('Test Bench');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const submit = async (e: SyntheticEvent<HTMLFormElement>): Promise<void> => {
@@ -42,7 +42,7 @@ function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): Reac
     setBusy(true);
     setError(undefined);
     try {
-      await onOpen(name.trim() === '' ? 'Test bench' : name.trim());
+      await onOpen(name.trim() === '' ? 'Test Bench' : name.trim());
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -198,7 +198,7 @@ export function TestBenchPage(): ReactElement {
 
   const header = (
     <PageHeader
-      title="Test bench"
+      title="Test Bench"
       description="Test the network from several devices at once: latency under load, speeds, device to device, DNS, and what the router does meanwhile."
       actions={
         bench !== undefined && bench !== null ? (

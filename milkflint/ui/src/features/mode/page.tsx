@@ -260,7 +260,7 @@ function ToAccessPoint({
             </ChangeItem>
             <ChangeItem icon={RouterIcon}>
               Smart Queue, UPnP and guest Wi-Fi turn off. Their pages leave the menu, with the others only a router needs:
-              Internet, LAN, IPv6, Firewall, DNS, VPN and Data usage.
+              Internet, LAN, IPv6, Firewall, DNS, VPN and Data Usage.
             </ChangeItem>
             <ChangeItem icon={WifiIcon}>Your Wi-Fi networks keep their names and passwords.</ChangeItem>
             <ChangeItem icon={Undo2Icon}>
@@ -535,7 +535,7 @@ export function ModePage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Operating mode"
+        title="Operating Mode"
         description="MilkFlint as your main router, or as an access point that adds its Wi-Fi to another router’s network."
       />
       <div className="flex flex-col gap-4">

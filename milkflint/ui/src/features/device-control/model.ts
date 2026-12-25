@@ -992,8 +992,8 @@ export function devctlRows(
         who: undefined,
         text:
           s['.name'] === PAUSE_RULE
-            ? 'Keeps devices off the internet while they’re paused on Device control.'
-            : 'Kept up by Device control for its pause and extra time.',
+            ? 'Keeps devices off the internet while they’re paused on Device Control.'
+            : 'Kept up by Device Control for its pause and extra time.',
         byHand: false,
         href: '#/device-control',
       });
@@ -1004,8 +1004,8 @@ export function devctlRows(
       who: p === undefined ? undefined : whoName(p, deviceName),
       text:
         p === undefined
-          ? 'Its group or device is gone from Device control: it’s left as it is.'
-          : 'Changed by hand: Device control leaves it as it is.',
+          ? 'Its group or device is gone from Device Control: it’s left as it is.'
+          : 'Changed by hand: Device Control leaves it as it is.',
       byHand: true,
       href: `#/device-control/${part.person}`,
     });

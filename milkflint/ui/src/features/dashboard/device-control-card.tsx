@@ -63,13 +63,13 @@ export function DeviceControlCard(): ReactElement {
     },
     [refresh],
   );
-  const link = <WidgetLink href={href('device-control')}>Device control</WidgetLink>;
+  const link = <WidgetLink href={href('device-control')}>Device Control</WidgetLink>;
 
   if (people.data === undefined || status.data === undefined) {
     return (
       <Widget aside={link}>
         <OffNote action={null}>
-          {people.error !== undefined || status.error !== undefined ? 'Device control didn’t load.' : 'Reading Device control…'}
+          {people.error !== undefined || status.error !== undefined ? 'Device Control didn’t load.' : 'Reading Device Control…'}
         </OffNote>
       </Widget>
     );

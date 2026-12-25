@@ -33,7 +33,7 @@ import { LicenseCard } from './license-card';
 type TabId = 'protection' | 'lists' | 'activity';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'protection', label: 'Protection' },
-  { id: 'lists', label: 'Your lists' },
+  { id: 'lists', label: 'Your Lists' },
   { id: 'activity', label: 'Activity' },
 ];
 
@@ -183,7 +183,7 @@ export function BanipPage(): ReactElement {
                 router.
               </p>
               <a href={href('mode')} className="mt-1 inline-flex w-fit items-center gap-0.5 font-medium link underline-offset-4">
-                Operating mode
+                Operating Mode
                 <ChevronRightIcon className="size-4" />
               </a>
             </AlertDescription>

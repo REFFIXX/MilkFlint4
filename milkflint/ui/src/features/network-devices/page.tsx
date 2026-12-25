@@ -126,7 +126,7 @@ export function NetworkDevicesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Interfaces & devices"
+        title="Interfaces & Devices"
         description="Manage physical ports, bridges, VLAN devices, MAC address overrides, MTU, and logical interfaces."
         actions={
           <div className="flex flex-wrap gap-2">

@@ -418,7 +418,7 @@ export function DataStatisticsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Data usage" description="Per-device and per-application traffic totals." />
+      <PageHeader title="Data Usage" description="Per-device and per-application traffic totals." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {!installed ? (
@@ -432,7 +432,7 @@ export function DataStatisticsPage(): ReactElement {
           </Card>
         ) : off ? (
           <Card className="px-5 py-5">
-            <Note tone="info" icon={<ChartColumnIcon />} title="Data usage is off">
+            <Note tone="info" icon={<ChartColumnIcon />} title="Data Usage is off">
               <p>Nothing is counted while it’s off; the counts from before are kept.</p>
               {form !== undefined && saved?.toggle === true && !form.enabled && (
                 <Button

@@ -289,7 +289,7 @@ export function PersonCard({
             {open === 'extra' && extraOk === 'old' ? (
               <p className="text-sm text-muted-foreground">
                 What’s off now is an older rule made on the Firewall page, which extra time can’t lift. Edit it here once and
-                Device control takes it over; then extra time works.
+                Device Control takes it over; then extra time works.
               </p>
             ) : confirmMe !== undefined ? (
               <Note tone="warning" icon={<TriangleAlertIcon />} title="That’s the device you’re using">

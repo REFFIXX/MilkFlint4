@@ -453,7 +453,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
             }
             const hasWifi6 = wifi6(f);
             const muMimo = f.beamforming && f.muMimo;
-            const mimoDlStatus = muMimo ? undefined : 'Needs beamforming and MU-MIMO on in Networks & radios.';
+            const mimoDlStatus = muMimo ? undefined : 'Needs beamforming and MU-MIMO on in Networks & Radios.';
             const now = muruNow(options[f.radio]?.muru, { wifi6: hasWifi6, muMimo });
             const opt = (name: MuruFlag): string => `milkflint.wifi.${muruOption(f.band, name)}`;
             const setMuru = (muru: RadioForm['muru']): void => {

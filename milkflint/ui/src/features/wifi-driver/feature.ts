@@ -4,7 +4,7 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'wifi-driver',
-  title: 'Wi-Fi driver',
+  title: 'Wi-Fi Driver',
   description: 'How the Wi-Fi driver shares the air between devices: airtime, wake times, spatial reuse and more.',
   icon: CpuIcon,
   group: 'advanced',

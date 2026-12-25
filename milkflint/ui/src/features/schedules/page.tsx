@@ -497,7 +497,7 @@ export function SchedulesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Scheduled tasks"
+        title="Scheduled Tasks"
         description="Restart the router, turn Wi-Fi off and on, or run your own commands at set times on the router’s clock."
         actions={
           data !== undefined && (

@@ -191,7 +191,8 @@ function read_events() {
 		for (let line in run_lines(`tail -n 120 ${wifi_path}`))
 			add_line(line, 'wifi.log');
 	}
-	for (let line in run_lines('logread -l 300'))
+	// without its service (switched off on the Startup page), logread waits 11 seconds for it
+	for (let line in run_lines('ubus list log >/dev/null 2>&1 && logread -l 300'))
 		add_line(line, 'syslog');
 
 	const max_events = 40;

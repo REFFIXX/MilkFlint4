@@ -44,6 +44,16 @@ export function readTrafficPalette(): TrafficPalette {
   };
 }
 
+const mixed = new Map<string, string>();
+
+/** The same few colours are asked for on every frame, so each is made once. */
 export function withAlpha(color: string, pct: number): string {
-  return `color-mix(in srgb, ${color} ${String(Math.round(pct))}%, transparent)`;
+  const key = `${color}/${String(Math.round(pct))}`;
+  let value = mixed.get(key);
+  if (value === undefined) {
+    if (mixed.size > 500) mixed.clear();
+    value = `color-mix(in srgb, ${color} ${String(Math.round(pct))}%, transparent)`;
+    mixed.set(key, value);
+  }
+  return value;
 }

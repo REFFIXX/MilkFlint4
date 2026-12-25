@@ -395,7 +395,7 @@ export function RadioFields({
               id={id('beamforming')}
               label="Beamforming"
               {...explain(
-                'Aims the signal at each device instead of spreading it evenly, for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi driver page.',
+                'Aims the signal at each device instead of spreading it evenly, for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi Driver page.',
                 [`${radio}.su_beamformer`, `${radio}.he_su_beamformer`],
               )}
             >
@@ -434,7 +434,7 @@ export function RadioFields({
       <p className="col-span-full self-end border-t pt-4 text-sm text-muted-foreground">
         For further settings, see the{' '}
         <a href={href('wifi-driver')} className="font-medium link">
-          Wi-Fi driver page
+          Wi-Fi Driver page
         </a>
         .
       </p>

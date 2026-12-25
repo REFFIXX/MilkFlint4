@@ -41,7 +41,6 @@ const c = cursor();
 const enabled = c.get('banip', 'global', 'ban_enabled') == '1';
 const ap = b.router_mode(c) == 'ap';
 const wanted = enabled && !ap;
-const banip_running = () => system('/etc/init.d/banip running > /dev/null 2>&1') == 0;
 
 function crontab() {
 	const CRONTAB = '/etc/crontabs/root';
@@ -76,12 +75,12 @@ function service() {
 		system('/etc/init.d/banip enable');
 	if (!wanted && on_boot)
 		system('/etc/init.d/banip disable');
-	if (!wanted && (banip_running() || b.table_loaded())) {
+	if (!wanted && b.running()) {
 		system('/etc/init.d/banip stop > /dev/null 2>&1');
 		system('nft delete table inet banIP > /dev/null 2>&1');
 	}
 	// back from access point mode (or turned on by hand): it starts
-	else if (wanted && !banip_running())
+	else if (wanted && !b.running())
 		system('/usr/libexec/milkflint/banip-action start > /dev/null 2>&1 &');
 }
 
@@ -130,7 +129,7 @@ function allowflag() {
 		c.commit('milkflint');
 	}
 	// its chains have the ports: a restart, once a run in progress is done
-	if (changed && wanted && banip_running())
+	if (changed && wanted && b.running())
 		system('/usr/libexec/milkflint/banip-action restart > /dev/null 2>&1 &');
 }
 

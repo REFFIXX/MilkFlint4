@@ -212,7 +212,7 @@ export function LcdSetupPage(): ReactElement {
             <div className="grid gap-6 xl:grid-cols-2">
               <Card>
                 <CardContent className="flex flex-col gap-1 pt-5">
-                  <CardHeading title="Display behavior" description="Brightness and what the panel does while idle." />
+                  <CardHeading title="Display behaviour" description="Brightness and what the panel does while idle." />
                   <Field
                     id="lcd-brightness"
                     label="Brightness"

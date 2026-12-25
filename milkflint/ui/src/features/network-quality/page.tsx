@@ -391,12 +391,12 @@ export function NetworkQualityPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Network quality"
+        title="Network Quality"
         description="Latency to your gateway, the internet and DNS, measured continuously."
         actions={
           form !== undefined && (
             <PowerSwitch
-              name="Network quality"
+              name="Network Quality"
               on={form.enabled}
               saved={data?.enabled}
               onChange={(v) => {

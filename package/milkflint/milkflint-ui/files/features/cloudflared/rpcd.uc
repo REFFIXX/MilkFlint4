@@ -85,7 +85,7 @@ function connections() {
 // empty config file is the init script's own.
 function last_error() {
 	const since = stat(TOKEN)?.mtime ?? 0;
-	const lines = split(sh(`logread -e cloudflared | grep ' ERR ' | tail -n 40`), '\n');
+	const lines = split(sh(`ubus list log >/dev/null 2>&1 && logread -e cloudflared | grep ' ERR ' | tail -n 40`), '\n');
 	for (let i = length(lines) - 1; i >= 0; i--) {
 		const m = match(lines[i], /([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z ERR ([^ ].*)$/);
 		if (!m || index(m[7], 'Please try ') == 0 || index(m[7], 'Configuration file ') == 0)

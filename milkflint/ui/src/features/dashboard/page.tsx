@@ -332,7 +332,7 @@ export function DashboardPage(): ReactElement {
             <Card className="items-center gap-2 px-5 py-10 text-center">
               <LayoutGridIcon className="size-6 text-muted-foreground" aria-hidden="true" />
               <h2 className="font-semibold">Home has no widgets</h2>
-              <p className="max-w-prose text-sm text-muted-foreground">Add widgets to customize your dashboard.</p>
+              <p className="max-w-prose text-sm text-muted-foreground">Add widgets to customise your dashboard.</p>
               <Button className="mt-2" onClick={openCatalogue}>
                 <PlusIcon /> Add widget
               </Button>

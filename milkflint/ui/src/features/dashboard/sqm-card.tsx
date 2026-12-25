@@ -56,7 +56,7 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
   if (ap) {
     return (
       <Widget>
-        <OffNote action={<WidgetLink href={href('mode')}>Operating mode</WidgetLink>}>
+        <OffNote action={<WidgetLink href={href('mode')}>Operating Mode</WidgetLink>}>
           In access point mode your main router shapes the internet connection.
         </OffNote>
       </Widget>

@@ -211,6 +211,9 @@ function on_banip(t, level, msg) {
 		stage('domains');
 	else if (match(msg, /^finish banIP processing/))
 		finish(t, true);
+	// one country or network of a list is not there; the rest of the list is used
+	else if ((m = match(msg, /^download for feed '([^']+)' failed.*, skip this (country|asn)$/)))
+		run_result(set_of(m[1]), 'partial');
 	else if ((m = match(msg, /^download for feed '([^']+)' failed/)))
 		run_result(set_of(m[1]), 'download');
 	else if ((m = match(msg, /^processing for feed '([^']+)' failed/)))
