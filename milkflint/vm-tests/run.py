@@ -131,14 +131,21 @@ class Router:
         if self.ssh("tar -xzf - -C /tmp", packed.getvalue()).returncode:
             raise Broken("the tests could not be copied")
 
-    def run(self, what: str, counts: bool = True) -> None:
-        """One part of vm/run.sh. counts: a failure fails the test."""
+    def run(self, what: str, counts: bool = True, alone: bool = False) -> None:
+        """One part of vm/run.sh. counts: a failure fails the test. alone: it cuts this connection for a while."""
         self.say(f"--- {what}")
         began = time.monotonic()
         good = 0
         bad: list[str] = []
+        command = f"sh /tmp/vm/run.sh {what} 2>&1"
+        if alone:
+            self.text(f"rm -f /tmp/alone*; ({command.removesuffix(' 2>&1')} >/tmp/alone.txt 2>&1; touch /tmp/alone.done) >/dev/null 2>&1 </dev/null &")
+            until = time.monotonic() + 300
+            while self.text("ls /tmp/alone.done") != "/tmp/alone.done" and time.monotonic() < until:
+                time.sleep(3)
+            command = "[ -e /tmp/alone.done ] || echo 'not ok - it did not finish'; cat /tmp/alone.txt"
         process = subprocess.Popen(
-            self.ssh_command(f"sh /tmp/vm/run.sh {what} 2>&1"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+            self.ssh_command(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
         )
         stop = threading.Timer(900, process.kill)
         stop.start()
@@ -197,9 +204,10 @@ def upgrade(router: Router, new: Path, pages: bool) -> None:
     router.run("check old", counts=False)
     router.say("--- upgrade with Keep settings")
     router.ssh("cat >/tmp/firmware.bin", new.read_bytes(), timeout=300)
-    if '"valid": true' not in router.text("ubus call system validate_firmware_image '{\"path\":\"/tmp/firmware.bin\"}'"):
+    # as the Firmware page does it
+    if router.text("ubus -t 60 call milkflint.upgrade check | jsonfilter -e @.test_ok") != "true":
         raise Broken("the last release does not accept the new image")
-    router.text("""ubus call system sysupgrade '{"path":"/tmp/firmware.bin","options":{"save_partitions":true,"save_config":true}}'""")
+    router.text("ubus call milkflint.upgrade start '{\"keep\":true}'")
     router.wait(not_boot=boot, seconds=300)
     router.run("check")
     if pages:
@@ -214,7 +222,7 @@ def fresh(router: Router, new: Path, pages: bool) -> None:
     router.run("check")
     router.run("mode")
     router.run("check")
-    router.run("undo")
+    router.run("undo", alone=True)
     router.say("--- power cut")
     router.text("sync")
     router.cut_power()

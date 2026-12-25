@@ -4,7 +4,7 @@
 // the router's storage, so pulling the plug undoes the change too.
 'use strict';
 
-import { access, chmod, mkdir, open, readfile, rename, unlink, lsdir, rmdir } from 'fs';
+import { access, basename, chmod, dirname, mkdir, open, readfile, rename, unlink, lsdir, rmdir, writefile } from 'fs';
 
 const PARENT = '/etc/milkflint';
 const DIR = PARENT + '/undo';
@@ -24,9 +24,10 @@ function boot() {
 	return trim(readfile('/proc/sys/kernel/random/boot_id') ?? '');
 }
 
-// The file is complete or it is not there, also after a power cut.
+// The file is complete or it is not there, also after a power cut. That can
+// leave the new file under its first name, so uci must not see it as a config.
 function put(path, text) {
-	const tmp = `${path}.undo-new`;
+	const tmp = `${dirname(path)}/.${basename(path)}.undo-new`;
 	const f = open(tmp, 'w', 0o600);
 	if (!f)
 		return false;
@@ -78,14 +79,16 @@ export function arm(configs, seconds) {
 		clear();
 		return null;
 	}
+	// fsync keeps the files, and this their new names
+	system([ 'sync' ]);
 	return id;
 };
 
-// The old files back. Only what differs is written, so an undo of nothing changes nothing.
+// The old files back; the names of those that differed.
 export function undo() {
 	const s = load();
 	if (!s)
-		return false;
+		return [];
 	const back = [];
 	for (let name in s.configs) {
 		const text = match(name, NAME) ? readfile(`${DIR}/${name}`) : null;
@@ -94,19 +97,34 @@ export function undo() {
 		if (put(`/etc/config/${name}`, text))
 			push(back, name);
 	}
+	system([ 'sync' ]);
 	clear();
 	if (length(back))
 		put(UNDONE, sprintf('%J', { at: time(), configs: back }));
-	return length(back) > 0;
+	return back;
+};
+
+// Tell the services. reload_config only looks at what is different from its
+// last run, and a change that a service was reloaded for directly is not in
+// that: without this the old settings are back and nothing uses them.
+export function apply(configs) {
+	const MD5 = '/var/run/config.md5';
+	const path = (name) => `/var/run/config.check/${name}`;
+	const other = filter(split(readfile(MD5) ?? '', '\n'), (l) => l != '' && !length(filter(configs, (c) => substr(l, 34) == path(c))));
+	writefile(MD5, join('', map([ ...other, ...map(configs, (c) => `00000000000000000000000000000000  ${path(c)}`) ], (l) => l + '\n')));
+	system('/sbin/reload_config >/dev/null 2>&1');
 };
 
 // At boot: the plug was pulled before anyone confirmed. An upgrade in that
 // time brings settings of its own, so then the copy is only thrown away.
 export function after_boot() {
+	for (let name in lsdir('/etc/config') ?? [])
+		if (match(name, /\.undo-new$/))
+			unlink(`/etc/config/${name}`);
 	const s = load();
 	if (!s || s.release != release()) {
 		clear();
-		return false;
+		return [];
 	}
 	return undo();
 };
