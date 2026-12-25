@@ -64,10 +64,13 @@ function criticalStopHint(name: string, action: ServiceAction): string {
     return `${verb} ${name} can cut this page and every device off the network until you recover over a cable or serial.`;
   if (name === 'uhttpd' || name === 'rpcd')
     return `${verb} ${name} can lock you out of this web interface until the service is started again over SSH.`;
-  if (name === 'dropbear') return `${verb} dropbear closes SSH until it is started again from the console.`;
   if (name === 'dnsmasq' || name === 'odhcpd')
     return `${verb} ${name} can break name lookups and addresses for devices on your network.`;
-  return `${verb} ${name} can make the router hard to reach.`;
+  if (name === 'wpad') return `${verb} wpad turns off every Wi-Fi network until it is started again.`;
+  if (name === 'log')
+    return `${verb} log leaves the Logs page empty, and banIP and the Wi-Fi pages miss what happens, until it is started again.`;
+  if (name === 'dropbear') return `${verb} dropbear closes SSH until it is started again from the console.`;
+  return `${verb} ${name} can leave the router working only in part after the next restart.`;
 }
 
 function ServiceActions({
@@ -160,7 +163,8 @@ function ServicesTab({
                       <TableCell>
                         <Switch
                           checked={s.enabled}
-                          disabled={rowBusy}
+                          disabled={rowBusy || (s.required && s.enabled)}
+                          title={s.required ? 'The router can’t start without it' : undefined}
                           aria-label={`${s.name} at boot`}
                           onCheckedChange={(on) => {
                             onToggle(s.name, on);
@@ -197,7 +201,8 @@ function ServicesTab({
                     </div>
                     <Switch
                       checked={s.enabled}
-                      disabled={rowBusy}
+                      disabled={rowBusy || (s.required && s.enabled)}
+                      title={s.required ? 'The router can’t start without it' : undefined}
                       aria-label={`${s.name} at boot`}
                       onCheckedChange={(on) => {
                         onToggle(s.name, on);

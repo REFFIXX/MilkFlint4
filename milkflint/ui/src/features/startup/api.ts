@@ -8,6 +8,7 @@ const serviceSchema = z.object({
   start: z.number(),
   stop: z.number().nullable().optional(),
   enabled: z.boolean(),
+  required: z.boolean().optional(),
   running: z.boolean(),
 });
 
@@ -40,6 +41,7 @@ export async function listServices(): Promise<StartupService[]> {
     start: s.start,
     stop: s.stop ?? null,
     enabled: s.enabled,
+    required: s.required === true,
     running: s.running,
   }));
 }
@@ -47,6 +49,7 @@ export async function listServices(): Promise<StartupService[]> {
 export async function serviceAction(name: string, action: ServiceAction): Promise<void> {
   const r = await call('milkflint.startup', 'action', { name, action }, actionReply);
   if (r.ok) return;
+  if (r.error === 'required') throw new Error(`The router can’t start without ${name}, so it stays on.`);
   const said = typeof r.error === 'string' && r.error !== '' ? r.error : `exit ${String(r.code ?? '?')}`;
   throw new Error(`/etc/init.d/${name} ${action} failed: ${said}`);
 }

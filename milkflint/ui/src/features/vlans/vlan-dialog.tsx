@@ -217,7 +217,7 @@ export function VlanDialog({
                     aria-pressed={mode !== 'off'}
                     title={
                       p.isWan
-                        ? 'Used as Internet (WAN). Move it on the Internet page first.'
+                        ? 'In use for an internet connection. Move that to another port first.'
                         : owner !== undefined
                           ? `Currently on ${owner.label} — click to move here`
                           : p.label

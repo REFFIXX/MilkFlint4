@@ -12,13 +12,15 @@ import {
 
 const svc = (over: Partial<StartupService> & Pick<StartupService, 'name' | 'start'>): StartupService => ({
   enabled: true,
+  required: false,
   running: false,
   stop: null,
   ...over,
 });
 
-test('CRITICAL_SERVICES covers network path, DNS, web UI and SSH', () => {
-  assert.deepEqual([...CRITICAL_SERVICES].sort(), ['dnsmasq', 'dropbear', 'firewall', 'network', 'odhcpd', 'rpcd', 'uhttpd']);
+test('switching off what the network, DNS, the web UI, SSH or the next start needs asks first', () => {
+  for (const name of ['dnsmasq', 'dropbear', 'firewall', 'network', 'odhcpd', 'rpcd', 'uhttpd', 'wpad', 'boot', 'system', 'log'])
+    assert.ok(actionNeedsConfirm('disable', name), name);
 });
 
 test('isCriticalService: only the listed names', () => {

@@ -11,6 +11,9 @@ const INITD = '/etc/init.d';
 const RCD = '/etc/rc.d';
 const RC_LOCAL = '/etc/rc.local';
 const MAX_RC = 65536;
+// Without one of these the next start brings up no network, no DNS or no web interface:
+// "boot" makes the folders in /tmp that dnsmasq needs, for one. They cannot be switched off here.
+const REQUIRED = [ 'boot', 'done', 'network', 'rpcd' ];
 const ACTIONS = [ 'enable', 'disable', 'start', 'stop', 'restart', 'reload' ];
 
 const fail = (error, x) => ({ ok: false, error, ...(x ?? {}) });
@@ -113,6 +116,7 @@ function list_services() {
 			start,
 			stop: ss.stop,
 			enabled: enabled[name] != null,
+			required: name in REQUIRED,
 			running: !!(procd_map[name] || proc_map[name])
 		});
 	}
@@ -128,6 +132,8 @@ function do_action(req) {
 		return fail('name');
 	if (type(action) != 'string' || index(ACTIONS, action) < 0)
 		return fail('action');
+	if (action == 'disable' && name in REQUIRED)
+		return fail('required');
 	const path = `${INITD}/${name}`;
 	if (stat(path)?.type != 'file')
 		return fail('missing');

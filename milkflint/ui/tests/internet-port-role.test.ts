@@ -161,3 +161,11 @@ test('implicit VLAN creates a device override instead of writing legacy wan.maca
     macaddr: '94:83:c4:00:11:22',
   });
 });
+
+test('a port that carries another connection, such as a second internet line, is left alone', () => {
+  for (const device of ['lan3', 'lan3.7']) {
+    const result = portRoleChanges([...network(), section('interface', 'wanb', { device, proto: 'dhcp' })], 'lan3');
+    assert.ok(!result.ok && result.error.includes('wanb'), device);
+  }
+  assert.ok(portRoleChanges([...network(), section('interface', 'wanb', { device: 'lan2', proto: 'dhcp' })], 'lan3').ok);
+});

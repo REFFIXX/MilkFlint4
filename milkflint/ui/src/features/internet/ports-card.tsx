@@ -51,7 +51,7 @@ export function InternetPorts({
           <p className="text-sm text-muted-foreground">Reading the ports…</p>
         ) : (
           <ul className="flex flex-col divide-y border-y">
-            <li className="hidden py-2 text-xs text-muted-foreground sm:grid sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_auto] sm:gap-3">
+            <li className="hidden py-2 text-xs text-muted-foreground sm:grid sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_9rem] sm:gap-3">
               <span>Port</span>
               <span>Name</span>
               <span>Role</span>
@@ -66,7 +66,7 @@ export function InternetPorts({
               return (
                 <li
                   key={p.device}
-                  className="grid gap-2 py-3 sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_auto] sm:items-center sm:gap-3"
+                  className="grid gap-2 py-3 sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_9rem] sm:items-center sm:gap-3"
                 >
                   <span className="font-medium tabular">{face === undefined ? '–' : String(face.casePort).padStart(2, '0')}</span>
                   <span>
@@ -86,7 +86,7 @@ export function InternetPorts({
                       : p.mbit === undefined
                         ? 'Link, no speed'
                         : `${speedText(p.mbit)}${p.half ? ', half duplex' : ''}`}
-                    {wedged ? ' · 10G PHY may need a power cycle if wedged.' : ''}
+                    {wedged ? '. If it doesn’t work, turn the router off and on.' : ''}
                   </span>
                   {p.wan || !known ? (
                     <span />
@@ -94,6 +94,7 @@ export function InternetPorts({
                     <Button
                       variant="outline"
                       size="sm"
+                      className="sm:justify-self-end"
                       disabled={busy || saving}
                       onClick={() => {
                         setError(undefined);
@@ -122,9 +123,9 @@ export function InternetPorts({
           <DialogHeader>
             <DialogTitle>{label} becomes the internet port</DialogTitle>
             <DialogDescription>
-              Device {chosen ?? label} becomes WAN and the current WAN port joins LAN. Provider VLANs
-              {sqmOn ? ' and Smart Queue' : ''} move with it. Reconnect your cable first if you are managing the router through{' '}
-              {label}. A hard wedge of the 10G copper port still needs a power cycle.
+              Move the internet cable to {label} right after this. The port it’s in now becomes a LAN port: left there, your
+              provider’s line is connected to your home network. A provider VLAN{sqmOn ? ' and Smart Queue' : ''} and the MAC
+              address your provider knows move along. If this computer is on {label}, plug it into another LAN port first.
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}

@@ -345,6 +345,17 @@ export function portRoleChanges(sections: readonly Section[], nextPort: string, 
   const currentDevice = str(wan, 'device') ?? 'wan';
   const current = wanPort([...sections], currentDevice);
   if (current.port === nextPort) return { ok: true, changes: [] };
+  const taken = sections.find(
+    (s) =>
+      s['.type'] === 'interface' &&
+      !['wan', 'wan6'].includes(s['.name']) &&
+      (str(s, 'device') === nextPort || str(s, 'device')?.startsWith(`${nextPort}.`) === true),
+  );
+  if (taken !== undefined)
+    return {
+      ok: false,
+      error: `The connection “${taken['.name']}” already uses that port. Move or delete it on Network Devices first.`,
+    };
   const bridge = sections.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
   if (bridge === undefined) return { ok: false, error: 'The LAN bridge is missing, so this port was left as it is.' };
   const ports = list(bridge, 'ports').filter((port) => port !== nextPort && !port.startsWith(`${nextPort}.`));

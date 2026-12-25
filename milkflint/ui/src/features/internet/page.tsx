@@ -41,6 +41,7 @@ import {
   wanPort,
 } from './model';
 import { InternetPorts } from './ports-card';
+import { boardPort } from '../dashboard/ports';
 
 async function loadInternet(): Promise<InternetForm> {
   const [sections, sqm] = await Promise.all([getConfig('network'), getConfig('sqm').catch(() => undefined)]);
@@ -122,6 +123,9 @@ function InternetAnswer({
   const { data, error, refresh } = usePoll(loadConnection, 5000);
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
   const link = wanLink(wan, data?.devices ?? {});
+  const base = (wan?.device ?? wan?.l3_device ?? 'wan').replace(/\.\d+$/, '');
+  const face = boardPort(base);
+  const portName = face === undefined ? `${base}.` : `Port ${String(face.casePort).padStart(2, '0')}, ${face.face}.`;
   // pppd keeps looking for a server without reporting anything, and a stop
   // (USER_REQUEST) leaves its code behind: neither says what's wrong
   const code = wan?.up === true || proto !== 'pppoe' ? undefined : wan?.errors?.[0]?.code;
@@ -206,9 +210,11 @@ function InternetAnswer({
           <span className={cn('flex flex-col gap-0.5', link.wedged && 'text-foreground')}>
             {link.duplex !== undefined && <span>{link.duplex}.</span>}
             <span>
-              {link.wedged
-                ? 'No speed from the WAN port. A hard wedge of the 10G WAN chip still needs a power cycle.'
-                : 'A hard wedge of the 10G WAN chip still needs a power cycle.'}
+              {!link.wedged
+                ? portName
+                : base === 'wan'
+                  ? `${portName} It has a link and reports no speed. If the internet doesn’t work, turn the router off and on again: its 10G chip sometimes needs that.`
+                  : `${portName} It doesn’t report its speed.`}
             </span>
           </span>
         </AnswerCell>

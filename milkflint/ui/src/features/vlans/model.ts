@@ -30,6 +30,7 @@ export interface PhysicalPortInfo {
   maxMbit: number | undefined;
   linkMbit: number | undefined;
   carrier: boolean;
+  /** the internet port, or one that carries a connection of its own (a second internet line): not for a bridge */
   isWan: boolean;
 }
 
@@ -330,6 +331,9 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
   const board = input.builtin.length > 0 ? input.builtin : FLINT4_PORTS;
   const rawList = portList(board, input.devices, wanLiveObj);
 
+  const ownLine = new Set(
+    input.network.filter((s) => s['.type'] === 'interface' && !bool(s, 'disabled')).map((s) => str(s, 'device') ?? ''),
+  );
   const ports: PhysicalPortInfo[] = rawList
     .map((p): PhysicalPortInfo => {
       const dev = input.devices[p.device];
@@ -342,7 +346,7 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
         maxMbit: ratedMbit(p.device, fastest(dev?.['link-supported'])),
         linkMbit: speed?.mbit,
         carrier: dev?.carrier === true,
-        isWan: p.device === liveWan.port,
+        isWan: p.device === liveWan.port || ownLine.has(p.device),
       };
     })
     .sort((a, b) => a.casePort - b.casePort);
@@ -357,7 +361,7 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
         maxMbit: bp.mbit,
         linkMbit: undefined,
         carrier: false,
-        isWan: bp.device === liveWan.port,
+        isWan: bp.device === liveWan.port || ownLine.has(bp.device),
       });
     }
   }
@@ -654,9 +658,11 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
       errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
   }
 
-  const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) => p === state.wanPort);
+  const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) =>
+    state.ports.some((port) => port.device === p && port.isWan),
+  );
   if (wanClash !== undefined) {
-    errors.untaggedPorts = `${wanClash} is currently used as the Internet (WAN) port.`;
+    errors.untaggedPorts = `${wanClash} is in use for an internet connection.`;
   }
 
   return errors;

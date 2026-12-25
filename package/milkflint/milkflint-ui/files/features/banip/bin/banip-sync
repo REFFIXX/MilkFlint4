@@ -151,6 +151,26 @@ function networks() {
 	b.apply_list('allowlist', before, b.parse_list(text));
 }
 
+// banIP looks for its internet lines when it runs. One that came up since (a second
+// line, a USB modem) is not in its rules: it runs again.
+function lines() {
+	if (!wanted || c.get('banip', 'global', 'ban_autodetect') == '0' || !b.running())
+		return;
+	const has = b.as_list(c.get('banip', 'global', 'ban_dev'));
+	const wan = [];
+	c.foreach('firewall', 'zone', (z) => {
+		if (z.name == 'wan')
+			push(wan, ...b.as_list(z.network));
+	});
+	for (let iface in wan) {
+		const st = match(iface, /^[A-Za-z0-9_]+$/) ? b.ubus_call(`network.interface.${iface}`, 'status', {}) : null;
+		if (st?.up && length(st['ipv4-address']) && index(has, st.l3_device) < 0) {
+			system('/usr/libexec/milkflint/banip-action restart > /dev/null 2>&1 &');
+			return;
+		}
+	}
+}
+
 function wan_devs() {
 	const names = [];
 	const seen = {};
@@ -335,8 +355,10 @@ function geo(refresh) {
 if (what == 'all') {
 	service();
 	crontab();
-	if (wanted)
+	if (wanted) {
 		allowflag();
+		lines();
+	}
 	geo(false);
 }
 else if (what == 'geo') {

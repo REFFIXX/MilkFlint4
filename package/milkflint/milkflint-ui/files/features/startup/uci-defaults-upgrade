@@ -10,6 +10,10 @@ START="${2:-/tmp/milkflint-start-services}"
 
 [ -f "$LIST" ] || exit 0
 
+# Up to 3.2.5 the Startup page could switch these off, and the router then started without
+# DNS or network. They stay on, whatever the list says.
+sed -i '/init\.d\/\(boot\|done\|network\|rpcd\) disable/d' "$LIST"
+
 was_on() {
 	[ -x "/etc/init.d/$1" ] && ! grep -q "/etc/init.d/$1 disable" "$LIST"
 }

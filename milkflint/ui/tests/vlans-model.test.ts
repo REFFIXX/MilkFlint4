@@ -78,7 +78,7 @@ test('validateVlanDraft catches duplicate VLAN ID, overlapping subnet, and WAN p
   assert.match(validateVlanDraft(overlap, state).ipaddr ?? '', /Overlaps/);
 
   const wanBind = { ...fresh, untaggedPorts: ['lan2'] };
-  assert.match(validateVlanDraft(wanBind, state).untaggedPorts ?? '', /Internet \(WAN\)/);
+  assert.match(validateVlanDraft(wanBind, state).untaggedPorts ?? '', /in use for an internet connection/);
 
   const badVid = { ...fresh, vid: '1' };
   assert.ok(validateVlanDraft(badVid, state).vid !== undefined);
@@ -523,4 +523,13 @@ test('a DNS server on another network of the router gets one narrow firewall rul
     rules({ ...edit, dnsServers: '' }, saved).map((c) => c.op),
     ['delete'],
   );
+});
+
+test('the port of a second internet line can’t be put in a VLAN', () => {
+  const inputs = baseInputs();
+  inputs.network.push(section('interface', 'wanb', { proto: 'dhcp', device: 'lan3' }));
+  const state = parseVlanState(inputs);
+  assert.equal(state.ports.find((p) => p.device === 'lan3')?.isWan, true);
+  assert.equal(state.ports.find((p) => p.device === 'lan4')?.isWan, false);
+  assert.ok(validateVlanDraft({ ...newVlanDraft(state), untaggedPorts: ['lan3'] }, state).untaggedPorts !== undefined);
 });

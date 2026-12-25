@@ -2,7 +2,9 @@
 # Copyright (c) 2018-2026 Dirk Brenken (dev@brenken.org)
 # This is free software, licensed under the GNU General Public License v3.
 #
-# MilkFlint: the packages feed's banIP 2.0.1-2 (commit e79b796), unchanged.
+# MilkFlint: the packages feed's banIP 2.0.1-2 (commit e79b796), with
+# one addition: f_allwan in banip-functions.sh finds every internet line, not
+# only the first.
 # What MilkFlint adds is in milkflint-ui, features/banip. The service of
 # banIP 2 ends after each run, so "banIP is on" there means its nft table.
 
@@ -10,7 +12,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=banip
 PKG_VERSION:=2.0.1
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=Dirk Brenken <dev@brenken.org>
 

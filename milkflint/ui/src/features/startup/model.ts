@@ -1,8 +1,25 @@
 // Startup page model: which init scripts are critical to leave running, and
 // how the service list is ordered for the table (start priority, then name).
 
-/** Services that cut off the LAN, WAN, DNS, web UI or SSH if stopped. */
-export const CRITICAL_SERVICES = ['network', 'firewall', 'dnsmasq', 'odhcpd', 'uhttpd', 'dropbear', 'rpcd'] as const;
+/** Services that cut off the LAN, WAN, DNS, Wi-Fi, web UI or SSH if stopped, or that every other page counts on. */
+export const CRITICAL_SERVICES = [
+  'network',
+  'firewall',
+  'dnsmasq',
+  'odhcpd',
+  'uhttpd',
+  'dropbear',
+  'rpcd',
+  'wpad',
+  'boot',
+  'done',
+  'log',
+  'sysctl',
+  'sysfixtime',
+  'system',
+  'urngd',
+  'umount',
+] as const;
 
 export type CriticalService = (typeof CRITICAL_SERVICES)[number];
 
@@ -26,6 +43,8 @@ export interface StartupService {
   start: number;
   stop: number | null;
   enabled: boolean;
+  /** the router cannot start without it, so it stays on */
+  required: boolean;
   running: boolean;
 }
 

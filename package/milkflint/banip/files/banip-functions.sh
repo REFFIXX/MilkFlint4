@@ -886,6 +886,32 @@ f_getdl() {
 	f_log "debug" "f_getdl   ::: auto/update: ${ban_autodetect}/${update}, cmd: ${ban_fetchcmd:-"-"}, parm: ${ban_fetchparm:-"-"}, rdapparm: ${ban_rdapparm:-"-"}, etagparm: ${ban_etagparm:-"-"}, geoparm: ${ban_geoparm:-"-"}"
 }
 
+# MilkFlint: words in alphabetical order, each once
+#
+f_sorted() {
+	f_trim "$(printf '%s\n' "${@}" | sort -u | tr '\n' ' ')"
+}
+
+# MilkFlint: the interface with the default route finds itself above, one only.
+# A second internet line or a USB modem in the firewall's wan zone needs the
+# same protection: add those that have an address of this family now
+#
+f_allwan() {
+	local name ip list="${1}" family="${2}"
+
+	[ -z "${list}" ] && return
+	for name in $(uci -q get "firewall.$(uci -q show firewall | "${ban_sedcmd}" -n "s/^firewall\.\(.*\)\.name='wan'$/\1/p" | head -n 1).network"); do
+		ip=""
+		if [ "${family}" = "6" ]; then
+			network_get_ipaddr6 ip "${name}"
+		else
+			network_get_ipaddr ip "${name}"
+		fi
+		[ -n "${ip}" ] && list="${list} ${name}"
+	done
+	f_sorted ${list}
+}
+
 # get wan interfaces
 #
 f_getif() {
@@ -894,7 +920,8 @@ f_getif() {
 	if [ "${ban_autodetect}" = "1" ]; then
 		network_flush_cache
 		network_find_wan iface
-		if [ -n "${iface}" ] && [ "${iface}" != "$(f_trim "${ban_ifv4}")" ] && "${ban_ubuscmd}" -t 10 wait_for network.interface."${iface}" >/dev/null 2>&1; then
+		iface="$(f_allwan "${iface}" "4")"
+		if [ -n "${iface}" ] && [ "${iface}" != "$(f_sorted ${ban_ifv4})" ] && "${ban_ubuscmd}" -t 10 wait_for network.interface."${iface%% *}" >/dev/null 2>&1; then
 			for iface_del in ${ban_ifv4}; do
 				uci_remove_list banip global ban_ifv4 "${iface_del}"
 				f_log "info" "remove IPv4 interface '${iface_del}' from config"
@@ -902,11 +929,14 @@ f_getif() {
 			ban_protov4="1"
 			ban_ifv4="${iface}"
 			uci_set banip global ban_protov4 "1"
-			uci_add_list banip global ban_ifv4 "${iface}"
-			f_log "info" "add IPv4 interface '${iface}' to config"
+			for iface in ${ban_ifv4}; do
+				uci_add_list banip global ban_ifv4 "${iface}"
+				f_log "info" "add IPv4 interface '${iface}' to config"
+			done
 		fi
 		network_find_wan6 iface
-		if [ -n "${iface}" ] && [ "${iface}" != "$(f_trim "${ban_ifv6}")" ] && "${ban_ubuscmd}" -t 10 wait_for network.interface."${iface}" >/dev/null 2>&1; then
+		iface="$(f_allwan "${iface}" "6")"
+		if [ -n "${iface}" ] && [ "${iface}" != "$(f_sorted ${ban_ifv6})" ] && "${ban_ubuscmd}" -t 10 wait_for network.interface."${iface%% *}" >/dev/null 2>&1; then
 			for iface_del in ${ban_ifv6}; do
 				uci_remove_list banip global ban_ifv6 "${iface_del}"
 				f_log "info" "remove IPv6 interface '${iface_del}' from config"
@@ -914,8 +944,10 @@ f_getif() {
 			ban_protov6="1"
 			ban_ifv6="${iface}"
 			uci_set banip global ban_protov6 "1"
-			uci_add_list banip global ban_ifv6 "${iface}"
-			f_log "info" "add IPv6 interface '${iface}' to config"
+			for iface in ${ban_ifv6}; do
+				uci_add_list banip global ban_ifv6 "${iface}"
+				f_log "info" "add IPv6 interface '${iface}' to config"
+			done
 		fi
 	fi
 	if [ -n "$(uci -q changes "banip")" ]; then
