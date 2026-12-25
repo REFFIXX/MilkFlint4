@@ -2,7 +2,7 @@
 
 # sys-block/ is /sys/block: as on the router, it has only links, and the folders
 # are made here. sda is a USB disk and sdb is not.
-usb=/devices/usb1/1-1
+usb=/devices/11190000.usb/usb1/1-1
 sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
 sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
 mkdir -p $sda $sdb
@@ -28,7 +28,32 @@ check() {
 	expect "$1" "$2" "$(echo "$answer" | jsonfilter -e "$3" 2>/dev/null)" "$3 of $answer"
 }
 
-# share SECTION NAME PATH READ-ONLY GUEST ACCOUNTS: the arguments of save_share. A new share has no section.
-share() {
-	printf '{"section":"%s","name":"%s","path":"%s","readOnly":%s,"guest":%s,"users":"%s","kind":"share","remove":false}' "$@"
+# save SECTION PATH NAME ACCESS PEOPLE GUESTS-CAN-WRITE [SHOW [MAKE [TYPE]]]: the arguments of
+# share_save for the disk with the id $id. A new share has no section, and PATH is relative to the disk.
+save() {
+	printf '{"section":"%s","dev":"sda","id":"%s","path":"%s","name":"%s","access":"%s","people":[%s],"guestWrite":%s,"show":%s,"make":%s,"type":"%s"}' \
+		"$1" "$id" "$2" "$3" "$4" "$5" "$6" "${7:-true}" "${8:-false}" "${9:-shared}"
 }
+
+# person NAME CAN-WRITE [PASSWORD]: one person for save. A present account needs no password.
+person() { printf '{"name":"%s","write":%s,"password":"%s"}' "$1" "$2" "$3"; }
+
+# stored_share SECTION NAME PATH [OPTION=VALUE ...]: write a share to the settings, without the plugin.
+stored_share() {
+	uci set "samba4.$1=sambashare"
+	uci set "samba4.$1.name=$2"
+	uci set "samba4.$1.path=$3"
+	section=$1; shift 3
+	for option in "$@"; do uci set "samba4.$section.$option"; done
+	uci commit samba4
+}
+
+# stored_media SECTION PATH: write a media library to the settings, without the plugin.
+stored_media() {
+	uci set "milkflint.$1=usb_media"
+	uci set "milkflint.$1.path=$2"
+	uci commit milkflint
+}
+
+# section_of NAME: the section of the share with this name.
+section_of() { ubus call milkflint.usb status | jsonfilter -e "@.shares[@.name=\"$1\"].section"; }
