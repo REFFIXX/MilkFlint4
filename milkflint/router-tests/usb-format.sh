@@ -20,12 +20,17 @@ expect "no partition table: the router forgets the old file system" '' "$(uci -q
 mkdir $sda/sda1
 echo 258048 >$sda/sda1/size
 
+mkdir $disk2/Music
+music >$disk2/Music/other.wav
+stored_media mf_media_9 $disk2/Music
+
 for fs in ext4 exfat; do
 	format $fs
 	# So that the later checks also run if the disk is not mounted.
 	[ "$(mounted)" ] || check "$fs: mount" true '@.ok' mount '{"dev":"sda1","on":true}'
 	disk=$(mounted)
-	expect "$fs: the format deletes the shares of this disk, and no other share" second "$(ubus call milkflint.usb status | jsonfilter -e '@.shares[*].name')"
+	expect "$fs: the format deletes the shares of this disk, and no other share" "second Music" "$(ubus call milkflint.usb status | jsonfilter -e '@.shares[*].name' | tr '\n' ' ' | sed 's/ $//')"
+	expect "$fs: TVs find the music on the other disk after the format" other "$(tv_finds other)"
 	mkdir $disk/Public $disk/Private
 	echo hello | tee $disk/Public/hello.txt >$disk/Private/hello.txt
 	check "$fs: status shows the partition" $disk '@.disks[0].parts[0].mount' status
@@ -41,4 +46,5 @@ for fs in ext4 exfat; do
 	expect "$fs: a file of 5 MB adds 5 MB to the used space" yes "$([ "$more" -ge 5000000 ] && [ "$more" -lt 6000000 ] && echo yes)" "$more"
 	rm $disk/big
 	check "$fs: a share for the next format to delete" true '@.ok' share_save "$(save '' Public public guests '' false)"
+	check "$fs: and a media library" true '@.ok' share_save "$(save '' Public '' '' '' false true false media)"
 done

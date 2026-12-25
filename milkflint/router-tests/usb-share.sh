@@ -114,12 +114,7 @@ check "status shows a disk with a partition" sda1 '@.disks[0].parts[0].name' sta
 
 # The disk has no file system that can be mounted here, so the shares come from the settings.
 stored_share mf_1 anna /mnt/sda1/Anna users=anna
-check "TVs get nothing if no share is for guests" false '@.ready' set_dlna '{"enabled":true,"path":""}'
 stored_share mf_2 guests /mnt/sda1/Guests guest_ok=yes
-check "with a share for guests, TVs get something" true '@.ready' set_dlna '{"enabled":true,"path":""}'
-expect "TVs get only the share for guests" /mnt/sda1/Guests "$(uci get minidlna.config.media_dir)"
-check "a person can choose a folder for TVs" true '@.ready' set_dlna '{"enabled":true,"path":"/mnt/sda1/Photos"}'
-expect "TVs get only the chosen folder" /mnt/sda1/Photos "$(uci get minidlna.config.media_dir)"
 
 # Each reason to refuse a share. The disk has no file system here, so a correct request stops at the disk.
 id=65536
@@ -189,17 +184,18 @@ uci set fstab.other.target=/mnt/other
 uci commit fstab
 films=mf_4
 stored_share $films films /mnt/usb-1111222233334444/Films guest_ok=yes
+stored_media mf_media_1 /mnt/usb-1111222233334444
+stored_media mf_media_2 "$disk/Kept"
 check "status shows only our absent disk" 1111222233334444 '@.absent[*].key' status
 check "with its name" 'WD Elements' '@.absent[0].model' status
 check "its size" 2000398934016 '@.absent[0].bytes' status
 check "the end of its serial number" 7788 '@.absent[0].serial' status
 check "its kind" false '@.absent[0].ssd' status
-check "and its shares" "$films" '@.absent[0].shares[*]' status
+check "and its shares" "[ \"$films\", \"mf_media_1\" ]" '@.absent[0].shares' status
+check "a media library of all of it has its name" 'WD Elements' '@.shares[@.section="mf_media_1"].name' status
 
 check "a connected disk cannot be forgotten" changed '@.error' forget "{\"key\":\"${disk#/mnt/usb-}\"}"
 check "an entry that is not ours cannot be forgotten" changed '@.error' forget '{"key":"other"}'
-uci set milkflint.usb.dlna_path=/mnt/usb-1111222233334444/Films
-uci commit milkflint
 printf '{"state":"running","message":"Formatting","mount":""}\n' >/tmp/milkflint-usb-format.status
 check "a disk cannot be forgotten while a format is running" busy '@.error' forget '{"key":"1111222233334444"}'
 rm -f /tmp/milkflint-usb-format.status
@@ -211,7 +207,8 @@ check "an absent disk can be forgotten" true '@.ok' forget '{"key":"111122223333
 check "then it is not in the list" '[ ]' '@.absent' status
 expect "with its active share, sharing goes off" 0 "$(uci get milkflint.usb.sharing)"
 expect "its share is gone" '' "$(uci -q get "samba4.$films")"
-expect "its folder for TVs is gone" '' "$(uci -q get milkflint.usb.dlna_path)"
+expect "its media library is gone" '' "$(uci -q get milkflint.mf_media_1)"
+expect "the media library on the other disk stays" "$disk/Kept" "$(uci get milkflint.mf_media_2.path)"
 expect "the share on the other disk stays" kept "$(uci get "samba4.$kept.name")"
 expect "the entry of the other disk stays" "$disk" "$(uci get "fstab.mf_usb_${disk#/mnt/usb-}.target")"
 expect "the entry that is not ours stays" /mnt/other "$(uci get fstab.other.target)"

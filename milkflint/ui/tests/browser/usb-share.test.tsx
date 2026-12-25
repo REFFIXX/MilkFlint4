@@ -93,7 +93,7 @@ test('connected disks come first, then absent disks with shares, then the free p
     .map((heading) => heading.textContent);
   expect(headings).toEqual(['Samsung T7', 'WD Elements', 'Accounts', 'Other shares']);
   await expect.element(screen.getByText('Only USB disks show here. The router’s own storage is never offered.')).toBeVisible();
-  await expect.element(screen.getByLabelText('Folder for TVs')).toBeVisible();
+  await expect.element(screen.getByLabelText('Folder for TVs')).not.toBeInTheDocument();
 });
 
 test('with a disk on both ports, no port is free', async () => {

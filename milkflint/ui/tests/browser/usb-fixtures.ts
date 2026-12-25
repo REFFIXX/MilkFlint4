@@ -58,13 +58,10 @@ export const share = (section: string, name: string, path: string, more: Partial
 
 export const status = (more: Partial<UsbStatus>): UsbStatus => ({
   host: 'MilkFlint4',
-  dlna: false,
-  folders: true,
   disks: [disk],
   absent: [],
   shares: [],
   accounts: [{ name: 'anna' }],
-  dlna_path: '',
   format: { state: 'idle', message: '', mount: '' },
   ...more,
 });

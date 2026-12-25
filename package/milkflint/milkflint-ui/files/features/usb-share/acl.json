@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.usb": [ "mount", "eject", "forget", "folder_list", "share_save", "share_pause", "share_delete", "set_dlna", "format", "save_account", "delete_account" ]
+				"milkflint.usb": [ "mount", "eject", "forget", "folder_list", "share_save", "share_pause", "share_delete", "format", "save_account", "delete_account" ]
 			}
 		}
 	}
