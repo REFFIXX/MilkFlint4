@@ -1757,6 +1757,15 @@ function milkflintStub(object, method, params = {}) {
       return { ok: true };
     case 'milkflint.netiface action':
       return { ok: true };
+    case 'milkflint.modem status':
+      return {
+        devices: [
+          { netdev: 'usb0', proto: 'dhcp', control: '', maker: 'Google', product: 'Pixel 9', usb_id: '18d1:4eeb' },
+          { netdev: 'wwan0', proto: 'qmi', control: '/dev/cdc-wdm0', maker: 'Quectel', product: 'EG25-G', usb_id: '2c7c:0125' },
+        ],
+        iphone: false,
+        dialers: { qmi: true, mbim: true },
+      };
     case 'milkflint.mwan3 service':
       return { installed: true, enabled: true, running: true };
     case 'milkflint.mwan3 control':
