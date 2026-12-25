@@ -34,6 +34,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
   - Every connection in the internet zone is covered, such as a second WAN or a USB modem.
 - **Security fixes** from OpenWrt for the DNS and DHCP server (dnsmasq, among them CVE-2026-149676 and CVE-2026-133730), SSH (dropbear 2026.95), and OpenSSL 3.5.10. The firmware build now stops when OpenWrt fixes a hole in one of these packages and this firmware does not have the fix yet.
 - **Guest Wi-Fi and VLANs give devices an address.** The pages saved these networks without the option that turns DHCP on, so a device could join and got no IPv4 address. The upgrade repairs the networks you already have.
+- **SSH keys on Router access work over HTTP.** With a key on the router, the page failed to load at `http://192.168.8.1`, and adding a key did nothing. It worked only over HTTPS.
 - **IVPN sign-in works** in Burrow VPN. The request never left the router, and the page said that the connection failed.
 - **USB sharing, a new page** (by simonsolts)
   - Each USB disk has its own card with its free space and its shares. **Eject** it before you unplug it.
@@ -79,7 +80,7 @@ OpenWrt `main` · kernel **6.18** · GL.iNet GL-BE14000 (Flint 4) only · **Mono
 
 ## Tested
 
-- In a virtual OpenWrt router: the first boot, a restart, LAN, DNS, IPv6, a VLAN, UPnP, time limits, content filtering, and Multi-WAN failover.
+- In a virtual OpenWrt router: the first boot, a restart, a keep-settings upgrade, LAN, DNS, IPv6, a VLAN, a DNS server on another network, UPnP, SSH keys, time limits, content filtering, and Multi-WAN failover.
 - Not tested on a Flint 4 before the release: Wi-Fi, USB disks, a USB modem, and a TV as a media player.
 
 ## On-router checks

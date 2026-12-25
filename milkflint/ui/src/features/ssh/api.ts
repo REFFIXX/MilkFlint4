@@ -39,7 +39,7 @@ export async function loadSsh(): Promise<SshData> {
   return {
     form: formOf(section),
     section,
-    keys: await parseAuthorizedKeys(keysText),
+    keys: parseAuthorizedKeys(keysText),
     keysText,
     tcpPorts: keys.tcp_ports ?? [],
     interfaces: network.filter((s) => s['.type'] === 'interface'),

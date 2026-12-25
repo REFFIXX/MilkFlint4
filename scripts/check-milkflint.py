@@ -875,6 +875,15 @@ def strip_hash_comments(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", "//")))
 
 
+def check_secure_context() -> None:
+    """Browser functions that do not exist on http://192.168.8.1, where most people open the UI."""
+    ui_root = ROOT / "milkflint/ui/src"
+    for path in sorted(ui_root.rglob("*.ts*")):
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if re.search(r"crypto\s*\.\s*(subtle\s*\.|randomUUID)", line):
+                fail(f"{path.relative_to(ROOT)}:{number}: crypto.subtle and randomUUID exist only over HTTPS; use lib/sha256 or getRandomValues")
+
+
 def check_self_hosted_runner() -> None:
     """The repository is public: a pull request must not run code on the owner's PC."""
     for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
@@ -1220,6 +1229,7 @@ def main() -> int:
     check_contracts()
     check_boot_policy_rcd()
     check_self_hosted_runner()
+    check_secure_context()
     check_restored_after_upgrade()
     check_busybox_flock()
     check_burrow_http_body()
