@@ -395,6 +395,17 @@ let meshRunning = false;
 let homeWidgets = null;
 let themeSettings = { theme: 'monokai-milk', custom: [] };
 let cpuTick = 0;
+let luciLanguage = 'auto';
+const packagesBack = {
+  enabled: true,
+  added: [
+    { name: 'tcpdump', file: false },
+    { name: 'luci-theme-vantage', file: false },
+    { name: 'tachyon', file: true },
+  ],
+  pending: [],
+  failed: [{ name: 'tachyon', reason: 'file' }],
+};
 let luciOn = false;
 let luciUntil = null;
 let tailscaleOn = false;
@@ -1927,6 +1938,15 @@ function milkflintStub(object, method, params = {}) {
           },
         ],
       };
+    case 'milkflint.packages restore_status':
+      return packagesBack;
+    case 'milkflint.packages set_restore':
+      packagesBack.enabled = params.enabled;
+      return packagesBack;
+    case 'milkflint.packages restore':
+      packagesBack.pending = params.again ? packagesBack.failed.filter((f) => f.reason !== 'file').map((f) => f.name) : [];
+      packagesBack.failed = [];
+      return packagesBack;
     case 'milkflint.packages update':
       return { ok: true, output: 'OK: 6120 distinct packages available' };
     case 'milkflint.packages install':
@@ -1946,6 +1966,11 @@ function milkflintStub(object, method, params = {}) {
       luciOn = false;
       luciUntil = null;
       return { enabled: false, prefix: false, until: null };
+    case 'milkflint.luci set_language':
+      luciLanguage = params.code;
+      return { code: luciLanguage, busy: false, error: '' };
+    case 'milkflint.luci language':
+      return { code: luciLanguage, busy: false, error: '' };
     case 'milkflint.luci apps':
       return {
         apps: [

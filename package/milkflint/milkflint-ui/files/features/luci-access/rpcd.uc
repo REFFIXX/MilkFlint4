@@ -6,12 +6,14 @@
 // /usr/share/luci/menu.d/*.json.
 'use strict';
 
-import { lsdir, readfile } from 'fs';
+import { lsdir, readfile, stat, unlink } from 'fs';
 import { cursor } from 'uci';
 
 const PREFIX = '/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc';
 const MENU_DIR = '/usr/share/luci/menu.d';
 const MAX_MINUTES = 10080;
+const LANG_PID = '/var/run/milkflint-luci-language.pid';
+const LANG_OUT = '/tmp/milkflint-luci-language.log';
 
 // Core LuCI menus handled natively by MilkFlint4 (hidden from the third-party app launcher).
 const CORE_MENUS = {
@@ -156,6 +158,18 @@ function discover_apps() {
 	return sort(out, (a, b) => a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
 }
 
+// LuCI's language, and whether one is being fetched (bin/luci-language)
+function language() {
+	const pid = trim(readfile(LANG_PID) ?? '');
+	const out = trim(readfile(LANG_OUT) ?? '');
+	const busy = match(pid, /^[0-9]+$/) != null && stat(`/proc/${pid}`) != null;
+	return {
+		code: replace(cursor().get('luci', 'main', 'lang') ?? 'auto', '_', '-'),
+		busy,
+		error: busy || out == '' ? '' : substr(out, -400)
+	};
+}
+
 return {
 	'milkflint.luci': {
 		status: {
@@ -189,6 +203,23 @@ return {
 			call: function() {
 				set_access(false, null);
 				return { enabled: false, prefix: false, until: null };
+			}
+		},
+		language: {
+			call: language
+		},
+		set_language: {
+			args: { code: '' },
+			call: function(req) {
+				const code = req.args.code;
+				if (type(code) != 'string' || !match(code, /^[a-z]{2,4}(-[a-z]{2})?$/))
+					return { ...language(), error: 'Choose a language from the list.' };
+				if (!language().busy) {
+					unlink(LANG_OUT);
+					// here already, so the page sees it at work from the first answer
+					system(`/usr/libexec/milkflint/luci-language ${code} </dev/null >/dev/null 2>&1 & echo $! > ${LANG_PID}`);
+				}
+				return language();
 			}
 		},
 		apps: {

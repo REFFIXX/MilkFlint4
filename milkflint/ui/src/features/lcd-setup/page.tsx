@@ -13,12 +13,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { errorMessage } from '@/lib/utils';
 import { loadLcd, reloadLcd, setLcdMode, type LcdPower } from './api';
-import { movePage, pageOn, PANEL_PAGES, type LcdForm, toChanges, validateLcd, withPage } from './model';
+import { movePage, pageOn, PANEL_LANGUAGES, PANEL_PAGES, type LcdForm, toChanges, validateLcd, withPage } from './model';
 
 const IDLE_OPTIONS: readonly { value: 'on' | 'blank'; label: string; title: string }[] = [
   { value: 'on', label: 'Clock stays on', title: 'Leave the idle clock visible' },
@@ -483,6 +484,31 @@ export function LcdSetupPage(): ReactElement {
                         },
                       )}
                     </ul>
+                  </Field>
+                  <Field
+                    id="lcd-language"
+                    label="Weather and date language"
+                    {...explain('The weather, the days and the date on the panel. The other pages of the panel are in English.', [
+                      'glinet_panel.panel.language',
+                    ])}
+                  >
+                    <Select
+                      value={form.language}
+                      onValueChange={(v) => {
+                        set('language', v);
+                      }}
+                    >
+                      <SelectTrigger id="lcd-language" className="w-44">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PANEL_LANGUAGES.map(([code, name]) => (
+                          <SelectItem key={code} value={code}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </Field>
                   {form.pages.includes('weather') && (
                     <div className="grid gap-3 sm:grid-cols-2">

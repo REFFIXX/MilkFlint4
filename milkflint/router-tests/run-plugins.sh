@@ -1,6 +1,6 @@
 #!/bin/sh
 # Loads every MilkFlint plugin in OpenWrt in Docker, and calls every method the
-# pages read. Then it tests the Cloudflare Tunnel plugin, the fan, and the reading of the mesh. On Linux or a Mac:
+# pages read. Then it tests the Cloudflare Tunnel plugin, the packages that come back after an upgrade, the fan, and the reading of the mesh. On Linux or a Mac:
 #   milkflint/router-tests/run-plugins.sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -27,4 +27,4 @@ docker run --rm --network none \
 	-v "$root/acl:/usr/share/rpcd/acl.d:ro" \
 	-v "$root/libexec:/usr/libexec/milkflint:ro" \
 	-v "$here:/tests:ro" \
-	milkflint-router-tests-plugins ash -c 'ash /tests/plugins.sh && ash /tests/cloudflared.sh && ucode /tests/fan.uc /tmp/fan && PATH=/tmp/mesh-bin:$PATH ucode /tests/mesh-status.uc /tmp/mesh-bin'
+	milkflint-router-tests-plugins ash -c 'ash /tests/plugins.sh && ash /tests/cloudflared.sh && ash /tests/packages.sh && ucode /tests/fan.uc /tmp/fan && PATH=/tmp/mesh-bin:$PATH ucode /tests/mesh-status.uc /tmp/mesh-bin'

@@ -119,6 +119,7 @@ define Package/milkflint-ui/install
 		[ ! -f $$$$f/acl.json ] || $(INSTALL_DATA) $$$$f/acl.json $(1)/usr/share/rpcd/acl.d/milkflint-$$$$id.json; \
 		[ ! -f $$$$f/init ] || $(INSTALL_BIN) $$$$f/init $(1)/etc/init.d/milkflint-$$$$id; \
 		[ ! -f $$$$f/uci-defaults ] || $(INSTALL_BIN) $$$$f/uci-defaults $(1)/etc/uci-defaults/91-milkflint-$$$$id; \
+		[ ! -f $$$$f/upgrade.sh ] || $(INSTALL_DATA) $$$$f/upgrade.sh $(1)/lib/upgrade/milkflint-$$$$id.sh; \
 		[ ! -f $$$$f/preinit ] || $(INSTALL_DATA) $$$$f/preinit $(1)/lib/preinit/81_milkflint-$$$$id; \
 		[ ! -f $$$$f/cgi ] || $(INSTALL_BIN) $$$$f/cgi $(1)/www/cgi-bin/milkflint-$$$$id; \
 		[ ! -d $$$$f/bin ] || $(INSTALL_BIN) $$$$f/bin/* $(1)/usr/libexec/milkflint/; \
