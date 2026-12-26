@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-WkwZ5CU-.js";import{i as t}from"./vendor-react-Dm1fmqBZ.js";import{A as n}from"./index-BrjnUjIZ.js";var r=e(t(),1);function i(){return(0,r.useEffect)(()=>{window.location.replace(`${n(`admin-password`)}/https`)},[]),null}export{i as HttpsPage};

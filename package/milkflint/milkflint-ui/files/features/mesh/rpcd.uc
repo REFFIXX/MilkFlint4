@@ -32,9 +32,17 @@ return {
 				const bus = connect();
 				const running = installed && mesh.running(bus);
 				const st = running ? mesh.read() : null;
-				const peers = mesh.peers(st, mesh.signals(st));
+				const peers = mesh.peers(st, mesh.signals());
 				bus?.disconnect();
 				return { installed, running, local: local_role(st), peers };
+			}
+		},
+		map: {
+			call: function() {
+				const bus = connect();
+				const out = mesh.map_of(bus);
+				bus?.disconnect();
+				return out;
 			}
 		},
 		reload: {

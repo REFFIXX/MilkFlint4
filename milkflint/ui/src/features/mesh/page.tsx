@@ -27,6 +27,7 @@ import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
 import { getMeshStatus, reloadMesh } from './api';
+import { NetworkCard } from './network-card';
 import { supports25RoamingMesh } from './compat';
 import {
   encryptionLabel,
@@ -209,6 +210,8 @@ export function MeshPage(): ReactElement {
       )}
 
       <div className="flex flex-col gap-4 pb-24">
+        <NetworkCard status={status} />
+
         <Card>
           <CardHeading
             title="Role"
@@ -451,51 +454,6 @@ export function MeshPage(): ReactElement {
                 />
               </Field>
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeading title="Topology" description="A live map of this node and any mesh peers that have joined." />
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              What to expect: this Flint 4 shows as Main or Peer. Healthy peers list a MAC, signal (dBm — closer to 0 is
-              stronger), and a routing metric (lower is better). Empty peers usually means other APs are not flashed yet, or Mesh
-              ID / band do not match.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{status?.local?.hostname ?? 'This node'}</Badge>
-              <Badge variant={current.role === 'peer' ? 'secondary' : 'success'}>
-                {current.role === 'peer' ? 'Peer' : 'Main'}
-              </Badge>
-              {status?.local?.portalType !== undefined && status.local.portalType !== null && status.local.portalType !== '' && (
-                <Badge variant="outline" className="font-mono">
-                  {status.local.portalType}
-                </Badge>
-              )}
-              {status?.installed === false && <Badge variant="warning">mesh11sd missing</Badge>}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(status?.peers ?? []).length === 0 && (
-                <p className="text-sm text-muted-foreground sm:col-span-2">
-                  No peers yet. Use Deploy other APs below, keep the same Mesh ID and band, power the new AP near this one, then
-                  wait a minute for paths to appear.
-                </p>
-              )}
-              {(status?.peers ?? []).map((p) => (
-                <div key={p.id ?? p.mac ?? '?'} className="flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm">
-                  <div className="flex items-center gap-2">
-                    <WaypointsIcon className="size-4 text-muted-foreground" />
-                    <span className="font-medium">{p.hostname ?? p.mac ?? p.id ?? 'Peer'}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-                    {p.hops !== null && p.hops !== undefined && p.hops > 1 && <span>{p.hops} hops</span>}
-                    {p.mac !== undefined && p.mac !== null && p.mac !== '' && <span>{p.mac}</span>}
-                    {p.signal !== null && p.signal !== undefined && <span>{p.signal} dBm</span>}
-                    {p.metric !== null && p.metric !== undefined && <span>metric {p.metric}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
           </CardContent>
         </Card>
 

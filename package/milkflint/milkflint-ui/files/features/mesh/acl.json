@@ -3,7 +3,7 @@
 		"description": "MilkFlint web interface: 802.11s mesh",
 		"read": {
 			"ubus": {
-				"milkflint.mesh": [ "status" ],
+				"milkflint.mesh": [ "status", "map" ],
 				"mesh11sd": [ "status", "version" ],
 				"service": [ "list" ]
 			},

@@ -2350,6 +2350,44 @@ function handleCall(session, object, method, params = {}) {
     });
   }
 
+  if (object === 'milkflint.mesh' && method === 'map') {
+    const node = (id, more) => ({
+      id,
+      name: null,
+      ip: null,
+      link: 'mesh',
+      signal: null,
+      rate: null,
+      rx: null,
+      tx: null,
+      hops: 1,
+      via: null,
+      devices: null,
+      ...more,
+    });
+    const moved = Math.round((Date.now() / 1000) * 9e6);
+    return ok({
+      self: { name: 'MilkFlint-Sim', ip: '192.168.1.1', devices: 7 },
+      online: true,
+      main: null,
+      nodes: [
+        node('94:83:c4:77:88:99', { name: 'Office', ip: '192.168.1.4', link: 'wire', hops: null, devices: 5 }),
+        node('94:83:c4:11:22:33', {
+          name: 'Living room',
+          ip: '192.168.1.2',
+          signal: -52,
+          rate: 1201,
+          rx: moved,
+          tx: 0,
+          devices: 4,
+        }),
+        node('94:83:c4:44:55:66', { name: 'Attic', ip: '192.168.1.3', hops: 2, via: '94:83:c4:11:22:33', devices: 2 }),
+        node('94:83:c4:aa:bb:cc', { name: 'Garage', ip: '192.168.1.5', signal: -76, rate: 86, rx: 1000, tx: 1000, devices: 1 }),
+      ],
+      roaming: true,
+    });
+  }
+
   if (object === 'milkflint.mesh' && method === 'reload') {
     meshRunning = configs.mesh11sd.setup?.auto_config !== '0';
     return ok({ reloaded: true });
