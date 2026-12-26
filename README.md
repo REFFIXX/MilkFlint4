@@ -224,7 +224,7 @@ Moves to OpenWrt `main` of 24 December 2026, with the newer Wi-Fi driver (`mt76`
 
 **New:** a rebuilt **USB sharing** page, a USB modem or Android phone as a backup internet connection, **Cloudflare Tunnel**, and AdGuard Home 1.0.3 with its redesigned interface. **Devices** shows online and offline devices apart. **Fixed:** guest, IoT, and VLAN devices get an address, SSH keys on **Router access** work over HTTP, a DNS server on another network can be used, and IVPN sign-in works. Multi-WAN, Tailscale, USB sharing, and the logs stay on after an upgrade. Includes security fixes for dnsmasq, dropbear, and OpenSSL. Held core packages (`mt76`, `hostapd`, `netifd`, `uci`, `firewall4`) are the same as in 3.2.3. **Keep settings from 2.0.0 through 3.2.4**, and make your USB shares again after the upgrade. See the [3.2.5 release notes](docs/RELEASE-3.2.5.md).
 
-Older versions: [release notes](https://github.com/REFFIXX/MilkFlint4/tree/main/docs) and [Releases](https://github.com/REFFIXX/MilkFlint4/releases).
+All downloads are in [Releases](https://github.com/REFFIXX/MilkFlint4/releases).
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-fc9867?style=flat-square" alt=""> Install</h2>
 
