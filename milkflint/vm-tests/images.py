@@ -121,16 +121,21 @@ def selected() -> Path:
     return path
 
 
-def select(prefix: str) -> None:
+def resolve(prefix: str) -> Path:
     if not re.fullmatch("[a-f0-9]{1,64}", prefix):
         raise ValueError("Use a SHA-256 digest or a unique prefix")
     matches = list(CACHE.glob(f"{prefix}*.json"))
     if len(matches) != 1:
         raise ValueError("Unknown or ambiguous digest. See image list")
     sha = matches[0].stem
-    if checksum(Path(metadata(sha)["path"])) != sha:
+    path = Path(metadata(sha)["path"])
+    if checksum(path) != sha:
         raise ValueError("Cached image checksum mismatch")
-    write(CURRENT, sha)
+    return path
+
+
+def select(prefix: str) -> None:
+    write(CURRENT, resolve(prefix).name.removesuffix(".img.gz"))
 
 
 def git(*args: str) -> str:
@@ -170,8 +175,11 @@ def pull(run: str) -> None:
                     raise ValueError(f"{filename} too large")
                 return Path(bundle.extract(filename, temp))
 
-            store(unpack("old"), run=run, role="old", version=tag[1:], commit=git("rev-parse", "--verify", tag + "^{commit}"))
-            select(store(unpack("new"), run=run, role="new", commit=commit, version=version[1] if version else ""))
+            old = store(unpack("old"), run=run, role="old", version=tag[1:], commit=git("rev-parse", "--verify", tag + "^{commit}"))
+            new = store(unpack("new"), run=run, role="new", commit=commit, version=version[1] if version else "")
+            # Different runs often have the same previous release disk.
+            write(new + ".previous", old)
+            select(new)
 
 
 def main() -> None:
