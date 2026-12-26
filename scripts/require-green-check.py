@@ -23,7 +23,9 @@ POLL_LIMIT = 80
 def latest(runs: list[dict[str, object]]) -> dict[str, object] | None:
     if not runs:
         return None
-    return max(runs, key=lambda run: str(run.get("created_at") or ""))
+    # A push and its pull request can start a run in the same second. The id
+    # settles it, so each look at the list finds the same run.
+    return max(runs, key=lambda run: (str(run.get("created_at") or ""), int(str(run.get("id") or 0))))
 
 
 def decide(runs: list[dict[str, object]], rerun_used: bool) -> tuple[str, str]:
@@ -140,6 +142,10 @@ def self_test() -> int:
     older = {"status": "completed", "conclusion": "failure", "created_at": "a"}
     newer = {"status": "completed", "conclusion": "success", "created_at": "c"}
     ok = ok and decide([older, newer], False)[0] == "pass"
+    first = {"status": "completed", "conclusion": "cancelled", "created_at": "d", "id": 1}
+    second = {"status": "completed", "conclusion": "success", "created_at": "d", "id": 2}
+    ok = ok and decide([first, second], False)[0] == "pass"
+    ok = ok and decide([second, first], False)[0] == "pass"
     if not ok:
         print("require-green-check: self-test failed")
         return 1
