@@ -689,7 +689,7 @@ function milkflintStub(object, method, params = {}) {
       const wave = (amp, period, offset = 0) => Math.max(0, Math.round((Math.sin(now / period + offset) * 0.5 + 0.5) * amp));
       const downMbps = Number((285 + wave(165, 6, 0)).toFixed(1));
       const upMbps = Number((38 + wave(34, 8, 1.4)).toFixed(1));
-      return {
+      const snapshot = {
         ts: now,
         geoSource: 'dbip-lite',
         homeCc: 'DK',
@@ -1055,6 +1055,31 @@ function milkflintStub(object, method, params = {}) {
             org: 'Research Scan',
           },
         ],
+      };
+      // the speed of each: its part of the line now, by its bytes
+      const share = (rows, bytes) => {
+        const sum = rows.reduce((n, r) => n + bytes(r), 0);
+        return rows.map((r) => ({
+          ...r,
+          downBps: Math.round((downMbps * 1e6 * bytes(r)) / sum),
+          upBps: Math.round((upMbps * 1e6 * bytes(r)) / sum),
+        }));
+      };
+      return {
+        ...snapshot,
+        matchedFlows: snapshot.totalFlows,
+        truncated: false,
+        totalCountries: snapshot.countries.length,
+        countries: share(snapshot.countries, (r) => r.bytes),
+        asns: share(snapshot.asns, (r) => r.bytes),
+        tcpPorts: share(snapshot.tcpPorts, (r) => r.bytes),
+        udpPorts: share(snapshot.udpPorts, (r) => r.bytes),
+        devices: share(snapshot.devices, (r) => r.rxBytes).map((r) => ({ ...r, id: r.mac })),
+        flows: share(snapshot.flows, (r) => r.bytesDown).map((r) => ({
+          ...r,
+          inbound: false,
+          deviceId: snapshot.devices.find((d) => d.ip === r.srcIp)?.mac ?? r.srcIp,
+        })),
       };
     }
     case 'milkflint sqm_status':

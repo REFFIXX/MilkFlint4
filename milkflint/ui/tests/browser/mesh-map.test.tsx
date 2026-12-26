@@ -48,11 +48,11 @@ test('shows how each router is connected, and more on the one that is picked', a
       <NetworkCard status={undefined} />
     </div>,
   );
-  await expect.element(screen.getByRole('button', { name: 'Main router: MilkFlint4, 7 on its Wi-Fi' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Main router: MilkFlint4, 7 devices' })).toBeVisible();
   const strengths = [...screen.container.querySelectorAll('[data-link]')].map((e) => e.getAttribute('data-strength'));
   expect(strengths.sort()).toEqual(['cable', 'strong', 'unknown', 'weak']);
 
-  await screen.getByRole('button', { name: 'Access point: Attic, 2 on its Wi-Fi' }).click();
+  await screen.getByRole('button', { name: 'Access point: Attic, 2 devices' }).click();
   await expect.element(screen.getByText(/On the wireless mesh · through Living room/)).toBeVisible();
   await expect.element(screen.getByRole('link', { name: 'Open its page' })).toHaveAttribute('href', 'http://192.168.1.3/');
 });

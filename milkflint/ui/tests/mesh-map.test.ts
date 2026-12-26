@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MeshMap, MeshNode } from '@/features/mesh/api';
-import { layout, SELF, strengthOf, trafficOf } from '@/features/mesh/map';
+import { layout, MAIN_SIZE, SELF, SIZE, type Spot, strengthOf, trafficOf } from '@/features/mesh/map';
 
 const node = (id: string, more: Partial<MeshNode> = {}): MeshNode => ({
   id,
@@ -57,14 +57,17 @@ for (const narrow of [false, true])
       const nodes = Array.from({ length: n }, (_, i) => node(`n${String(i)}`));
       const at = layout(map([...nodes, node('far', { via: 'n0' })]), narrow);
       const all = [at.main, ...at.spots];
+      const box = (a: Spot): [number, number, number, number] => {
+        const size = a.depth === 0 ? MAIN_SIZE : SIZE;
+        return [a.x - size.side, a.x + size.side, a.y - size.up, a.y + size.down];
+      };
       for (const a of all) {
-        const [w, h] = a.depth === 0 ? [74, 68] : [62, 55];
-        assert.ok(a.x - w >= 0, `${String(n)}: ${a.id} is cut off`);
-        assert.ok(a.x + w <= at.width, `${String(n)}: ${a.id} is cut off`);
-        assert.ok(a.y - h >= 0, `${String(n)}: ${a.id} is cut off`);
-        assert.ok(a.y + h <= at.height, `${String(n)}: ${a.id} is cut off`);
-        for (const b of all)
-          if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 124 || Math.abs(a.y - b.y) >= 110, `${String(n)}: ${a.id} on ${b.id}`);
+        const [left, right, top, bottom] = box(a);
+        assert.ok(left >= 0 && right <= at.width && top >= 0 && bottom <= at.height, `${String(n)}: ${a.id} is cut off`);
+        for (const b of all) {
+          const [l, r, t, u] = box(b);
+          assert.ok(a === b || right <= l || left >= r || bottom <= t || top >= u, `${String(n)}: ${a.id} on ${b.id}`);
+        }
       }
     }
   });

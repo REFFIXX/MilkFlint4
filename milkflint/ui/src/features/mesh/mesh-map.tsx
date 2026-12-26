@@ -1,8 +1,9 @@
 // The routers of the network as a live picture: the main one in the middle, a solid line for a
-// cable, waves for the air. Colours come from the theme, as in Live Traffic.
-import { type ReactElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+// cable and a dotted one for the air. A light runs along each link, and the ring around an access
+// point shows how well it is heard. Colours come from the theme, as in Live Traffic.
+import { GlobeIcon, type LucideIcon, RouterIcon, WifiIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useOnScreen } from '@/hooks/use-on-screen';
-import { cn } from '@/lib/utils';
 import type { MeshMap } from './api';
 import { layout, type Line, MAIN_SIZE, nodeName, SELF, SIZE, type Spot, type Strength } from './map';
 
@@ -13,111 +14,84 @@ const COLOR: Record<Strength, string> = {
   weak: 'var(--destructive)',
   unknown: 'var(--muted-foreground)',
 };
+const MAIN_COLOR = 'var(--chart-3)';
 
 const LEGEND: readonly (readonly [Strength, string])[] = [
   ['cable', 'Cable'],
   ['strong', 'Wireless, strong'],
-  ['ok', 'Wireless, fair'],
-  ['weak', 'Wireless, weak'],
+  ['ok', 'fair'],
+  ['weak', 'weak'],
 ];
 
 const mix = (color: string, percent: number): string => `color-mix(in srgb, ${color} ${String(percent)}%, transparent)`;
+const n1 = (n: number): string => n.toFixed(1);
 
 /** Below this many pixels the map runs from the top down. */
 const NARROW = 620;
+const NET_R = 20;
 
-/** Seconds a dot takes along a link. A few steps, so that a small change does not start it again. */
+/** Seconds the light takes along a link. A few steps, so that a small change does not start it again. */
 function pace(mbps: number | undefined): number {
-  if (mbps === undefined || mbps < 1) return 4;
-  return mbps < 20 ? 2.8 : mbps < 150 ? 1.9 : 1.2;
+  if (mbps === undefined || mbps < 1) return 5;
+  return mbps < 20 ? 3.6 : mbps < 150 ? 2.5 : 1.6;
 }
 
-function curve(a: { x: number; y: number }, b: { x: number; y: number }, narrow: boolean): string {
-  const p = (n: number): string => n.toFixed(1);
+/** From the edge of one router to the edge of the next; from under its name on a narrow screen. */
+function curve({ from, to }: Line, narrow: boolean): string {
+  const big = from.depth === 0 ? MAIN_SIZE : SIZE;
   if (narrow) {
-    const y = (a.y + b.y) / 2;
-    return `M${p(a.x)} ${p(a.y)}C${p(a.x)} ${p(y)} ${p(b.x)} ${p(y)} ${p(b.x)} ${p(b.y)}`;
+    const y0 = from.y + big.down - 6;
+    const y1 = to.y - SIZE.r - 5;
+    const middle = (y0 + y1) / 2;
+    return `M${n1(from.x)} ${n1(y0)}C${n1(from.x)} ${n1(middle)} ${n1(to.x)} ${n1(middle)} ${n1(to.x)} ${n1(y1)}`;
   }
-  const bend = (b.x - a.x) * 0.45;
-  return `M${p(a.x)} ${p(a.y)}C${p(a.x + bend)} ${p(a.y)} ${p(b.x - bend)} ${p(b.y)} ${p(b.x)} ${p(b.y)}`;
+  const way = Math.sign(to.x - from.x);
+  const x0 = from.x + way * (big.r + 5);
+  const x1 = to.x - way * (SIZE.r + 5);
+  const bend = (x1 - x0) * 0.5;
+  return `M${n1(x0)} ${n1(from.y)}C${n1(x0 + bend)} ${n1(from.y)} ${n1(x1 - bend)} ${n1(to.y)} ${n1(x1)} ${n1(to.y)}`;
 }
 
-/** What stands on a link: how well it is heard, and what goes through it now. */
-function linkText(line: Line, mbps: number | undefined): string[] {
-  if (line.strength === 'cable') return ['Cable'];
-  if (line.node.link === null) return ['Not known'];
-  return [
-    line.node.signal === null ? 'Wireless' : `${String(line.node.signal)} dBm`,
-    ...(mbps !== undefined && mbps >= 1 ? [`${mbps.toFixed(0)} Mbit/s`] : []),
-  ];
-}
-
-function Link({
-  line,
-  narrow,
-  mbps,
+/** A thin line with a light that runs along it, there and back. */
+function Wire({
+  d,
+  color,
+  dotted,
+  seconds,
   still,
 }: {
-  line: Line;
-  narrow: boolean;
-  mbps: number | undefined;
+  d: string;
+  color: string;
+  dotted: boolean;
+  seconds: number;
   still: boolean;
 }): ReactElement {
-  const d = curve(line.from, line.to, narrow);
-  const color = COLOR[line.strength];
-  const air = line.strength !== 'cable';
-  const seconds = pace(mbps);
   return (
-    <g data-link={line.id} data-strength={line.strength}>
-      <path d={d} fill="none" stroke={mix('var(--foreground)', 7)} strokeWidth={air ? 7 : 11} strokeLinecap="round" />
-      <path
-        d={d}
-        fill="none"
-        stroke={mix(color, air ? 60 : 45)}
-        strokeWidth={air ? 1.6 : 5}
-        strokeLinecap="round"
-        strokeDasharray={air ? '2 7' : undefined}
-      />
+    <g fill="none" strokeLinecap="round">
+      <path d={d} stroke={mix(color, dotted ? 65 : 50)} strokeWidth={1.5} strokeDasharray={dotted ? '0.1 6' : undefined} />
       {!still &&
-        [0, 1, 2].map((i) => (
+        [0, 1].map((i) => (
           <g key={i}>
-            {air && (
-              // three arcs, as a radio wave is drawn, that ride along the link
-              <g fill="none" stroke={color} strokeLinecap="round" opacity="0">
-                <path d="M-7 -5A7 7 0 0 1 -7 5" strokeWidth="1.8" />
-                <path d="M-1 -9A12 12 0 0 1 -1 9" strokeWidth="1.8" opacity=".75" />
-                <path d="M5 -13A17 17 0 0 1 5 13" strokeWidth="1.8" opacity=".45" />
-                <animateMotion
-                  path={d}
-                  dur={`${String(seconds * 1.6)}s`}
-                  begin={`${String((-i * seconds * 1.6) / 3)}s`}
-                  repeatCount="indefinite"
-                  rotate="auto"
-                />
+            {[
+              [7, 14],
+              [2.2, 95],
+            ].map(([width, strength]) => (
+              <path
+                key={width}
+                d={d}
+                pathLength={100}
+                stroke={mix(color, strength ?? 0)}
+                strokeWidth={width}
+                strokeDasharray="13 200"
+              >
                 <animate
-                  attributeName="opacity"
-                  values="0;0;.9;.9;0;0"
-                  keyTimes="0;.16;.3;.68;.82;1"
-                  dur={`${String(seconds * 1.6)}s`}
-                  begin={`${String((-i * seconds * 1.6) / 3)}s`}
-                  repeatCount="indefinite"
-                />
-              </g>
-            )}
-            {(['0;1', '1;0'] as const).map((way) => (
-              <g key={way}>
-                <circle r={air ? 5 : 7} fill={mix(color, 28)} />
-                <circle r={air ? 2.4 : 3.4} fill={color} />
-                <animateMotion
-                  path={d}
+                  attributeName="stroke-dashoffset"
+                  values={i === 0 ? '13;-100' : '-100;13'}
                   dur={`${String(seconds)}s`}
-                  begin={`${String((-(i + (way === '0;1' ? 0 : 0.5)) * seconds) / 3)}s`}
+                  begin={`${String((-i * seconds) / 2)}s`}
                   repeatCount="indefinite"
-                  keyPoints={way}
-                  keyTimes="0;1"
-                  calcMode="linear"
                 />
-              </g>
+              </path>
             ))}
           </g>
         ))}
@@ -125,78 +99,122 @@ function Link({
   );
 }
 
-function LinkLabel({ line, narrow, mbps }: { line: Line; narrow: boolean; mbps: number | undefined }): ReactElement {
-  const rows = linkText(line, mbps);
-  const width = Math.max(...rows.map((r) => r.length)) * 6.4 + 18;
-  const height = 8 + rows.length * 13;
-  const { from, to } = line;
-  const big = from.depth === 0 ? MAIN_SIZE : SIZE;
-  // in the middle of what can be seen of the link
-  const way = Math.sign(to.x - from.x);
-  const x = narrow ? to.x : (from.x + (way * big.w) / 2 + to.x - (way * SIZE.w) / 2) / 2;
-  const y = narrow ? to.y - SIZE.h / 2 - 25 : (from.y + to.y) / 2;
+/** Text with a rim in the colour behind it, so that a line can pass under it. */
+function Halo({
+  x,
+  y,
+  size,
+  anchor = 'middle',
+  className,
+  fill,
+  children,
+}: {
+  x: number;
+  y: number;
+  size: number;
+  anchor?: 'start' | 'middle' | undefined;
+  className?: string | undefined;
+  fill: string;
+  children: ReactNode;
+}): ReactElement {
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-      <rect
-        x={-width / 2}
-        y={-height / 2}
-        width={width}
-        height={height}
-        rx={Math.min(11, height / 2)}
-        fill="var(--card)"
-        stroke={mix(COLOR[line.strength], 60)}
-      />
-      {rows.map((row, i) => (
-        <text
-          key={i}
-          textAnchor="middle"
-          y={(i - (rows.length - 1) / 2) * 13 + 3.7}
-          fontSize={10.5}
-          className="font-mono"
-          fill={i === 0 ? 'var(--foreground)' : 'var(--muted-foreground)'}
+    <text
+      x={x}
+      y={y}
+      textAnchor={anchor}
+      fontSize={size}
+      fill={fill}
+      stroke="var(--background)"
+      strokeWidth={4}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+      className={className}
+    >
+      {children}
+    </text>
+  );
+}
+
+function LinkLabel({ line, narrow, mbps }: { line: Line; narrow: boolean; mbps: number | undefined }): ReactElement {
+  const { from, to, node, strength } = line;
+  const big = from.depth === 0 ? MAIN_SIZE : SIZE;
+  const way = Math.sign(to.x - from.x);
+  const x = narrow ? to.x + 9 : (from.x + way * big.r + to.x - way * SIZE.r) / 2;
+  const y = narrow ? to.y - SIZE.r - 17 : (from.y + to.y) / 2;
+  const anchor = narrow ? 'start' : 'middle';
+  const signal =
+    strength === 'cable'
+      ? undefined
+      : node.link === null
+        ? 'not known'
+        : node.signal === null
+          ? undefined
+          : `${String(node.signal)} dBm`;
+  return (
+    <>
+      {signal !== undefined && (
+        <Halo x={x} y={narrow ? y : y - 9} size={11} anchor={anchor} fill={COLOR[strength]} className="font-medium tabular-nums">
+          {signal}
+        </Halo>
+      )}
+      {mbps !== undefined && mbps >= 1 && (
+        <Halo
+          x={x}
+          y={narrow ? y + 13 : y + 18}
+          size={10}
+          anchor={anchor}
+          fill="var(--muted-foreground)"
+          className="tabular-nums"
         >
-          {row}
-        </text>
-      ))}
-    </g>
+          {`${mbps.toFixed(0)} Mbit/s`}
+        </Halo>
+      )}
+    </>
   );
 }
 
 const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
 
-interface Router {
-  spot: Spot;
-  title: string;
-  name: string;
-  ip: string | null;
-  devices: number | null;
-  color: string;
-  self: boolean;
+/** How much of the ring is filled: -85 dBm is almost nothing, -45 and up is all of it. */
+function heard(line: Line | undefined): number {
+  if (line?.strength === 'cable' || line === undefined) return 1;
+  const signal = line.node.signal;
+  return signal === null ? 0 : Math.min(1, Math.max(0.08, (signal + 88) / 43));
 }
 
-function RouterCard({
-  router,
+function RouterNode({
+  spot,
   main,
+  name,
+  about,
+  label,
+  color,
+  ring,
   still,
   selected,
   onSelect,
 }: {
-  router: Router;
+  spot: Spot;
   main: boolean;
+  name: string;
+  about: string[];
+  label: string;
+  color: string;
+  ring: number;
   still: boolean;
   selected: boolean;
   onSelect: () => void;
 }): ReactElement {
-  const { spot, color, devices } = router;
-  const { w, h } = main ? MAIN_SIZE : SIZE;
-  const dots = Math.min(main ? 12 : 9, devices ?? 0);
+  const { r } = main ? MAIN_SIZE : SIZE;
+  const Icon: LucideIcon = main ? RouterIcon : WifiIcon;
+  const icon = main ? 28 : 21;
   return (
     <g
-      transform={`translate(${spot.x.toFixed(1)} ${spot.y.toFixed(1)})`}
+      transform={`translate(${n1(spot.x)} ${n1(spot.y)})`}
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${router.title}: ${router.name}${devices === null ? '' : `, ${String(devices)} on its Wi-Fi`}`}
+      aria-label={label}
       className="group cursor-pointer outline-none"
       onClick={onSelect}
       onKeyDown={(e) => {
@@ -205,91 +223,46 @@ function RouterCard({
         onSelect();
       }}
     >
-      {/* a halo that breathes */}
-      <rect x={-w / 2 - 7} y={-h / 2 - 7} width={w + 14} height={h + 14} rx={24} fill={mix(color, 12)}>
-        {!still && <animate attributeName="opacity" values=".35;1;.35" dur={main ? '3.2s' : '4s'} repeatCount="indefinite" />}
-      </rect>
-      <rect
-        x={-w / 2}
-        y={-h / 2}
-        width={w}
-        height={h}
-        rx={18}
-        fill="var(--card)"
-        stroke={selected ? 'var(--primary)' : mix(color, 60)}
-        strokeWidth={selected ? 2.6 : 1.8}
-        className="group-focus-visible:stroke-ring group-focus-visible:[stroke-width:3]"
+      {main && !still && (
+        <circle r={r} fill="none" stroke={color} strokeWidth={1}>
+          <animate attributeName="r" values={`${String(r)};${String(r + 22)}`} dur="4.5s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values=".45;0" dur="4.5s" repeatCount="indefinite" />
+        </circle>
+      )}
+      <circle r={r} fill="var(--background)" />
+      <circle
+        r={r}
+        fill={mix(color, selected ? 20 : 9)}
+        stroke={mix(color, 22)}
+        strokeWidth={2}
+        className="transition-[fill] duration-200 group-hover:[fill-opacity:.6]"
       />
-      <text y={-h / 2 + 19} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={color} className="uppercase">
-        {router.title}
-      </text>
-      {main ? (
-        [0, 1, 2].map((row) =>
-          [0, 1, 2, 3, 4, 5, 6].map((col) => {
-            const i = row * 7 + col;
-            return (
-              <circle key={i} cx={-39 + col * 13} cy={-29 + row * 11} r={2.3} fill={i % 4 === 1 ? 'var(--chart-2)' : color}>
-                {!still && (
-                  <animate
-                    attributeName="opacity"
-                    values="1;.18;1"
-                    dur={`${String(1.4 + (i % 5) * 0.37)}s`}
-                    begin={`${String(-(i * 0.29))}s`}
-                    repeatCount="indefinite"
-                  />
-                )}
-              </circle>
-            );
-          }),
-        )
-      ) : (
-        <g fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" transform="translate(0 -14)">
-          <circle r={2.4} cy={2} fill={color} stroke="none" />
-          {[7, 12.5, 18].map((r, i) => (
-            <path
-              key={r}
-              d={`M${String(-r * 0.72)} ${String(2 - r * 0.72)}A${String(r)} ${String(r)} 0 0 1 ${String(r * 0.72)} ${String(2 - r * 0.72)}`}
-            >
-              {!still && (
-                <animate
-                  attributeName="opacity"
-                  values=".2;1;.2"
-                  dur="1.8s"
-                  begin={`${String(i * 0.25 - 1.8)}s`}
-                  repeatCount="indefinite"
-                />
-              )}
-            </path>
-          ))}
-        </g>
-      )}
-      <text y={h / 2 - 42} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--foreground)">
-        {cut(router.name, main ? 19 : 16)}
-      </text>
-      <text y={h / 2 - 28} textAnchor="middle" fontSize={10} className="font-mono" fill="var(--muted-foreground)">
-        {router.self && !main ? 'this router' : (router.ip ?? ' ')}
-      </text>
-      {/* one dot for each device on its Wi-Fi */}
-      {devices !== null && (
-        <g transform={`translate(${String(-(dots * 8 + String(devices).length * 7) / 2)} ${String(h / 2 - 13)})`}>
-          {Array.from({ length: dots }, (_, i) => (
-            <circle key={i} cx={i * 8 + 3} r={2.5} fill="var(--chart-3)">
-              {!still && (
-                <animate
-                  attributeName="cy"
-                  values="0;-2.6;0"
-                  dur="1.6s"
-                  begin={`${String(i * 0.16 - 1.6)}s`}
-                  repeatCount="indefinite"
-                />
-              )}
-            </circle>
-          ))}
-          <text x={dots * 8 + 3} y={3.6} fontSize={10.5} fontWeight={600} fill="var(--muted-foreground)">
-            {devices}
-          </text>
-        </g>
-      )}
+      <circle
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        pathLength={100}
+        strokeDasharray={ring >= 1 ? undefined : `${n1(ring * 100)} 200`}
+        transform="rotate(-90)"
+      />
+      <circle
+        r={r + 6}
+        fill="none"
+        stroke={selected ? mix(color, 60) : 'transparent'}
+        strokeWidth={1.2}
+        className="group-focus-visible:stroke-ring group-focus-visible:[stroke-width:2.5]"
+      />
+      <Icon x={-icon / 2} y={-icon / 2} width={icon} height={icon} color={color} strokeWidth={1.6} aria-hidden />
+      <Halo x={0} y={r + 21} size={main ? 14 : 13} fill="var(--foreground)" className="font-semibold">
+        {cut(name, 16)}
+      </Halo>
+      {about.map((text, i) => (
+        <Halo key={i} x={0} y={r + 36 + i * 13} size={10.5} fill="var(--muted-foreground)" className="tabular-nums">
+          {text}
+        </Halo>
+      ))}
     </g>
   );
 }
@@ -307,7 +280,7 @@ export function MeshMapView({
 }): ReactElement {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const grid = useId();
+  const glow = useId();
   const [narrow, setNarrow] = useState(false);
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
@@ -331,22 +304,38 @@ export function MeshMapView({
   );
 
   const at = useMemo(() => layout(map, narrow), [map, narrow]);
-  const router = (spot: Spot): Router => {
-    const line = at.lines.find((l) => l.id === spot.id);
-    const main = spot.id === at.main.id;
-    const node = spot.node;
-    return {
-      spot,
-      title: main ? 'Main router' : 'Access point',
-      name: node === undefined ? (map.self.name ?? 'This router') : nodeName(node),
-      ip: node === undefined ? map.self.ip : node.ip,
-      devices: node === undefined ? map.self.devices : node.devices,
-      color: main ? 'var(--chart-3)' : COLOR[line?.strength ?? 'unknown'],
-      self: spot.id === SELF,
-    };
-  };
   const net = at.internet;
-  const uplink = `M${String(net.x)} ${String(net.y)}L${String(at.main.x)} ${String(at.main.y)}`;
+  const online = map.online ? 'var(--chart-2)' : 'var(--destructive)';
+  const uplink = `M${n1(net.x)} ${n1(net.y + NET_R + 5)}L${n1(at.main.x)} ${n1(at.main.y - MAIN_SIZE.r - 5)}`;
+
+  const router = (spot: Spot): ReactElement => {
+    const main = spot.id === at.main.id;
+    const line = at.lines.find((l) => l.id === spot.id);
+    const self = spot.id === SELF;
+    const name = spot.node === undefined ? (map.self.name ?? 'This router') : nodeName(spot.node);
+    const ip = spot.node === undefined ? map.self.ip : spot.node.ip;
+    const devices = spot.node === undefined ? map.self.devices : spot.node.devices;
+    const count = devices === null ? undefined : devices === 1 ? '1 device' : `${String(devices)} devices`;
+    return (
+      <RouterNode
+        key={spot.id}
+        spot={spot}
+        main={main}
+        name={name}
+        about={[self && !main ? 'this router' : ip === name ? undefined : ip, count].filter(
+          (t): t is string => typeof t === 'string',
+        )}
+        label={`${main ? 'Main router' : 'Access point'}: ${name}${count === undefined ? '' : `, ${count}`}`}
+        color={main ? MAIN_COLOR : COLOR[line?.strength ?? 'unknown']}
+        ring={main ? 1 : heard(line)}
+        still={still}
+        selected={selected === spot.id}
+        onSelect={() => {
+          onSelect(selected === spot.id ? undefined : spot.id);
+        }}
+      />
+    );
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -354,98 +343,58 @@ export function MeshMapView({
         <svg
           ref={svg}
           viewBox={`0 0 ${String(at.width)} ${String(at.height)}`}
-          className="block h-auto w-full select-none"
+          className="mx-auto block h-auto w-full max-w-5xl select-none"
           role="group"
           aria-label="Map of the routers in your network"
         >
           <defs>
-            <pattern id={grid} width="36" height="36" patternUnits="userSpaceOnUse">
-              <path d="M36 0H0V36" fill="none" stroke={mix('var(--foreground)', 4)} />
-            </pattern>
+            <radialGradient id={glow}>
+              <stop offset="0" stopColor={MAIN_COLOR} stopOpacity=".13" />
+              <stop offset="1" stopColor={MAIN_COLOR} stopOpacity="0" />
+            </radialGradient>
           </defs>
-          <rect width={at.width} height={at.height} fill={`url(#${grid})`} />
+          <circle cx={at.main.x} cy={at.main.y} r={210} fill={`url(#${glow})`} />
 
-          {/* the way to the internet, in the two colours of Live Traffic */}
-          <path d={uplink} stroke={mix('var(--foreground)', 7)} strokeWidth={14} />
-          <path
-            d={uplink}
-            stroke={mix(map.online ? 'var(--chart-2)' : 'var(--destructive)', 40)}
-            strokeWidth={4}
-            strokeDasharray={map.online ? undefined : '4 9'}
-          />
-          {map.online &&
-            !still &&
-            [0, 1, 2, 3].map((i) => (
-              <g key={i}>
-                <circle r={7} fill={mix(i % 2 === 0 ? 'var(--chart-2)' : 'var(--chart-3)', 28)} />
-                <circle r={3.4} fill={i % 2 === 0 ? 'var(--chart-2)' : 'var(--chart-3)'} />
-                <animateMotion
-                  path={uplink}
-                  dur="2.6s"
-                  begin={`${String(-i * 0.65)}s`}
-                  repeatCount="indefinite"
-                  keyPoints={i % 2 === 0 ? '0;1' : '1;0'}
-                  keyTimes="0;1"
-                  calcMode="linear"
-                />
-              </g>
-            ))}
-          <g transform={`translate(${String(net.x)} ${String(net.y)})`}>
-            <circle r={36} fill="var(--background)" />
-            <circle r={36} fill={mix('var(--chart-2)', 22)} stroke={mix('var(--chart-2)', 70)} strokeWidth={1.6} />
-            <ellipse rx={36} ry={13} fill="none" stroke={mix('var(--foreground)', 24)} />
-            <ellipse rx={16} ry={36} fill="none" stroke={mix('var(--foreground)', 24)}>
-              {!still && <animate attributeName="rx" values="36;0;36" dur="9s" repeatCount="indefinite" />}
-            </ellipse>
-            <text textAnchor="start" x={48} y={0} fontSize={12} fontWeight={600} fill="var(--foreground)">
+          <Wire d={uplink} color={online} dotted={!map.online} seconds={2.8} still={still || !map.online} />
+          <g transform={`translate(${n1(net.x)} ${n1(net.y)})`}>
+            <circle r={NET_R} fill={mix(online, 9)} stroke={mix(online, 70)} strokeWidth={1.5} />
+            <GlobeIcon x={-10} y={-10} width={20} height={20} color={online} strokeWidth={1.5} aria-hidden />
+            <text x={NET_R + 11} y={-1} fontSize={12.5} fill="var(--foreground)" className="font-medium">
               Internet
             </text>
-            <text textAnchor="start" x={48} y={15} fontSize={10.5} fill={map.online ? 'var(--success)' : 'var(--destructive)'}>
-              {map.online ? 'connected' : 'no connection'}
+            <text x={NET_R + 11} y={13} fontSize={10.5} fill={map.online ? 'var(--muted-foreground)' : 'var(--destructive)'}>
+              {map.online ? 'Connected' : 'No connection'}
             </text>
           </g>
 
           {at.lines.map((line) => (
-            <Link
-              key={`${line.id}/${String(narrow)}`}
-              line={line}
-              narrow={narrow}
-              mbps={traffic.get(line.node.id)}
-              still={still}
-            />
+            <g key={`${line.id}/${String(narrow)}`} data-link={line.id} data-strength={line.strength}>
+              <Wire
+                d={curve(line, narrow)}
+                color={COLOR[line.strength]}
+                dotted={line.strength !== 'cable'}
+                seconds={pace(traffic.get(line.node.id))}
+                still={still}
+              />
+            </g>
           ))}
+          {[at.main, ...at.spots].map(router)}
           {at.lines.map((line) => (
             <LinkLabel key={line.id} line={line} narrow={narrow} mbps={traffic.get(line.node.id)} />
           ))}
-          {[at.main, ...at.spots].map((spot) => (
-            <RouterCard
-              key={spot.id}
-              router={router(spot)}
-              main={spot.id === at.main.id}
-              still={still}
-              selected={selected === spot.id}
-              onSelect={() => {
-                onSelect(selected === spot.id ? undefined : spot.id);
-              }}
-            />
-          ))}
         </svg>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {LEGEND.map(([strength, text]) => (
           <li key={strength} className="flex items-center gap-1.5">
             <span
-              className={cn('w-5 border-t-2', strength !== 'cable' && 'border-dashed')}
+              className={strength === 'cable' ? 'w-5 border-t-2' : 'w-5 border-t-2 border-dotted'}
               style={{ borderColor: COLOR[strength] }}
               aria-hidden
             />
             {text}
           </li>
         ))}
-        <li className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full" style={{ background: 'var(--chart-3)' }} aria-hidden />
-          Device on its Wi-Fi
-        </li>
       </ul>
     </div>
   );

@@ -98,14 +98,16 @@ function depthOf(b: Branch): number {
   return b.children.reduce((n, c) => Math.max(n, 1 + depthOf(c)), 0);
 }
 
-/** How big a router is drawn. */
-export const MAIN_SIZE = { w: 148, h: 136 };
-export const SIZE = { w: 124, h: 110 };
-/** The room each router has for itself, with the glow around it. */
-const ROW = SIZE.h + 26;
-const COLUMN = SIZE.w + 14;
+/** A router is a circle with its name under it: the radius, and the room above, below and to the sides of the middle. */
+export const MAIN_SIZE = { r: 34, up: 44, down: 82, side: 70 };
+export const SIZE = { r: 25, up: 34, down: 72, side: 62 };
+const ROW = SIZE.up + SIZE.down + 14;
+const COLUMN = SIZE.side * 2;
 /** From one row to the next on a narrow screen. */
-const DROP = 184;
+const DROP = 178;
+/** The middle of the internet, and of the main router under it. */
+const NET_Y = 38;
+const MAIN_Y = 158;
 
 /**
  * Wide: the main router in the middle, with branches to the right and the left.
@@ -139,19 +141,19 @@ export function layout(map: MeshMap, narrow: boolean): Layout {
   if (narrow) {
     const count = leaves(top);
     const width = Math.max(360, count * COLUMN);
-    const main: Spot = { id: top.id, x: width / 2, y: 190, depth: 0, node: top.node };
-    place(top.children, main, 0, (middle, d) => ({ x: (middle / count) * width, y: 190 + d * DROP }));
-    return { width, height: 190 + depth * DROP + SIZE.h / 2 + 16, internet: { x: width / 2, y: 52 }, main, spots, lines };
+    const main: Spot = { id: top.id, x: width / 2, y: MAIN_Y, depth: 0, node: top.node };
+    place(top.children, main, 0, (middle, d) => ({ x: (middle / count) * width, y: MAIN_Y + d * DROP }));
+    return { width, height: MAIN_Y + depth * DROP + SIZE.down + 8, internet: { x: width / 2, y: NET_Y }, main, spots, lines };
   }
 
   const right: Branch[] = [];
   const left: Branch[] = [];
   const size = (side: readonly Branch[]): number => side.reduce((n, b) => n + leaves(b), 0);
   for (const child of top.children) (size(right) <= size(left) ? right : left).push(child);
-  const step = depth === 1 ? 330 : 262;
-  const width = Math.max(960, 2 * (depth * step + SIZE.w / 2 + 16));
+  const step = depth === 1 ? 300 : 232;
+  const width = Math.max(820, 2 * (depth * step + SIZE.side + 10));
   const half = (Math.max(size(right), size(left)) * ROW) / 2;
-  const main: Spot = { id: top.id, x: width / 2, y: Math.max(198, half + 8), depth: 0, node: top.node };
+  const main: Spot = { id: top.id, x: width / 2, y: Math.max(MAIN_Y, half), depth: 0, node: top.node };
   for (const [side, way] of [
     [right, 1],
     [left, -1],
@@ -162,8 +164,8 @@ export function layout(map: MeshMap, narrow: boolean): Layout {
     }));
   return {
     width,
-    height: main.y + Math.max(half + 8, MAIN_SIZE.h / 2 + 24),
-    internet: { x: width / 2, y: 58 },
+    height: main.y + Math.max(half - ROW / 2 + SIZE.down, MAIN_SIZE.down) + 10,
+    internet: { x: width / 2, y: NET_Y },
     main,
     spots,
     lines,

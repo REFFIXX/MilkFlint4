@@ -13,18 +13,29 @@ interface PipelineCanvasProps {
   onSelect: (device: string | undefined) => void;
 }
 
-function bandStyle(band: string, p: TrafficPalette): { label: string; color: string; glow: string } {
+function bandStyle(band: string, p: TrafficPalette): { label: string; color: string } {
   switch (band) {
     case '6g':
-      return { label: '6 GHz', color: p.dns, glow: withAlpha(p.dns, 38) };
+      return { label: '6 GHz', color: p.dns };
     case '5g':
-      return { label: '5 GHz', color: p.web, glow: withAlpha(p.web, 38) };
+      return { label: '5 GHz', color: p.web };
     case '2g':
-      return { label: '2.4 GHz', color: p.quic, glow: withAlpha(p.quic, 38) };
+      return { label: '2.4 GHz', color: p.quic };
     default:
-      return { label: 'Ethernet', color: p.success, glow: withAlpha(p.success, 38) };
+      return { label: 'Ethernet', color: p.success };
   }
 }
+
+/** Icons "globe" and "router" of the icon set (Lucide), for a canvas. */
+const GLOBE_PATHS = ['M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0', 'M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20', 'M2 12h20'];
+const ROUTER_PATHS = [
+  'M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z',
+  'M6.01 18H6',
+  'M10.01 18H10',
+  'M15 10v4',
+  'M17.84 7.17a4 4 0 0 0-5.66 0',
+  'M20.66 4.34a8 8 0 0 0-11.31 0',
+];
 
 function bezier(
   x0: number,
@@ -98,6 +109,8 @@ export function PipelineCanvas({ snapshot, paused, selected, onSelect }: Pipelin
     /** What moves, drawn over the picture on every frame. */
     let movers: ((t: number) => void)[] = [];
     let painted: unknown[] = [];
+    const GLOBE = GLOBE_PATHS.map((d) => new Path2D(d));
+    const ROUTER = ROUTER_PATHS.map((d) => new Path2D(d));
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
     let t = 0;
@@ -105,349 +118,328 @@ export function PipelineCanvas({ snapshot, paused, selected, onSelect }: Pipelin
     let paletteFrame = 0;
     let pal = readTrafficPalette();
 
-    const drawRoundRect = (x: number, y: number, w: number, h: number, rad: number): void => {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, rad);
+    /** A light that runs along a line: a wide soft stroke under a thin bright one, as on the map of the Mesh page. */
+    const comet = (at: (p: number) => { x: number; y: number }, head: number, color: string, wide = 1): void => {
+      const tail = head - 0.16;
+      if (tail >= 1 || head <= 0) return;
+      const from = Math.max(0, tail);
+      const to = Math.min(1, head);
+      screen.lineCap = 'round';
+      screen.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const pt = at(from + ((to - from) * i) / 8);
+        if (i === 0) screen.moveTo(pt.x, pt.y);
+        else screen.lineTo(pt.x, pt.y);
+      }
+      screen.strokeStyle = withAlpha(color, 14);
+      screen.lineWidth = 7 * wide;
+      screen.stroke();
+      screen.strokeStyle = withAlpha(color, 95);
+      screen.lineWidth = 2.1 * wide;
+      screen.stroke();
     };
 
-    /** A dot with a soft edge. (A canvas shadow does this too, but it is the slowest thing to draw.) */
-    const glowDot = (x: number, y: number, radius: number, color: string): void => {
-      screen.fillStyle = withAlpha(color, 30);
-      screen.beginPath();
-      screen.arc(x, y, radius * 2, 0, Math.PI * 2);
-      screen.fill();
-      screen.fillStyle = color;
-      screen.beginPath();
-      screen.arc(x, y, radius, 0, Math.PI * 2);
-      screen.fill();
+    /** Lights along a line, the next one when the last is through. */
+    const flow = (
+      at: (p: number) => { x: number; y: number },
+      color: string,
+      seconds: number,
+      start: number,
+      count = 1,
+    ): void => {
+      if (reduceMotion) return;
+      movers.push((t) => {
+        for (let i = 0; i < count; i++) comet(at, ((((t / seconds + start + i / count) % 1) + 1) % 1) * 1.16, color);
+      });
+    };
+
+    /** A round node with a thin ring. "share" of the ring is drawn bright. */
+    const ring = (x: number, y: number, radius: number, color: string, share = 1): void => {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = pal.bg;
+      ctx.fill();
+      ctx.fillStyle = withAlpha(color, 9);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = withAlpha(color, 22);
+      ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, share));
+      ctx.stroke();
+    };
+
+    /** Text with a rim in the colour behind it, so that a line can pass under it. */
+    const write = (
+      text: string,
+      x: number,
+      y: number,
+      size: number,
+      color: string,
+      weight = 400,
+      align: CanvasTextAlign = 'center',
+    ): void => {
+      ctx.font = `${String(weight)} ${String(size)}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = align;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = pal.bg;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    };
+
+    /** An icon of the icon set, drawn from its 24 by 24 paths. */
+    const icon = (paths: readonly Path2D[], x: number, y: number, size: number, color: string): void => {
+      ctx.save();
+      ctx.translate(x - size / 2, y - size / 2);
+      ctx.scale(size / 24, size / 24);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const path of paths) ctx.stroke(path);
+      ctx.restore();
     };
 
     /** Paint everything that stands still, and note what moves. */
     const paint = (s: TrafficSnapshot, w: number, h: number): void => {
       movers = [];
 
-      // Theme-matched blueprint grid backdrop
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = withAlpha(pal.fg, 4);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let gx = 0; gx < w; gx += 36) {
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, h);
-      }
-      for (let gy = 0; gy < h; gy += 36) {
-        ctx.moveTo(0, gy);
-        ctx.lineTo(w, gy);
-      }
-      ctx.stroke();
 
-      const midY = h * 0.5;
+      const midY = h * 0.47;
       const compact = w < 700;
-      const inetX = compact ? w * 0.1 : w * 0.11;
-      const inetR = compact ? 28 : 40;
-      const routerX = compact ? w * 0.38 : w * 0.36;
-      const rw = compact ? 92 : 128;
-      const rh = compact ? 104 : 116;
-      const bandX = compact ? w * 0.61 : w * 0.6;
-      const bandR = compact ? 24 : 30;
-      const devX = compact ? w * 0.72 : w * 0.74;
-      const devW = Math.max(82, Math.min(w - devX - 8, w * 0.25));
+      const inetX = w * (compact ? 0.09 : 0.1);
+      const inetR = compact ? 20 : 25;
+      const routerX = w * (compact ? 0.34 : 0.35);
+      const routerR = compact ? 30 : 38;
+      const bandX = w * (compact ? 0.57 : 0.59);
+      const bandR = compact ? 21 : 26;
+      const devX = w * (compact ? 0.72 : 0.75);
+      const devW = Math.max(78, w - devX - (compact ? 10 : 22));
+
+      const glow = ctx.createRadialGradient(routerX, midY, 0, routerX, midY, Math.min(w, h) * 0.55);
+      glow.addColorStop(0, withAlpha(pal.quic, 13));
+      glow.addColorStop(1, withAlpha(pal.quic, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
 
       const bandOrder = ['6g', '5g', '2g', 'lan'];
-      const bandDevices = new Map<string, typeof s.devices>();
-      for (const d of s.devices) {
-        const key = d.band === '6g' || d.band === '5g' || d.band === '2g' ? d.band : 'lan';
-        const list = bandDevices.get(key) ?? [];
-        list.push(d);
-        bandDevices.set(key, list);
-      }
-      const activeBands = bandOrder.filter((b) => (bandDevices.get(b)?.length ?? 0) > 0);
+      const bandOf = (d: (typeof s.devices)[number]): string =>
+        d.band === '6g' || d.band === '5g' || d.band === '2g' ? d.band : 'lan';
+      const bandDevices = new Map<string, number>();
+      for (const d of s.devices) bandDevices.set(bandOf(d), (bandDevices.get(bandOf(d)) ?? 0) + 1);
+      const activeBands = bandOrder.filter((b) => bandDevices.has(b));
       const bandsToDraw = activeBands.length > 0 ? activeBands : ['5g', 'lan'];
-      const shownDevices = s.devices.slice(0, 7);
+      // the busiest, in the order of the bands: so their lines do not cross
+      const shownDevices = s.devices.slice(0, 7).sort((a, b) => bandOrder.indexOf(bandOf(a)) - bandOrder.indexOf(bandOf(b)));
 
-      // 1. Internet -> Router dual stream tubes
-      const dlRatio =
-        s.sqm.enabled && s.sqm.downMbps > 0 ? Math.min(1, s.wan.downMbps / s.sqm.downMbps) : Math.min(1, s.wan.downMbps / 1000);
-      const ulRatio =
-        s.sqm.enabled && s.sqm.upMbps > 0 ? Math.min(1, s.wan.upMbps / s.sqm.upMbps) : Math.min(1, s.wan.upMbps / 500);
-
-      const drawTube = (yOff: number, color: string, ratio: number, reverse: boolean): void => {
-        const y0 = midY + yOff;
-        const x0 = inetX + inetR + 2;
-        const x1 = routerX - rw / 2 - 2;
-        ctx.save();
+      // 1. Internet and router: download above, upload below
+      const share = (mbps: number, limit: number, normal: number): number =>
+        Math.min(1, mbps / (s.sqm.enabled && limit > 0 ? limit : normal));
+      const uplink = (side: -1 | 1, color: string, ratio: number, back: boolean): void => {
+        const x0 = inetX + inetR + 6;
+        const x1 = routerX - routerR - 6;
+        const bend = (compact ? 9 : 13) * side;
+        const at = (p: number): { x: number; y: number } => {
+          const q = back ? 1 - p : p;
+          return bezier(
+            x0,
+            midY + bend * 0.35,
+            x0 + (x1 - x0) * 0.3,
+            midY + bend * 1.4,
+            x0 + (x1 - x0) * 0.7,
+            midY + bend * 1.4,
+            x1,
+            midY + bend * 0.35,
+            q,
+          );
+        };
+        ctx.strokeStyle = withAlpha(color, 45);
+        ctx.lineWidth = 1.5 + ratio * 1.5;
         ctx.lineCap = 'round';
-        ctx.strokeStyle = withAlpha(pal.fg, 8);
-        ctx.lineWidth = 10;
         ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y0);
+        ctx.moveTo(x0, midY + bend * 0.35);
+        ctx.bezierCurveTo(
+          x0 + (x1 - x0) * 0.3,
+          midY + bend * 1.4,
+          x0 + (x1 - x0) * 0.7,
+          midY + bend * 1.4,
+          x1,
+          midY + bend * 0.35,
+        );
         ctx.stroke();
-
-        ctx.strokeStyle = withAlpha(color, 36);
-        ctx.lineWidth = Math.max(3, 3 + ratio * 7);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y0);
-        ctx.stroke();
-
-        if (!reduceMotion) {
-          const count = 4 + Math.round(ratio * 5);
-          const speed = 0.25 + ratio * 0.65;
-          movers.push((t) => {
-            for (let i = 0; i < count; i++) {
-              const p = (((t * speed + i / count) % 1) + 1) % 1;
-              const frac = reverse ? 1 - p : p;
-              const px = x0 + (x1 - x0) * frac;
-              glowDot(px, y0, 3 + ratio * 1.5, color);
-            }
-          });
-        }
-        ctx.restore();
+        flow(at, color, 3 - ratio * 1.7, side * 0.25, ratio > 0.3 ? 2 : 1);
       };
+      uplink(-1, pal.web, share(s.wan.downMbps, s.sqm.downMbps, 1000), false);
+      uplink(1, pal.probe, share(s.wan.upMbps, s.sqm.upMbps, 500), true);
+      const streamX = (inetX + inetR + routerX - routerR) / 2;
+      const mbps = (n: number): string => (compact ? `${n.toFixed(0)}M` : `${n.toFixed(n < 100 ? 1 : 0)} Mbit/s`);
+      write(`↓ ${mbps(s.wan.downMbps)}`, streamX, midY - (compact ? 22 : 28), compact ? 10.5 : 12.5, pal.web, 600);
+      write(`↑ ${mbps(s.wan.upMbps)}`, streamX, midY + (compact ? 30 : 38), compact ? 10.5 : 12.5, pal.probe, 600);
 
-      drawTube(-24, pal.web, dlRatio, false);
-      drawTube(24, pal.probe, ulRatio, true);
-
-      // Stream labels above/below tubes
-      const tubeMidX = (inetX + inetR + routerX - rw / 2) / 2;
-      ctx.textAlign = 'center';
-      ctx.font = compact ? '600 10px ui-sans-serif, system-ui, sans-serif' : '600 12px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillStyle = pal.web;
-      ctx.fillText(compact ? `↓ ${s.wan.downMbps.toFixed(0)}M` : `↓ ${s.wan.downMbps.toFixed(1)} Mbps`, tubeMidX, midY - 38);
-      ctx.fillStyle = pal.probe;
-      ctx.fillText(compact ? `↑ ${s.wan.upMbps.toFixed(0)}M` : `↑ ${s.wan.upMbps.toFixed(1)} Mbps`, tubeMidX, midY + 48);
-
-      // 2. Band node positions
-      const bandPositions = new Map<string, { x: number; y: number }>();
-      bandsToDraw.forEach((b, idx) => {
-        const spacing = Math.min(82, (h - 90) / Math.max(1, bandsToDraw.length));
-        const startY = midY - ((bandsToDraw.length - 1) * spacing) / 2;
-        const by = startY + idx * spacing;
-        bandPositions.set(b, { x: bandX, y: by });
-
-        const meta = bandStyle(b, pal);
-        const rx0 = routerX + rw / 2;
-        const ry0 = midY;
-        const cx1 = rx0 + (bandX - bandR - rx0) * 0.5;
-        ctx.strokeStyle = meta.glow;
-        ctx.lineWidth = 2;
+      // 2. Router to its bands
+      const bandPositions = new Map<string, number>();
+      const bandGap = Math.min(94, (h - 70) / bandsToDraw.length);
+      const bandTop = midY - ((bandsToDraw.length - 1) * bandGap) / 2;
+      const line = (x0: number, y0: number, x1: number, y1: number, color: string): ((p: number) => { x: number; y: number }) => {
+        const cx = (x0 + x1) / 2;
+        ctx.strokeStyle = withAlpha(color, 38);
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(rx0, ry0);
-        ctx.bezierCurveTo(cx1, ry0, cx1, by, bandX - bandR, by);
+        ctx.moveTo(x0, y0);
+        ctx.bezierCurveTo(cx, y0, cx, y1, x1, y1);
         ctx.stroke();
-
-        if (!reduceMotion) {
-          movers.push((t) => {
-            for (let i = 0; i < 3; i++) {
-              const p = (t * 0.35 + i / 3 + idx * 0.2) % 1;
-              const pt = bezier(rx0, ry0, cx1, ry0, cx1, by, bandX - bandR, by, p);
-              glowDot(pt.x, pt.y, 2.5, meta.color);
-            }
-          });
-        }
+        return (p) => bezier(x0, y0, cx, y0, cx, y1, x1, y1, p);
+      };
+      bandsToDraw.forEach((b, i) => {
+        const y = bandTop + i * bandGap;
+        bandPositions.set(b, y);
+        const { color } = bandStyle(b, pal);
+        flow(line(routerX + routerR + 6, midY, bandX - bandR - 6, y, color), color, 3.4, i * 0.23);
       });
 
-      // 3. Band -> Device curves + device cards
-      const devSpacing = shownDevices.length > 0 ? Math.min(54, (h - 46) / shownDevices.length) : 54;
-      const devStartY = midY - ((shownDevices.length - 1) * devSpacing) / 2;
+      // 3. Bands to devices
+      const gap = shownDevices.length > 0 ? Math.min(54, (h - 34) / shownDevices.length) : 54;
+      const top = midY - ((shownDevices.length - 1) * gap) / 2;
+      const most = Math.max(1, ...shownDevices.map((d) => d.downBps + d.upBps));
       cardsRef.current = [];
-      shownDevices.forEach((d, idx) => {
-        const dy = devStartY + idx * devSpacing;
-        const bKey = d.band === '6g' || d.band === '5g' || d.band === '2g' ? d.band : 'lan';
-        const bp = bandPositions.get(bKey) ?? { x: bandX, y: midY };
-        const meta = bandStyle(bKey, pal);
-        const sx = bp.x + bandR;
-        const sy = bp.y;
-        const mx = (sx + devX) / 2;
-
-        ctx.strokeStyle = meta.glow;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.bezierCurveTo(mx, sy, mx, dy, devX, dy);
-        ctx.stroke();
-
-        if (!reduceMotion) {
-          movers.push((t) => {
-            const p = (t * (0.28 + (idx % 3) * 0.08) + idx * 0.17) % 1;
-            const pt = bezier(sx, sy, mx, sy, mx, dy, devX, dy, p);
-            screen.fillStyle = meta.color;
-            screen.beginPath();
-            screen.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
-            screen.fill();
-          });
-        }
-
-        const cardH = Math.min(44, devSpacing - 8);
-        ctx.fillStyle = withAlpha(pal.card, 94);
-        cardsRef.current.push({ id: d.id, x: devX, y: dy - cardH / 2, w: devW, h: cardH });
-        ctx.strokeStyle = d.id === selectedRef.current ? pal.primary : pal.border;
-        ctx.lineWidth = 1;
-        drawRoundRect(devX, dy - cardH / 2, devW, cardH, 10);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.save();
-        drawRoundRect(devX + 2, dy - cardH / 2 + 2, Math.max(1, devW - 4), Math.max(1, cardH - 4), 8);
-        ctx.clip();
-
-        ctx.fillStyle = meta.color;
-        ctx.beginPath();
-        ctx.arc(devX + 12, dy - 6, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.textAlign = 'left';
-        ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-        ctx.fillStyle = pal.fg;
-        const maxChars = Math.max(8, Math.floor((devW - 28) / 7));
-        const label = d.name.length > maxChars ? `${d.name.slice(0, maxChars - 1)}…` : d.name;
-        ctx.fillText(label, devX + 22, dy - 2);
-
-        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = pal.muted;
+      shownDevices.forEach((d, i) => {
+        const y = top + i * gap;
+        const band = bandOf(d);
+        const { color } = bandStyle(band, pal);
         const rate = d.downBps + d.upBps;
+        const picked = d.id === selectedRef.current;
+        const at = line(bandX + bandR + 6, bandPositions.get(band) ?? midY, devX - 9, y, color);
+        // a device that does nothing has a quiet line
+        if (rate >= 1000) flow(at, color, 4.4 - 2.2 * Math.sqrt(rate / most), i * 0.17);
+
+        cardsRef.current.push({ id: d.id, x: devX - 12, y: y - gap / 2, w: devW + 16, h: gap });
+        if (picked) {
+          ctx.fillStyle = withAlpha(color, 12);
+          ctx.beginPath();
+          ctx.roundRect(devX - 12, y - gap / 2 + 3, devW + 18, gap - 6, 9);
+          ctx.fill();
+        }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(devX - 3, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        const letters = Math.max(7, Math.floor((devW - 12) / 8));
+        write(d.name.length > letters ? `${d.name.slice(0, letters - 1)}…` : d.name, devX + 9, y - 2, 12.5, pal.fg, 600, 'left');
         const total = d.rxBytes + d.txBytes;
-        const info =
+        write(
           rate >= 1000
             ? formatBitrate(rate)
-            : `${String(d.flows)} conn. · ${total > 0 ? formatBytes(total) : d.topService.toUpperCase()}`;
-        ctx.fillText(info, devX + 22, dy + 12);
-        ctx.restore();
-      });
-
-      // 4. Internet Globe Node
-      const ig = ctx.createRadialGradient(inetX - inetR * 0.25, midY - inetR * 0.3, 4, inetX, midY, inetR + 2);
-      ig.addColorStop(0, pal.web);
-      ig.addColorStop(0.6, withAlpha(pal.web, 35));
-      ig.addColorStop(1, pal.bg);
-      ctx.fillStyle = ig;
-      ctx.beginPath();
-      ctx.arc(inetX, midY, inetR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = withAlpha(pal.web, 55);
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.strokeStyle = withAlpha(pal.fg, 22);
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.ellipse(inetX, midY, inetR * 0.45, inetR, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(inetX, midY, inetR, inetR * 0.35, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillStyle = pal.fg;
-      ctx.fillText('Internet', inetX, midY + inetR + 18);
-      ctx.font = '11px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = pal.success;
-      ctx.fillText(s.wan.latencyMs !== null ? `${s.wan.latencyMs.toFixed(1)} ms` : 'WAN active', inetX, midY + inetR + 34);
-
-      // 5. Center Flint 4 Router Core Hub
-      ctx.save();
-      ctx.fillStyle = pal.card;
-      ctx.strokeStyle = withAlpha(pal.quic, 58);
-      ctx.lineWidth = 1.8;
-      drawRoundRect(routerX - rw / 2, midY - rh / 2, rw, rh, 18);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      const activeLit = Math.min(20, Math.max(2, Math.round(s.totalFlows / 6)));
-      const ledGap = compact ? 13 : 15;
-      for (let row = 0; row < 4; row++) {
-        for (let col = 0; col < 5; col++) {
-          const i = row * 5 + col;
-          const lx = routerX - ledGap * 2 + col * ledGap;
-          const ly = midY - 17 + row * 11;
-          const dot = (on: CanvasRenderingContext2D, color: string): void => {
-            on.fillStyle = color;
-            on.beginPath();
-            on.arc(lx, ly, 2.3, 0, Math.PI * 2);
-            on.fill();
-          };
-          dot(ctx, i < activeLit ? pal.quic : withAlpha(pal.fg, 10));
-          if (i < activeLit && !reduceMotion)
-            movers.push((t) => {
-              if (Math.sin(t * 4 + i * 1.7) > -0.2) dot(screen, pal.web);
-            });
+            : `${String(d.flows)} conn. · ${total > 0 ? formatBytes(total) : d.topService.toUpperCase()}`,
+          devX + 9,
+          y + 12,
+          10.5,
+          pal.muted,
+          400,
+          'left',
+        );
+        // its part of the traffic, next to the busiest device
+        const track = devW - 10;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = withAlpha(pal.fg, 6);
+        ctx.beginPath();
+        ctx.moveTo(devX + 10, y + 19);
+        ctx.lineTo(devX + 10 + track, y + 19);
+        ctx.stroke();
+        if (rate >= 1000) {
+          ctx.strokeStyle = withAlpha(color, 75);
+          ctx.beginPath();
+          ctx.moveTo(devX + 10, y + 19);
+          ctx.lineTo(devX + 10 + Math.max(1, (track * rate) / most), y + 19);
+          ctx.stroke();
         }
-      }
-
-      ctx.textAlign = 'center';
-      ctx.font = compact ? '700 10px ui-sans-serif, system-ui, sans-serif' : '700 11px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillStyle = pal.quic;
-      ctx.fillText(compact ? 'FLINT 4' : 'FLINT 4 · MT7988A', routerX, midY - 33);
-      ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = pal.fg;
-      ctx.fillText(`${String(s.totalFlows)} flows`, routerX, midY + 40);
-
-      // CPU core badges
-      const cores = s.cpu.cores.length > 0 ? s.cpu.cores.slice(0, 4) : [s.cpu.total];
-      const cxOff = rw / 2 + (compact ? 4 : 18);
-      const cyOff = rh / 2 + 22;
-      const corePos: readonly (readonly [number, number])[] = [
-        [routerX - cxOff, midY - cyOff],
-        [routerX + cxOff, midY - cyOff],
-        [routerX - cxOff, midY + cyOff],
-        [routerX + cxOff, midY + cyOff],
-      ];
-      cores.forEach((pct, i) => {
-        const pos = corePos[i];
-        if (pos === undefined) return;
-        ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = pct > 75 ? pal.probe : pct > 45 ? pal.warning : pal.success;
-        ctx.fillText(`${String(pct)}%`, pos[0], pos[1]);
-        ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(`Core ${String(i + 1)}`, pos[0], pos[1] + 13);
       });
+      if (shownDevices.length === 0) write('No connections yet', devX + devW / 2, midY + 4, 12, pal.muted);
 
-      ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = s.sqm.enabled ? pal.web : pal.muted;
-      ctx.fillText(
-        s.sqm.enabled
-          ? `CAKE ${s.sqm.delayMs.toFixed(1)} ms · ${String(s.sqm.drops)} drops`
-          : s.offload
-            ? 'SQM off · offload on'
-            : 'SQM off',
-        routerX,
-        midY + 114,
+      // 4. The nodes, over the ends of the lines
+      ring(inetX, midY, inetR, pal.web);
+      icon(GLOBE, inetX, midY, inetR, pal.web);
+      write('Internet', inetX, midY + inetR + 20, 13, pal.fg, 600);
+      write(
+        s.wan.latencyMs !== null ? `${s.wan.latencyMs.toFixed(1)} ms` : 'connected',
+        inetX,
+        midY + inetR + 35,
+        10.5,
+        pal.muted,
       );
 
-      // 6. Radio / Ethernet Hub Circles
-      bandsToDraw.forEach((b) => {
-        const bp = bandPositions.get(b);
-        if (bp === undefined) return;
-        const meta = bandStyle(b, pal);
-        const count = bandDevices.get(b)?.length ?? 0;
+      // the ring of the router is how busy its processor is
+      const cores = s.cpu.cores.slice(0, 4);
+      const busy = Math.min(100, Math.max(0, s.cpu.total));
+      ring(routerX, midY, routerR, busy > 85 ? pal.probe : busy > 65 ? pal.warning : pal.quic, Math.max(0.02, busy / 100));
+      icon(ROUTER, routerX, midY, routerR * 0.84, pal.quic);
+      write('Flint 4', routerX, midY + routerR + 21, 14, pal.fg, 600);
+      const facts = [`${String(s.totalFlows)} connections`, `CPU ${String(Math.round(busy))}%`];
+      if (compact)
+        facts.forEach((f, i) => {
+          write(f, routerX, midY + routerR + 36 + i * 13, 10.5, pal.muted);
+        });
+      else write(facts.join(' · '), routerX, midY + routerR + 37, 10.5, pal.muted);
+      if (!compact && cores.length > 1) {
+        // a short bar for each core
+        cores.forEach((pct, i) => {
+          const x = routerX + (i - (cores.length - 1) / 2) * 26 - 9;
+          const y = midY + routerR + 50;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = withAlpha(pal.fg, 9);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 18, y);
+          ctx.stroke();
+          ctx.strokeStyle = pct > 75 ? pal.probe : pct > 45 ? pal.warning : pal.success;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.max(0.5, (18 * Math.min(100, pct)) / 100), y);
+          ctx.stroke();
+        });
+      }
+      write(
+        s.sqm.enabled
+          ? compact
+            ? `CAKE ${s.sqm.delayMs.toFixed(1)} ms`
+            : `CAKE ${s.sqm.delayMs.toFixed(1)} ms · ${String(s.sqm.drops)} drops`
+          : s.offload
+            ? 'Offload on'
+            : 'Smart Queue off',
+        routerX,
+        midY + routerR + (compact ? 62 : 68),
+        10.5,
+        s.sqm.enabled ? pal.web : pal.muted,
+      );
+      if (!reduceMotion)
+        movers.push((t) => {
+          const p = (t / 4.5) % 1;
+          screen.strokeStyle = withAlpha(pal.quic, (1 - p) * 40);
+          screen.lineWidth = 1;
+          screen.beginPath();
+          screen.arc(routerX, midY, routerR + 2 + p * 20, 0, Math.PI * 2);
+          screen.stroke();
+        });
 
-        ctx.fillStyle = pal.card;
-        ctx.strokeStyle = meta.color;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(bp.x, bp.y, bandR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
+      for (const b of bandsToDraw) {
+        const y = bandPositions.get(b) ?? midY;
+        const { color, label } = bandStyle(b, pal);
+        const count = bandDevices.get(b) ?? 0;
+        ring(bandX, y, bandR, color);
         ctx.textAlign = 'center';
-        ctx.font = compact ? '700 9px ui-sans-serif, system-ui, sans-serif' : '700 10px ui-sans-serif, system-ui, sans-serif';
+        ctx.font = `600 ${String((compact ? 9 : 10.5) - (label.length > 7 ? 1.2 : 0))}px ui-sans-serif, system-ui, sans-serif`;
         ctx.fillStyle = pal.fg;
-        ctx.fillText(meta.label, bp.x, bp.y + 3);
-        ctx.font = '9px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(`${String(count)} dev`, bp.x, bp.y + bandR + 12);
-      });
-
-      if (shownDevices.length === 0) {
-        ctx.textAlign = 'center';
-        ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
-        ctx.fillStyle = pal.muted;
-        ctx.fillText('No connections yet', devX + devW / 2, midY);
+        ctx.fillText(label, bandX, y + 3.6);
+        write(count === 1 ? '1 device' : `${String(count)} devices`, bandX, y + bandR + 15, 10, pal.muted);
       }
     };
 
