@@ -38,6 +38,9 @@ same('no mesh interface', mesh.peers({ mesh_interfaces: {} }, {}), []);
 
 const bin = ARGV[0];
 mkdir(bin);
+// BusyBox of this firmware has timeout, and that of the OpenWrt image here does not
+writefile(`${bin}/timeout`, '#!/bin/sh\nshift\nexec "$@"\n');
+chmod(`${bin}/timeout`, 0755);
 const program = (text) => {
 	writefile(`${bin}/mesh11sd`, `#!/bin/sh\ncat <<'X'\n${text}\nX\n`);
 	chmod(`${bin}/mesh11sd`, 0755);
