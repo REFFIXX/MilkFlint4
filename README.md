@@ -27,7 +27,7 @@
   <sub><b>Live Traffic</b>, from the demo. Turn the globe, click a country, or replay the last 10 minutes.</sub>
 </p>
 
-**MilkFlint4 3.2.9** is open-source firmware for the **GL.iNet Flint 4 (`GL-BE14000`)**, and only for that router. It is stock **OpenWrt `main`** with open Wi‑Fi drivers and a fast web UI for everything you do every day.
+**MilkFlint4 3.2.10** is open-source firmware for the **GL.iNet Flint 4 (`GL-BE14000`)**, and only for that router. It is stock **OpenWrt `main`** with open Wi‑Fi drivers and a fast web UI for everything you do every day.
 
 Have a **Flint 2**? Its sister is **[MilkFlint2](https://github.com/REFFIXX/MilkFlint2)**: the same UI, the same OpenWrt, and the same fixes.
 
@@ -205,6 +205,10 @@ A release goes out only after it passes all of these:
 
 <h2><img src="https://img.shields.io/badge/%E2%97%8F-ffd866?style=flat-square" alt=""> Releases</h2>
 
+### 3.2.10
+
+**Fixed:** a **theme** that you made yourself stays after a reload. **VLANs** never leave a port or a Wi-Fi without a network. A device whose name has a `_` can be saved. **Access point mode** works with a provider that uses a VLAN. A name with a hidden second line is refused everywhere. **Keep settings from 2.0.0 through 3.2.9.** See the [3.2.10 release notes](docs/RELEASE-3.2.10.md).
+
 ### 3.2.9
 
 **New:** **Mesh** works with or without a cable, and a **live map** shows your routers and how strong each link is. **Wi-Fi Roaming** moves a phone with a weak signal, and the phone stays online. The whole UI is **calmer**: names and controls first, explanations behind a small **?**, and **Wi-Fi Driver** is new from the ground up. The **packages** that you installed come back after an upgrade, from the next one on. **Languages** for LuCI and for the weather and the date on the front panel. **Keep settings from 2.0.0 through 3.2.8.** See the [3.2.9 release notes](docs/RELEASE-3.2.9.md).
@@ -241,7 +245,7 @@ Do **not** flash a factory / preloader image through GL.iNet recovery — leave 
 
 ### 2. Flash (web UI — easiest)
 
-**Keep settings: OFF** when flashing **3.2.9** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.8**, keep settings is OK.
+**Keep settings: OFF** when flashing **3.2.10** from GL.iNet stock, official OpenWrt, or MilkFlint4 `1.x`. From **2.0.0** through **3.2.9**, keep settings is OK.
 
 | You’re on | Open | What to do |
 |---|---|---|
