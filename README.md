@@ -1,36 +1,33 @@
 <p align="center">
-  <img src="milkflint/logo.svg" width="140" alt="MilkFlint4: a flint, half full of milk">
-</p>
-
-<h1 align="center">MilkFlint4</h1>
-
-<p align="center">
-  <strong>The Flint 4, unlocked.</strong><br>
-  Stock OpenWrt <code>main</code>, a UI you will enjoy, and everything your home network needs.<br>
-  <code>GL-BE14000</code> · Wi‑Fi 7 · 10G · touchscreen · <strong>kernel 6.18</strong> · Monokai milk
+  <a href="https://milkflint.dk/demo4/"><img src="docs/media/readme/hero.svg" width="100%" alt="MilkFlint4. The Flint 4, unlocked. For the GL-BE14000: Wi-Fi 7, two 10G ports, a touchscreen, kernel 6.18."></a>
 </p>
 
 <p align="center">
-  <a href="https://milkflint.dk/demo4/"><img src="https://img.shields.io/badge/live%20demo-try%20it%20now-a9dc76?style=flat-square&labelColor=2d2a2e" alt="Live demo"></a>
-  <a href="https://milkflint.dk"><img src="https://img.shields.io/badge/website-milkflint.dk-ff6188?style=flat-square&labelColor=2d2a2e" alt="milkflint.dk"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/device-GL--BE14000-fc9867?style=flat-square&labelColor=2d2a2e" alt="GL-BE14000"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/kernel-6.18-78dce8?style=flat-square&labelColor=2d2a2e" alt="Kernel 6.18"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/Wi--Fi-7%20tri--band-ab9df2?style=flat-square&labelColor=2d2a2e" alt="Wi-Fi 7"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/ports-2x%2010G-ffd866?style=flat-square&labelColor=2d2a2e" alt="Two 10G ports"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/LCD-touchscreen-ffd866?style=flat-square&labelColor=2d2a2e" alt="Touchscreen"></a>
-  <a href="https://openwrt.org"><img src="https://img.shields.io/badge/base-OpenWrt%20main-fc9867?style=flat-square&labelColor=2d2a2e" alt="OpenWrt main"></a>
-  <a href="https://github.com/REFFIXX/MilkFlint4/releases"><img src="https://img.shields.io/badge/theme-Monokai%20milk-ff6188?style=flat-square&labelColor=2d2a2e" alt="Monokai milk"></a>
+  <b>Stock OpenWrt, a UI you will enjoy, and everything your home network needs.</b><br>
+  No account. No cloud. Full LuCI when you want it.
 </p>
 
 <p align="center">
-  <a href="https://milkflint.dk/demo4/"><img src="docs/media/readme/live-traffic.png" width="860" alt="Live Traffic in MilkFlint4: a 3D globe and the devices at home"></a>
+  <a href="https://github.com/REFFIXX/MilkFlint4/releases/latest"><img src="https://img.shields.io/github/v/release/REFFIXX/MilkFlint4?label=release&color=ff6188&style=flat-square&labelColor=2d2a2e" alt="Latest release"></a>
+  <a href="https://github.com/REFFIXX/MilkFlint4/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/REFFIXX/MilkFlint4/check.yml?branch=main&label=checks&style=flat-square&labelColor=2d2a2e" alt="Checks"></a>
+  <a href="https://openwrt.org"><img src="https://img.shields.io/badge/base-OpenWrt%20main-78dce8?style=flat-square&labelColor=2d2a2e" alt="OpenWrt main"></a>
+  <a href="https://milkflint.dk/demo4/"><img src="https://img.shields.io/badge/live%20demo-try%20it-a9dc76?style=flat-square&labelColor=2d2a2e" alt="Live demo"></a>
+  <a href="https://milkflint.dk"><img src="https://img.shields.io/badge/website-milkflint.dk-ab9df2?style=flat-square&labelColor=2d2a2e" alt="milkflint.dk"></a>
 </p>
 
-<p align="center"><b><a href="https://milkflint.dk/demo4/">▶ Try the live demo</a></b> · <a href="https://github.com/REFFIXX/MilkFlint4/releases">Download</a> · <a href="https://github.com/REFFIXX/MilkFlint4/wiki">Wiki</a></p>
+<p align="center">
+  <b><a href="https://milkflint.dk/demo4/">▶ Try the live demo</a></b> &nbsp;·&nbsp;
+  <a href="https://github.com/REFFIXX/MilkFlint4/releases/latest">Download</a> &nbsp;·&nbsp;
+  <a href="#-install">Install</a> &nbsp;·&nbsp;
+  <a href="https://github.com/REFFIXX/MilkFlint4/wiki">Wiki</a>
+</p>
 
----
+<p align="center">
+  <a href="https://milkflint.dk/demo4/#/traffic-flow"><img src="docs/media/readme/live-traffic-loop.webp" width="100%" alt="Live Traffic in MilkFlint4: connections move over a 3D globe and through the router to each device"></a><br>
+  <sub><b>Live Traffic</b>, from the demo. Turn the globe, click a country, or replay the last 10 minutes.</sub>
+</p>
 
-**MilkFlint4 3.2.8** is open-source firmware for the **GL.iNet Flint 4 (`GL-BE14000`)**, and only for that router. It is stock **OpenWrt `main`** with open Wi‑Fi drivers and a fast web UI for everything you do every day. No account, no cloud, and full LuCI when you want it.
+**MilkFlint4 3.2.8** is open-source firmware for the **GL.iNet Flint 4 (`GL-BE14000`)**, and only for that router. It is stock **OpenWrt `main`** with open Wi‑Fi drivers and a fast web UI for everything you do every day.
 
 Have a **Flint 2**? Its sister is **[MilkFlint2](https://github.com/REFFIXX/MilkFlint2)**: the same UI, the same OpenWrt, and the same fixes.
 
