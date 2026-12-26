@@ -9,6 +9,8 @@ const statusSchema = z.object({
     .array(
       z.object({
         // rpcd emits null when usteer omits a field — accept nullish, not only missing.
+        // usteer's name for it: "<address>#<interface>"
+        node: z.string().nullish(),
         bssid: z.string().nullish(),
         ssid: z.string().nullish(),
         freq: z.number().nullish(),

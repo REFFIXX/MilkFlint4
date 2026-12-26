@@ -120,6 +120,7 @@ export async function loadRadios(): Promise<Radio[]> {
         span: center === undefined ? undefined : [center - width / 2, center + width / 2],
         width,
         country: r.config?.country,
+        ssids: aps.flatMap((i) => (i.config?.ssid === undefined ? [] : [i.config.ssid])),
       };
     }),
   );

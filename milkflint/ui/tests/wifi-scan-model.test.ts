@@ -8,6 +8,7 @@ import {
   ago,
   bandAnswer,
   blockLabel,
+  hasOwnName,
   howLong,
   quietestLabel,
   type Radio,
@@ -27,6 +28,7 @@ const radio = (over: Partial<Radio> = {}): Radio => ({
   span: [2427, 2447],
   width: 20,
   country: 'GB',
+  ssids: ['Home'],
   ...over,
 });
 
@@ -190,4 +192,18 @@ test('scan targets are AP ifnames, one per band, even when bands share a phy', (
   );
   assert.deepEqual(scanIfaces([radio({ online: false }), fiveG()]), ['wlan1']);
   assert.deepEqual(scanIfaces([radio(), radio({ ifname: 'wlan0' })]), ['wlan0']);
+});
+
+test('a network with one of this router’s Wi-Fi names is told apart, on any band', () => {
+  const two = radio({ ssids: ['Home', 'Home IoT'] });
+  const five = fiveG({ ssids: ['Home 5G'] });
+  const own = { ...heard('2g', 6, -50), ssid: 'Home 5G' };
+  const other = heard('2g', 6, -60);
+  assert.equal(hasOwnName(own, [two, five]), true);
+  assert.equal(hasOwnName(other, [two, five]), false);
+  assert.equal(hasOwnName({ ...other, ssid: null }, [radio({ ssids: [''] })]), false);
+  const a = bandAnswer(two, [own, other], undefined, true, [two, five]);
+  // it still shares the air, so it counts there too
+  assert.equal(a.sharing, 2);
+  assert.equal(a.sameName, 1);
 });

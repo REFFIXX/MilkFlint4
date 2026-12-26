@@ -5,6 +5,7 @@
 import { access, popen, stat } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
+import * as mesh from '/usr/libexec/milkflint/mesh-status.uc';
 
 const DISK_LOG = '/root/milkflint-logs/wifi.log';
 const RAM_LOG = '/tmp/milkflint-logs/wifi.log';
@@ -85,83 +86,16 @@ function usteer_neighbors(bus) {
 }
 
 function mesh_summary(bus) {
-	const running = service_running(bus, 'mesh11sd');
+	const running = mesh.running(bus);
 	const c = cursor();
 	c.load('mesh11sd');
-	const auto_config = c.get('mesh11sd', 'setup', 'auto_config') == '1';
-	const portal_detect = c.get('mesh11sd', 'setup', 'portal_detect') ?? '1';
-	let st = null;
-	try {
-		st = bus?.call('mesh11sd', 'status', {});
-	}
-	catch (e) {
-		st = null;
-	}
-	const peers = [];
-	for (let list in [ st?.peers, st?.nodes, st?.mesh_nodes ]) {
-		if (type(list) != 'array')
-			continue;
-		for (let n in list) {
-			if (type(n) != 'object')
-				continue;
-			push(peers, {
-				id: sprintf('%s', n.id ?? n.node_id ?? n.mac ?? n.hostname ?? '?'),
-				hostname: n.hostname ?? n.name ?? null,
-				mac: n.mac ?? n.node_mac ?? null,
-				signal: n.signal ?? n.rssi ?? null,
-				metric: n.metric ?? n.airtime_metric ?? n.mpath_metric ?? null
-			});
-			if (length(peers) >= 24)
-				break;
-		}
-		if (length(peers) > 0)
-			break;
-	}
-	if (length(peers) == 0 && type(st) == 'object') {
-		const ifaces = st.interfaces ?? st.mesh_interfaces ?? {};
-		for (let ifname, info in ifaces) {
-			if (type(info) != 'object')
-				continue;
-			const paths = info.mesh_paths ?? info.stations ?? info.peers ?? {};
-			if (type(paths) == 'array') {
-				for (let n in paths) {
-					if (type(n) != 'object')
-						continue;
-					push(peers, {
-						id: sprintf('%s', n.mac ?? n.dst ?? `${ifname}-${length(peers)}`),
-						hostname: n.hostname ?? null,
-						mac: n.mac ?? n.dst ?? null,
-						signal: n.signal ?? null,
-						metric: n.metric ?? n.airtime_metric ?? null
-					});
-					if (length(peers) >= 24)
-						break;
-				}
-			} else if (type(paths) == 'object') {
-				for (let mac, n in paths) {
-					if (type(n) != 'object')
-						continue;
-					push(peers, {
-						id: mac,
-						hostname: n.hostname ?? null,
-						mac,
-						signal: n.signal ?? null,
-						metric: n.metric ?? n.airtime_metric ?? null
-					});
-					if (length(peers) >= 24)
-						break;
-				}
-			}
-			if (length(peers) >= 24)
-				break;
-		}
-	}
+	const st = running ? mesh.read() : null;
 	return {
 		installed: access('/usr/sbin/mesh11sd', 'x') == true,
 		running,
-		auto_config,
-		portal_detect,
-		peers
+		auto_config: c.get('mesh11sd', 'setup', 'auto_config') == '1',
+		portal_detect: c.get('mesh11sd', 'setup', 'portal_detect') ?? '1',
+		peers: mesh.peers(st, mesh.signals(st))
 	};
 }
 
@@ -208,7 +142,7 @@ return {
 				const bus = connect();
 				const usteer_running = service_running(bus, 'usteer');
 				const neighbors = usteer_running ? usteer_neighbors(bus) : [];
-				const mesh = mesh_summary(bus);
+				const mesh_state = mesh_summary(bus);
 				bus?.disconnect();
 
 				const events = read_events();
@@ -218,7 +152,7 @@ return {
 					usteer_running,
 					ifaces: wireless_ifaces(),
 					neighbors,
-					mesh,
+					mesh: mesh_state,
 					events
 				};
 			}

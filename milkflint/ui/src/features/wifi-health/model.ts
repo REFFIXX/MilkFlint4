@@ -9,7 +9,7 @@ export interface ClientLinkAssessment {
   advice: string;
 }
 
-export type WifiEventKind = 'roaming' | 'steering' | 'disconnect' | 'connect' | 'radar' | 'other';
+export type WifiEventKind = 'roaming' | 'steering' | 'disconnect' | 'connect' | 'password' | 'radar' | 'other';
 
 export interface ExplainedWifiEvent {
   kind: WifiEventKind;
@@ -141,8 +141,19 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     };
   }
 
-  if (/FT-|fast transition|roamed|reassociated|AP-STA-POSSIBLE-PSK-MISMATCH/i.test(raw)) {
-    const failed = /fail|mismatch|timeout/i.test(raw);
+  if (/AP-STA-POSSIBLE-PSK-MISMATCH/i.test(raw)) {
+    return {
+      kind: 'password',
+      mac,
+      title: 'Wrong Wi-Fi password',
+      explanation: `${who} tried to join with a password that does not match. Often it still has an old one: forget the network on it, and join again.`,
+      raw,
+      source,
+    };
+  }
+
+  if (/FT-|fast transition|roamed|reassociated/i.test(raw)) {
+    const failed = /fail|timeout/i.test(raw);
     return {
       kind: 'roaming',
       mac,

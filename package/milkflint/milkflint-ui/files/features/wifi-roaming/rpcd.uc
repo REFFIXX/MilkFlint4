@@ -51,6 +51,7 @@ function neighbors() {
 			continue;
 		const rrm = type(info.rrm_nr) == 'array' ? info.rrm_nr : [];
 		push(out, {
+			node: key,
 			bssid: info.bssid ?? rrm[0] ?? key,
 			ssid: info.ssid ?? info.network ?? rrm[1] ?? null,
 			freq: info.freq ?? info.frequency ?? null,

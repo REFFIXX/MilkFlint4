@@ -59,6 +59,8 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
         {a.sharing === 0
           ? `No other network overlaps ${yours}.`
           : `${String(a.sharing)} other network${a.sharing === 1 ? ' overlaps' : 's overlap'} ${yours}${loudest}.`}{' '}
+        {a.sameName > 0 &&
+          `${a.sameName === a.sharing ? (a.sharing === 1 ? 'It has' : 'They have') : `${String(a.sameName)} of them ${a.sameName === 1 ? 'has' : 'have'}`} your Wi-Fi name. `}
         <span className="text-muted-foreground">
           {a.heard === 0 ? `Nothing else heard on ${band}.` : `${String(a.heard)} heard on ${band} in all.`}
         </span>
@@ -179,7 +181,7 @@ export function ScanAnswer({
               <BandRow
                 key={r.radio}
                 radio={r}
-                a={bandAnswer(r, networks, rules, scanned.has(r.band))}
+                a={bandAnswer(r, networks, rules, scanned.has(r.band), radios)}
                 listening={
                   scanning &&
                   ((r.ifname !== undefined && listening.has(r.ifname)) || (r.phy !== undefined && listening.has(r.phy)))

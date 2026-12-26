@@ -41,6 +41,8 @@ function eventBadge(kind: WifiEventKind): ReactElement {
       return <Badge variant="outline">Steering</Badge>;
     case 'disconnect':
       return <Badge variant="warning">Disconnect</Badge>;
+    case 'password':
+      return <Badge variant="warning">Password</Badge>;
     case 'radar':
       return <Badge variant="warning">DFS / Radar</Badge>;
     case 'connect':
@@ -345,7 +347,7 @@ export function WifiHealthPage(): ReactElement {
                     >
                       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {data.backend.mesh.peers.length === 0 ? (
-                          <span>No active 802.11s mesh peers detected.</span>
+                          <span>No other mesh router found.</span>
                         ) : (
                           data.backend.mesh.peers.map((p) => (
                             <span key={p.id} className="font-mono text-foreground">

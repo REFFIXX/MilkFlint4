@@ -161,10 +161,15 @@ export function firstBootScript(form: MeshForm): string {
   lines.push(
     `uci set mesh11sd.setup.ssid_suffix_enable='${form.ssidSuffix ? '1' : '0'}'`,
     'uci commit mesh11sd',
-    // Persist UI role: peer and main-auto both use portal_detect=1.
-    'uci -q get milkflint.mesh >/dev/null 2>&1 || uci set milkflint.mesh=mesh',
-    `uci set milkflint.mesh.role='${form.role}'`,
-    'uci commit milkflint',
+    // Its role is MilkFlint's own setting. Plain OpenWrt has no such config, and
+    // a first-boot script that ends in an error runs again at every start, which
+    // would turn the mesh off each time.
+    'if [ -e /etc/config/milkflint ]; then',
+    '  uci -q get milkflint.mesh >/dev/null || uci set milkflint.mesh=mesh',
+    "  uci set milkflint.mesh.role='peer'",
+    '  uci commit milkflint',
+    'fi',
+    'exit 0',
     '',
   );
   return lines.join('\n');

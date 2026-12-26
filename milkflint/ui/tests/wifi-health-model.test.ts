@@ -50,3 +50,9 @@ test('summarizeWifiHealth flags weak clients, failed radios, and missing 11k/v u
   assert.ok(summary.findings.some((f) => f.title.includes('failed to start')));
   assert.ok(summary.findings.some((f) => f.title.includes('802.11k and 802.11v')));
 });
+
+test('a wrong password is called that, not a failed roam', () => {
+  const e = explainWifiEvent('hostapd: phy0.1-ap0: AP-STA-POSSIBLE-PSK-MISMATCH 11:22:33:44:55:66');
+  assert.equal(e.kind, 'password');
+  assert.equal(e.title, 'Wrong Wi-Fi password');
+});
