@@ -12,6 +12,19 @@ on:
       - main
     tags:
       - "v*"
+    # None of these reach the image or its VM test. GitHub does not use this list
+    # for a tag, so a release always builds.
+    paths-ignore:
+      - .cursor/**
+      - .github/workflows/check.yml
+      - .github/workflows/network-tests.yml
+      - .github/workflows/router-tests.yml
+      - AGENTS.md
+      - README.md
+      - docs/**
+      - milkflint/router-tests/**
+      - milkflint/ui/tests/**
+      - scripts/require-green-check.py
   workflow_dispatch:
     inputs:
       clean:
@@ -28,9 +41,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release pushes main and its tag together. The run of the tag builds and
+  # tests that commit, so the run of main has nothing to add.
+  plan:
+    name: Is this commit a release
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - id: plan
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            tags=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'refs/tags/v*') || tags=""
+            if grep -q "^$GITHUB_SHA" <<< "$tags"; then
+              build=false
+              echo "::notice::The run of the release tag builds this commit."
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build glinet_gl-be14000
-    if: github.repository == 'REFFIXX/MilkFlint4'
+    needs: plan
+    if: github.repository == 'REFFIXX/MilkFlint4' && needs.plan.outputs.build == 'true'
     runs-on: [self-hosted, linux, x64, openwrt]
     timeout-minutes: 720
     defaults:
@@ -174,7 +208,8 @@ jobs:
   # every feature on in a virtual machine, a restart, and an upgrade
   vm-test:
     name: VM test
-    if: github.repository == 'REFFIXX/MilkFlint4'
+    needs: plan
+    if: github.repository == 'REFFIXX/MilkFlint4' && needs.plan.outputs.build == 'true'
     uses: ./.github/workflows/vm-test.yml
 
   # the router's plugins, and real packets through its firewall
