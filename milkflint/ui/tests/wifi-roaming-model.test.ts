@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   listApIfaces,
@@ -7,6 +8,7 @@ import {
   readForm,
   type RoamingForm,
   smoothState,
+  STEERING,
   toChanges,
   unusual,
   validateMobilityDomain,
@@ -220,4 +222,30 @@ test('access points with one of this router’s names come first', () => {
       ['192.168.1.3', 'Garage', false],
     ],
   );
+});
+
+test('steering moves a device with a weak signal, and never with a deadline', () => {
+  const set = (values: Record<string, string>, usteer = true) => {
+    const c = toChanges({ ...form, usteer }, wireless, [section('usteer', '@usteer[0]', values)]).find(
+      (x) => x.config === 'usteer',
+    );
+    return c?.op === 'set' ? c.values : undefined;
+  };
+  assert.deepEqual(set({ enabled: '0' }), { enabled: '1', ...STEERING });
+  assert.equal(STEERING['aggressiveness'], '1');
+  // somebody's own values stay
+  assert.deepEqual(set({ enabled: '1', roam_scan_snr: '-80', aggressiveness: '3' }), {
+    enabled: '1',
+    signal_diff_threshold: '10',
+    roam_scan_timeout: '60000',
+  });
+  assert.deepEqual(set({ enabled: '1' }, false), { enabled: '0' });
+});
+
+test('an upgrade writes the same steering values as the page', () => {
+  const script = readFileSync(
+    new URL('../../../package/milkflint/milkflint-ui/files/features/wifi-roaming/uci-defaults', import.meta.url),
+    'utf8',
+  );
+  for (const [option, value] of Object.entries(STEERING)) assert.ok(script.includes(`${option}=${value}`), option);
 });
