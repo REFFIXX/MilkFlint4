@@ -175,7 +175,7 @@ export async function loadWifiHealth(): Promise<WifiHealthData> {
               generation: generationOf(sta.tx) ?? generationOf(sta.rx),
               connectedSeconds: sta.connected_time,
               inactiveMs: sta.inactive,
-              assessment: classifyClientLink(signal, noise, txRate, rxRate),
+              assessment: classifyClientLink(signal, noise, txRate, rxRate, sta.inactive),
             });
           }
         }),

@@ -54,11 +54,14 @@ export interface WifiHealthSummary {
   findings: HealthFinding[];
 }
 
+const QUIET_MS = 60_000;
+
 export function classifyClientLink(
   signal: number | undefined,
   noise: number | undefined,
   txRateKbps: number | undefined,
   rxRateKbps: number | undefined,
+  inactiveMs?: number,
 ): ClientLinkAssessment {
   const snr = snrOf(signal, noise);
   const txMbps = txRateKbps !== undefined ? Math.round(txRateKbps / 1000) : undefined;
@@ -87,6 +90,16 @@ export function classifyClientLink(
       snr,
       summary: 'Healthy link suitable for everyday streaming and calls.',
       advice: 'No action needed.',
+    };
+  }
+  // A device that moved to another access point says no goodbye: this one lists
+  // it for minutes, with the last weak signal it heard.
+  if (inactiveMs !== undefined && inactiveMs >= QUIET_MS) {
+    return {
+      grade: 'unknown',
+      snr,
+      summary: `Nothing heard from it for ${String(Math.round(inactiveMs / 60_000))} min.`,
+      advice: 'It sleeps, went away, or moved to another access point. The router removes it by itself.',
     };
   }
   if (signal >= -79 && (snr === undefined || snr >= 10)) {
@@ -127,7 +140,9 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     };
   }
 
-  if (/BSS-TM|usteer|steer|WNM.*REQ|roam/i.test(raw)) {
+  // usteer also logs its start, and each device that leaves
+  const aboutUsteer = mac === undefined || /disconnected from node/i.test(raw);
+  if (/BSS-TM|WNM.*REQ/i.test(raw) || (/steer|roam/i.test(raw) && !aboutUsteer)) {
     const rejected = /reject|refuse|status=[1-9]/i.test(raw);
     return {
       kind: 'steering',
@@ -152,7 +167,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     };
   }
 
-  if (/FT-|fast transition|roamed|reassociated/i.test(raw)) {
+  if (/FT-|auth_alg=ft\b|fast transition|roamed|reassociated/i.test(raw)) {
     const failed = /fail|timeout/i.test(raw);
     return {
       kind: 'roaming',
