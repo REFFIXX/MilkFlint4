@@ -47,7 +47,7 @@ export function handshake_age() {
 function wake() {
 	const wg = tool();
 	for (let row in split(output(`${wg} show wg_out persistent-keepalive 2>/dev/null`), '\n')) {
-		const [ peer, every ] = split(row, '\t');
+		const cols = split(row, '\t'), peer = cols[0], every = cols[1];
 		if (!length(peer) || !length(every))
 			continue;
 		const set = (value) => system([ wg, 'set', 'wg_out', 'peer', peer, 'persistent-keepalive', value ]);
