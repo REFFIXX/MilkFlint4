@@ -24,6 +24,11 @@ OpenWrt `main` · kernel **6.18.68** · GL.iNet GL-BE14000 (Flint 4) only · **M
 
 - Open a device in **All Devices**, choose **Name and address**, and pick an icon: phone, TV, printer, camera, and 19 more.
 
+### A clearer Burrow VPN page
+
+- Your tunnels come first, each on a card of its own. The colour shows its state: green is connected, amber needs attention.
+- The settings of a tunnel are folded, and in groups: networks, server, protection, and server rotation.
+
 ### iPerf3
 
 - **Network Diagnostics** has an **iPerf3** tab. Install it with one click, turn it on, and measure the speed between a device at home and the router.

@@ -2343,8 +2343,72 @@ function handleCall(session, object, method, params = {}) {
           },
         ],
       });
-    if (method === 'accounts') return ok({ accounts: [] });
-    if (method === 'instances') return ok({ instances: [] });
+    if (method === 'accounts')
+      return ok({
+        accounts: [
+          { id: 'proton-main', label: 'Proton Unlimited', provider: 'proton', provider_name: 'Proton VPN', available: true },
+          { id: 'ivpn-main', label: 'IVPN Pro', provider: 'ivpn', provider_name: 'IVPN', available: true },
+        ],
+      });
+    if (method === 'session_state') return ok({ logged_in: true });
+    if (method === 'instances')
+      return ok({
+        instances: [
+          {
+            instance: 'wg_home',
+            provider: 'proton',
+            account: 'proton-main',
+            account_label: 'Proton Unlimited',
+            state: 'connected',
+            configured: true,
+            gateway: '10.2.0.1',
+            latest_handshake_seconds: 12,
+            routing: { mode: 'lan', source_networks: ['lan'], killswitch: true, ipv6_block: true },
+          },
+          {
+            instance: 'wg_tv',
+            provider: 'ivpn',
+            account: 'ivpn-main',
+            account_label: 'IVPN Pro',
+            state: 'disconnected',
+            configured: true,
+            routing: { mode: 'networks', source_networks: ['vlan44'], killswitch: false, ipv6_block: false },
+          },
+        ],
+      });
+    if (method === 'instance_settings') {
+      const home = params.instance === 'wg_home';
+      return ok({
+        settings: {
+          instance: params.instance,
+          account: home ? 'proton-main' : 'ivpn-main',
+          source_networks: home ? ['lan'] : ['vlan44'],
+          locations: home ? ['DK', 'SE'] : ['US'],
+          entry_locations: [],
+          routing_table: null,
+          mtu: home ? 1420 : 0,
+          hop_mode: 'single',
+          country_code: '',
+          city_code: '',
+          exit_mode: 'locations',
+          fixed_server: '',
+          entry_mode: 'auto',
+          entry_fixed_server: '',
+          rotation_enabled: home,
+          rotation_mode: 'time',
+          rotation_interval: 1440,
+          rotation_time: '04:00',
+          watchdog: true,
+          verify_timeout: 8,
+          max_retries: 10,
+          auto_routing: true,
+          killswitch: home,
+          ipv6_mode: 'block',
+          require_ipv6: false,
+          vpn_dns: home ? '10.2.0.1' : 'off',
+        },
+      });
+    }
     if (method === 'provider_rpc' && params.method === 'devices_detail') {
       return ok({
         ok: true,

@@ -112,6 +112,7 @@ async function drawPage(): Promise<Awaited<ReturnType<typeof render>>> {
     </TooltipProvider>,
   );
   await expect.element(screen.getByRole('heading', { name: 'Burrow VPN', level: 1 })).toBeVisible();
+  await screen.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect.element(screen.getByLabelText('Fixed exit server ID')).toHaveValue('SE#1');
   return screen;
 }
@@ -140,6 +141,14 @@ test('comma-separated fields preserve trailing commas while typing and surface s
   router.failNextSave = true;
   await screen.getByRole('button', { name: 'Save tunnel settings' }).click();
   await expect.element(screen.getByText('invalid value for Burrow setting: mtu')).toBeVisible();
+});
+
+test('a change that is not saved shows on the closed settings', async () => {
+  const screen = await drawPage();
+  await screen.getByLabelText('Routed networks').fill('lan, guest');
+  await screen.getByRole('button', { name: /^Settings/ }).click();
+  await expect.element(screen.getByLabelText('Routed networks')).not.toBeVisible();
+  await expect.element(screen.getByText('Not saved yet')).toBeVisible();
 });
 
 test('drafts clear once settings save even if reconnecting fails', async () => {
