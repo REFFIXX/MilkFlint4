@@ -3,7 +3,14 @@
 // catch devices with their own DNS.
 import { type Ipv4Subnet, ipToInt } from '@/lib/api/network';
 import type { Change, Section } from '@/lib/api/uci';
-import { type DeviceDns, deviceDnsChanges, dnsServerRuleChanges, splitAddresses, validateDeviceDns } from './device-dns';
+import {
+  type DeviceDns,
+  deviceDnsChanges,
+  dnsServerRuleChanges,
+  LAN_SERVER_RULE,
+  splitAddresses,
+  validateDeviceDns,
+} from './device-dns';
 import { addIntercept, type InterceptZone, interceptSection } from './intercept';
 import { protoOf, type Proto, type ProviderId } from './providers';
 import {
@@ -70,9 +77,6 @@ export interface DnsForm {
   /** The DNS server the home network's devices are told to use. */
   devices: DeviceDns;
 }
-
-/** Lets the home network reach a DNS server on another of the router's networks. */
-export const LAN_SERVER_RULE = 'milkflint_lan_dnssrv';
 
 export interface DnsData {
   form: DnsForm;

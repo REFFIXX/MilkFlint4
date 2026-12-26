@@ -69,6 +69,7 @@ export function NetworkDevicesPage(): ReactElement {
 
   const devices = data === undefined ? [] : mergeDevices(data.sections, data.devices);
   const interfaces = data === undefined ? [] : mergeInterfaces(data.sections, data.interfaces);
+  const names = data?.names ?? {};
   const existingDeviceNames = new Set(devices.map((d) => d.name));
   const existingIfaceNames = new Set(interfaces.map((i) => i.name));
   const deviceChoices = devices.map((d) => d.name);
@@ -224,6 +225,7 @@ export function NetworkDevicesPage(): ReactElement {
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
                               <span className="font-mono text-sm font-medium">{row.name}</span>
+                              {names[row.name] !== undefined && <span className="text-xs">{names[row.name]}</span>}
                               <span className="text-xs text-muted-foreground">
                                 {deviceKindLabel(row.uciType)}
                                 {row.ports.length > 0 ? ` · ${row.ports.join(', ')}` : ''}
@@ -308,6 +310,7 @@ export function NetworkDevicesPage(): ReactElement {
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
                               <span className="font-mono text-sm font-medium">{row.name}</span>
+                              {names[row.name] !== undefined && <span className="text-xs">{names[row.name]}</span>}
                               {row.uptime !== undefined && row.up && (
                                 <span className="text-xs text-muted-foreground tabular">Up {formatDuration(row.uptime)}</span>
                               )}

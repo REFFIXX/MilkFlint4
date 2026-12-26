@@ -49,10 +49,9 @@ import { type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
-import { homeDhcp, loops, readDeviceDns, usesOwnDns } from './device-dns';
+import { homeDhcp, LAN_SERVER_RULE, loops, readDeviceDns, usesOwnDns } from './device-dns';
 import { INTERCEPT, type InterceptZone, isInterceptSection, isInterceptZone, interceptOn, interceptSection } from './intercept';
 import {
-  LAN_SERVER_RULE,
   backupPick,
   backupUseOf,
   cacheRrTypes,

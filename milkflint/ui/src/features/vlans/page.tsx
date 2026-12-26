@@ -351,10 +351,16 @@ export function VlansPage(): ReactElement {
                             {net.kind === 'external' && <Badge variant="outline">Custom bridge</Badge>}
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <Badge variant={isMain ? 'default' : 'warning'} className="font-mono tabular">
-                              <LayersIcon className="size-3" />
-                              <span>{net.vid !== null ? `VLAN ID: ${String(net.vid)}` : net.bridgeName}</span>
-                            </Badge>
+                            {net.vid !== null ? (
+                              <Badge variant={isMain ? 'default' : 'warning'} className="font-mono tabular">
+                                <LayersIcon className="size-3" />
+                                <span>VLAN ID: {net.vid}</span>
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                In LuCI: <span className="font-mono">{net.id}</span>
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">

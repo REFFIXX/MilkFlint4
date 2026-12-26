@@ -31,6 +31,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useLoad } from '@/hooks/use-load';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
+import { IperfCard } from './iperf-card';
 import {
   type DiagnosticRunResult,
   type DiagnosticsOverview,
@@ -69,11 +70,12 @@ const TOOLS: readonly { id: DiagnosticTool; title: string; icon: typeof Activity
   },
 ];
 
-type DiagTab = 'tools' | 'phy' | 'neighbors' | 'routes';
+type DiagTab = 'tools' | 'phy' | 'iperf' | 'neighbors' | 'routes';
 
 const TABS: readonly { id: DiagTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
   { id: 'phy', label: '10G WAN & PHY' },
+  { id: 'iperf', label: 'iPerf3' },
   { id: 'neighbors', label: 'Neighbour Table' },
   { id: 'routes', label: 'Routing Table' },
 ];
@@ -1129,6 +1131,10 @@ export function NetworkDiagnosticsPage(): ReactElement {
             error={phyError}
             onRefresh={reloadPhy}
           />
+        </TabPanel>
+
+        <TabPanel prefix="diag" id="iperf" value={tab}>
+          <IperfCard />
         </TabPanel>
 
         <TabPanel prefix="diag" id="neighbors" value={tab}>

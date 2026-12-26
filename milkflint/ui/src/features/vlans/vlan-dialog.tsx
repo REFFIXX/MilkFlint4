@@ -362,25 +362,27 @@ export function VlanDialog({
                     </SelectContent>
                   </Select>
                 </Field>
-                {!isMain && (
-                  <Field
+                <Field
+                  id="vlan-dns"
+                  label={isMain ? 'DNS servers for this network' : 'DNS servers for this VLAN'}
+                  hint={
+                    isMain
+                      ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. A server on another VLAN works too: the firewall then opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
+                      : 'Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another network of this router works too: the firewall then lets this VLAN reach only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
+                  }
+                  error={errors.dnsServers}
+                >
+                  <Input
                     id="vlan-dns"
-                    label="DNS servers for this VLAN"
-                    hint="Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another network of this router works too: the firewall then lets this VLAN reach only port 53 of that server. The DNS page then does not catch this VLAN’s lookups."
-                    error={errors.dnsServers}
-                  >
-                    <Input
-                      id="vlan-dns"
-                      className="font-mono tabular"
-                      placeholder="192.168.44.153, 1.1.1.1"
-                      value={draft.dnsServers}
-                      aria-invalid={errors.dnsServers !== undefined}
-                      onChange={(e) => {
-                        set('dnsServers', e.target.value);
-                      }}
-                    />
-                  </Field>
-                )}
+                    className="font-mono tabular"
+                    placeholder="192.168.44.153, 1.1.1.1"
+                    value={draft.dnsServers}
+                    aria-invalid={errors.dnsServers !== undefined}
+                    onChange={(e) => {
+                      set('dnsServers', e.target.value);
+                    }}
+                  />
+                </Field>
               </div>
             )}
 

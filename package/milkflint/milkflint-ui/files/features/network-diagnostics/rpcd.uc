@@ -2,7 +2,7 @@
 // WAN/DNS health probes, active routes, and IPv4/IPv6 neighbour table.
 'use strict';
 
-import { chmod, lsdir, mkdir, popen, readfile, rename, unlink, writefile } from 'fs';
+import { access, chmod, lsdir, mkdir, popen, readfile, rename, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 
@@ -622,8 +622,46 @@ function record_wan_history(ports) {
 	return items;
 }
 
+// iPerf3, for a speed test between a device and the router. The page installs it. It has no
+// setting: it runs until it is turned off or the router restarts. The firewall keeps the
+// internet and guests away from its port.
+const IPERF = '/usr/bin/iperf3';
+const IPERF_SERVICE = 'milkflint-iperf3';
+
+function iperf_status() {
+	const bus = connect();
+	const instances = bus?.call('service', 'list', { name: IPERF_SERVICE })?.[IPERF_SERVICE]?.instances;
+	bus?.disconnect();
+	return { installed: access(IPERF, 'x') == true, running: instances?.server?.running == true };
+}
+
+function iperf_set(on) {
+	if (on && access(IPERF, 'x') != true)
+		return { ...iperf_status(), error: 'iPerf3 is not installed.' };
+	const bus = connect();
+	if (on)
+		bus?.call('service', 'set', { name: IPERF_SERVICE,
+			instances: { server: { command: [ IPERF, '-s' ], respawn: [ '3600', '5', '5' ] } } });
+	else
+		bus?.call('service', 'delete', { name: IPERF_SERVICE });
+	bus?.disconnect();
+	const now = iperf_status();
+	return on && !now.running ? { ...now, error: 'iPerf3 did not start.' } : now;
+}
+
 return {
 	'milkflint.diagnostics': {
+		iperf: {
+			call: function() {
+				return iperf_status();
+			}
+		},
+		iperf_set: {
+			args: { enabled: false },
+			call: function(req) {
+				return iperf_set(req.args.enabled == true);
+			}
+		},
 		run: {
 			args: { tool: 'string', target: 'string', family: 'string' },
 			call: function(req) {

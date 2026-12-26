@@ -10,6 +10,7 @@ import {
   saveVlanChanges,
   validateVlanDraft,
 } from '../src/features/vlans/model.ts';
+import { networkNames } from '../src/features/network-devices/names.ts';
 import { FLINT4_PORTS } from '../src/features/dashboard/ports.ts';
 import { portRoleChanges } from '../src/features/internet/model.ts';
 import type { NetworkInterface } from '../src/lib/api/network.ts';
@@ -56,6 +57,26 @@ function baseInputs(wanDevice = 'wan') {
     builtin: [...FLINT4_PORTS],
   };
 }
+
+test('the names of guest and VLAN networks show next to those of OpenWrt', () => {
+  const iface = (id: string): ReturnType<typeof section> => section('interface', id, { device: `br-${id}` });
+  const names = networkNames(
+    [iface('lan'), iface('guest'), iface('guest2'), iface('vlan44')],
+    [
+      section('guest_network', 'guest', { kind: 'devices' }),
+      section('guest_network', 'guest2', { label: 'Guests' }),
+      section('vlan', 'vlan44', { label: 'Homelab' }),
+    ],
+  );
+  assert.deepEqual(names, {
+    guest: 'Smart home',
+    'br-guest': 'Smart home',
+    guest2: 'Guests',
+    'br-guest2': 'Guests',
+    vlan44: 'Homelab',
+    'br-vlan44': 'Homelab',
+  });
+});
 
 test('parseVlanState follows the live WAN port even when moved to SFP+ or lan2', () => {
   const moved = parseVlanState(baseInputs('sfp.100'));
@@ -459,20 +480,57 @@ test('a VLAN with its own DNS server gets no redirect of port 53, and gets it ba
   assert.deepEqual(redirect({ ...edit(own), dnsServers: '' }, own), ['add']);
 });
 
-test('the VLAN dialog leaves the DNS server of the main network, and one behind DHCP that is off', () => {
+/** What a save of Main Network with these DNS servers changes in DHCP and the firewall. */
+function saveMainDns(inputs: ReturnType<typeof baseInputs>, dnsServers?: string): string[] {
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  const draft = draftFromVlan(main, state);
+  return saveVlanChanges({ ...draft, dnsServers: dnsServers ?? draft.dnsServers }, state).flatMap((c) => {
+    const name = 'name' in c ? c.name : 'section' in c ? c.section : '';
+    if (c.config === 'firewall') return [`${c.op} ${name}${'values' in c ? ` ${String(c.values['dest_ip'])}` : ''}`];
+    if (c.config !== 'dhcp') return [];
+    if (c.op === 'unset') return [`unset ${c.options.join()}`];
+    if (c.op !== 'set') return [];
+    return ['dhcp_option', 'dns_service'].filter((o) => o in c.values).map((o) => `${o} ${String(c.values[o])}`);
+  });
+}
+
+test('the main network can use a DNS server on a VLAN, as on the DNS page', () => {
+  const inputs = baseInputs();
+  inputs.network.push(
+    section('interface', 'vlan20', { proto: 'static', device: 'br-vlan20', ipaddr: '192.168.20.1', netmask: '255.255.255.0' }),
+  );
+  assert.deepEqual(saveMainDns(inputs), []);
+  inputs.firewall.push(section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT' }));
+  assert.deepEqual(saveMainDns(inputs, '192.168.20.53'), [
+    'dhcp_option 6,192.168.20.53',
+    'dns_service 0',
+    // it would send the lookups back to the router
+    'delete milkflint_dns_intercept',
+    'add milkflint_lan_dnssrv 192.168.20.53',
+  ]);
+  const state = parseVlanState(inputs);
+  const main = state.networks.find((n) => n.kind === 'main');
+  assert.ok(main !== undefined);
+  const errors = (dnsServers: string): string | undefined =>
+    validateVlanDraft({ ...draftFromVlan(main, state), dnsServers }, state).dnsServers;
+  assert.equal(errors('192.168.20.53'), undefined);
+  assert.notEqual(errors('192.168.8.1'), undefined);
+  assert.notEqual(errors('pihole'), undefined);
+});
+
+test('the VLAN dialog keeps the DNS server of the main network until the person clears it', () => {
   const inputs = baseInputs();
   inputs.dhcp = [
     section('dhcp', 'lan', { interface: 'lan', dhcp_option: ['6,192.168.8.53', '42,192.168.8.2'], dns_service: '0' }),
   ];
-  const state = parseVlanState(inputs);
-  const main = state.networks.find((n) => n.kind === 'main');
-  assert.ok(main !== undefined);
-  const set = saveVlanChanges({ ...draftFromVlan(main, state), dnsServers: '' }, state).find(
-    (c) => c.op === 'set' && c.config === 'dhcp',
-  );
-  assert.ok(set?.op === 'set');
-  assert.deepEqual(set.values['dhcp_option'], ['6,192.168.8.53', '42,192.168.8.2']);
+  assert.deepEqual(saveMainDns(inputs), ['dhcp_option 6,192.168.8.53,42,192.168.8.2']);
+  assert.deepEqual(saveMainDns(inputs, '').slice(-2), ['dhcp_option 42,192.168.8.2', 'unset dns_service']);
+});
 
+test('the VLAN dialog leaves a DNS server behind DHCP that is off', () => {
+  const state = parseVlanState(baseInputs());
   const off = { ...newVlanDraft(state), label: 'Lab', vid: '44', dhcpEnabled: false, dnsServers: 'foo' };
   const pool = saveVlanChanges(off, state).find((c) => c.op === 'add' && c.config === 'dhcp');
   assert.ok(pool?.op === 'add');

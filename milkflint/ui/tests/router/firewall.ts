@@ -7,7 +7,7 @@ import { deleteChange } from '@/features/firewall/forms';
 import { editSection, enabledChange, moveTo, type Policy, type Redirect, type Rule } from '@/features/firewall/model';
 import { formOf as ruleForm, valuesOf } from '@/features/firewall/rule-form';
 import { formOf as forwardForm, forwardChanges } from '@/features/port-forwards/forward-form';
-import { startRouter } from './router.ts';
+import { startRouter, until } from './router.ts';
 
 const PHONE = '192.168.1.101';
 const ROUTER = '192.168.1.1';
@@ -108,4 +108,16 @@ test('the first rule that fits wins, also after a person moves it', async () => 
   assert.equal(opens('internet', `${PUBLIC}:8080`), 'router', 'the allow is first');
   await moveBlock();
   assert.equal(opens('internet', `${PUBLIC}:8080`), '', 'the block is first again');
+});
+
+test('the iPerf3 server of Network Diagnostics answers at home only, until it is off', async () => {
+  // A stand-in for the program: a web server on the port of iPerf3.
+  router.sh(`printf '#!/bin/sh\\nexec uhttpd -f -h /tmp/router -p 5201\\n' >/usr/bin/iperf3 && chmod +x /usr/bin/iperf3`);
+  const turn = (enabled: boolean): string =>
+    router.sh(`ubus call milkflint.diagnostics iperf_set '{"enabled":${String(enabled)}}'`);
+  assert.match(turn(true), /"running": true/);
+  await until('it answers at home', () => opens('laptop', `${ROUTER}:5201`) === 'router');
+  assert.equal(opens('internet', `${PUBLIC}:5201`), '');
+  assert.match(turn(false), /"running": false/);
+  await until('it is off', () => opens('laptop', `${ROUTER}:5201`) === '');
 });

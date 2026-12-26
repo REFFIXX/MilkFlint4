@@ -21,6 +21,9 @@ export interface DeviceDns {
   ipv6: string;
 }
 
+/** Lets the home network reach a DNS server on another of the router's networks. */
+export const LAN_SERVER_RULE = 'milkflint_lan_dnssrv';
+
 /** An untagged DNS server option, as dnsmasq takes it: 6,a,b or option:dns-server,a,b. */
 const DNS_OPTION = /^\s*(?:6|option:dns-server)\s*,(.*)$/i;
 

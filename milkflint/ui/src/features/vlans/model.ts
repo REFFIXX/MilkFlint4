@@ -16,8 +16,15 @@ import {
 } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { BOARD_PORTS, boardPort, FLINT4_PORTS, linkSpeed, portList, ratedMbit, fastest } from '../dashboard/ports';
-import { dnsServerRuleChanges, isDnsOption, splitAddresses } from '../dns/device-dns';
-import { addIntercept, interceptOn } from '../dns/intercept';
+import {
+  deviceDnsChanges,
+  dnsServerRuleChanges,
+  isDnsOption,
+  LAN_SERVER_RULE,
+  readDeviceDns,
+  splitAddresses,
+} from '../dns/device-dns';
+import { addIntercept, interceptOn, isInterceptSection } from '../dns/intercept';
 import { wanPort } from '../internet/model';
 
 export type VlanKind = 'main' | 'guest' | 'custom' | 'external';
@@ -666,8 +673,11 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         errors.limit = `Exceeds /${String(prefix)} subnet (${String(Math.max(1, size - 2))} usable hosts).`;
       }
     }
-    if (!isMain && splitAddresses(d.dnsServers).some((ip) => ipToInt(ip) === undefined))
+    const servers = splitAddresses(d.dnsServers);
+    if (servers.some((ip) => ipToInt(ip) === undefined))
       errors.dnsServers = 'Enter IPv4 addresses separated by commas or spaces.';
+    else if (isMain && servers.includes(d.ipaddr.trim()))
+      errors.dnsServers = 'That is this router. Leave the field empty to use it.';
   }
 
   const wanClash = [...d.untaggedPorts, ...d.taggedPorts].find((p) =>
@@ -976,6 +986,35 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
   return changes;
 }
 
+/**
+ * The DNS servers of the main network, saved as the DNS page does (Your devices' DNS server):
+ * IPv6 devices must not go around the server, the firewall lets the network reach it on another
+ * network, and nothing sends its lookups back to the router.
+ */
+function mainDnsChanges(d: VlanDraft, state: VlanState, dhcpName: string, dhcp: Section | undefined, zone: string): Change[] {
+  const changes: Change[] = [];
+  const before = readDeviceDns(dhcp);
+  const servers = splitAddresses(d.dnsServers);
+  if ([...new Set(servers)].join() !== splitAddresses(before.ipv4).join()) {
+    const own = servers.length > 0 || before.ipv6 !== '';
+    changes.push(...deviceDnsChanges(dhcpName, dhcp, { own, ipv4: servers.join(','), ipv6: before.ipv6 }));
+    if (own)
+      for (const s of state.firewallSections)
+        if (isInterceptSection(s['.name'])) changes.push({ op: 'delete', config: 'firewall', section: s['.name'] });
+  }
+  changes.push(
+    ...dnsServerRuleChanges(
+      { section: LAN_SERVER_RULE, label: 'Home network', zone },
+      servers.filter((ip) => !inSubnet(ip, d.ipaddr.trim(), prefixLength(d.netmask.trim()))),
+      state.networks
+        .filter((n) => n.id !== d.id && n.ipaddr !== '')
+        .map((n) => ({ name: n.id, address: n.ipaddr, mask: prefixLength(n.netmask) })),
+      state.firewallSections.find((s) => s['.name'] === LAN_SERVER_RULE),
+    ),
+  );
+  return changes;
+}
+
 export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
   const changes: Change[] = [];
   const current = d.isNew ? undefined : state.networks.find((n) => n.id === d.id);
@@ -1017,8 +1056,8 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
     current?.dhcpSection === undefined
       ? undefined
       : state.dhcpSections.find((section) => section['.name'] === current.dhcpSection);
-  // The DNS page sets the server of the main network, for IPv6 devices too. With DHCP off, the
-  // dialog does not show the servers, so what is saved stays.
+  // The main network's are in mainDnsChanges. With DHCP off, the dialog does not show the servers,
+  // so what is saved stays.
   const editsDns = !isMain && d.dhcpEnabled;
   const savedOptions = list(existingDhcp, 'dhcp_option');
   const dhcpOptions = editsDns ? savedOptions.filter((option) => !isDnsOption(option)) : savedOptions;
@@ -1033,6 +1072,9 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
   } else {
     changes.push({ op: 'add', config: 'dhcp', type: 'dhcp', name: id, values: dhcpValues });
   }
+
+  if (isMain && d.dhcpEnabled)
+    changes.push(...mainDnsChanges(d, state, current.dhcpSection ?? id, existingDhcp, current.zoneName ?? 'lan'));
 
   // 4. Wi-Fi SSID bindings
   changes.push(...applySsidAssignments(id, d.ssids, state));

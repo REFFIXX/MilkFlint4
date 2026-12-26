@@ -31,7 +31,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'vpn-client': 'wireguard amneziawg amnezia vpn client provider privacy disguise censorship blocked',
   'weekly-report': 'weekly report week summary usage outages downtime blocked threats history',
   'network-quality': 'ping jitter loss latency monitor quality',
-  'network-diagnostics': 'diagnostics ping traceroute nslookup dns lookup route table arp ndp neighbour neighbor wan health',
+  'network-diagnostics':
+    'diagnostics ping traceroute nslookup dns lookup route table arp ndp neighbour neighbor wan health iperf iperf3 speed test',
   notifications: 'notifications ntfy alert phone attack firmware event interface down device joined webhook push',
   'burrow-vpn': 'burrow vpn wireguard mullvad proton nord rotation kill switch provider',
   tailscale: 'tailscale tailnet vpn wireguard login remote mesh subnet',

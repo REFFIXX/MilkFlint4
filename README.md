@@ -114,7 +114,7 @@ Explore the **MilkFlint4 Monokai milk** router UI in your browser at **[milkflin
 
 ### 3.2.8
 
-**New:** a **Fan** card in Performance Tuning, where you choose when the fan starts, and an **icon** for each device. **Fixed:** Content Filtering did not block most apps, such as TikTok, and said that it did. Home called all Wi-Fi temperatures "2.4 GHz". A Time Machine backup filled the system log. A release now also waits for tests that send real packets. **Keep settings from 2.0.0 through 3.2.7.** See the [3.2.8 release notes](docs/RELEASE-3.2.8.md).
+**New:** a **Fan** card in Performance Tuning, where you choose when the fan starts, an **icon** for each device, and an **iPerf3** server for speed tests at home. **Fixed:** Content Filtering did not block most apps, such as TikTok, and said that it did. Home called all Wi-Fi temperatures "2.4 GHz". Main Network can use a DNS server on another VLAN. A Time Machine backup filled the system log. A release now also waits for tests that send real packets. **Keep settings from 2.0.0 through 3.2.7.** See the [3.2.8 release notes](docs/RELEASE-3.2.8.md).
 
 ### 3.2.7
 

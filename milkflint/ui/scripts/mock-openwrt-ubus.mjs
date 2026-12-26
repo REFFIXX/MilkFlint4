@@ -403,6 +403,7 @@ let adguardOn = false;
 let lcdMode = 'on';
 let tuningSteering = '1';
 let tuningFan = [60, 80, 110];
+let iperfOn = false;
 let tuningGovernor = 'schedutil';
 let benchState = null;
 let notifyState = {
@@ -1520,6 +1521,11 @@ function milkflintStub(object, method, params = {}) {
         return { error: 'Enter a valid server URL and topic first.' };
       return { sent: true };
     }
+    case 'milkflint.diagnostics iperf':
+      return { installed: true, running: iperfOn };
+    case 'milkflint.diagnostics iperf_set':
+      iperfOn = params.enabled === true;
+      return { installed: true, running: iperfOn };
     case 'milkflint.diagnostics overview':
       return {
         mode: 'router',
