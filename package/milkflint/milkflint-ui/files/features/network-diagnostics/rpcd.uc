@@ -645,7 +645,12 @@ function iperf_set(on) {
 	else
 		bus?.call('service', 'delete', { name: IPERF_SERVICE });
 	bus?.disconnect();
-	const now = iperf_status();
+	let now = iperf_status();
+	// The service manager stops the program a moment after its reply.
+	for (let i = 0; !on && now.running && i < 20; i++) {
+		sleep(100);
+		now = iperf_status();
+	}
 	return on && !now.running ? { ...now, error: 'iPerf3 did not start.' } : now;
 }
 
