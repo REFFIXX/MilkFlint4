@@ -11,6 +11,29 @@ import { possibleSamples, possibleTime } from '../network-quality/plausible';
 import { type ProbeSummary, summarize } from '../network-quality/score';
 
 /**
+ * Wi-Fi traffic to and from the Wi-Fi devices, bit/s (down: the router sends,
+ * up: it receives). Summed from each station's own byte counters: the access
+ * points' interface counters miss the traffic that hardware offload (WED)
+ * moves between Wi-Fi and WAN without passing through the driver, while the
+ * driver keeps the per-station counters through the firmware for it. A
+ * station without counters (on another mesh node) adds nothing, and neither
+ * do multicast or broadcast frames (not in the station counters); a direction
+ * is undefined when no station has a rate for it yet.
+ */
+export function wifiTraffic(clients: readonly { down: number | undefined; up: number | undefined }[]): {
+  down: number | undefined;
+  up: number | undefined;
+} {
+  let down: number | undefined;
+  let up: number | undefined;
+  for (const c of clients) {
+    if (c.down !== undefined) down = (down ?? 0) + c.down;
+    if (c.up !== undefined) up = (up ?? 0) + c.up;
+  }
+  return { down, up };
+}
+
+/**
  * Wired devices online: neighbours on a local subnet (LAN, guest, another
  * VLAN) that the kernel can still reach, and that aren't on the Wi-Fi.
  * Counted as All devices counts them. Undefined when the router can't say

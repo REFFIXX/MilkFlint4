@@ -30,6 +30,8 @@ const deviceSchema = z.object({
   type: z.string().optional(),
   /** "dsa" for a switch port */
   devtype: z.string().optional(),
+  /** the port a VLAN device sits on, e.g. lan2 for lan2.300 */
+  parent: z.string().optional(),
   up: z.boolean().optional(),
   carrier: z.boolean().optional(),
   /** the link's speed and duplex, e.g. "1000F" (only while it has a link) */

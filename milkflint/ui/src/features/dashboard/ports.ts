@@ -126,6 +126,23 @@ export function portLabel(p: BuiltinPort): string {
 const NETWORK_NAMES: Record<string, string> = { wan: 'Internet', wan6: 'Internet', wan_6: 'Internet', lan: 'LAN' };
 
 /**
+ * The port the WAN's traffic is counted on: for a VLAN WAN (lan2.300), its
+ * parent port (netifd's `parent` on an 8021q/8021ad device, else the name
+ * before the dot). Hardware flow offload keeps forwarded traffic on that port,
+ * not on the VLAN device. If the port carries other networks too, their
+ * traffic is counted as well. Undefined when there is no WAN device.
+ */
+export function wanPortDevice(
+  device: string | undefined,
+  devices: Readonly<Record<string, { type?: string | undefined; parent?: string | undefined }>>,
+): string | undefined {
+  if (device === undefined) return undefined;
+  const d = devices[device];
+  if ((d?.type === '8021q' || d?.type === '8021ad') && d.parent !== undefined) return d.parent;
+  return device.split('.')[0] ?? device;
+}
+
+/**
  * The networks a port carries: an interface on the port itself, on one of its
  * VLANs (eth1.911), or on a bridge it's in (br-lan). In the pages' words, each once.
  */
@@ -155,7 +172,7 @@ export function portList(
   let list: BuiltinPort[];
   if (builtin !== undefined && builtin.length > 0) list = [...builtin];
   else {
-    const wanPort = wan?.device?.split('.')[0];
+    const wanPort = wanPortDevice(wan?.device, devices);
     const switchPorts = Object.entries(devices)
       .filter(([name, d]) => d.devtype === 'dsa' && name !== wanPort)
       .map(([name]) => name)
@@ -167,7 +184,7 @@ export function portList(
   }
   // board.json keeps the factory roles. The internet port is whichever
   // device wan uses now, including after that role has moved.
-  const live = wan?.device?.split('.')[0];
+  const live = wanPortDevice(wan?.device, devices);
   if (live !== undefined && list.some((p) => p.device === live)) {
     list = list.map((p) => ({
       device: p.device,
