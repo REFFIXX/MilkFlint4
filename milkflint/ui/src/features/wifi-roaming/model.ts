@@ -15,6 +15,7 @@ export interface RoamingForm {
   /** Named wifi-iface sections to update when applyAll is false. */
   selected: string[];
   ieee80211r: boolean;
+  /** Four hex digits, or empty: OpenWrt makes it from the Wi-Fi name, the same on every access point with that name. */
   mobilityDomain: string;
   ftOverDs: boolean;
   ieee80211k: boolean;
@@ -87,20 +88,62 @@ export function readForm(wireless: Section[], usteer: Section[], milkflint: Sect
   const allNames = aps.map((a) => a.name);
   const selected = applyAll ? allNames : saved;
   const sample = sampleIface(wireless, aps, applyAll, selected);
+  const ft = bool(sample, 'ieee80211r');
+  const domain = (str(sample, 'mobility_domain') ?? '').slice(0, 4).toLowerCase();
   return {
     applyAll,
     selected,
-    ieee80211r: bool(sample, 'ieee80211r'),
-    mobilityDomain: (str(sample, 'mobility_domain') ?? '4f57').slice(0, 4).toLowerCase(),
-    ftOverDs: bool(sample, 'ft_over_ds', true),
+    ieee80211r: ft,
+    // while roaming is off, the old default of this page is not somebody's choice
+    mobilityDomain: !ft && domain === OLD_DOMAIN ? '' : domain,
+    ftOverDs: bool(sample, 'ft_over_ds'),
     ieee80211k: bool(sample, 'ieee80211k'),
     bssTransition: bool(sample, 'bss_transition'),
     usteer: readUsteerEnabled(usteer),
   };
 }
 
+/** What this page wrote for every network up to 3.2.8. */
+const OLD_DOMAIN = '4f57';
+
+export type Smooth = 'on' | 'off' | 'custom';
+
+/** The page's one switch: all four parts of roaming on, none, or some of them. */
+export function smoothState(form: RoamingForm): Smooth {
+  const parts = [form.ieee80211r, form.ieee80211k, form.bssTransition, form.usteer];
+  if (parts.every(Boolean)) return 'on';
+  return parts.some(Boolean) ? 'custom' : 'off';
+}
+
+/** Every part of roaming on or off. On with no network chosen means every network. */
+export function withSmooth(form: RoamingForm, on: boolean): RoamingForm {
+  return {
+    ...form,
+    ieee80211r: on,
+    ieee80211k: on,
+    bssTransition: on,
+    usteer: on,
+    applyAll: form.applyAll || (on && form.selected.length === 0),
+  };
+}
+
+/** What isn't at its usual value, for the fold over the advanced settings; undefined: nothing. */
+export function unusual(form: RoamingForm): string | undefined {
+  const out: string[] = [];
+  if (smoothState(form) === 'custom') {
+    if (!form.ieee80211r) out.push('802.11r off');
+    if (!form.ieee80211k) out.push('802.11k off');
+    if (!form.bssTransition) out.push('802.11v off');
+    if (!form.usteer) out.push('steering off');
+  }
+  if (form.ieee80211r && form.mobilityDomain !== '') out.push(`roaming ID ${form.mobilityDomain}`);
+  if (form.ieee80211r && form.ftOverDs) out.push('handoff over the cable');
+  if (!form.applyAll) out.push('some networks only');
+  return out.length === 0 ? undefined : out.join(', ');
+}
+
 export function validateMobilityDomain(v: string): string | undefined {
-  if (!/^[0-9a-fA-F]{4}$/.test(v)) return 'Use exactly 4 hex digits (0–9, a–f).';
+  if (v !== '' && !/^[0-9a-fA-F]{4}$/.test(v)) return 'Use exactly 4 hex digits (0–9, a–f), or leave it empty.';
   return undefined;
 }
 
@@ -128,7 +171,7 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
     bss_transition: form.bssTransition ? '1' : '0',
   };
   if (form.ieee80211r) {
-    values['mobility_domain'] = form.mobilityDomain.toLowerCase();
+    if (form.mobilityDomain !== '') values['mobility_domain'] = form.mobilityDomain.toLowerCase();
     values['ft_over_ds'] = form.ftOverDs ? '1' : '0';
     // Do not set nasid here: it must be unique per AP (PMK-R0 key holder).
     // When unset, hostapd uses the interface BSSID, which is unique.
@@ -140,10 +183,12 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
     if (form.ieee80211r) {
       // Drop a shared mobility-domain nasid left by older MilkFlint builds.
       const existing = wireless.find((s) => s['.name'] === name);
-      const nasid = str(existing, 'nasid');
-      if (nasid?.toLowerCase() === form.mobilityDomain.toLowerCase()) {
-        changes.push({ op: 'unset', config: 'wireless', section: name, options: ['nasid'] });
-      }
+      const nasid = str(existing, 'nasid')?.toLowerCase();
+      const domain = str(existing, 'mobility_domain')?.toLowerCase();
+      const drop: string[] = [];
+      if (nasid !== undefined && (nasid === form.mobilityDomain.toLowerCase() || nasid === domain)) drop.push('nasid');
+      if (form.mobilityDomain === '' && domain !== undefined) drop.push('mobility_domain');
+      if (drop.length > 0) changes.push({ op: 'unset', config: 'wireless', section: name, options: drop });
     }
   }
 
@@ -196,4 +241,41 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
   }
 
   return changes;
+}
+
+/** Every Wi-Fi name this router sends, guest and Multi-Link networks too. */
+export function ownNames(wireless: Section[]): string[] {
+  return wireless.filter((s) => isAp(s) && !bool(s, 'disabled')).flatMap((s) => str(s, 'ssid') ?? []);
+}
+
+export interface Neighbor {
+  node?: string | null | undefined;
+  bssid?: string | null | undefined;
+  ssid?: string | null | undefined;
+  freq?: number | null | undefined;
+}
+
+export interface OtherAccessPoint {
+  key: string;
+  ssid: string;
+  /** Its address on the network. */
+  host: string;
+  freq: number | undefined;
+  /** This router has a network of that name: a device can move between them. */
+  sameName: boolean;
+}
+
+const rank = (o: OtherAccessPoint): string => `${o.sameName ? '0' : '1'} ${o.host} ${String(o.freq ?? 0)}`;
+
+/** The access points usteer hears from, those a device can move to first. */
+export function otherAccessPoints(neighbors: readonly Neighbor[], own: readonly string[]): OtherAccessPoint[] {
+  return neighbors
+    .map((n, i) => ({
+      key: `${n.node ?? ''} ${n.bssid ?? String(i)}`,
+      ssid: n.ssid ?? 'Unknown name',
+      host: n.node?.split('#')[0] ?? n.bssid ?? '',
+      freq: n.freq ?? undefined,
+      sameName: own.includes(n.ssid ?? ''),
+    }))
+    .sort((a, b) => rank(a).localeCompare(rank(b), undefined, { numeric: true }));
 }

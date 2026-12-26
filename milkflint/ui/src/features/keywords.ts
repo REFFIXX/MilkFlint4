@@ -13,7 +13,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   wifi: 'wireless ssid password network name channel band 2.4 5 ghz radio country transmit power dfs',
   'wifi-guest': 'guest visitors qr isolation',
   'wifi-iot': 'iot smart home plugs bulbs cameras hubs 2.4 ghz isolation qr',
-  'wifi-roaming': 'roaming handoff fast transition 802.11r 802.11k 802.11v usteer mobility domain steering',
+  'wifi-roaming': 'smooth roaming handoff access point fast transition 802.11r 802.11k 802.11v usteer mobility domain steering',
   'wifi-health': 'wifi health signal weak clients snr roaming steering disconnects link quality mesh radios',
   mesh: 'mesh 802.11s mesh11sd backhaul portal peer access point',
   'wifi-scan': 'scan neighbours nearby interference channel survey radar dfs weather',

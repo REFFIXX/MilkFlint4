@@ -21,6 +21,13 @@ export interface Radio {
   span: [number, number] | undefined;
   width: number;
   country: string | undefined;
+  /** The Wi-Fi names it sends. */
+  ssids: string[];
+}
+
+/** It has one of this router's Wi-Fi names, on any band: most likely another access point of the same home. */
+export function hasOwnName(n: ScannedNetwork, radios: readonly Radio[]): boolean {
+  return n.ssid !== null && radios.some((r) => r.ssids.includes(n.ssid ?? ''));
 }
 
 /**
@@ -132,6 +139,8 @@ export interface BandAnswer {
   where: string | undefined;
   /** Networks that overlap this router's channels, and the loudest of them. */
   sharing: number;
+  /** How many of those have one of this router's own Wi-Fi names. */
+  sameName: number;
   loudest: ScannedNetwork | undefined;
   /** Networks heard on the band in all. */
   heard: number;
@@ -152,6 +161,8 @@ export function bandAnswer(
   networks: readonly ScannedNetwork[],
   rules: readonly RegRule[] | undefined,
   scanned: boolean,
+  /** Every radio, for this router's own Wi-Fi names. */
+  radios: readonly Radio[] = [radio],
 ): BandAnswer {
   const span = radio.span;
   const mine = span === undefined ? [] : ownChannelsOf(radio.band, span);
@@ -161,7 +172,16 @@ export function bandAnswer(
       : radio.band === '2g' || mine.length <= 1
         ? `channel ${radio.band === '2g' ? String(radio.channel) : blockLabel(mine)}`
         : `channels ${blockLabel(mine)}`;
-  const empty = { where, sharing: 0, loudest: undefined, heard: 0, best: undefined, move: undefined, free: undefined };
+  const empty = {
+    where,
+    sharing: 0,
+    sameName: 0,
+    loudest: undefined,
+    heard: 0,
+    best: undefined,
+    move: undefined,
+    free: undefined,
+  };
   if (span === undefined) return { state: 'off', ...empty };
   if (!scanned) return { state: 'unscanned', ...empty };
 
@@ -184,6 +204,7 @@ export function bandAnswer(
     state: sharing.length === 0 ? 'clear' : better ? 'quieter' : 'shared',
     where,
     sharing: sharing.length,
+    sameName: sharing.filter((n) => hasOwnName(n, radios)).length,
     loudest,
     heard: here.length,
     best: best === undefined ? undefined : block(best.channels),

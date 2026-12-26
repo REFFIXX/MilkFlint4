@@ -4,7 +4,6 @@ on() {
 			set wireless.$ap.ieee80211r='1'
 			set wireless.$ap.ieee80211k='1'
 			set wireless.$ap.bss_transition='1'
-			set wireless.$ap.mobility_domain='4f57'
 			set wireless.$ap.ft_over_ds='0'
 		X
 	done
@@ -20,6 +19,6 @@ on() {
 }
 check() {
 	is milkflint.roaming.apply_all 1
-	want "the networks announce fast roaming" 'grep -hq "^mobility_domain=4f57" /var/run/hostapd-*.conf' 90
+	want "the networks announce fast roaming" 'grep -hqE "^mobility_domain=[0-9a-f]{4}$" /var/run/hostapd-*.conf' 90
 	want "the router helps devices to move" 'running usteerd'
 }

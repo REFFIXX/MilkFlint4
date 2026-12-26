@@ -41,6 +41,8 @@ export interface Blip {
   network: ScannedNetwork;
   /** On this router's channels. */
   shares: boolean;
+  /** It has one of this router's own Wi-Fi names. */
+  sameName: boolean;
 }
 
 const VIEW = 206;

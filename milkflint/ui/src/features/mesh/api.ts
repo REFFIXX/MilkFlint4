@@ -4,10 +4,10 @@ import { call, exec } from '@/lib/ubus';
 const peerSchema = z.object({
   id: z.string().optional(),
   hostname: z.string().nullable().optional(),
-  role: z.string().nullable().optional(),
   mac: z.string().nullable().optional(),
   signal: z.number().nullable().optional(),
   metric: z.number().nullable().optional(),
+  hops: z.number().nullable().optional(),
 });
 
 const statusSchema = z.object({

@@ -1,6 +1,6 @@
 // One network the scan heard, in a side sheet: how loud it is here, whether
 // it shares this router's channels, and what it says about itself.
-import { TriangleAlertIcon } from 'lucide-react';
+import { InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { InfoRow } from '@/components/card-heading';
 import { SignalBars } from '@/components/charts/signal-bars';
@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { formatPercent } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ScannedNetwork } from './api';
-import type { Radio } from './model';
+import { hasOwnName, type Radio } from './model';
 import {
   bandLabel,
   channelRange,
@@ -69,6 +69,11 @@ export function NetworkSheet({
               {exact
                 ? 'Your devices and its take turns to use the air.'
                 : `It overlaps ${String(shared)} MHz of your ${String(mine === undefined ? 0 : mine[1] - mine[0])} MHz. Partly overlapping networks can’t take turns cleanly, so they get in each other’s way.`}
+            </Note>
+          )}
+          {hasOwnName(n, radios) && (
+            <Note tone="info" icon={<InfoIcon />} title="It has your Wi-Fi name">
+              Most likely another access point of yours. If this router is your only one, somebody else uses the same name.
             </Note>
           )}
           <div>

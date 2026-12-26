@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
   firstBootScript,
@@ -52,7 +53,7 @@ test('first-boot script stays in confidence-test mode', () => {
   assert.match(script, /uci set mesh11sd\.setup\.auto_config='1'.*uci set mesh11sd\.setup\.enabled='1'/);
   assert.match(script, /^uci set mesh11sd\.setup\.portal_detect='1'$/m);
   assert.doesNotMatch(script, /portal_detect='5'/);
-  assert.match(script, /^uci set milkflint\.mesh\.role='peer'$/m);
+  assert.match(script, /^ {2}uci set milkflint\.mesh\.role='peer'$/m);
 });
 
 test('asks first when a save hands the whole network to mesh11sd, and only then', () => {
@@ -63,4 +64,13 @@ test('asks first when a save hands the whole network to mesh11sd, and only then'
   assert.equal(takesOver({ ...on, band: '5g' }, on), false);
   assert.equal(takesOver({ ...off, enabled: true }, off), false);
   assert.equal(takesOver(off, on), false);
+});
+
+test('the script for another access point ends well on plain OpenWrt, and never makes it the main router', () => {
+  // a first-boot script that fails runs again at every start and would switch the mesh off again
+  const script = firstBootScript({ ...base, role: 'main-fixed' });
+  assert.doesNotMatch(script, /role='main/);
+  // uci on plain OpenWrt: every call about the missing config "milkflint" fails
+  const uci = 'uci() { case "$*" in *milkflint*) case "$*" in *mesh11sd*) return 0 ;; esac; return 1 ;; esac; return 0; }\n';
+  execFileSync('sh', ['-c', `${uci}( ${script}\n)`]);
 });

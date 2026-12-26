@@ -264,7 +264,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-auto`}
               label="Auto-config (mesh11sd)"
               {...explain(
-                'When on, mesh11sd takes over this router’s network: it gets another address, and its Wi-Fi gets the names and the security set on this page. Good for an access point that only does mesh. On a router you use every day, keep it off and add a mesh network yourself. To undo it, turn it off and restart the router.',
+                'When on, mesh11sd takes over this router’s network: it gets another address, and its Wi-Fi gets the names and the security set on this page. Good for an access point that only does mesh. On a router you use every day, keep it off and connect your access points by cable. To undo it, turn it off and restart the router.',
                 ['mesh11sd.setup.auto_config'],
               )}
               status={
@@ -458,7 +458,7 @@ export function MeshPage(): ReactElement {
           <CardHeading title="Topology" description="A live map of this node and any mesh peers that have joined." />
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              What to expect: this Flint 4 shows as Main or Peer. Healthy peers list a hostname, MAC, signal (dBm — closer to 0 is
+              What to expect: this Flint 4 shows as Main or Peer. Healthy peers list a MAC, signal (dBm — closer to 0 is
               stronger), and a routing metric (lower is better). Empty peers usually means other APs are not flashed yet, or Mesh
               ID / band do not match.
             </p>
@@ -488,7 +488,7 @@ export function MeshPage(): ReactElement {
                     <span className="font-medium">{p.hostname ?? p.mac ?? p.id ?? 'Peer'}</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-                    {p.role !== undefined && p.role !== null && p.role !== '' && <span>{p.role}</span>}
+                    {p.hops !== null && p.hops !== undefined && p.hops > 1 && <span>{p.hops} hops</span>}
                     {p.mac !== undefined && p.mac !== null && p.mac !== '' && <span>{p.mac}</span>}
                     {p.signal !== null && p.signal !== undefined && <span>{p.signal} dBm</span>}
                     {p.metric !== null && p.metric !== undefined && <span>metric {p.metric}</span>}

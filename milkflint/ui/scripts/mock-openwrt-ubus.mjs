@@ -1402,7 +1402,34 @@ function milkflintStub(object, method, params = {}) {
         fan: { temps: tuningFan, level: 1, rpm: 2140 },
       };
     case 'milkflint.wifiscan results':
-      return { state: 'none', now: NOW(), radios: [], networks: [] };
+      return {
+        state: 'done',
+        started: NOW() - 60,
+        finished: NOW() - 50,
+        now: NOW(),
+        radios: [
+          { phy: 'phy0', ifname: 'phy0-ap0', band: '2g', mhz: 2412, error: null, duration_ms: 2400 },
+          { phy: 'phy1', ifname: 'phy1-ap0', band: '5g', mhz: 5180, error: null, duration_ms: 5100 },
+        ],
+        networks: [
+          ['94:83:c4:11:22:33', 'MilkFlint', '2g', 1, 2412, -48],
+          ['02:11:22:33:44:01', 'Neighbour', '2g', 1, 2412, -71],
+          ['94:83:c4:11:22:34', 'MilkFlint', '5g', 36, 5180, -55],
+          ['02:11:22:33:44:02', null, '5g', 100, 5500, -80],
+        ].map(([bssid, ssid, band, channel, mhz, signal]) => ({
+          bssid,
+          ssid,
+          band,
+          channel,
+          mhz,
+          signal,
+          width: 20,
+          center: mhz,
+          standard: 'ax',
+          security: { privacy: true, rsn: { ciphers: ['ccmp'], akm: ['sae'], mfp: 'required' } },
+          radio: 'phy0',
+        })),
+      };
     case 'milkflint.wifiscan start':
       return { started: true };
     case 'milkflint.radarscan status': {
@@ -2251,8 +2278,8 @@ function handleCall(session, object, method, params = {}) {
       ftIfaces,
       neighbors: usteerRunning
         ? [
-            { bssid: 'aa:bb:cc:dd:ee:01', ssid: 'MilkFlint', signal: -62, freq: 2412 },
-            { bssid: 'aa:bb:cc:dd:ee:02', ssid: 'MilkFlint', signal: -71, freq: 5180 },
+            { node: '192.168.1.2#hostapd.phy0-ap0', bssid: 'aa:bb:cc:dd:ee:01', ssid: 'MilkFlint', freq: 2412 },
+            { node: '192.168.1.2#hostapd.phy1-ap0', bssid: 'aa:bb:cc:dd:ee:02', ssid: 'MilkFlint', freq: 5180 },
           ]
         : [],
     });
@@ -2278,20 +2305,20 @@ function handleCall(session, object, method, params = {}) {
         setup.auto_config !== '0'
           ? [
               {
-                id: 'peer-1',
-                hostname: 'AP-Living',
-                role: 'MPE',
+                id: '94:83:c4:11:22:33',
+                hostname: null,
                 mac: '94:83:c4:11:22:33',
                 signal: -58,
                 metric: 120,
+                hops: 1,
               },
               {
-                id: 'peer-2',
-                hostname: 'AP-Office',
-                role: 'MPE',
+                id: '94:83:c4:44:55:66',
+                hostname: null,
                 mac: '94:83:c4:44:55:66',
-                signal: -67,
+                signal: null,
                 metric: 210,
+                hops: 2,
               },
             ]
           : [],

@@ -21,6 +21,7 @@ import {
   ago,
   allowedChannels,
   blockLabel,
+  hasOwnName,
   ownChannelsOf,
   quietestLabel,
   type Radio,
@@ -81,7 +82,11 @@ export function NearbyNetworks(): ReactElement {
     (): Blip[] =>
       networks.map((n) => {
         const span = radios.find((r) => r.band === n.band)?.span;
-        return { network: n, shares: span !== undefined && overlapMhz(spanOf(n), span) > 0 };
+        return {
+          network: n,
+          shares: span !== undefined && overlapMhz(spanOf(n), span) > 0,
+          sameName: hasOwnName(n, radios),
+        };
       }),
     [networks, radios],
   );

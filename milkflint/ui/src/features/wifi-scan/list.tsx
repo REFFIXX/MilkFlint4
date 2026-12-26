@@ -62,7 +62,7 @@ function SortHead({
   );
 }
 
-function Name({ n, shares }: { n: ScannedNetwork; shares: boolean }): ReactElement {
+function Name({ n, shares, sameName }: { n: ScannedNetwork; shares: boolean; sameName: boolean }): ReactElement {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className={cn('size-2 shrink-0 rounded-full', shares ? 'bg-primary' : 'bg-foreground/50')} aria-hidden="true" />
@@ -70,6 +70,7 @@ function Name({ n, shares }: { n: ScannedNetwork; shares: boolean }): ReactEleme
         <span className={cn('flex min-w-0 items-center gap-1.5 font-medium', n.ssid === null && 'text-muted-foreground italic')}>
           {n.ssid === null && <EyeOffIcon className="size-3.5 shrink-0" aria-hidden />}
           <span className="truncate">{n.ssid ?? 'Hidden network'}</span>
+          {sameName && yourName}
         </span>
         <span className="truncate text-xs text-muted-foreground">
           <span className="font-mono">{n.bssid}</span>
@@ -101,6 +102,7 @@ function SecurityText({ n }: { n: ScannedNetwork }): ReactElement {
 }
 
 const yourChannel = <Badge>Your channel</Badge>;
+const yourName = <Badge variant="info">Your Wi-Fi name</Badge>;
 
 export function NetworkList({
   stale,
@@ -251,7 +253,7 @@ export function NetworkList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(({ network: n, shares }) => (
+            {rows.map(({ network: n, shares, sameName }) => (
               <TableRow
                 key={n.bssid}
                 aria-selected={n.bssid === selected}
@@ -270,7 +272,7 @@ export function NetworkList({
                 }}
               >
                 <TableCell className="max-w-72">
-                  <Name n={n} shares={shares} />
+                  <Name n={n} shares={shares} sameName={sameName} />
                 </TableCell>
                 <TableCell>
                   <Signal n={n} />
@@ -304,7 +306,7 @@ export function NetworkList({
 
       {/* phones and narrow windows: a card per network */}
       <ul className={cn('divide-y transition-opacity lg:hidden', stale && 'opacity-60')} aria-label="Networks">
-        {rows.map(({ network: n, shares }) => (
+        {rows.map(({ network: n, shares, sameName }) => (
           <li key={n.bssid}>
             <button
               type="button"
@@ -315,7 +317,7 @@ export function NetworkList({
               {...rowProps(n.bssid)}
             >
               <span className="flex w-full items-start justify-between gap-3">
-                <Name n={n} shares={shares} />
+                <Name n={n} shares={shares} sameName={sameName} />
                 <Signal n={n} />
               </span>
               <span className="flex flex-col gap-1 pl-4.5 text-xs text-muted-foreground tabular">
