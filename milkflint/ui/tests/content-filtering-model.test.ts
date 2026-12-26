@@ -55,8 +55,8 @@ test('normalizeDomain and validateDomain reject malformed input', () => {
 });
 
 test('expandCategoryServices deduplicates overlapping categories and services', () => {
-  const expanded = expandCategoryServices(['gambling'], ['tiktok', 'bet365']);
-  assert.ok(expanded.includes('bet365'));
+  const expanded = expandCategoryServices(['gambling'], ['tiktok', 'betway']);
+  assert.ok(expanded.includes('betway'));
   assert.ok(expanded.includes('tiktok'));
   assert.equal(new Set(expanded).size, expanded.length);
 });

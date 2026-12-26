@@ -43,6 +43,7 @@ import {
   quickAllow,
   refreshLists,
   saveChangesAndSync,
+  type SaveResult,
 } from './api';
 import {
   applyPresetToGlobal,
@@ -89,6 +90,27 @@ function cloneGlobal(g: GlobalFilterConfig): GlobalFilterConfig {
   };
 }
 
+interface SaveMessage {
+  kind: 'ok' | 'err';
+  text: string;
+  title?: string;
+  hint?: string;
+  tone?: 'warning';
+}
+
+/** What to say after a save: it is in use only once AdGuard Home took it. */
+function savedMessage(result: SaveResult, taken: string): SaveMessage {
+  const hint = 'Your choices are kept on this page.';
+  switch (result) {
+    case 'taken':
+      return { kind: 'ok', text: taken };
+    case 'refused':
+      return { kind: 'err', title: 'Not in use', text: 'AdGuard Home did not accept these settings.', hint };
+    case 'waiting':
+      return { kind: 'err', title: 'Not in use yet', text: 'AdGuard Home has not answered.', hint, tone: 'warning' };
+  }
+}
+
 export function ContentFilteringPage(): ReactElement {
   const tabPrefix = useId();
   const id = useId();
@@ -96,7 +118,7 @@ export function ContentFilteringPage(): ReactElement {
   const [tab, setTab] = useState<CfTab>('network');
   const [draft, setDraft] = useState<GlobalFilterConfig | undefined>(undefined);
   const [saveBusy, setSaveBusy] = useState(false);
-  const [saveMsg, setSaveMsg] = useState<{ kind: 'ok' | 'err'; text: string } | undefined>(undefined);
+  const [saveMsg, setSaveMsg] = useState<SaveMessage | undefined>(undefined);
 
   const [editingPerson, setEditingPerson] = useState<Person | undefined>(undefined);
   const [sheetBusy, setSheetBusy] = useState(false);
@@ -162,9 +184,9 @@ export function ContentFilteringPage(): ReactElement {
     setSaveMsg(undefined);
     try {
       const changes = globalConfigChanges(form, data.milkflint);
-      await saveChangesAndSync(changes);
+      const result = await saveChangesAndSync(changes, 'network');
       setDraft(undefined);
-      setSaveMsg({ kind: 'ok', text: 'Content Filtering policy applied.' });
+      setSaveMsg(savedMessage(result, 'Content Filtering policy applied.'));
       reload();
     } catch (e) {
       setSaveMsg({ kind: 'err', text: errorMessage(e) });
@@ -179,9 +201,9 @@ export function ContentFilteringPage(): ReactElement {
     setSaveMsg(undefined);
     try {
       const changes = profileChanges(next, data.milkflint);
-      await saveChangesAndSync(changes);
+      const result = await saveChangesAndSync(changes, next.personId);
       setEditingPerson(undefined);
-      setSaveMsg({ kind: 'ok', text: 'Profile content filtering updated.' });
+      setSaveMsg(savedMessage(result, 'Profile content filtering updated.'));
       reload();
     } catch (e) {
       setSaveMsg({ kind: 'err', text: errorMessage(e) });
@@ -269,7 +291,7 @@ export function ContentFilteringPage(): ReactElement {
             state={
               saveMsg.kind === 'ok'
                 ? { phase: 'done', nothingChanged: false, note: saveMsg.text }
-                : { phase: 'failed', message: saveMsg.text }
+                : { phase: 'failed', message: saveMsg.text, title: saveMsg.title, hint: saveMsg.hint, tone: saveMsg.tone }
             }
           />
         )}

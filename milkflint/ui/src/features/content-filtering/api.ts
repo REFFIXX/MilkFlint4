@@ -12,6 +12,8 @@ const readySchema = z.object({
   state: z.string().nullable().optional(),
   answered: z.boolean().optional(),
   intercept: z.boolean().optional(),
+  /** the last time the router gave AdGuard Home the settings, and what it did not take: people's ids, 'network' */
+  sync: z.object({ synced_at: z.number(), refused: z.array(z.string()).optional() }).nullish(),
 });
 
 const statusSchema = z.object({
@@ -165,12 +167,27 @@ export async function loadContentFiltering(): Promise<ContentFilteringData> {
   };
 }
 
-export async function saveChangesAndSync(changes: Change[]): Promise<void> {
+/** What AdGuard Home did with a save. Waiting: it has not answered yet, or it is off. */
+export type SaveResult = 'taken' | 'refused' | 'waiting';
+
+/** How long a save waits for AdGuard Home: the router first downloads the blocklists. */
+const SYNC_SECONDS = 30;
+
+/** Saves, and gives what AdGuard Home did with it, for a person or for the whole network. */
+export async function saveChangesAndSync(changes: Change[], who: string): Promise<SaveResult> {
   if (changes.length > 0) {
     await stage(changes);
     await applyUnchecked();
   }
-  await exec('milkflint.contentfilter', 'sync').catch(() => undefined);
+  const { at } = await call('milkflint.contentfilter', 'sync', {}, z.object({ at: z.number() }));
+  for (let i = 0; i < SYNC_SECONDS; i++) {
+    const { ready } = await call('milkflint.contentfilter', 'status', {}, statusSchema);
+    if (ready?.enabled !== true) break;
+    const { sync } = ready;
+    if (sync && sync.synced_at >= at) return sync.refused?.includes(who) === true ? 'refused' : 'taken';
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return 'waiting';
 }
 
 export async function enableDnsIntercept(zones: readonly InterceptZone[]): Promise<void> {

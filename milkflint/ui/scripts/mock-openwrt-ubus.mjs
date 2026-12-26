@@ -1697,7 +1697,14 @@ function milkflintStub(object, method, params = {}) {
       };
     case 'milkflint.contentfilter status':
       return {
-        ready: { installed: true, enabled: true, state: 'active', answered: true, intercept: true },
+        ready: {
+          installed: true,
+          enabled: true,
+          state: 'active',
+          answered: true,
+          intercept: true,
+          sync: { synced_at: Math.floor(Date.now() / 1000), refused: [] },
+        },
         stats_today: { queries: 1240, blocked: 87 },
         person_ips: {},
         curated_lists: [],
@@ -1718,6 +1725,7 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.contentfilter check_host':
       return { ok: true, domain: String(params.domain ?? 'example.com'), reason: 'NotFilteredNotFound' };
     case 'milkflint.contentfilter sync':
+      return { ok: true, at: Math.floor(Date.now() / 1000) };
     case 'milkflint.contentfilter quick_allow':
     case 'milkflint.contentfilter quick_block':
       return { ok: true };

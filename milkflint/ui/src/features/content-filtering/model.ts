@@ -29,6 +29,7 @@ export interface FilterCategory {
   readonly services: readonly string[];
 }
 
+/** The apps are the router's (CATEGORY_SERVICES in content-filter.uc), which are AdGuard Home's own names. */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: 'social',
@@ -45,7 +46,6 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       'linkedin',
       'mastodon',
       'bluesky',
-      'threads',
       'tumblr',
       'vk',
       'weibo',
@@ -62,7 +62,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       'minecraft',
       'leagueoflegends',
       'blizzard_entertainment',
-      'ea',
+      'electronic_arts',
       'nintendo',
       'playstation',
       'xboxlive',
@@ -83,12 +83,12 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       'twitch',
       'disneyplus',
       'hulu',
-      'prime_video',
+      'amazon_streaming',
       'spotify',
-      'apple_tv_plus',
+      'apple_streaming',
       'crunchyroll',
       'hbomax',
-      'paramount_plus',
+      'paramountplus',
       'peacock_tv',
       'vimeo',
       'dailymotion',
@@ -97,14 +97,14 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: 'shopping',
     label: 'Shopping',
-    hint: 'Amazon, eBay, Temu, AliExpress, Shein and major retail stores.',
-    services: ['amazon', 'ebay', 'aliexpress', 'temu', 'shein', 'walmart', 'target', 'bestbuy', 'etsy'],
+    hint: 'Amazon, eBay, Temu, AliExpress and Shein.',
+    services: ['amazon', 'ebay', 'aliexpress', 'temu', 'shein'],
   },
   {
     id: 'gambling',
     label: 'Gambling apps',
-    hint: 'Online sportsbooks, poker and betting platforms.',
-    services: ['bet365', 'betfair', 'betway', 'draftkings', 'fanduel', 'pokerstars', '888'],
+    hint: 'Betfair and Betway.',
+    services: ['betfair', 'betway'],
   },
   {
     id: 'messaging',
@@ -115,8 +115,8 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: 'dating',
     label: 'Dating',
-    hint: 'Tinder, Bumble, Hinge and dating platforms.',
-    services: ['tinder', 'bumble', 'hinge', 'okcupid', 'match', 'badoo', 'grindr'],
+    hint: 'Tinder and Grindr.',
+    services: ['tinder', 'grindr'],
   },
 ] as const;
 
