@@ -39,6 +39,7 @@ milkflint-logs on
 milkflint-luci-access on
 milkflint-mesh on
 milkflint-network-quality on
+milkflint-packages on
 milkflint-startup on
 milkflint-tuning on
 # Puts settings back that nobody confirmed before a power cut.

@@ -8,6 +8,7 @@ import {
   ago,
   bandAnswer,
   blockLabel,
+  canUseBlock,
   hasOwnName,
   howLong,
   quietestLabel,
@@ -192,6 +193,50 @@ test('scan targets are AP ifnames, one per band, even when bands share a phy', (
   );
   assert.deepEqual(scanIfaces([radio({ online: false }), fiveG()]), ['wlan1']);
   assert.deepEqual(scanIfaces([radio(), radio({ ifname: 'wlan0' })]), ['wlan0']);
+});
+
+test('2.4 GHz non-1/6/11 channel scores load from its real span instead of claiming as quiet as anywhere', () => {
+  // Channel 3 (2412–2432) has a loud neighbour on ch 3; channel 11 is empty.
+  const r = radio({ channel: 3, span: [2412, 2432], width: 20 });
+  const a = bandAnswer(r, [heard('2g', 3, -45)], gb, true);
+  assert.equal(a.state, 'quieter');
+  assert.deepEqual(a.move, { channels: [11], dfs: false });
+});
+
+test('2.4 GHz 40 MHz ch 7 does not match 20 MHz channel 6 and evaluates real 40 MHz blocks', () => {
+  // Ch 7 @ 40 MHz covers [3, 7] -> 2412–2452 MHz.
+  const r = radio({ channel: 7, span: [2412, 2452], width: 40 });
+  const a = bandAnswer(r, [heard('2g', 3, -45), heard('2g', 6, -48)], gb, true);
+  assert.equal(a.state, 'quieter');
+  assert.deepEqual(a.move, { channels: [9, 13], dfs: false });
+
+  // Verify canUseBlock checks the downward-paired 40 MHz block [7, 11] using primary 11, not 7.
+  const only7to11 = [rule(2430, 2475)];
+  const blockOk = canUseBlock('2g', only7to11);
+  assert.ok(blockOk !== undefined);
+  assert.equal(blockOk([7, 11], 40), true);
+  assert.equal(blockOk([1, 5], 40), false);
+});
+
+test('regulatory max_bw and auto_bw prevent unbootable 160 MHz recommendations', () => {
+  const noAutoBw: RegRule[] = [
+    { start: 5150, end: 5250, max_bw: 80, eirp: 23, indoor_only: true, dfs: false, no_ir: false, auto_bw: false },
+    { start: 5250, end: 5350, max_bw: 80, eirp: 20, indoor_only: true, dfs: true, no_ir: false, auto_bw: false },
+    { start: 5470, end: 5725, max_bw: 80, eirp: 27, indoor_only: false, dfs: true, no_ir: false, auto_bw: false },
+  ];
+  const r = fiveG({ width: 160, channel: 36, span: [5170, 5330] });
+  const blocked = bandAnswer(r, [heard('5g', 36, -50, 80, 5210)], noAutoBw, true);
+  assert.equal(blocked.best, undefined);
+  assert.equal(blocked.move, undefined);
+  // Still offers legal narrower 80 MHz empty blocks.
+  assert.equal(blocked.free?.width, 80);
+
+  const withAutoBw: RegRule[] = [
+    { start: 5150, end: 5250, max_bw: 80, eirp: 23, indoor_only: true, dfs: false, no_ir: false, auto_bw: true },
+    { start: 5250, end: 5350, max_bw: 80, eirp: 20, indoor_only: true, dfs: true, no_ir: false, auto_bw: true },
+  ];
+  const allowed = bandAnswer(r, [heard('5g', 36, -50, 80, 5210)], withAutoBw, true);
+  assert.deepEqual(allowed.best?.channels, [36, 40, 44, 48, 52, 56, 60, 64]);
 });
 
 test('a network with one of this router’s Wi-Fi names is told apart, on any band', () => {

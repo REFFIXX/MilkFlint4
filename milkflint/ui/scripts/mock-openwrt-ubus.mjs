@@ -395,6 +395,17 @@ let meshRunning = false;
 let homeWidgets = null;
 let themeSettings = { theme: 'monokai-milk', custom: [] };
 let cpuTick = 0;
+let luciLanguage = 'auto';
+const packagesBack = {
+  enabled: true,
+  added: [
+    { name: 'tcpdump', file: false },
+    { name: 'luci-theme-vantage', file: false },
+    { name: 'tachyon', file: true },
+  ],
+  pending: [],
+  failed: [{ name: 'tachyon', reason: 'file' }],
+};
 let luciOn = false;
 let luciUntil = null;
 let tailscaleOn = false;
@@ -678,7 +689,7 @@ function milkflintStub(object, method, params = {}) {
       const wave = (amp, period, offset = 0) => Math.max(0, Math.round((Math.sin(now / period + offset) * 0.5 + 0.5) * amp));
       const downMbps = Number((285 + wave(165, 6, 0)).toFixed(1));
       const upMbps = Number((38 + wave(34, 8, 1.4)).toFixed(1));
-      return {
+      const snapshot = {
         ts: now,
         geoSource: 'dbip-lite',
         homeCc: 'DK',
@@ -1044,6 +1055,31 @@ function milkflintStub(object, method, params = {}) {
             org: 'Research Scan',
           },
         ],
+      };
+      // the speed of each: its part of the line now, by its bytes
+      const share = (rows, bytes) => {
+        const sum = rows.reduce((n, r) => n + bytes(r), 0);
+        return rows.map((r) => ({
+          ...r,
+          downBps: Math.round((downMbps * 1e6 * bytes(r)) / sum),
+          upBps: Math.round((upMbps * 1e6 * bytes(r)) / sum),
+        }));
+      };
+      return {
+        ...snapshot,
+        matchedFlows: snapshot.totalFlows,
+        truncated: false,
+        totalCountries: snapshot.countries.length,
+        countries: share(snapshot.countries, (r) => r.bytes),
+        asns: share(snapshot.asns, (r) => r.bytes),
+        tcpPorts: share(snapshot.tcpPorts, (r) => r.bytes),
+        udpPorts: share(snapshot.udpPorts, (r) => r.bytes),
+        devices: share(snapshot.devices, (r) => r.rxBytes).map((r) => ({ ...r, id: r.mac })),
+        flows: share(snapshot.flows, (r) => r.bytesDown).map((r) => ({
+          ...r,
+          inbound: false,
+          deviceId: snapshot.devices.find((d) => d.ip === r.srcIp)?.mac ?? r.srcIp,
+        })),
       };
     }
     case 'milkflint sqm_status':
@@ -1927,6 +1963,15 @@ function milkflintStub(object, method, params = {}) {
           },
         ],
       };
+    case 'milkflint.packages restore_status':
+      return packagesBack;
+    case 'milkflint.packages set_restore':
+      packagesBack.enabled = params.enabled;
+      return packagesBack;
+    case 'milkflint.packages restore':
+      packagesBack.pending = params.again ? packagesBack.failed.filter((f) => f.reason !== 'file').map((f) => f.name) : [];
+      packagesBack.failed = [];
+      return packagesBack;
     case 'milkflint.packages update':
       return { ok: true, output: 'OK: 6120 distinct packages available' };
     case 'milkflint.packages install':
@@ -1946,6 +1991,11 @@ function milkflintStub(object, method, params = {}) {
       luciOn = false;
       luciUntil = null;
       return { enabled: false, prefix: false, until: null };
+    case 'milkflint.luci set_language':
+      luciLanguage = params.code;
+      return { code: luciLanguage, busy: false, error: '' };
+    case 'milkflint.luci language':
+      return { code: luciLanguage, busy: false, error: '' };
     case 'milkflint.luci apps':
       return {
         apps: [
@@ -2322,6 +2372,44 @@ function handleCall(session, object, method, params = {}) {
               },
             ]
           : [],
+    });
+  }
+
+  if (object === 'milkflint.mesh' && method === 'map') {
+    const node = (id, more) => ({
+      id,
+      name: null,
+      ip: null,
+      link: 'mesh',
+      signal: null,
+      rate: null,
+      rx: null,
+      tx: null,
+      hops: 1,
+      via: null,
+      devices: null,
+      ...more,
+    });
+    const moved = Math.round((Date.now() / 1000) * 9e6);
+    return ok({
+      self: { name: 'MilkFlint-Sim', ip: '192.168.1.1', devices: 7 },
+      online: true,
+      main: null,
+      nodes: [
+        node('94:83:c4:77:88:99', { name: 'Office', ip: '192.168.1.4', link: 'wire', hops: null, devices: 5 }),
+        node('94:83:c4:11:22:33', {
+          name: 'Living room',
+          ip: '192.168.1.2',
+          signal: -52,
+          rate: 1201,
+          rx: moved,
+          tx: 0,
+          devices: 4,
+        }),
+        node('94:83:c4:44:55:66', { name: 'Attic', ip: '192.168.1.3', hops: 2, via: '94:83:c4:11:22:33', devices: 2 }),
+        node('94:83:c4:aa:bb:cc', { name: 'Garage', ip: '192.168.1.5', signal: -76, rate: 86, rx: 1000, tx: 1000, devices: 1 }),
+      ],
+      roaming: true,
     });
   }
 

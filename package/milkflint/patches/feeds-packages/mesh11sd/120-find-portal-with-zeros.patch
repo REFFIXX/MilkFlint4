@@ -1,0 +1,86 @@
+Subject: mesh11sd: compare IPv6 addresses as ip prints them
+
+A peer finds its portal by the last four digits of its own MAC address in the
+output of ip, which leaves out leading zeros: 0202 is printed as 202. One
+router in sixteen never found its portal, never became a peer and never got an
+IPv4 address. The same for the shared prefix and for the address that each
+node gives itself, which was added, and failed, every ten seconds.
+
+--- a/src/mesh11sd
++++ b/src/mesh11sd
+@@ -1923,7 +1923,7 @@
+ 		eui64="${mac_no_colons:0:2}${mac_no_colons:2:2}${mac_no_colons:4:2}fffe${mac_no_colons:6:2}${mac_no_colons:8:2}${mac_no_colons:10:2}"
+ 
+ 		# Format EUI-64 with colons
+-		eui64_formatted="${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}"
++		eui64_formatted=$(ip6_text "${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}")
+ 
+ 		# Full address: 3-segment prefix : 1-segment subnet : EUI-64 /64
+ 		ula_addr="$ula_base:$ula_subnet:$eui64_formatted/64"
+@@ -1969,7 +1969,7 @@
+ 	if [ -n "$device" ] && [ -n "$ula_base" ] && [ -n "$ula_subnet" ] && [ -n "$devicemac" ]; then
+ 		mac_no_colons="${devicemac//:/}"
+ 		eui64="${mac_no_colons:0:2}${mac_no_colons:2:2}${mac_no_colons:4:2}fffe${mac_no_colons:6:2}${mac_no_colons:8:2}${mac_no_colons:10:2}"
+-		eui64_formatted="${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}"
++		eui64_formatted=$(ip6_text "${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}")
+ 
+ 		ip -6 addr show dev "$device" 2>/dev/null | while read -r addr_line; do
+ 			case "$addr_line" in
+@@ -5633,9 +5633,9 @@
+ 	# Create EUI-64 version of local MAC (ff:fe insertion)
+ 	local eui64_part=$(echo "$mac_clean" | sed 's/^\(.\{6\}\)\(.\{6\}\)$/\1fffe\2/')
+ 	local interface_id="${eui64_part:0:4}:${eui64_part:4:4}:${eui64_part:8:4}:${eui64_part:12:4}"
+-	local node_id="${eui64_part:12:4}"
++	local node_id=$(ip6_text "${eui64_part:12:4}")
+ 	local ip_addrs=$(ip -6 addr show dev "$device" scope global 2>/dev/null)
+-	local ula_list=$(echo "$ip_addrs" | grep "$node_id" | grep "$ula_base"| awk '{printf "%s ", $2}')
++	local ula_list=$(echo "$ip_addrs" | grep ":$node_id/" | grep " $ula_base:"| awk '{printf "%s ", $2}')
+ 
+ 	if [ -z "$ula_list" ]; then
+ 		log_debug "No remote portal ULAs found yet"
+@@ -5661,6 +5661,12 @@
+ 	fi
+ }
+ 
++# ip prints an IPv6 address without the leading zeros of each group ( 0202 is
++# 202 ), so text that is compared with its output must be without them too.
++ip6_text() {
++	echo "$1" | sed -E 's/(^|:)0+([0-9a-fA-F])/\1\2/g'
++}
++
+ # =============================================================================
+ # set_ula_prefix [get|set|revert]
+ # Every node gets a deterministic ULA prefix based on its factory MAC.
+@@ -5687,11 +5693,11 @@
+ 		third=${auto_mesh_id:15:4}
+ 
+ 		# Deterministic subnet IDs from factory MAC hash
+-		ula_subnet=${factory_hash:20:4}      # LAN subnet / ip6hint
+-		ula_vxsubnet=${factory_hash:25:4}    # VXLAN subnet / ip6hint
++		ula_subnet=$(ip6_text "${factory_hash:20:4}")      # LAN subnet / ip6hint
++		ula_vxsubnet=$(ip6_text "${factory_hash:25:4}")    # VXLAN subnet / ip6hint
+ 
+ 		# Base ULA prefix ( /48 ) - does NOT include the subnet
+-		ula_base="fd$first:$second:$third"
++		ula_base=$(ip6_text "fd$first:$second:$third")
+ 		ula_prefix="$ula_base::/48"
+ 
+ 	else
+@@ -9698,7 +9704,7 @@
+ 				first_byte_dec=$((0x$first_byte_hex ^ 0x02))
+ 				first_byte=$(printf "%02x" "$first_byte_dec")
+ 				eui64="${first_byte}${mac_no_colons:2:2}${mac_no_colons:4:2}fffe${mac_no_colons:6:2}${mac_no_colons:8:2}${mac_no_colons:10:2}"
+-				eui64_formatted="${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}"
++				eui64_formatted=$(ip6_text "${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}")
+ 
+ 				# Construct final clean 8-segment ULA for this peer
+ 				node_ula="$ula_base:$ula_subnet:$eui64_formatted"
+@@ -9836,7 +9842,7 @@
+ 				first_byte_dec=$((0x$first_byte_hex ^ 0x02))
+ 				first_byte=$(printf "%02x" "$first_byte_dec")
+ 				eui64="${first_byte}${mac_no_colons:2:2}${mac_no_colons:4:2}fffe${mac_no_colons:6:2}${mac_no_colons:8:2}${mac_no_colons:10:2}"
+-				eui64_formatted="${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}"
++				eui64_formatted=$(ip6_text "${eui64:0:4}:${eui64:4:4}:${eui64:8:4}:${eui64:12:4}")
+ 
+ 				# Construct final clean 8-segment ULA for this peer
+ 				node_ula="$ula_base:$ula_subnet:$eui64_formatted"

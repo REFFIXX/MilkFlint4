@@ -1,0 +1,89 @@
+#!/bin/sh
+# Installs the packages again that someone had added before an upgrade. Started
+# by milkflint-packages while /etc/milkflint/packages-pending has work:
+#   package <name>[@<source>]
+#   file <name>      installed from a file, so it can only be named
+#   off <service>    a service of such a package that was turned off
+# One at a time: one that is gone from its source does not stop the others.
+PENDING=${PENDING:-/etc/milkflint/packages-pending}
+FAILED=${FAILED:-/etc/milkflint/packages-failed}
+ROUNDS=${ROUNDS:-24}
+PAUSE=${PAUSE:-30}
+
+online() {
+	[ -n "$(ip route show default 2>/dev/null)$(ip -6 route show default 2>/dev/null)" ]
+}
+
+finish() { # <line>
+	grep -vxF -- "$1" "$PENDING" > "$PENDING.new"
+	mv "$PENDING.new" "$PENDING"
+}
+
+give_up() { # <line> <name> <reason>
+	printf '%s\t%s\n' "$2" "$3" >> "$FAILED"
+	finish "$1"
+}
+
+stay_off() {
+	sed -n 's/^off //p' "$PENDING" | while read -r service; do
+		case "$service" in */*|.*) continue ;; esac
+		[ -x "/etc/init.d/$service" ] && "/etc/init.d/$service" enabled || continue
+		"/etc/init.d/$service" stop
+		"/etc/init.d/$service" disable
+	done >/dev/null 2>&1
+}
+
+add() { # <line>
+	name=${1#package }
+	bare=${name%%@*}
+	case "$bare" in
+	''|-*|*[!A-Za-z0-9._+-]*) finish "$1"; return ;;
+	kmod-*) give_up "$1" "$bare" kernel; return ;;
+	esac
+	if apk info -e "$bare" >/dev/null 2>&1; then
+		finish "$1"
+		return
+	fi
+	if out=$(apk --wait 300 add -- "$name" 2>&1); then
+		logger -t milkflint-packages "$bare is back"
+		stay_off
+		finish "$1"
+	elif [ "$fresh" = 1 ] || [ "$round" -ge "$ROUNDS" ]; then
+		reason=$(printf '%s' "$out" | tr '\t\n' '  ' | sed 's/  */ /g' | tail -c 300)
+		logger -t milkflint-packages "$bare is not back: $reason"
+		give_up "$1" "$bare" "$reason"
+	fi
+}
+
+[ -s "$PENDING" ] || exit 0
+
+sed -n 's/^file //p' "$PENDING" | while read -r name; do
+	if apk info -e "$name" >/dev/null 2>&1; then
+		finish "file $name"
+	else
+		give_up "file $name" "$name" file
+	fi
+done
+
+round=0
+while grep -q '^package ' "$PENDING" 2>/dev/null; do
+	if ! online; then
+		sleep "$PAUSE"
+		continue
+	fi
+	round=$((round + 1))
+	fresh=0
+	# fails too when only one of the sources is away, and the others have the rest
+	apk --wait 300 update >/dev/null 2>&1 && fresh=1
+	todo=$(grep '^package ' "$PENDING")
+	while read -r line; do
+		add "$line"
+	done <<-TODO
+		$todo
+	TODO
+	grep -q '^package ' "$PENDING" 2>/dev/null || break
+	wait=$((PAUSE * round))
+	[ "$wait" -le 900 ] || wait=900
+	sleep "$wait"
+done
+rm -f "$PENDING"

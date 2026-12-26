@@ -1,10 +1,8 @@
 // The MaxMind license key lives with country blocking. The same download
 // also fills the country database Firewall Log reads. The key is stored by
 // milkflint.firewalllog and is never returned.
-import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Field } from '@/components/field';
-import { Note } from '@/components/note';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { loadLogStatus, setMaxMindKey, updateGeo } from '@/features/firewall-log/api';
@@ -49,15 +47,17 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
 
   return (
     <div className="flex flex-col gap-3">
-      <Note tone="info" icon={<InfoIcon />} title="MaxMind license key">
-        {source === 'maxmind'
-          ? 'Uses your MaxMind GeoLite2 country database (inbound only). Save your license key and download to activate country rules.'
-          : 'ipdeny needs no account and remains the default. Save a key here if you switch to MaxMind.'}{' '}
-        Also populates Firewall log country names. Keys stay on the router and are never shown again; save an empty field to
-        clear.
-      </Note>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <Field id="banip-maxmind" label="MaxMind license key" className="min-w-0 flex-1">
+      <Field
+        id="banip-maxmind"
+        label="MaxMind license key"
+        hint="The key stays on the router and is never shown again; save an empty field to remove it. It also gives Firewall log its country names."
+        status={
+          source === 'maxmind'
+            ? 'Country rules use MaxMind GeoLite2 (inbound only): save your key, then download.'
+            : 'Only for MaxMind. ipdeny needs no account.'
+        }
+      >
+        <div className="flex items-center gap-2">
           <Input
             id="banip-maxmind"
             type="password"
@@ -68,35 +68,35 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
               setLicenseKey(event.target.value);
             }}
           />
-        </Field>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setNote('');
-            void setMaxMindKey(licenseKey)
-              .then((ok) => {
-                if (!ok) {
-                  setNote('That key was not saved. Use letters, digits, and underscores.');
-                  return;
-                }
-                setLicenseKey('');
-                setNote(licenseKey.trim() === '' ? 'The key was removed.' : 'The key is saved on the router.');
-                geo.reload();
-              })
-              .catch(() => {
-                setNote('The key could not be saved.');
-              })
-              .finally(() => {
-                setBusy(false);
-              });
-          }}
-        >
-          Save key
-        </Button>
-      </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setNote('');
+              void setMaxMindKey(licenseKey)
+                .then((ok) => {
+                  if (!ok) {
+                    setNote('That key was not saved. Use letters, digits, and underscores.');
+                    return;
+                  }
+                  setLicenseKey('');
+                  setNote(licenseKey.trim() === '' ? 'The key was removed.' : 'The key is saved on the router.');
+                  geo.reload();
+                })
+                .catch(() => {
+                  setNote('The key could not be saved.');
+                })
+                .finally(() => {
+                  setBusy(false);
+                });
+            }}
+          >
+            Save key
+          </Button>
+        </div>
+      </Field>
       <div>
         <Button
           variant="outline"

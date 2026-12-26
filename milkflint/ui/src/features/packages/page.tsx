@@ -21,6 +21,7 @@ import { useLoad } from '@/hooks/use-load';
 import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
 import { cn, errorMessage } from '@/lib/utils';
+import { AfterUpgradeCard } from './after-upgrade';
 
 const installedPkgSchema = z.object({
   name: z.string(),
@@ -186,6 +187,8 @@ export function PackagesPage(): ReactElement {
             )}
           </Alert>
         )}
+
+        <AfterUpgradeCard changed={data} />
 
         <Tabs label="Software" prefix="pkg" items={TABS} value={tab} onChange={setTab} />
 

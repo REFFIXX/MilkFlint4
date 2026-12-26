@@ -53,13 +53,15 @@ export function Field({
     <div className="@container">
       <div
         className={cn(
-          'grid gap-2 py-3.5 @min-[40rem]:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)] @min-[40rem]:gap-8',
+          'grid gap-2 py-3 @min-[40rem]:grid-cols-[minmax(10rem,18rem)_minmax(0,1fr)] @min-[40rem]:gap-8',
+          // a lone switch stays on its label's line, whatever the width
+          '@max-[40rem]:has-[>[data-slot=field-control]>[data-slot=switch]:only-child]:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]:has-[>[data-slot=field-control]>[data-slot=switch]:only-child]:gap-4',
           className,
         )}
       >
-        <div className="flex min-w-0 flex-col gap-1 @min-[40rem]:pt-2">
+        <div className="flex min-w-0 flex-col justify-center gap-0.5">
           {onRequest && explained && !labelHidden ? (
-            <div className="flex items-center gap-2">
+            <div className="flex min-h-6 items-center gap-1 @min-[40rem]:min-h-9">
               <Label htmlFor={id}>{label}</Label>
               <AskButton
                 about={label}
@@ -126,7 +128,7 @@ export function Field({
           )}
           {shown(status) && <div className="text-xs text-muted-foreground">{status}</div>}
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5 @min-[40rem]:max-w-md">
+        <div data-slot="field-control" className="flex min-h-9 min-w-0 flex-col justify-center gap-1.5 @min-[40rem]:max-w-md">
           {onRequest && explained && labelHidden ? (
             // the label is for screen readers (a heading above names it): the "?" sits beside the control
             <>

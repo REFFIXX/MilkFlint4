@@ -164,7 +164,7 @@ export function TwtLive(): ReactElement {
   return (
     // the bands side by side like the settings above, each under its own hairline: no boxes
     <div className="@container">
-      <div className="grid gap-x-8 gap-y-5 @min-[44rem]:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 @min-[44rem]:grid-cols-3">
         {bands.map((b) => (
           <div key={b.radio} className="flex min-w-0 flex-col gap-2">
             <h4 className="border-b pb-2 text-sm font-semibold">{bandLabel(b.band)}</h4>

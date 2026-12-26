@@ -1,12 +1,14 @@
 // Small pieces the Firewall page's tabs and dialogs share.
 import { ChevronDownIcon, type LucideIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { SearchSelect } from '@/components/search-select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { AskButton, AskPanel } from '@/components/on-request';
+import { useAsk, useOnRequest } from '@/lib/presentation';
 import { cn } from '@/lib/utils';
 import type { Device } from './api';
 import { deviceLabel, type ScheduleForm, scheduleError } from './forms';
@@ -47,33 +49,55 @@ export function Choice<T extends string>({
 /** The shared segmented control (components/ui/segmented.tsx). */
 export { Segmented } from '@/components/ui/segmented';
 
-/** "Why?" after a one-line hint, and the longer explanation it opens (the mechanism, its cost, the UCI option). */
-function useWhy(why: ReactNode | undefined): { button: ReactNode; panel: ReactNode } {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  if (why === undefined) return { button: null, panel: null };
+/** A line and the longer explanation (the mechanism, its cost, the UCI option), as the theme shows them: under the control, or both behind a "?". */
+function useWhy(about: ReactNode, hint: ReactNode, why: ReactNode): { button: ReactNode; line: ReactNode; panel: ReactNode } {
+  const ask = useAsk();
+  const onRequest = useOnRequest();
+  if (hint === undefined && why === undefined) return { button: null, line: null, panel: null };
+  if (onRequest)
+    return {
+      button: (
+        <AskButton
+          about={typeof about === 'string' ? about : 'this setting'}
+          open={ask.open}
+          onToggle={ask.toggle}
+          controls={ask.panelId}
+        />
+      ),
+      line: null,
+      panel: (
+        <AskPanel id={ask.panelId} open={ask.open}>
+          {hint}
+          {why !== undefined && <div className={cn(hint !== undefined && 'mt-1.5')}>{why}</div>}
+        </AskPanel>
+      ),
+    };
   return {
-    button: (
-      <>
-        {' '}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => {
-            setOpen((o) => !o);
-          }}
-          className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
-        >
-          Why?
-          <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', open && 'rotate-180')} />
-        </button>
-      </>
+    button: null,
+    line: (
+      <p className="text-xs text-muted-foreground">
+        {hint}
+        {why !== undefined && (
+          <>
+            {' '}
+            <button
+              type="button"
+              aria-expanded={ask.open}
+              aria-controls={ask.panelId}
+              onClick={ask.toggle}
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
+            >
+              Why?
+              <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', ask.open && 'rotate-180')} />
+            </button>
+          </>
+        )}
+      </p>
     ),
-    panel: (
-      <div id={id} hidden={!open} className="max-w-prose rounded-md bg-muted px-3 py-2 text-xs text-foreground">
+    panel: why !== undefined && (
+      <AskPanel id={ask.panelId} open={ask.open}>
         {why}
-      </div>
+      </AskPanel>
     ),
   };
 }
@@ -95,22 +119,20 @@ export function DialogField({
   error?: string | undefined;
   children: ReactNode;
 }): ReactElement {
-  const more = useWhy(why);
+  const more = useWhy(label, hint, why);
   return (
     <div className="grid content-start gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex min-h-6 items-center gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        {more.button}
+      </div>
       {children}
       {error !== undefined ? (
         <p id={`${id}-error`} className="text-xs font-medium text-destructive">
           {error}
         </p>
       ) : (
-        hint !== undefined && (
-          <p className="text-xs text-muted-foreground">
-            {hint}
-            {more.button}
-          </p>
-        )
+        more.line
       )}
       {more.panel}
     </div>
@@ -292,20 +314,18 @@ export function SwitchRow({
   boxed?: boolean;
   disabled?: boolean;
 }): ReactElement {
-  const more = useWhy(why);
+  const more = useWhy(title, hint, why);
   return (
     <div className={cn('flex items-start gap-3 text-sm', boxed && 'rounded-lg border border-dashed p-3')}>
       <Switch id={id} className="mt-0.5" checked={checked} disabled={disabled} onCheckedChange={onChange} />
       <div className="flex min-w-0 flex-col gap-1">
-        <label htmlFor={id} className={cn('flex flex-col gap-0.5', disabled && 'text-muted-foreground')}>
-          <span className="font-medium">{title}</span>
-        </label>
-        {hint !== undefined && (
-          <p className="text-xs text-muted-foreground">
-            {hint}
-            {more.button}
-          </p>
-        )}
+        <div className="flex min-h-6 items-center gap-1">
+          <label htmlFor={id} className={cn('font-medium', disabled && 'text-muted-foreground')}>
+            {title}
+          </label>
+          {more.button}
+        </div>
+        {more.line}
         {more.panel}
       </div>
     </div>

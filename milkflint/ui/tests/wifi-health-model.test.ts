@@ -56,3 +56,25 @@ test('a wrong password is called that, not a failed roam', () => {
   assert.equal(e.kind, 'password');
   assert.equal(e.title, 'Wrong Wi-Fi password');
 });
+
+test('the lines of a real move from one access point to another', () => {
+  const kind = (raw: string) => explainWifiEvent(raw).kind;
+  assert.equal(
+    kind(
+      'user.info usteer: roaming station 02:00:00:00:02:00 to 02:00:00:00:03:00 (192.168.1.2#hostapd.phy3-ap0) disassociation timer 0, signal -89',
+    ),
+    'steering',
+  );
+  assert.equal(kind('daemon.notice hostapd: phy1-ap0: AP-STA-CONNECTED 02:00:00:00:02:00 auth_alg=ft'), 'roaming');
+  assert.equal(kind('daemon.notice hostapd: phy1-ap0: AP-STA-CONNECTED 02:00:00:00:02:00 auth_alg=sae'), 'connect');
+  assert.equal(kind('user.info usteer: Creating local node hostapd.phy0-ap0'), 'other');
+  assert.equal(kind('user.info usteer: station 02:00:00:00:02:00 disconnected from node hostapd.phy1-ap0'), 'other');
+});
+
+test('a weak device that went quiet has moved or sleeps, and is no weak client', () => {
+  assert.equal(classifyClientLink(-88, -92, 7000, 1000, 500).grade, 'poor');
+  const quiet = classifyClientLink(-88, -92, 7000, 1000, 130_000);
+  assert.equal(quiet.grade, 'unknown');
+  assert.match(quiet.summary, /2 min/);
+  assert.equal(classifyClientLink(-50, -92, 200_000, 200_000, 130_000).grade, 'strong');
+});

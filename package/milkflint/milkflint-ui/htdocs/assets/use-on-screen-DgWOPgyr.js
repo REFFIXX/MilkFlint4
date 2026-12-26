@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-WkwZ5CU-.js";import{i as t}from"./vendor-react-Dm1fmqBZ.js";var n=e(t(),1);function r(e,t){(0,n.useEffect)(()=>{let n=e.current;if(n===null)return;let r=new IntersectionObserver(e=>{let n=e.at(-1);n!==void 0&&t(n.isIntersecting)});return r.observe(n),()=>{r.disconnect()}},[e,t])}export{r as t};

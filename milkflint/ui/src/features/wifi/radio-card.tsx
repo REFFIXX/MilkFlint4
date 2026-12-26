@@ -26,6 +26,7 @@ import {
   validateNetwork,
   widthAllowed,
 } from './model';
+import { MoreSettings } from '@/components/more-settings';
 import { Note } from '@/components/note';
 
 type Set = <K extends keyof RadioForm>(key: K, value: RadioForm[K]) => void;
@@ -117,6 +118,16 @@ export function RadioFields({
   const beamformingShown = ['VHT', 'HE', 'EHT'].includes(form.modePrefix);
   const htmode = form.modePrefix === 'NOHT' ? 'NOHT' : `${form.modePrefix}${form.width}`;
 
+  // what the fold holds that isn't as usual, so nothing unusual hides in it
+  const changed = [
+    iface !== undefined && form.hidden && 'Name hidden',
+    iface !== undefined && (form.customBssid ?? '') !== '' && 'Custom BSSID',
+    iface !== undefined && form.cipher !== '' && 'Custom cipher',
+    beamformingShown && !form.beamforming && 'Beamforming off',
+    beamformingShown && form.beamforming && !form.muMimo && 'MU-MIMO off',
+  ]
+    .filter((t) => t !== false)
+    .join(' · ');
   return (
     // two cells of the band card's grid: the radio's fields under the network's, and the card's foot
     <>
@@ -304,139 +315,146 @@ export function RadioFields({
             )}
           </div>
         </Field>
-        {iface !== undefined && (
-          <>
-            <Field
-              id={id('hidden')}
-              label="Hide the network name"
-              {...explain('Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.', [
-                `${iface}.hidden`,
-              ])}
-            >
-              <Switch
-                id={id('hidden')}
-                checked={form.hidden}
-                onCheckedChange={(v) => {
-                  set('hidden', v);
-                }}
-              />
-            </Field>
-            <Field
-              id={id('custom-bssid')}
-              label="Custom BSSID (MAC)"
-              {...explain(
-                'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',
-                [`${iface}.macaddr`],
-              )}
-              error={bssidError}
-            >
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  id={id('custom-bssid')}
-                  className="max-w-52 font-mono"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Hardware default"
-                  value={form.customBssid ?? ''}
-                  aria-invalid={bssidError !== undefined}
-                  onChange={(e) => {
-                    set('customBssid', e.target.value);
-                  }}
-                />
-                {(form.customBssid ?? '') !== '' && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      set('customBssid', '');
+        {(iface !== undefined || beamformingShown) && (
+          <MoreSettings
+            summary={changed === '' ? undefined : changed}
+            forceOpen={bssidError !== undefined || cipherWarning !== undefined}
+          >
+            {iface !== undefined && (
+              <>
+                <Field
+                  id={id('hidden')}
+                  label="Hide the network name"
+                  {...explain(
+                    'Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.',
+                    [`${iface}.hidden`],
+                  )}
+                >
+                  <Switch
+                    id={id('hidden')}
+                    checked={form.hidden}
+                    onCheckedChange={(v) => {
+                      set('hidden', v);
                     }}
-                  >
-                    Reset
-                  </Button>
-                )}
-              </div>
-            </Field>
-          </>
-        )}
-        {iface !== undefined && ciphers.length > 0 && (
-          <Field id={id('cipher')} label="Encryption cipher" {...explain(cipherHint, [`${iface}.encryption`])}>
-            <Select
-              value={form.cipher === '' ? 'auto' : form.cipher}
-              onValueChange={(v) => {
-                set('cipher', v === 'auto' ? '' : v);
-              }}
-            >
-              <SelectTrigger id={id('cipher')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">Auto (CCMP)</SelectItem>
-                {ciphers.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-                {form.cipher !== '' && !ciphers.some((c) => c.value === form.cipher) && (
-                  <SelectItem value={form.cipher}>{cipher?.label ?? form.cipher} (set elsewhere)</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-            {cipherWarning !== undefined && (
-              <Note tone="warning" icon={<TriangleAlertIcon />}>
-                {cipherWarning}
-              </Note>
+                  />
+                </Field>
+                <Field
+                  id={id('custom-bssid')}
+                  label="Custom BSSID (MAC)"
+                  {...explain(
+                    'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',
+                    [`${iface}.macaddr`],
+                  )}
+                  error={bssidError}
+                >
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id={id('custom-bssid')}
+                      className="max-w-52 font-mono"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Hardware default"
+                      value={form.customBssid ?? ''}
+                      aria-invalid={bssidError !== undefined}
+                      onChange={(e) => {
+                        set('customBssid', e.target.value);
+                      }}
+                    />
+                    {(form.customBssid ?? '') !== '' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          set('customBssid', '');
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </Field>
+              </>
             )}
-          </Field>
-        )}
-        {beamformingShown && (
-          <>
-            <Field
-              id={id('beamforming')}
-              label="Beamforming"
-              {...explain(
-                'Aims the signal at each device instead of spreading it evenly, for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi Driver page.',
-                [`${radio}.su_beamformer`, `${radio}.he_su_beamformer`],
-              )}
-            >
-              <Switch
-                id={id('beamforming')}
-                checked={form.beamforming}
-                onCheckedChange={(v) => {
-                  set('beamforming', v);
-                  // MU-MIMO is beamforming to several devices: it can't stay on without it
-                  if (!v) set('muMimo', false);
-                }}
-              />
-            </Field>
-            <Field
-              id={id('mumimo')}
-              label="MU-MIMO"
-              status={form.beamforming ? undefined : 'Needs beamforming.'}
-              {...explain(
-                'Beamforming to several devices at once for better multi-client throughput. Recommended: On on this Flint 4 (MT7996). Turn Off if a particular client keeps dropping when the air is busy — some older cards mishandle MU-MIMO.',
-                [`${radio}.mu_beamformer`, `${radio}.he_mu_beamformer`, `${radio}.mu_beamformee`],
-              )}
-            >
-              <Switch
-                id={id('mumimo')}
-                checked={form.muMimo}
-                disabled={!form.beamforming}
-                onCheckedChange={(v) => {
-                  set('muMimo', v);
-                }}
-              />
-            </Field>
-          </>
+            {iface !== undefined && ciphers.length > 0 && (
+              <Field id={id('cipher')} label="Encryption cipher" {...explain(cipherHint, [`${iface}.encryption`])}>
+                <Select
+                  value={form.cipher === '' ? 'auto' : form.cipher}
+                  onValueChange={(v) => {
+                    set('cipher', v === 'auto' ? '' : v);
+                  }}
+                >
+                  <SelectTrigger id={id('cipher')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto (CCMP)</SelectItem>
+                    {ciphers.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                    {form.cipher !== '' && !ciphers.some((c) => c.value === form.cipher) && (
+                      <SelectItem value={form.cipher}>{cipher?.label ?? form.cipher} (set elsewhere)</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                {cipherWarning !== undefined && (
+                  <Note tone="warning" icon={<TriangleAlertIcon />}>
+                    {cipherWarning}
+                  </Note>
+                )}
+              </Field>
+            )}
+            {beamformingShown && (
+              <>
+                <Field
+                  id={id('beamforming')}
+                  label="Beamforming"
+                  {...explain(
+                    'Aims the signal at each device instead of spreading it evenly, for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi Driver page.',
+                    [`${radio}.su_beamformer`, `${radio}.he_su_beamformer`],
+                  )}
+                >
+                  <Switch
+                    id={id('beamforming')}
+                    checked={form.beamforming}
+                    onCheckedChange={(v) => {
+                      set('beamforming', v);
+                      // MU-MIMO is beamforming to several devices: it can't stay on without it
+                      if (!v) set('muMimo', false);
+                    }}
+                  />
+                </Field>
+                <Field
+                  id={id('mumimo')}
+                  label="MU-MIMO"
+                  status={form.beamforming ? undefined : 'Needs beamforming.'}
+                  {...explain(
+                    'Beamforming to several devices at once for better multi-client throughput. Recommended: On on this Flint 4 (MT7996). Turn Off if a particular client keeps dropping when the air is busy — some older cards mishandle MU-MIMO.',
+                    [`${radio}.mu_beamformer`, `${radio}.he_mu_beamformer`, `${radio}.mu_beamformee`],
+                  )}
+                >
+                  <Switch
+                    id={id('mumimo')}
+                    checked={form.muMimo}
+                    disabled={!form.beamforming}
+                    onCheckedChange={(v) => {
+                      set('muMimo', v);
+                    }}
+                  />
+                </Field>
+              </>
+            )}
+          </MoreSettings>
         )}
       </div>
       {/* the card's foot: where the rest of the radio's settings are */}
       <p className="col-span-full self-end border-t pt-4 text-sm text-muted-foreground">
-        For further settings, see the{' '}
+        Airtime, wake schedules and more:{' '}
         <a href={href('wifi-driver')} className="font-medium link">
-          Wi-Fi Driver page
+          Wi-Fi Driver
         </a>
-        .
       </p>
     </>
   );

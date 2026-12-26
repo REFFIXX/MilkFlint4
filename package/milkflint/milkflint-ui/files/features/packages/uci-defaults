@@ -1,0 +1,7 @@
+#!/bin/sh
+# The first start of a new firmware with kept settings: the packages that were
+# added to the old one are to be installed again.
+[ "$(uci -q get milkflint.packages.restore)" != 0 ] || exit 0
+[ ! -f /etc/milkflint/packages-added ] ||
+	mv /etc/milkflint/packages-added /etc/milkflint/packages-pending
+exit 0

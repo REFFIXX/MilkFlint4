@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { useLoad } from '@/hooks/use-load';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
+import { LanguageField } from './language';
 
 const statusSchema = z.object({
   enabled: z.boolean(),
@@ -221,6 +222,7 @@ export function LuciAccessPage(): ReactElement {
                       </SelectContent>
                     </Select>
                   </Field>
+                  <LanguageField />
                 </div>
                 {on && (
                   <div className="flex flex-wrap items-center gap-3 pt-1">

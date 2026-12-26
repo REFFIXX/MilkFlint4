@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   defaults,
   movePage,
   pageOn,
+  PANEL_LANGUAGES,
   PANEL_PAGES,
   parseLcd,
   toChanges,
@@ -137,4 +139,37 @@ test('toChanges builds add, set, and unset operations for glinet_panel', () => {
   assert.equal(solid[0]?.op === 'set' ? solid[0].values['list_opacity'] : 'present', undefined);
   const half = toChanges({ ...defaults, listOpacity: 100 }, [section('panel', 'panel', {})]);
   assert.equal(half[0]?.op === 'set' ? half[0].values['list_opacity'] : undefined, '100');
+});
+
+const languages = JSON.parse(
+  readFileSync(new URL('../../../package/milkflint/milkflint4-lcd-control/files/languages.json', import.meta.url), 'utf8'),
+) as Record<
+  string,
+  { name: string; date: string; short: string[]; days: string[]; months: string[]; words: Record<string, string> }
+>;
+
+test('the page offers the languages that the panel has, and each is complete', () => {
+  assert.deepEqual(
+    PANEL_LANGUAGES.filter(([code]) => code !== 'en'),
+    Object.entries(languages).map(([code, l]) => [code, l.name]),
+  );
+  const words = Object.keys(languages['da']?.words ?? {});
+  assert.equal(words.length, 14);
+  for (const [code, l] of Object.entries(languages)) {
+    assert.deepEqual(Object.keys(l.words), words, code);
+    assert.deepEqual([l.short.length, l.days.length, l.months.length], [7, 7, 12], code);
+    for (const part of ['{day}', '{d}', '{month}']) assert.ok(l.date.includes(part), `${code} ${part}`);
+    assert.ok((l.words['Feels %s'] ?? '').includes('%s'), code);
+  }
+});
+
+test('the language is saved, and English writes nothing on a router that never had another', () => {
+  const plain = section('panel', 'panel', { brightness: '80' });
+  assert.equal(JSON.stringify(toChanges(parseLcd(plain), [plain])).includes('language'), false);
+  const russian = { ...parseLcd(plain), language: 'ru' };
+  assert.ok(JSON.stringify(toChanges(russian, [plain])).includes('"language":"ru"'));
+  const saved = section('panel', 'panel', { language: 'ru' });
+  assert.equal(parseLcd(saved).language, 'ru');
+  assert.ok(JSON.stringify(toChanges({ ...parseLcd(saved), language: 'en' }, [saved])).includes('"language":"en"'));
+  assert.equal(parseLcd(section('panel', 'panel', { language: 'xx' })).language, 'en');
 });

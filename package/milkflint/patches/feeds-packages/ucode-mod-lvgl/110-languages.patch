@@ -1,0 +1,134 @@
+diff --git a/ucode/lvgl/assets.uc b/ucode/lvgl/assets.uc
+index efd39be..5226e44 100644
+--- a/ucode/lvgl/assets.uc
++++ b/ucode/lvgl/assets.uc
+@@ -1,16 +1,22 @@
+ 'use strict';
+ 
+ import * as lv from 'lv';
++import { access } from 'fs';
+ 
+ /* Both loaders below need LVGL up, and this runs before the application reaches
+    its own lv.init(). Idempotent, so that later call is a no-op. */
+ lv.init();
+ 
+ const FONT_DIR	= '/usr/share/lvgl/fonts';
++/* The same faces with accented and Cyrillic letters added. */
++const MORE_DIR	= '/usr/share/milkflint/lcd/fonts';
+ const ICON_DIR	= '/usr/share/lvgl/icons';
+ 
+ function face(name) {
+-	return lv.font_load(sprintf('%s/%s.bin', FONT_DIR, name));
++	let more = sprintf('%s/%s.bin', MORE_DIR, name);
++
++	return lv.font_load(access(more) ? more
++					 : sprintf('%s/%s.bin', FONT_DIR, name));
+ }
+ 
+ function mark(name) {
+diff --git a/ucode/lvgl/locale.uc b/ucode/lvgl/locale.uc
+new file mode 100644
+index 0000000..ed0f91f
+--- /dev/null
++++ b/ucode/lvgl/locale.uc
+@@ -0,0 +1,59 @@
++'use strict';
++
++import * as uci from 'uci';
++import { readfile } from 'fs';
++
++/*
++ * The language of the weather and the date, from the panel section of
++ * glinet_panel. English is what the pages say themselves, so a language that is
++ * not set, not known, or not readable leaves them as they are.
++ */
++const TABLE = '/usr/share/milkflint/lcd/languages.json';
++
++function table_read() {
++	let code = uci.cursor().get('glinet_panel', '@panel[0]', 'language');
++
++	if (!code || code == 'en')
++		return null;
++
++	try {
++		return json(readfile(TABLE))[code];
++	}
++	catch (e) {
++		return null;
++	}
++}
++
++const words = table_read();
++
++/**
++ * tr - a text of a page in the chosen language
++ * @text: the English text
++ */
++export function tr(text) {
++	return words?.words?.[text] ?? text;
++};
++
++/**
++ * day_short - the short name of a day
++ * @index: 0 for Monday
++ * @english: its English name
++ */
++export function day_short(index, english) {
++	return words?.short?.[index] ?? substr(english, 0, 3);
++};
++
++/**
++ * date_text - weekday, day and month
++ * @now: from localtime()
++ * @weekdays: the English names, Monday first
++ * @months: the English names
++ */
++export function date_text(now, weekdays, months) {
++	let text = words?.date ?? '{day}, {d} {month}';
++
++	text = replace(text, '{day}', words?.days?.[now.wday - 1] ?? weekdays[now.wday - 1]);
++	text = replace(text, '{d}', sprintf('%d', now.mday));
++
++	return replace(text, '{month}', words?.months?.[now.mon - 1] ?? months[now.mon - 1]);
++};
+diff --git a/ucode/lvgl/sources.uc b/ucode/lvgl/sources.uc
+index a652a73..8cdff49 100644
+--- a/ucode/lvgl/sources.uc
++++ b/ucode/lvgl/sources.uc
+@@ -5,6 +5,7 @@ import * as uloop from 'uloop';
+ import { readfile } from 'fs';
+ import { state, monotonic, file_read, words, ubus_call,
+ 	 source_notify } from 'lvgl.sampler';
++import { tr, day_short, date_text } from 'lvgl.locale';
+ 
+ const MS_LOAD	= 2000;
+ const MS_SLOW	= 5000;
+@@ -91,8 +92,7 @@ function clock_read() {
+ 	state.clock_12 = sprintf('%d:%02d', hour == 0 ? 12 : hour, now.min);
+ 	state.clock_24 = sprintf('%02d:%02d', now.hour, now.min);
+ 	state.meridiem = now.hour < 12 ? 'AM' : 'PM';
+-	state.date = sprintf('%s, %d %s', WEEKDAYS[now.wday - 1], now.mday,
+-			     MONTHS[now.mon - 1]);
++	state.date = date_text(now, WEEKDAYS, MONTHS);
+ }
+ 
+ const WX_HOST	= 'https://api.open-meteo.com/v1/forecast';
+@@ -154,7 +154,7 @@ const WX_CODES = [
+ function wx_code(code) {
+ 	for (let row in WX_CODES)
+ 		if (index(row[0], code) >= 0)
+-			return { glyph: row[1], text: row[2] };
++			return { glyph: row[1], text: tr(row[2]) };
+ 
+ 	return { glyph: 'cloud', text: '—' };
+ }
+@@ -177,7 +177,8 @@ function wx_days(daily) {
+ 			break;
+ 
+ 		push(out, {
+-			name: substr(WEEKDAYS[(today + i) % 7], 0, 3),
++			name: day_short((today + i) % 7,
++					WEEKDAYS[(today + i) % 7]),
+ 			glyph: wx_code(code).glyph,
+ 			hi: wx_round(daily.temperature_2m_max?.[i]),
+ 			lo: wx_round(daily.temperature_2m_min?.[i])

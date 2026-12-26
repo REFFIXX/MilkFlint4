@@ -2,10 +2,10 @@
 	"milkflint-packages": {
 		"description": "MilkFlint web interface: safe native apk package manager",
 		"read": {
-			"ubus": { "milkflint.packages": [ "list", "search" ] }
+			"ubus": { "milkflint.packages": [ "list", "search", "restore_status" ] }
 		},
 		"write": {
-			"ubus": { "milkflint.packages": [ "update", "install", "remove" ] }
+			"ubus": { "milkflint.packages": [ "update", "install", "remove", "set_restore", "restore" ] }
 		}
 	}
 }

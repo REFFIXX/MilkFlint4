@@ -355,8 +355,8 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-usteer`}
                 label="Steering (usteer)"
                 {...explain(
-                  'Runs OpenWrt’s usteer daemon so this router can steer clients using 802.11k/v neighbour data. Recommended: On for multi-AP homes. Do not also run dawn. Other APs should share the SSID and FT settings, and ideally run usteer too.',
-                  ['usteer.@usteer[-1].enabled'],
+                  'Asks a phone or laptop with a weak signal to move, once another access point hears it clearly better. It only asks, so nothing loses its connection. Recommended: On for homes with more than one access point. The others need the same Wi-Fi name and roaming settings, and should run usteer too. Do not also run dawn.',
+                  ['usteer.@usteer[-1].enabled', 'usteer.@usteer[-1].roam_scan_snr', 'usteer.@usteer[-1].aggressiveness'],
                 )}
                 status={
                   status?.usteerRunning === true ? (

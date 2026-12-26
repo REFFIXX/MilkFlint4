@@ -28,4 +28,14 @@ if [ -z "$(uci -q get milkflint.roaming.seeded)" ]; then
 	uci set milkflint.roaming.seeded='1'
 	uci commit milkflint
 fi
+
+# Steering that is on: move a device with a weak signal, without a deadline. A
+# deadline costs the device its keys, and the next access point refuses it. The
+# values of the page (STEERING in model.ts); one that somebody set stays.
+if [ "$(uci -q get usteer.@usteer[-1].enabled)" = 1 ]; then
+	for value in aggressiveness=1 roam_scan_snr=-75 signal_diff_threshold=10 roam_scan_timeout=60000; do
+		[ -n "$(uci -q get "usteer.@usteer[-1].${value%%=*}")" ] || uci set "usteer.@usteer[-1].$value"
+	done
+	uci commit usteer
+fi
 exit 0

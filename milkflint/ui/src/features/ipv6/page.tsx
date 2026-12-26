@@ -1,8 +1,7 @@
 // The IPv6 page: whether IPv6 works now (wan6, the router's address, the
 // prefixes, live every 10 s) and how it's set, then the mode, how devices
 // get their addresses and, under More settings, the local (ULA) prefix.
-import { ChevronDownIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useCallback, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
@@ -21,6 +20,8 @@ import { getInterfaces } from '@/lib/api/network';
 import { bool, type Change, getConfig, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
+import { AskButton, AskPanel } from '@/components/on-request';
+import { useAsk } from '@/lib/presentation';
 import { cn } from '@/lib/utils';
 import { Answer, AnswerCell, ChoiceCards, GoLink } from '@/components/page-kit';
 import { explain } from '@/components/explain';
@@ -285,30 +286,18 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
   );
 }
 
-/** "Why?" under a choice that isn't a Field: the mechanism and the UCI options, folded. */
+/** What a choice that isn't a Field means, the mechanism and the UCI options, behind its "?". */
 function ChoiceWhy({ lead, why }: { lead: string; why: ReactNode }): ReactElement {
-  const [open, setOpen] = useState(false);
-  const panel = useId();
+  const ask = useAsk();
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-xs text-muted-foreground">
-        {lead}{' '}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={() => {
-            setOpen((o) => !o);
-          }}
-          className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
-        >
-          Why?
-          <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', open && 'rotate-180')} />
-        </button>
-      </p>
-      <div id={panel} hidden={!open} className="max-w-prose rounded-md bg-muted px-3 py-2 text-xs text-foreground">
-        {why}
+    <div>
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        {lead}
+        <AskButton about="the modes" open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />
       </div>
+      <AskPanel id={ask.panelId} open={ask.open}>
+        {why}
+      </AskPanel>
     </div>
   );
 }

@@ -36,6 +36,30 @@ export const PANEL_PAGES: readonly { id: PanelPageId; label: string; help: strin
   { id: 'reboot', label: 'Reboot', help: 'Allows a physical reboot from the touchscreen.' },
 ];
 
+/** The languages of /usr/share/milkflint/lcd/languages.json on the router. */
+export const PANEL_LANGUAGES: readonly (readonly [code: string, name: string])[] = [
+  ['en', 'English'],
+  ['da', 'Dansk'],
+  ['de', 'Deutsch'],
+  ['nl', 'Nederlands'],
+  ['no', 'Norsk'],
+  ['sv', 'Svenska'],
+  ['fi', 'Suomi'],
+  ['fr', 'Français'],
+  ['es', 'Español'],
+  ['it', 'Italiano'],
+  ['pt', 'Português'],
+  ['pl', 'Polski'],
+  ['cs', 'Čeština'],
+  ['sk', 'Slovenčina'],
+  ['hu', 'Magyar'],
+  ['ro', 'Română'],
+  ['tr', 'Türkçe'],
+  ['ru', 'Русский'],
+  ['uk', 'Українська'],
+  ['bg', 'Български'],
+];
+
 export interface LcdForm {
   brightness: number;
   autoLock: number;
@@ -47,6 +71,8 @@ export interface LcdForm {
   testPages: boolean;
   latitude: string;
   longitude: string;
+  /** Of the weather and the date. */
+  language: string;
   /** Enabled physical panel pages, in swipe order. */
   pages: PanelPageId[];
   /** Advance those pages on its own. Off unless the panel section says so. */
@@ -69,6 +95,7 @@ export const defaults: LcdForm = {
   testPages: false,
   latitude: '',
   longitude: '',
+  language: 'en',
   pages: PANEL_PAGES.map((page) => page.id),
   slideshow: false,
   dwell: 8,
@@ -111,6 +138,7 @@ export function parseLcd(section: Section | undefined): LcdForm {
     testPages: bool(section, 'test_pages'),
     latitude: str(section, 'latitude') ?? '',
     longitude: str(section, 'longitude') ?? '',
+    language: PANEL_LANGUAGES.some(([code]) => code === str(section, 'language')) ? (str(section, 'language') ?? 'en') : 'en',
     pages: rawPages.length > 0 ? rawPages : [...defaults.pages],
     slideshow: str(section, 'slideshow') === '1',
     dwell: dwellOf(str(section, 'dwell')),
@@ -200,6 +228,9 @@ export function toChanges(form: LcdForm, sections: readonly Section[]): Change[]
   };
   const nextLatitude = form.latitude.trim();
   const nextLongitude = form.longitude.trim();
+  // English is what the panel says without this option
+  if (form.language !== 'en' || (section !== undefined && str(section, 'language') !== undefined))
+    values['language'] = form.language;
   if (nextLatitude !== '') values['latitude'] = nextLatitude;
   if (nextLongitude !== '') values['longitude'] = nextLongitude;
   if (form.listOpacity !== null) values['list_opacity'] = String(clamp(form.listOpacity, 0, 100, 0));
