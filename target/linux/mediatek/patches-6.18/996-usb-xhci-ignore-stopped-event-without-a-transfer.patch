@@ -1,0 +1,18 @@
+From: MilkFlint4
+Subject: usb: xhci: ignore a Stopped event that has no transfer
+
+When the driver stops a stream endpoint (a UAS disk), the MT7988 controller
+can send a Stopped event (26) that points to no transfer. The driver ignores
+"Stopped - Length Invalid" (27) here, but logs an error for 26. The caller
+does not use the return value, so only the message changes.
+
+--- a/drivers/usb/host/xhci-ring.c
++++ b/drivers/usb/host/xhci-ring.c
+@@ -2645,6 +2645,7 @@
+ 		break;
+ 	case COMP_RING_UNDERRUN:
+ 	case COMP_RING_OVERRUN:
++	case COMP_STOPPED:
+ 	case COMP_STOPPED_LENGTH_INVALID:
+ 		break;
+ 	default:
