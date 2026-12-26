@@ -21,3 +21,10 @@ RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop ucode-mod-
 FROM fast AS disk
 RUN apk add losetup block-mount sfdisk blockdev dosfstools samba4-server samba4-client minidlna wsdd2
 CMD ["/sbin/init"]
+
+# For the tests in milkflint/ui/tests/router: network namespaces are the devices and the internet.
+FROM plugins AS network
+RUN apk add ip-full wireguard-tools
+# network-boot.sh installs the milkflint-ui package with its own Makefile, and all its services run.
+RUN apk add make bash coreutils-install ucode-mod-nl80211 ucode-mod-resolv
+CMD ["ash", "/repo/milkflint/router-tests/network-boot.sh"]
