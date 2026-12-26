@@ -45,7 +45,10 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
   if (a.state === 'off')
     return (
       <p className="text-sm text-muted-foreground">
-        Not on air now, so it has no channel to share. <Link>Networks &amp; radios</Link>
+        {radio.staOnly === true
+          ? 'This radio is in client (STA) mode only and has no access point to scan from. '
+          : 'Not on air now, so it has no channel to share. '}
+        <Link>Networks &amp; radios</Link>
       </p>
     );
   if (a.state === 'unscanned') return <p className="text-sm text-muted-foreground">Scan it to see who shares {yours}.</p>;
@@ -53,6 +56,7 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
     a.loudest === undefined
       ? ''
       : `, the loudest ${a.loudest.ssid ?? 'a hidden one'}${a.loudest.signal === null ? '' : ` at ${String(a.loudest.signal)} dBm`}`;
+  const moveLabel = a.move === undefined ? '' : a.move.channels.length > 1 ? 'channels' : 'channel';
   return (
     <>
       <p className="text-sm">
@@ -67,15 +71,27 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
       </p>
       {a.move !== undefined ? (
         <p className="text-sm">
-          Quieter at {radio.width} MHz: channel {blockLabel(a.move.channels)}
+          Quieter at {radio.width} MHz: {moveLabel} {blockLabel(a.move.channels)}
           {a.move.dfs ? RADAR_NOTE : ''}. <Link>Change it</Link>
+          {a.move.dfs && radio.acsExcludeDfs === true && (
+            <span className="block text-xs text-muted-foreground">
+              Auto channel currently excludes radar channels (acs_exclude_dfs=1); pick this block manually or allow radar channels
+              on Networks &amp; radios.
+            </span>
+          )}
         </p>
       ) : (
-        a.heard > 0 && (
+        a.heard > 0 &&
+        a.best !== undefined && (
           <p className="text-sm text-muted-foreground">
             As quiet as anywhere on {band} at {radio.width} MHz.
           </p>
         )
+      )}
+      {a.heard > 0 && a.best === undefined && (
+        <p className="text-sm text-muted-foreground">
+          No channel block at {radio.width} MHz is permitted under this country’s regulatory rules.
+        </p>
       )}
       {a.free !== undefined && (
         <Note tone="info" icon={<InfoIcon />} className="text-muted-foreground">

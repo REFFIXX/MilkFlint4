@@ -3,7 +3,7 @@
 // of what the router hears, each band's channels by how crowded they are, and
 // every network heard, which opens in a side sheet.
 import { InfoIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,6 +12,7 @@ import { usePoll } from '@/hooks/use-poll';
 import { getRegulatory } from '@/lib/api/wireless';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
+import { radiosCountry } from '../wifi/model';
 import { getScan, loadRadios, type ScanState, scanTargets, startScan } from './api';
 import { ScanAnswer } from './answer';
 import { ChannelCrowding } from './crowding';
@@ -21,6 +22,7 @@ import {
   ago,
   allowedChannels,
   blockLabel,
+  canUseBlock,
   hasOwnName,
   ownChannelsOf,
   quietestLabel,
@@ -41,18 +43,62 @@ function Legend({ swatch, children }: { swatch: string; children: ReactNode }): 
   );
 }
 
+interface AskedScan {
+  replacesStarted: number | undefined;
+  replacesStartedMs: number | undefined;
+  replacesSeq: number | undefined;
+  replacesFinished: number | undefined;
+  replacesState: ScanState['state'] | undefined;
+  ifaces: string[];
+  askedAtMs: number;
+}
+
+const WAIT_TIMEOUT_MS = 5000;
+
+function isSameScan(state: ScanState, asked: AskedScan): boolean {
+  if (asked.replacesSeq !== undefined || state.seq !== undefined) {
+    return state.seq === asked.replacesSeq;
+  }
+  if (asked.replacesStartedMs !== undefined || state.started_ms !== undefined) {
+    return state.started_ms === asked.replacesStartedMs;
+  }
+  return (
+    state.started === asked.replacesStarted && state.finished === asked.replacesFinished && state.state === asked.replacesState
+  );
+}
+
 export function NearbyNetworks(): ReactElement {
   const radiosPoll = usePoll(loadRadios, 30_000);
   const radios = useMemo(() => radiosPoll.data ?? [], [radiosPoll.data]);
-  // a scan asked for here, until the router has it: the start time of the scan it replaces, and its APs
-  const [asked, setAsked] = useState<{ replaces: number | undefined; ifaces: string[] }>();
+  // a scan asked for here, until the router has it: seq / started_ms / start time of the scan it replaces, and its APs
+  const [asked, setAsked] = useState<AskedScan>();
+  const askedRef = useRef<AskedScan | undefined>(undefined);
   const [fast, setFast] = useState(false);
+  const [lastDone, setLastDone] = useState<ScanState>();
   const starting = useRef(false);
-  const scan = usePoll(getScan, fast ? 1000 : 60_000);
+  const pollScan = useCallback(async (): Promise<ScanState> => {
+    const next = await getScan();
+    if (next.state === 'done') setLastDone(next);
+    const curAsked = askedRef.current;
+    const stillWaiting =
+      curAsked !== undefined && isSameScan(next, curAsked) && Date.now() - curAsked.askedAtMs < WAIT_TIMEOUT_MS;
+    if (curAsked !== undefined && !stillWaiting) {
+      askedRef.current = undefined;
+      setAsked(undefined);
+    }
+    setFast(next.state === 'running' || stillWaiting);
+    return next;
+  }, []);
+  const scan = usePoll(pollScan, fast ? 1000 : 60_000);
   const [startError, setStartError] = useState<string>();
   const [hover, setHover] = useState<string>();
   const [selected, setSelected] = useState<string>();
-  const country = radios.find((r) => r.country !== undefined)?.country;
+  const country = useMemo(() => {
+    const real = radios.filter((r) => r.country !== undefined && r.country.toUpperCase() !== '00' && r.country !== '');
+    if (real.length === 0) return undefined;
+    const info = radiosCountry(real.map((r) => ({ band: r.band, code: r.country ?? '' })));
+    return info.country !== '' ? info.country : info.fill !== '' ? info.fill : undefined;
+  }, [radios]);
   const rules = usePoll(
     () => (country === undefined ? Promise.resolve(undefined) : getRegulatory(country)),
     3_600_000,
@@ -62,13 +108,8 @@ export function NearbyNetworks(): ReactElement {
   const state = scan.data;
   const running = state?.state === 'running';
   // from the click on: a real scan can be over before a poll sees it running
-  const waiting = asked !== undefined && state?.started === asked.replaces;
+  const waiting = asked !== undefined;
   const scanning = running || waiting;
-  // keep polling quickly until the scan is over
-  if (scanning !== fast) setFast(scanning);
-  // while a new scan runs, the last one's results stay up
-  const [lastDone, setLastDone] = useState<ScanState>();
-  if (state?.state === 'done' && state !== lastDone) setLastDone(state);
   const shown = state?.state === 'done' ? state : lastDone;
 
   const networks = useMemo(() => shown?.networks ?? [], [shown]);
@@ -111,12 +152,25 @@ export function NearbyNetworks(): ReactElement {
     setStartError(undefined);
     setSelected(undefined);
     const ifaces = scanIfaces(chosen);
-    setAsked({ replaces: state?.started, ifaces });
+    const req: AskedScan = {
+      replacesStarted: state?.started,
+      replacesStartedMs: state?.started_ms,
+      replacesSeq: state?.seq,
+      replacesFinished: state?.finished,
+      replacesState: state?.state,
+      ifaces,
+      askedAtMs: Date.now(),
+    };
+    askedRef.current = req;
+    setAsked(req);
+    setFast(true);
     try {
       await startScan(ifaces);
       scan.refresh();
     } catch (err) {
+      askedRef.current = undefined;
       setAsked(undefined);
+      setFast(state?.state === 'running');
       setStartError(errorMessage(err));
     } finally {
       starting.current = false;
@@ -169,10 +223,12 @@ export function NearbyNetworks(): ReactElement {
       {radiosPoll.data !== undefined && scannable.length === 0 && (
         <Alert variant="info">
           <InfoIcon />
-          <AlertTitle>No band is on air</AlertTitle>
+          <AlertTitle>{radios.some((r) => r.staOnly === true) ? 'Client-only Wi-Fi radio' : 'No band is on air'}</AlertTitle>
           <AlertDescription>
             <p>
-              A band scans from its own network, so turn one on in{' '}
+              {radios.some((r) => r.staOnly === true)
+                ? 'A band scans from an access point interface, not a client (STA)-only link. Enable an AP on '
+                : 'A band scans from its own network, so turn one on in '}
               <a href={href('wifi')} className="font-medium text-primary underline underline-offset-4">
                 Networks &amp; radios
               </a>{' '}
@@ -261,8 +317,9 @@ export function NearbyNetworks(): ReactElement {
                 const radio = radios.find((r) => r.band === b);
                 const here = networks.filter((n) => n.band === b);
                 const allowed = allowedChannels(b, rules);
-                const best = radio === undefined ? undefined : quietest(b, radio.width, here, allowed);
-                const free = radio === undefined ? undefined : emptyNarrower(b, radio.width, here, allowed);
+                const blockOk = canUseBlock(b, rules);
+                const best = radio === undefined ? undefined : quietest(b, radio.width, here, allowed, blockOk);
+                const free = radio === undefined ? undefined : emptyNarrower(b, radio.width, here, allowed, blockOk);
                 return (
                   <section key={b} aria-label={bandLabel(b)} className="flex min-w-0 flex-col gap-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">

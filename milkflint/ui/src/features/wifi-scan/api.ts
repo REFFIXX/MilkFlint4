@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getIwinfo, getWirelessStatus, mloIfnames, ownApIfname } from '@/lib/api/wireless';
 import { call } from '@/lib/ubus';
-import { widthOf } from '../wifi/channels';
+import { blockOf, widthOf } from '../wifi/channels';
 import type { Radio } from './model';
 import { bandOrder, channelMhz } from './spectrum';
 
@@ -56,6 +56,10 @@ const scanState = z.object({
   state: z.enum(['none', 'running', 'done', 'failed']),
   /** Epoch seconds, by the router's clock (`now`). */
   started: z.number().optional(),
+  /** Monotonic/epoch milliseconds and sequence counter to disambiguate same-second scans. */
+  started_ms: z.number().optional(),
+  seq: z.number().optional(),
+  pid: z.number().optional(),
   finished: z.number().optional(),
   now: z.number(),
   /** Access-point ifnames this scan was asked to listen on. */
@@ -108,7 +112,23 @@ export async function loadRadios(): Promise<Radio[]> {
       const ifname = ownApIfname(r, mlo);
       const info = r.disabled === true || ifname === undefined ? undefined : await getIwinfo(ifname).catch(() => undefined);
       const width = widthOf(info?.htmode ?? r.config?.htmode);
-      const center = info?.center_chan1 !== undefined ? channelMhz(band, info.center_chan1) : info?.frequency;
+      let span: [number, number] | undefined;
+      if (info?.center_chan1 !== undefined) {
+        const center = channelMhz(band, info.center_chan1);
+        span = [center - width / 2, center + width / 2];
+      } else if (info?.channel !== undefined) {
+        const block = blockOf(band, info.channel, width);
+        const first = block[0];
+        const last = block.at(-1);
+        if (first !== undefined && last !== undefined) {
+          span = [channelMhz(band, first) - 10, channelMhz(band, last) + 10];
+        }
+      } else if (info?.frequency !== undefined) {
+        span = [info.frequency - width / 2, info.frequency + width / 2];
+      }
+      const acsExclude = r.config?.['acs_exclude_dfs'];
+      const acsExcludeDfs = acsExclude === true || acsExclude === '1' || acsExclude === 1;
+      const staOnly = aps.length === 0 && (r.interfaces ?? []).some((i) => i.config?.mode === 'sta');
       return {
         radio,
         band,
@@ -117,9 +137,11 @@ export async function loadRadios(): Promise<Radio[]> {
         online: info?.frequency !== undefined,
         auto: String(r.config?.channel ?? 'auto') === 'auto',
         channel: info?.channel,
-        span: center === undefined ? undefined : [center - width / 2, center + width / 2],
+        span,
         width,
         country: r.config?.country,
+        acsExcludeDfs,
+        staOnly,
         ssids: aps.flatMap((i) => (i.config?.ssid === undefined ? [] : [i.config.ssid])),
       };
     }),

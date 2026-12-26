@@ -24,7 +24,7 @@
 'use strict';
 
 import * as nl from 'nl80211';
-import { mkdir, readfile, rename, writefile } from 'fs';
+import { mkdir, readfile, readlink, rename, writefile } from 'fs';
 
 const OUT = '/tmp/milkflint/wifi-scan.json';
 const SCAN_FLAG_FLUSH = 1 << 1;
@@ -58,7 +58,7 @@ function u16be(s, o) { return (u8(s, o) << 8) | u8(s, o + 1); }
 
 function now_ms() {
 	const t = clock(true);
-	return t[0] * 1000 + t[1] / 1000000;
+	return t[0] * 1000 + int(t[1] / 1000000);
 }
 
 function band_of(mhz) {
@@ -107,6 +107,8 @@ function text(s) {
 
 // a suite list (count, then 4-byte OUI + type) from offset o
 function suites(data, o, oui, names) {
+	if (o + 2 > length(data))
+		return { list: [], next: length(data) };
 	const n = u16le(data, o), list = [];
 	for (let i = 0; i < n; i++) {
 		const p = o + 2 + i * 4;
@@ -140,6 +142,8 @@ function parse_ies(list) {
 			break;
 		case 48: {
 			// version, group cipher, pairwise ciphers, AKMs, capabilities
+			if (length(d) < 8)
+				break;
 			const pw = suites(d, 6, OUI_IEEE, CIPHERS);
 			const akm = suites(d, pw.next, OUI_IEEE, AKMS);
 			const caps = akm.next + 2 <= length(d) ? u16le(d, akm.next) : 0;
@@ -161,6 +165,8 @@ function parse_ies(list) {
 			const oui = substr(d, 0, 3), kind = u8(d, 3);
 			if (oui == OUI_MS && kind == 1) {
 				// after OUI and type: version, group cipher, pairwise ciphers, AKMs
+				if (length(d) < 12)
+					break;
 				const pw = suites(d, 10, OUI_MS, WPA_CIPHERS);
 				ie.wpa = { ciphers: pw.list, akm: suites(d, pw.next, OUI_MS, WPA_AKMS).list };
 			}
@@ -168,6 +174,8 @@ function parse_ies(list) {
 				const wps = {};
 				for (let p = 4; p + 4 <= length(d); ) {
 					const t = u16be(d, p), l = u16be(d, p + 2);
+					if (p + 4 + l > length(d))
+						break;
 					const name = WPS_ATTRS[`${t}`];
 					const v = name ? trim(text(substr(d, p + 4, l))) : '';
 					if (v != '')
@@ -192,6 +200,8 @@ function parse_ies(list) {
 				const params = u8(d, 1) | (u8(d, 2) << 8) | (u8(d, 3) << 16);
 				let o = 7;
 				if (params & (1 << 14)) {
+					if (o + 3 > length(d))
+						break;
 					ie.he_vht = { width: u8(d, o), seg0: u8(d, o + 1), seg1: u8(d, o + 2) };
 					o += 3;
 				}
@@ -250,8 +260,11 @@ function span(mhz, band, ie) {
 	}
 	const eht = ie.eht ? [ 20, 40, 80, 160, 320 ][ie.eht.width] : null;
 	if (eht && eht > width) {
-		width = eht;
-		center = mhz_of(band, eht >= 160 ? ie.eht.ccfs1 : ie.eht.ccfs0);
+		const ccfs = eht >= 160 ? ie.eht.ccfs1 : ie.eht.ccfs0;
+		if (ccfs) {
+			width = eht;
+			center = mhz_of(band, ccfs);
+		}
 	}
 	// an element that doesn't fit the primary channel: trust only the primary
 	if (distance(center, mhz) > width / 2)
@@ -269,6 +282,8 @@ function standard(band, ie) {
 }
 
 function network(bss, phy) {
+	if (!bss.bssid || !bss.frequency)
+		return null;
 	const ie = parse_ies(bss.information_elements ?? bss.beacon_ies);
 	const band = band_of(bss.frequency);
 	if (!band)
@@ -346,12 +361,21 @@ function await_scan(wiphy, deadline_ms) {
 	}
 }
 
-const started = time();
+let prev = null;
+try {
+	prev = json(readfile(OUT) ?? 'null');
+}
+catch (e) {
+	prev = null;
+}
+const running_prev = prev?.state == 'running' ? prev : null;
+const started = type(running_prev?.started) == 'int' ? running_prev.started : time();
+const started_ms = (type(running_prev?.started_ms) == 'int' || type(running_prev?.started_ms) == 'double') ? running_prev.started_ms : now_ms();
+const seq = type(running_prev?.seq) == 'int' ? running_prev.seq : null;
+const self = readlink('/proc/self');
+const pid = (type(self) == 'string' && match(self, /^[0-9]+$/)) ? +self : null;
 const start_ms = now_ms();
 const deadline_ms = start_ms + TIMEOUT_MS;
-const ifaces = nl.request(c.NL80211_CMD_GET_INTERFACE, c.NLM_F_DUMP) ?? [];
-// this router's own access points, on any radio: not neighbours
-const own = map(filter(ifaces, (i) => i.iftype == c.NL80211_IFTYPE_AP), (i) => lc(i.mac));
 
 // unique ifnames, in the order asked (Scan every band walks 2.4 → 5 → 6)
 const asked = [];
@@ -359,6 +383,17 @@ for (let name in ARGV) {
 	if (index(asked, name) < 0)
 		push(asked, name);
 }
+
+const base_meta = { started, started_ms, ifaces: asked };
+if (seq != null)
+	base_meta.seq = seq;
+if (pid != null)
+	base_meta.pid = pid;
+write({ state: 'running', ...base_meta });
+
+const ifaces = nl.request(c.NL80211_CMD_GET_INTERFACE, c.NLM_F_DUMP) ?? [];
+// this router's own access points, on any radio: not neighbours
+const own = map(filter(ifaces, (i) => i.iftype == c.NL80211_IFTYPE_AP && i.mac != null), (i) => lc(i.mac));
 
 const radios = [];
 for (let ifname in asked) {
@@ -390,6 +425,10 @@ const found = {};
 for (let r in radios) {
 	if (r.error)
 		continue;
+	if (now_ms() >= deadline_ms) {
+		r.error = 'no answer in time';
+		continue;
+	}
 	const t0 = now_ms();
 	const err = trigger(r.ifname);
 	if (err) {
@@ -416,4 +455,4 @@ for (let r in radios) {
 
 for (let r in radios)
 	delete r.wiphy;
-write({ state: 'done', started, finished: time(), ifaces: asked, radios, networks: values(found) });
+write({ state: 'done', ...base_meta, finished: time(), radios, networks: values(found) });
