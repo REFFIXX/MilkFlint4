@@ -37,34 +37,29 @@ export function BandColumns({
   );
 }
 
-/** Where a band can't have the setting, and what to do about it. */
-export function NotHere({ children }: { children: ReactNode }): ReactElement {
-  return <p className="py-3.5 text-sm text-muted-foreground">{children}</p>;
-}
-
 /** The band's Wi-Fi mode is older than Wi-Fi 6, which the setting needs. */
 export function NeedsWifi6(): ReactElement {
   return (
-    <NotHere>
+    <>
       Needs Wi-Fi 6: this band runs an older Wi-Fi mode.{' '}
       <a href={href('wifi')} className="font-medium link">
         Change it on Networks &amp; radios
       </a>
       .
-    </NotHere>
+    </>
   );
 }
 
 /** The band has no access point of its own for a network setting to go on. */
 export function NoNetwork(): ReactElement {
   return (
-    <NotHere>
+    <>
       This band has no network of its own.{' '}
       <a href={href('wifi')} className="font-medium link">
         Set it up in Networks &amp; radios
       </a>
       .
-    </NotHere>
+    </>
   );
 }
 

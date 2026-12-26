@@ -29,7 +29,7 @@ export function CardHeading({
     <CardHeader className="flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-col gap-0.5">
         {onRequest ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <CardTitle>{title}</CardTitle>
             <AskButton about={title} open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />
           </div>

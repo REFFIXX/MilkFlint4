@@ -302,7 +302,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once: faster,
           and steadier when one band gets busy.
           {onlyNetwork ? '' : ' Older devices gain nothing from it and keep using each band’s own network above.'}

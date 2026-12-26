@@ -21,6 +21,7 @@ import { CardHeading } from '@/components/card-heading';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { MoreSettings } from '@/components/more-settings';
 import { PackageUpdatesCard } from '@/components/package-updates-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -353,11 +354,8 @@ function SetupSection({
   return (
     <div className="flex flex-col gap-4 border-t px-5 pt-4 pb-5">
       <p className="max-w-prose text-sm">
-        Turning it on writes its first settings (no lists yet: you choose them in its web interface), so its setup wizard never
-        runs. Your devices keep asking the router, which sends their lookups through AdGuard Home, then on to the DNS page’s
-        servers. It runs as a program of its own, using some of the router’s memory. If it stops answering once it has started,
-        their lookups fail until it’s back, so nothing gets through unfiltered: you can have the router answer them meanwhile
-        instead, once it’s on.
+        Your devices keep asking the router, which sends their lookups through AdGuard Home. You choose the lists in its web
+        interface. If it stops answering, lookups fail until it’s back, unless you let the router answer them meanwhile.
       </p>
       <div className="flex items-start justify-between gap-4 border-t pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -758,78 +756,82 @@ export function AdGuardHomePage(): ReactElement {
           <PackageUpdatesCard packageLabel="AdGuard Home" apkName="adguardhome" version={s.version} />
         )}
 
-        <Card>
-          <CardHeading title="With the rest of the router" description="How lookups reach it, and how it tells devices apart." />
-          <CardContent className="flex flex-col gap-4">
-            <ul className="flex max-w-4xl list-disc flex-col gap-2 pl-4 text-sm text-muted-foreground">
-              <li>
-                Your devices keep asking the router (its own address, port 53): it hands their lookups to AdGuard Home with their
-                own address, and AdGuard Home sends what it doesn’t block to the router’s DNS, which uses the{' '}
-                <a href={href('dns')} className={link}>
-                  DNS page
-                </a>
-                ’s servers, cache and rebinding protection. Change those there, not in AdGuard Home.
-              </li>
-              <li>
-                Names on your network (name.lan) and custom names come from the DNS page too. AdGuard Home’s own DNS rewrites
-                work, but keep names in one place.
-              </li>
-              <li>
-                AdGuard Home knows devices by address. To give one its own rules, give it an address that doesn’t change (a
-                reservation on the{' '}
-                <a href={href('clients')} className={link}>
-                  Clients page
-                </a>
-                ), or a whole network its rules by its subnet:
-              </li>
-            </ul>
-            {rows.length > 0 && (
-              <div className="flex max-w-2xl flex-col border-y">
-                {rows.map((r) => (
-                  // the subnets wrap rather than being cut short on a phone
-                  <div
-                    key={r.label}
-                    className="flex flex-col gap-0.5 border-b py-2.5 text-sm last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
-                  >
-                    <span className="shrink-0 text-muted-foreground">{r.label}</span>
-                    <span className="min-w-0 font-mono text-xs break-all sm:text-right">{r.subnets.join(', ')}</span>
+        <Card className="py-2">
+          <CardContent>
+            <MoreSettings title="How it works with the rest of the router" className="border-t-0">
+              <div className="flex flex-col gap-4 py-4">
+                <ul className="flex max-w-4xl list-disc flex-col gap-2 pl-4 text-sm text-muted-foreground">
+                  <li>
+                    Your devices keep asking the router (its own address, port 53): it hands their lookups to AdGuard Home with
+                    their own address, and AdGuard Home sends what it doesn’t block to the router’s DNS, which uses the{' '}
+                    <a href={href('dns')} className={link}>
+                      DNS page
+                    </a>
+                    ’s servers, cache and rebinding protection. Change those there, not in AdGuard Home.
+                  </li>
+                  <li>
+                    Names on your network (name.lan) and custom names come from the DNS page too. AdGuard Home’s own DNS rewrites
+                    work, but keep names in one place.
+                  </li>
+                  <li>
+                    AdGuard Home knows devices by address. To give one its own rules, give it an address that doesn’t change (a
+                    reservation on the{' '}
+                    <a href={href('clients')} className={link}>
+                      Clients page
+                    </a>
+                    ), or a whole network its rules by its subnet:
+                  </li>
+                </ul>
+                {rows.length > 0 && (
+                  <div className="flex max-w-2xl flex-col border-y">
+                    {rows.map((r) => (
+                      // the subnets wrap rather than being cut short on a phone
+                      <div
+                        key={r.label}
+                        className="flex flex-col gap-0.5 border-b py-2.5 text-sm last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+                      >
+                        <span className="shrink-0 text-muted-foreground">{r.label}</span>
+                        <span className="min-w-0 font-mono text-xs break-all sm:text-right">{r.subnets.join(', ')}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+                <p className="max-w-4xl text-xs text-muted-foreground">
+                  WireGuard’s devices reach its web interface only when WireGuard lets them open the router’s pages. The guest
+                  networks and the internet never do.
+                </p>
               </div>
-            )}
-            <p className="max-w-4xl text-xs text-muted-foreground">
-              WireGuard’s devices reach its web interface only when WireGuard lets them open the router’s pages. The guest
-              networks and the internet never do.
-            </p>
+            </MoreSettings>
+            <MoreSettings title="License">
+              <div className="flex flex-col gap-2 py-4 text-sm text-muted-foreground">
+                <p className="max-w-4xl">
+                  AdGuard Home is free software, under the GNU General Public License version 3. MilkFlint packages AdGuard’s
+                  official release, unchanged, with its own service settings; MilkFlint isn’t made or endorsed by AdGuard, whose
+                  trademark the name is.
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <a href={s.licenses?.license} target="_blank" rel="noreferrer" className={link}>
+                    License (GPL-3.0)
+                  </a>
+                  {s.licenses?.notices !== null && s.licenses?.notices !== undefined && s.licenses.notices !== '' && (
+                    <a href={s.licenses.notices} target="_blank" rel="noreferrer" className={link}>
+                      Third-party notices
+                    </a>
+                  )}
+                  {version !== undefined && (
+                    <a
+                      href={`https://github.com/AdguardTeam/AdGuardHome/tree/v${version}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={link}
+                    >
+                      Source code (v{version})
+                    </a>
+                  )}
+                </div>
+              </div>
+            </MoreSettings>
           </CardContent>
-          <div className="flex flex-col gap-2 border-t px-5 pt-4 text-sm text-muted-foreground">
-            <h3 className="font-medium text-foreground">License</h3>
-            <p className="max-w-4xl">
-              AdGuard Home is free software, under the GNU General Public License version 3. MilkFlint packages AdGuard’s official
-              release, unchanged, with its own service settings; MilkFlint isn’t made or endorsed by AdGuard, whose trademark the
-              name is.
-            </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <a href={s.licenses?.license} target="_blank" rel="noreferrer" className={link}>
-                License (GPL-3.0)
-              </a>
-              {s.licenses?.notices !== null && s.licenses?.notices !== undefined && s.licenses.notices !== '' && (
-                <a href={s.licenses.notices} target="_blank" rel="noreferrer" className={link}>
-                  Third-party notices
-                </a>
-              )}
-              {version !== undefined && (
-                <a
-                  href={`https://github.com/AdguardTeam/AdGuardHome/tree/v${version}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={link}
-                >
-                  Source code (v{version})
-                </a>
-              )}
-            </div>
-          </div>
         </Card>
       </div>
     </>
