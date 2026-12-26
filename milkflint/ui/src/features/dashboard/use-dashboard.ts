@@ -33,8 +33,8 @@ import {
 import { getMeshLinks } from '../clients/mesh';
 import { deviceName } from '../clients/model';
 import { directionsOf, type DirectionSummary, summarize } from '../sqm/cake';
-import { wiredDevices } from './model';
-import { type Port, portList, portsOf } from './ports';
+import { wifiTraffic, wiredDevices } from './model';
+import { type Port, portList, portsOf, wanPortDevice } from './ports';
 
 export const POLL_MS = 2000;
 export const HISTORY = 60; // samples: 2 minutes
@@ -432,8 +432,10 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       stations: new Map(uniqueClients.map((c) => [c.mac, { tx: c.txBytes, rx: c.rxBytes }])),
     };
 
-    const wanDev = wan?.l3_device ?? wan?.device;
+    // Hardware flow offload counts the WAN's traffic on the port under a VLAN, not on the VLAN itself.
+    const wanDev = wanPortDevice(wan?.l3_device ?? wan?.device, devices);
     const memory = memoryInUse(info.memory) / info.memory.total;
+    const wifi = wifiTraffic(uniqueClients);
     const sample: Sample = {
       t: Date.now() / 1000,
       cpu,
@@ -441,9 +443,9 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       // The router's WAN rx is the household's download.
       wanDown: rateOf(wanDev, 'rx'),
       wanUp: rateOf(wanDev, 'tx'),
-      // An access point's tx is what clients download.
-      wifiDown: sum(live.map((ap) => rateOf(ap.ifname, 'tx'))),
-      wifiUp: sum(live.map((ap) => rateOf(ap.ifname, 'rx'))),
+      // A client's down is what the router sends it; its up is what it sends.
+      wifiDown: wifi.down,
+      wifiUp: wifi.up,
       devices: uniqueClients.length + (wired ?? 0),
     };
     history.current = [...history.current, sample].slice(-HISTORY);
