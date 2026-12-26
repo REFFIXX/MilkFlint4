@@ -3,6 +3,7 @@
 // hint moves behind a "?" beside the title or label it belongs to: pressed,
 // it opens below; never on hover. Live state, errors and warnings are not
 // explanations: they go in a component's `status`, which always shows.
+import { CircleHelpIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -28,12 +29,12 @@ export function AskButton({
       aria-controls={controls}
       onClick={onToggle}
       className={cn(
-        'inline-flex min-h-[1.5rem] min-w-[1.5rem] shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-xs font-medium text-muted-foreground transition-colors duration-fast hover:border-foreground hover:text-foreground',
-        open && 'border-foreground text-foreground',
+        'inline-flex size-[1.5rem] shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/80 transition-colors duration-fast hover:bg-accent hover:text-foreground',
+        open && 'bg-primary-subtle text-primary-subtle-foreground',
         className,
       )}
     >
-      <span aria-hidden="true">?</span>
+      <CircleHelpIcon className="size-[0.9375rem]" strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }
@@ -54,7 +55,10 @@ export function AskPanel({
     <div
       id={id}
       hidden={!open}
-      className={cn('mt-1 max-w-prose rounded-md bg-muted px-3 py-2 text-xs text-foreground', className)}
+      className={cn(
+        'mt-1 max-w-prose rounded-lg border-l-2 border-primary/50 bg-muted px-3 py-2.5 text-xs leading-relaxed font-normal text-foreground/90',
+        className,
+      )}
     >
       {children}
     </div>

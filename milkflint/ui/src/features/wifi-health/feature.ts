@@ -9,6 +9,7 @@ export const feature = {
   icon: HeartPulseIcon,
   group: 'wifi',
   order: 35,
+  needs: { wifi: true },
   page: lazyPage(
     () => import('./page'),
     (m) => m.WifiHealthPage,

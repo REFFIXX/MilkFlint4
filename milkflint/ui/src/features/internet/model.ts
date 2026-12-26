@@ -3,7 +3,7 @@
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { type Change, list, type Section, str } from '@/lib/api/uci';
-import { BOARD_RATED, linkSpeed, speedText } from '../dashboard/ports';
+import { linkSpeed, speedText } from '../dashboard/ports';
 import { isPppoeDevice, pppoeDevice, queueMove } from '../sqm/model';
 import { type ClientIdMode, fromStored, toStored } from './client-id';
 
@@ -338,8 +338,14 @@ export type PortRoleResult = { ok: true; changes: Change[] } | { ok: false; erro
  * is left alone; a wan6 that named the old port follows the new one.
  * Smart Queue is not rewritten here.
  */
-export function portRoleChanges(sections: readonly Section[], nextPort: string, liveMac?: string): PortRoleResult {
-  if (BOARD_RATED[nextPort] === undefined) return { ok: false, error: 'That port is not on this board.' };
+export function portRoleChanges(
+  sections: readonly Section[],
+  /** the router's own ports */
+  board: readonly string[],
+  nextPort: string,
+  liveMac?: string,
+): PortRoleResult {
+  if (!board.includes(nextPort)) return { ok: false, error: 'That port is not on this board.' };
   const wan = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
   if (wan === undefined) return { ok: false, error: 'The WAN interface is missing.' };
   const currentDevice = str(wan, 'device') ?? 'wan';

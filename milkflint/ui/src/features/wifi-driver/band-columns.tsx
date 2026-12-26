@@ -3,7 +3,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
-import { bandLabel, type RadioForm } from '../wifi/model';
+import { radioLabel, type RadioForm } from '../wifi/model';
 
 export function BandColumns({
   topic,
@@ -27,7 +27,7 @@ export function BandColumns({
         {forms.map((f) => (
           <section key={f.radio} aria-labelledby={`${f.radio}-${topic}-band`} className="flex min-w-0 flex-col">
             <h3 id={`${f.radio}-${topic}-band`} className="border-b pb-2 text-sm font-semibold">
-              {bandLabel(f.band)}
+              {radioLabel(f)}
             </h3>
             <div className="divide-y">{children(f)}</div>
           </section>
@@ -37,34 +37,29 @@ export function BandColumns({
   );
 }
 
-/** Where a band can't have the setting, and what to do about it. */
-export function NotHere({ children }: { children: ReactNode }): ReactElement {
-  return <p className="py-3.5 text-sm text-muted-foreground">{children}</p>;
-}
-
 /** The band's Wi-Fi mode is older than Wi-Fi 6, which the setting needs. */
 export function NeedsWifi6(): ReactElement {
   return (
-    <NotHere>
+    <>
       Needs Wi-Fi 6: this band runs an older Wi-Fi mode.{' '}
       <a href={href('wifi')} className="font-medium link">
         Change it on Networks &amp; radios
       </a>
       .
-    </NotHere>
+    </>
   );
 }
 
 /** The band has no access point of its own for a network setting to go on. */
 export function NoNetwork(): ReactElement {
   return (
-    <NotHere>
+    <>
       This band has no network of its own.{' '}
       <a href={href('wifi')} className="font-medium link">
         Set it up in Networks &amp; radios
       </a>
       .
-    </NotHere>
+    </>
   );
 }
 

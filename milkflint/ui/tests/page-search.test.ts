@@ -117,7 +117,9 @@ test('the real menu: radar opens the radar scan and the radar log, wifi finds th
   // the menu's pages load no page code until one is drawn
   const { groupOf: realGroupOf, menuFor } = await import('@/features/index');
   for (const mode of ['router', 'ap'] as const) {
-    const menuPages = menuFor(mode).flatMap((e): Feature[] => (e.kind === 'page' ? [e.feature] : [...e.group.features]));
+    const menuPages = menuFor(mode, undefined).flatMap((e): Feature[] =>
+      e.kind === 'page' ? [e.feature] : [...e.group.features],
+    );
     const hits = (q: string): string[] => searchPages(q, menuPages, realGroupOf).map((m) => m.href);
     assert.deepEqual(hits('radar').slice(0, 2), ['#/logs/radar', '#/wifi-scan/radar'], mode);
     assert.ok(hits('wifi').includes('#/wifi'), mode);
@@ -134,7 +136,9 @@ test('the real menu: radar opens the radar scan and the radar log, wifi finds th
     assert.equal(hits('your lists').includes('#/banip/lists'), mode === 'router', mode);
   }
   // every section's page is in the router's menu, so none is left out of the search by accident
-  const routerPages = menuFor('router').flatMap((e): Feature[] => (e.kind === 'page' ? [e.feature] : [...e.group.features]));
+  const routerPages = menuFor('router', undefined).flatMap((e): Feature[] =>
+    e.kind === 'page' ? [e.feature] : [...e.group.features],
+  );
   for (const s of sections)
     assert.ok(
       routerPages.some((p) => p.id === s.page),

@@ -11,10 +11,17 @@ on() {
 			set wireless.default_$radio.key='vm-test-1234'
 		X
 	done
+	# the band of a radio that can run on more than one
+	uci -q batch <<-X
+		set wireless.$(radios | head -n 1).band='2g'
+		set wireless.$(radios | head -n 1).channel='auto'
+		set wireless.$(radios | head -n 1).htmode='HE20'
+	X
 	uci commit wireless
 	wifi reload
 }
 check() {
+	is "wireless.$(radios | head -n 1).band" 2g
 	for radio in $(radios); do
 		is "wireless.default_$radio.ssid" "VM $radio"
 		want "VM $radio is on the air" "iw dev | grep -q 'ssid VM $radio'" 90

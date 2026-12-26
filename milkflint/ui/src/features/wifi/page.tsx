@@ -5,6 +5,8 @@
 // waiting to start. The driver's knobs (airtime, wake times,
 // spatial reuse…) are on the Wi-Fi driver page under Advanced, which each
 // band's card links to.
+import { twinOf } from '@/lib/twins';
+import { moveBack, moveToBand, optionsOn } from './band-choice';
 import { WifiIcon, WifiOffIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -24,7 +26,7 @@ import { loadWifi } from './load';
 import { MLO_MIN_LINKS, mloChanged, mloChanges, type MloForm, mloImpacts, mloRadiosNeeded, mloSaveErrors } from './mlo';
 import { MloCard } from './mlo-card';
 import {
-  bandLabel,
+  radioLabel,
   bandOrder,
   encryptionWhenEnablingAll,
   impactLines,
@@ -92,7 +94,12 @@ export function WifiPage(): ReactElement {
   const { state, apply } = useApply(onApplied);
 
   const saved = useMemo(() => [...(data?.forms ?? [])].sort((a, b) => bandOrder(a.band) - bandOrder(b.band)), [data]);
-  const forms = useMemo(() => saved.map((f) => edits[f.radio] ?? f), [saved, edits]);
+  const forms = useMemo(() => {
+    const edited = saved.map((f) => edits[f.radio] ?? f);
+    // a radio on another band can make or end a pair
+    const named = edited.map((f) => ({ name: f.radio, band: f.band }));
+    return edited.map((f) => ({ ...f, twin: twinOf(named, f.radio) }));
+  }, [saved, edits]);
   const country = countryEdit ?? (data === undefined ? '' : data.country === '' ? data.fill : data.country);
   const countryDirty = data !== undefined && country !== data.country;
   const wifiAllOff = data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled;
@@ -124,7 +131,14 @@ export function WifiPage(): ReactElement {
     mlo?.enabled !== true &&
     (saved.some((f) => f.enabled) || savedMlo?.enabled === true);
   const warnings = impactLines(impacts, allOff);
-  const turningOff = impacts.filter((im) => im.kind === 'off').map((im) => bandLabel(im.band));
+  if (
+    saved.some((f) => f.enabled && f.band === '2g') &&
+    !allOff &&
+    !forms.some((f) => f.enabled && f.band === '2g') &&
+    forms.some((f, i) => f.band !== saved[i]?.band)
+  )
+    warnings.push('No radio is left on 2.4 GHz: smart plugs, bulbs and older devices often have only that band.');
+  const turningOff = impacts.filter((im) => im.kind === 'off').map(radioLabel);
   const confirm: SaveConfirm | undefined =
     turningOff.length === 0
       ? undefined
@@ -252,7 +266,13 @@ export function WifiPage(): ReactElement {
                   form={f}
                   saved={saved[i] ?? f}
                   live={live?.find((b) => b.radio === f.radio)}
-                  options={data?.options[f.radio]}
+                  options={optionsOn(data?.options[f.radio], f.band)}
+                  onBand={(band) => {
+                    setEdits((e) => ({
+                      ...e,
+                      [f.radio]: band === saved[i]?.band ? moveBack(f, saved[i]) : moveToBand(f, band, data?.options[f.radio]),
+                    }));
+                  }}
                   rules={rules}
                   onChange={set(f)}
                   onShowRadar={

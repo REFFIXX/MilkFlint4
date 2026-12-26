@@ -106,6 +106,23 @@ export function readForm(wireless: Section[], usteer: Section[], milkflint: Sect
 /** What this page wrote for every network up to 3.2.8. */
 const OLD_DOMAIN = '4f57';
 
+/**
+ * usteer moves no device with a weak signal unless it is told to, and then it
+ * sets a deadline. hostapd deletes the keys of a device with a deadline, so the
+ * next access point refuses its Fast Transition (status 53). Without one, the
+ * device keeps its keys and its connection. `uci-defaults` writes the same values.
+ */
+export const STEERING: Readonly<Record<string, string>> = {
+  // ask, without a deadline
+  aggressiveness: '1',
+  // below -75 dBm, look for an access point that hears the device better ...
+  roam_scan_snr: '-75',
+  // ... by more than 10 dB
+  signal_diff_threshold: '10',
+  // nothing found: leave the device alone for a minute, not to drain its battery
+  roam_scan_timeout: '60000',
+};
+
 export type Smooth = 'on' | 'off' | 'custom';
 
 /** The page's one switch: all four parts of roaming on, none, or some of them. */
@@ -207,11 +224,14 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
     }
   }
 
+  // Only what nobody chose: somebody's own value stays.
+  const steering = (sec: Section | undefined): Record<string, string> =>
+    form.usteer ? Object.fromEntries(Object.entries(STEERING).filter(([option]) => str(sec, option) === undefined)) : {};
   const usteerSections = usteer.filter((s) => s['.type'] === 'usteer' || s['.name'] === 'usteer');
   const usteerEnabled = form.usteer ? '1' : '0';
   if (usteerSections.length > 0) {
     for (const sec of usteerSections) {
-      changes.push({ op: 'set', config: 'usteer', section: sec['.name'], values: { enabled: usteerEnabled } });
+      changes.push({ op: 'set', config: 'usteer', section: sec['.name'], values: { enabled: usteerEnabled, ...steering(sec) } });
       if (str(sec, 'disabled') !== undefined) {
         changes.push({ op: 'unset', config: 'usteer', section: sec['.name'], options: ['disabled'] });
       }
@@ -221,7 +241,7 @@ export function toChanges(form: RoamingForm, wireless: Section[], usteer: Sectio
       op: 'add',
       config: 'usteer',
       type: 'usteer',
-      values: { enabled: '1' },
+      values: { enabled: '1', ...steering(undefined) },
     });
   }
 

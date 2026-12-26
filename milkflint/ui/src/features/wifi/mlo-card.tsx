@@ -2,6 +2,7 @@
 // cards: whether it's on, its name and password, the bands it links (each
 // with what that band is doing now), and what can go wrong with it. Off, it
 // is one short explanation and the switch; the page saves (page.tsx).
+import { useDevice } from '@/lib/device';
 import { EyeIcon, EyeOffIcon, FlaskConicalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { explain } from '@/components/explain';
@@ -17,7 +18,7 @@ import { wifiQrText } from '@/lib/qr';
 import { cn } from '@/lib/utils';
 import type { LiveBand } from './live';
 import { MLO_MIN_LINKS, MLO_SECTION, type MloCardProps, type MloForm, type MloSecurity, mloSecurity } from './mlo';
-import { bandLabel, bandOrder, type RadioForm } from './model';
+import { radioLabel, bandOrder, type RadioForm } from './model';
 
 /** "5 GHz", "5 GHz and 6 GHz", "2.4 GHz, 5 GHz and 6 GHz". */
 function sentenceList(items: readonly string[]): string {
@@ -218,7 +219,7 @@ function BandRow({
   picked: boolean;
   onPick: (picked: boolean) => void;
 }): ReactElement {
-  const name = bandLabel(band.band);
+  const name = radioLabel(band);
   const id = `mlo-link-${band.radio}`;
   return (
     <li className="flex items-center gap-3 py-2.5">
@@ -256,6 +257,9 @@ function Part({ title, hint, children }: { title: string; hint: ReactNode; child
 }
 
 export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: set }: MloCardProps): ReactElement | null {
+  // so too while the router has not said what it is
+  const device = useDevice();
+  const stalls = device === undefined || device.quirks.includes('auto-channel-6g-stalls');
   const bands = [...unordered].sort((a, b) => bandOrder(a.band) - bandOrder(b.band));
   // one band can't be linked to anything: there's nothing to offer
   if (bands.length < MLO_MIN_LINKS) return null;
@@ -280,13 +284,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
             <Badge variant="outline">Wi-Fi 7</Badge>
             <MloState saved={saved} links={savedLinks.map((b) => liveOf(b.radio))} />
           </div>
-          <CardDescription>
-            {statusLine(
-              mlo,
-              saved,
-              savedLinks.map((b) => bandLabel(b.band)),
-            )}
-          </CardDescription>
+          <CardDescription>{statusLine(mlo, saved, savedLinks.map(radioLabel))}</CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           {mlo.enabled !== saved.enabled && (
@@ -302,7 +300,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once: faster,
           and steadier when one band gets busy.
           {onlyNetwork ? '' : ' Older devices gain nothing from it and keep using each band’s own network above.'}
@@ -326,8 +324,8 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                   status={
                     sameName !== undefined && (
                       <span className="text-warning">
-                        {bandLabel(sameName.band)}’s own network has this name too: a device can then join either one, and you
-                        can’t tell which.
+                        {radioLabel(sameName)}’s own network has this name too: a device can then join either one, and you can’t
+                        tell which.
                       </span>
                     )
                   }
@@ -394,14 +392,14 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                       {errors.radios}
                     </p>
                   )}
-                  {onAuto.length > 0 && (
+                  {stalls && onAuto.length > 0 && (
                     <Note
                       tone="warning"
                       icon={<TriangleAlertIcon />}
-                      title={`${sentenceList(onAuto.map((b) => bandLabel(b.band)))} ${onAuto.length === 1 ? 'picks its' : 'pick their'} channel automatically`}
+                      title={`${sentenceList(onAuto.map(radioLabel))} ${onAuto.length === 1 ? 'picks its' : 'pick their'} channel automatically`}
                       className="pt-1.5"
                     >
-                      On the Flint 4 a Multi-Link network can hang while it starts when a linked 5 or 6 GHz band chooses its own
+                      On this router a Multi-Link network can hang while it starts when a linked 5 or 6 GHz band chooses its own
                       channel, and then none of its bands come up. Set a fixed channel in that band’s card above (on 6 GHz, 37 is
                       a good one) before you save.
                     </Note>

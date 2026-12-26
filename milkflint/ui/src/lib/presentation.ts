@@ -4,9 +4,10 @@
 import { useId, useState } from 'react';
 import { useTheme } from '@/lib/theme';
 
-/** True when the theme keeps explanations behind a "?". */
-export function useOnRequest(): boolean {
-  return useTheme().theme.presentation.explanations === 'on-request';
+/** True when the theme keeps explanations behind a "?"; `page`: the line under a page's title. */
+export function useOnRequest(of: 'part' | 'page' = 'part'): boolean {
+  const { explanations } = useTheme().theme.presentation;
+  return explanations === 'on-request' || (explanations === 'page' && of === 'part');
 }
 
 /** A "?" and the panel it opens: whether it's open, the toggle, and the panel's id. */

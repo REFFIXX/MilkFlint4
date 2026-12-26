@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type DevicePort, getDevice } from '@/lib/device';
 import { call } from '@/lib/ubus';
 
 const address = z.object({ address: z.string(), mask: z.number() });
@@ -61,12 +62,12 @@ export function getDevices(): Promise<Record<string, NetworkDevice>> {
   return call('network.device', 'status', {}, z.record(z.string(), deviceSchema));
 }
 
-const portSchema = z.object({ role: z.string(), device: z.string() });
-export type BuiltinPort = z.output<typeof portSchema>;
+export type BuiltinPort = Pick<DevicePort, 'role' | 'device'> & Partial<Pick<DevicePort, 'label' | 'case' | 'max' | 'chip'>>;
 
-/** The router's own Ethernet ports (its board's list, as LuCI's port status reads it): "lan1"…, and the WAN port. */
-export function getBuiltinPorts(): Promise<BuiltinPort[]> {
-  return call('luci', 'getBuiltinEthernetPorts', {}, z.object({ result: z.array(portSchema) })).then((r) => r.result);
+/** The router's own Ethernet ports: "lan1"…, and the WAN port. Not those of an old switch, which have no device. */
+export async function getBuiltinPorts(): Promise<BuiltinPort[]> {
+  const device = await getDevice();
+  return device.ports.filter((p) => p.kind !== 'switch' && p.present !== false);
 }
 
 const leaseSchema = z.object({
@@ -118,6 +119,7 @@ export function ipv4(iface: NetworkInterface | undefined): string | undefined {
 }
 
 const neighborSchema = z.object({
+  /** Empty for a device that a port hears and that has not talked to the router itself. */
   ip: z.string(),
   mac: z.string(),
   dev: z.string(),
@@ -181,19 +183,23 @@ export interface Ipv4Subnet {
   name: string;
   address: string;
   mask: number;
+  /** The bridge or port it is on. */
+  device?: string | undefined;
 }
 
 /**
  * IPv4 subnets the router itself is on, other than the internet side.
  * A /25 guest VLAN counts; a /32 tunnel address does not (it has no hosts).
  */
-export function localIpv4Subnets(interfaces: readonly Pick<NetworkInterface, 'interface' | 'ipv4-address'>[]): Ipv4Subnet[] {
+export function localIpv4Subnets(
+  interfaces: readonly (Pick<NetworkInterface, 'interface' | 'ipv4-address'> & { device?: string | undefined })[],
+): Ipv4Subnet[] {
   const out: Ipv4Subnet[] = [];
   for (const i of interfaces) {
     if (isUplinkInterface(i.interface)) continue;
     for (const a of i['ipv4-address'] ?? []) {
       if (a.mask < 1 || a.mask > 30) continue;
-      out.push({ name: i.interface, address: a.address, mask: a.mask });
+      out.push({ name: i.interface, address: a.address, mask: a.mask, device: i.device });
     }
   }
   return out;

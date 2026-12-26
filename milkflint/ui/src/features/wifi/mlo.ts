@@ -247,21 +247,32 @@ export function mloImpacts(
   bandImpacts: readonly Impact[],
 ): Impact[] {
   const impacts: Impact[] = [];
+  // as they are now, the names bandImpacts has too
+  const now = forms.map((f) => {
+    const s = saved.find((x) => x.radio === f.radio) ?? f;
+    return { ...f, band: s.band, twin: s.twin };
+  });
   const written = mloChanges(m, before, forms).length > 0;
   // a radio it no longer needs goes off, with anything else on it (a guest network)
   const released = written ? mloRadiosReleased(m, before, forms) : [];
-  for (const f of forms) {
-    if (released.includes(f.radio) && !bandImpacts.some((im) => im.band === f.band)) {
-      impacts.push({ band: f.band, kind: 'off', changed: [], radarS: 0 });
+  for (const f of now) {
+    if (released.includes(f.radio) && !bandImpacts.some((im) => im.band === f.band && im.twin === f.twin)) {
+      impacts.push({ band: f.band, ...(f.twin !== undefined && { twin: f.twin }), kind: 'off', changed: [], radarS: 0 });
     }
   }
   if (written) {
     const radios = new Set([...linked(before.radios, saved), ...linked(m.radios, forms)]);
-    for (const f of forms) {
+    for (const f of now) {
       // a band that was off has no devices to drop; one turning off says so itself
       if (!radios.has(f.radio) || !f.enabled || saved.find((s) => s.radio === f.radio)?.enabled !== true) continue;
-      if (bandImpacts.some((im) => im.band === f.band)) continue;
-      impacts.push({ band: f.band, kind: 'restart', changed: [], radarS: radarCheckSeconds(f, options[f.radio]) });
+      if (bandImpacts.some((im) => im.band === f.band && im.twin === f.twin)) continue;
+      impacts.push({
+        band: f.band,
+        ...(f.twin !== undefined && { twin: f.twin }),
+        kind: 'restart',
+        changed: [],
+        radarS: radarCheckSeconds(f, options[f.radio]),
+      });
     }
   }
   if (!before.enabled) return impacts;

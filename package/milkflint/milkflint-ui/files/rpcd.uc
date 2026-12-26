@@ -520,6 +520,7 @@ const methods = {
 			if (!rtnl)
 				return { neighbors: out };
 			const fdb = {};
+			const known = {};
 			const port_wireless = {};
 			const is_wireless = (dev) => {
 				if (dev in port_wireless)
@@ -563,8 +564,16 @@ const methods = {
 						row.wireless = is_wireless(port);
 					}
 				}
+				if (n.dst != null)
+					known[lc(n.lladdr)] = true;
 				push(out, row);
 			}
+			// A device that never talks to the router itself has no address here (a printer or
+			// NAS with an address set on it), but its port still hears it.
+			for (let br, table in fdb)
+				for (let mac, port in table)
+					if (!known[mac] && !is_wireless(port))
+						push(out, { ip: '', mac, dev: br, state: 0x04, bridge: true, port, wireless: false });
 			return { neighbors: out };
 		}
 	},

@@ -95,7 +95,7 @@ function mesh_summary(bus) {
 		running,
 		auto_config: c.get('mesh11sd', 'setup', 'auto_config') == '1',
 		portal_detect: c.get('mesh11sd', 'setup', 'portal_detect') ?? '1',
-		peers: mesh.peers(st, mesh.signals(st))
+		peers: mesh.peers(st, mesh.signals())
 	};
 }
 

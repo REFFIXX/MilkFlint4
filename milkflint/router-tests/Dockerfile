@@ -26,5 +26,5 @@ CMD ["/sbin/init"]
 FROM plugins AS network
 RUN apk add ip-full wireguard-tools
 # network-boot.sh installs the milkflint-ui package with its own Makefile, and all its services run.
-RUN apk add make bash coreutils-install ucode-mod-resolv
+RUN apk add make bash coreutils-install ucode-mod-resolv ucode-mod-rtnl
 CMD ["ash", "/repo/milkflint/router-tests/network-boot.sh"]

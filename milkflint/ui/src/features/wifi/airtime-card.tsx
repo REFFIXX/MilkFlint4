@@ -1,6 +1,8 @@
 // Airtime fairness on each band now: who is using the air, what the policy
 // makes of each device's link and the share it gives it, and the last minute.
 // Its switches are above it, on the Wi-Fi driver page's Airtime fairness card.
+import { twinOf } from '@/lib/twins';
+import { radioLabel } from './model';
 import {
   HourglassIcon,
   MoonIcon,
@@ -82,10 +84,6 @@ const track: Record<AirtimeClass, string> = {
 
 /** A part of a band's panel: a subhead at body size */
 const heading = 'text-sm font-semibold';
-
-function bandLabel(band: string): string {
-  return band === '2g' ? '2.4 GHz' : band === '5g' ? '5 GHz' : band === '6g' ? '6 GHz' : band;
-}
 
 /** A share of the air: "<1%" for some but under half a percent, so it doesn't read as none */
 function percent(share: number): string {
@@ -568,11 +566,10 @@ function LastMinute({ band, history, now }: { band: string; history: AirtimeRadi
   );
 }
 
-function RadioPanel({ radio, now }: { radio: AirtimeRadio; now: number }): ReactElement {
+function RadioPanel({ radio, band, now }: { radio: AirtimeRadio; band: string; now: number }): ReactElement {
   // the device under the pointer, in the bar or the list: picked out in both
   const [pointed, setActive] = useState<string>();
   const [all, setAll] = useState(false);
-  const band = bandLabel(radio.band);
   const segments = airtimeSegments(radio.devices, radio.busy, radio.other);
   // one that has left since isn't picked out any more
   const active = segments.some((s) => s.key === pointed) ? pointed : undefined;
@@ -680,6 +677,7 @@ export function AirtimeLive(): ReactElement {
   const { data } = usePoll(getAirtime, POLL_MS);
   const order = (band: string): number => ['2g', '5g', '6g'].indexOf(band);
   const radios = [...(data?.radios ?? [])].sort((a, b) => order(a.band) - order(b.band));
+  const named = radios.map((r) => ({ name: r.phy, band: r.band }));
 
   return (
     <div className="@container flex flex-col gap-4">
@@ -694,7 +692,7 @@ export function AirtimeLive(): ReactElement {
       ) : (
         <div className="flex flex-col divide-y">
           {radios.map((r) => (
-            <RadioPanel key={r.phy} radio={r} now={data.now} />
+            <RadioPanel key={r.phy} band={radioLabel({ band: r.band, twin: twinOf(named, r.phy) })} radio={r} now={data.now} />
           ))}
         </div>
       )}

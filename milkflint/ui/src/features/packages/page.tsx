@@ -21,6 +21,7 @@ import { useLoad } from '@/hooks/use-load';
 import { formatBytes } from '@/lib/format';
 import { call } from '@/lib/ubus';
 import { cn, errorMessage } from '@/lib/utils';
+import { AfterUpgradeCard } from './after-upgrade';
 
 const installedPkgSchema = z.object({
   name: z.string(),
@@ -187,6 +188,8 @@ export function PackagesPage(): ReactElement {
           </Alert>
         )}
 
+        <AfterUpgradeCard changed={data} />
+
         <Tabs label="Software" prefix="pkg" items={TABS} value={tab} onChange={setTab} />
 
         <TabPanel prefix="pkg" id="installed" value={tab}>
@@ -231,9 +234,9 @@ export function PackagesPage(): ReactElement {
                     ) : (
                       filtered.slice(0, 150).map((pkg) => (
                         <TableRow key={pkg.name}>
-                          <TableCell className="pl-6">
-                            <div className="flex flex-col">
-                              <span className="flex items-center gap-2 font-mono text-xs font-medium">
+                          <TableCell className="min-w-56 pl-6 whitespace-normal">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="flex items-center gap-2 font-mono text-xs font-medium break-all">
                                 {pkg.name}
                                 {pkg.pinned && (
                                   <Badge variant="secondary" className="gap-1">
@@ -243,7 +246,7 @@ export function PackagesPage(): ReactElement {
                                 {pkg.is_kmod && <Badge variant="outline">Kernel</Badge>}
                               </span>
                               {pkg.description !== '' && (
-                                <span className="line-clamp-1 text-xs text-muted-foreground">{pkg.description}</span>
+                                <span className="line-clamp-2 text-xs text-muted-foreground">{pkg.description}</span>
                               )}
                             </div>
                           </TableCell>
@@ -340,15 +343,15 @@ export function PackagesPage(): ReactElement {
                       <TableBody>
                         {results.map((pkg) => (
                           <TableRow key={pkg.name}>
-                            <TableCell className="pl-4">
-                              <div className="flex flex-col">
-                                <span className="flex items-center gap-2 font-mono text-xs font-medium">
+                            <TableCell className="min-w-56 pl-4 whitespace-normal">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="flex items-center gap-2 font-mono text-xs font-medium break-all">
                                   {pkg.name}
                                   {pkg.is_kmod && <Badge variant="warning">Kernel module blocked</Badge>}
                                   {pkg.installed && <Badge variant="success">Installed</Badge>}
                                 </span>
                                 {pkg.description !== '' && (
-                                  <span className="line-clamp-1 text-xs text-muted-foreground">{pkg.description}</span>
+                                  <span className="line-clamp-2 text-xs text-muted-foreground">{pkg.description}</span>
                                 )}
                               </div>
                             </TableCell>

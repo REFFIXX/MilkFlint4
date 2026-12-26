@@ -82,8 +82,8 @@ export function describeState(s: BanipStatus): StateWords {
  */
 export function turnOnText(nothingChosen: boolean): string {
   return nothingChosen
-    ? 'Turning it on downloads the Recommended lists and loads them into the router’s firewall. They use some of the router’s memory (Protection shows how much) and are downloaded again on a schedule, early in the morning by default.'
-    : 'Turning it on downloads the lists chosen under Protection and loads them into the router’s firewall. They use some of the router’s memory (shown there) and are downloaded again on the schedule under Updates.';
+    ? 'Turning it on loads the Recommended lists into the firewall. They use some memory and update early each morning.'
+    : 'Turning it on loads the lists chosen under Protection into the firewall. They use some memory and update on the schedule under Updates.';
 }
 
 // ---- a feed's direction and port limit ---------------------------------------------------

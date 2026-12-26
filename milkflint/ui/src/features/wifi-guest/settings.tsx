@@ -21,7 +21,7 @@ import { KindChoice } from './kind';
 import {
   apSections,
   bandCreds,
-  bandLabel,
+  radioLabel,
   type Creds,
   type Errors,
   generateKey,
@@ -316,14 +316,14 @@ export function NetworkSettings({
               )}
             >
               {on ? <CheckIcon className="size-4" aria-hidden /> : <span className="size-4" aria-hidden />}
-              {bandLabel(r.band)}
+              {radioLabel(r)}
             </button>
           );
         })}
       </div>
       {offBands.length > 0 && (
         <p className="text-xs text-warning">
-          {offBands.map((r) => bandLabel(r.band)).join(' and ')} {offBands.length === 1 ? 'is' : 'are'} off in{' '}
+          {offBands.map((r) => radioLabel(r)).join(' and ')} {offBands.length === 1 ? 'is' : 'are'} off in{' '}
           <a href={href('wifi')} className="font-medium underline underline-offset-2">
             Networks &amp; radios
           </a>
@@ -375,8 +375,8 @@ export function NetworkSettings({
             />
           ) : (
             bandCreds(form, data.radios).map(({ radio, creds }) => (
-              <section key={radio.name} aria-label={bandLabel(radio.band)}>
-                <h3 className="pt-4 text-sm font-medium">{bandLabel(radio.band)}</h3>
+              <section key={radio.name} aria-label={radioLabel(radio)}>
+                <h3 className="pt-4 text-sm font-medium">{radioLabel(radio)}</h3>
                 <div className="divide-y">
                   <CredsFields
                     at={`${id}-${radio.name}`}
@@ -509,7 +509,7 @@ export function NetworkSettings({
                 <div key={r.name} className="flex flex-col gap-3">
                   <Field
                     id={`${id}-${r.name}-bssid`}
-                    label={`${bandLabel(r.band)} hardware address`}
+                    label={`${radioLabel(r)} hardware address`}
                     error={errors[`${id}-${r.name}-bssid`]}
                     {...explain(
                       'Optional fixed hardware address (BSSID) for this network on this band. Leave blank for the factory address. It has to be that address, or that address with only the first byte changed, and it has to differ from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',

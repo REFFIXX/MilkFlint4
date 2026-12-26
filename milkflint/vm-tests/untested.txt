@@ -16,7 +16,7 @@ mode                 vm/mode.sh goes to access point mode and back
 network-devices      shows what others set
 network-diagnostics  shows what others set
 network-quality      needs servers on the internet
-packages             installs from the internet
+packages             installs from the internet (router-tests/packages.sh has the part around an upgrade)
 radar-scan           needs the radios of the Flint 4
 startup              defaults.sh and each test look at the services
 system-overview      shows what others set

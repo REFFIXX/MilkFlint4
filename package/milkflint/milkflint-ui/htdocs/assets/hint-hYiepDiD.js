@@ -1,0 +1,1 @@
+function e(e){let t=/(?<!\b(?:e\.g|i\.e|etc|vs|approx))[.!?](?=\s+[A-Z0-9“"'(])/.exec(e);if(t===null)return{lead:e,rest:void 0};let n=t.index+1,r=e.slice(n).trim();return r.length<12?{lead:e,rest:void 0}:{lead:e.slice(0,n),rest:r}}export{e as t};

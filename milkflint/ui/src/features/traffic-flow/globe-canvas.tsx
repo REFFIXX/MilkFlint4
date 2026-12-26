@@ -406,35 +406,24 @@ export function GlobeCanvas({
       };
 
       // The glow and the shading do not move: they are painted once, for this size and theme.
-      const look = [w, h, dpr, r.toFixed(1), pal.bg, pal.web, pal.dns, pal.card, pal.fg].join();
+      const look = [w, h, dpr, r.toFixed(1), pal.bg, pal.quic, pal.card].join();
       if (look !== painted) {
         painted = look;
         paintLayer(under, w, h, dpr, (ctx) => {
-          // Atmospheric halo glow
-          const halo = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.38);
-          halo.addColorStop(0, withAlpha(pal.web, 18));
-          halo.addColorStop(0.55, withAlpha(pal.dns, 7));
-          halo.addColorStop(1, withAlpha(pal.bg, 0));
+          // A soft light behind the globe
+          const halo = ctx.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 1.32);
+          halo.addColorStop(0, withAlpha(pal.quic, 13));
+          halo.addColorStop(1, withAlpha(pal.quic, 0));
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
+          ctx.arc(cx, cy, r * 1.32, 0, Math.PI * 2);
           ctx.fill();
-
-          // Subtle outer orbital coordinate ring
-          ctx.save();
-          ctx.strokeStyle = withAlpha(pal.web, 16);
-          ctx.lineWidth = 1;
-          ctx.setLineDash([3, 7]);
-          ctx.beginPath();
-          ctx.arc(cx, cy, r * 1.11, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
 
           // Sphere body shaded from live theme tokens
           const sphere = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.05, cx, cy, r);
           sphere.addColorStop(0, pal.card);
           sphere.addColorStop(0.6, pal.bg);
-          sphere.addColorStop(1, withAlpha(pal.fg, 6));
+          sphere.addColorStop(1, pal.bg);
           ctx.fillStyle = sphere;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -442,17 +431,17 @@ export function GlobeCanvas({
         });
         paintLayer(over, w, h, dpr, (ctx) => {
           // Inner atmospheric rim
-          const rim = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+          const rim = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r);
           rim.addColorStop(0, withAlpha(pal.bg, 0));
-          rim.addColorStop(1, withAlpha(pal.web, 22));
+          rim.addColorStop(1, withAlpha(pal.quic, 11));
           ctx.fillStyle = rim;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.fill();
 
           // Sphere outline
-          ctx.strokeStyle = withAlpha(pal.web, 42);
-          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = withAlpha(pal.quic, 45);
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.stroke();
@@ -467,14 +456,14 @@ export function GlobeCanvas({
       ctx.clip();
 
       // Graticule lines
-      ctx.strokeStyle = withAlpha(pal.fg, 8);
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = withAlpha(pal.fg, 5);
+      ctx.lineWidth = 0.6;
       ctx.beginPath();
       for (const line of GRID) traceFront(line, 0);
       ctx.stroke();
 
       // Natural Earth's land: one fill and one coastline for all of it
-      ctx.fillStyle = withAlpha(pal.muted, 24);
+      ctx.fillStyle = withAlpha(pal.muted, 17);
       ctx.beginPath();
       for (const ring of LAND) {
         let front = 0;
@@ -485,8 +474,8 @@ export function GlobeCanvas({
         if (front > 0) traceLand(ring);
       }
       ctx.fill();
-      ctx.strokeStyle = withAlpha(pal.web, 46);
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = withAlpha(pal.fg, 26);
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       for (const ring of LAND) traceFront(ring, 0);
       ctx.stroke();
@@ -502,7 +491,7 @@ export function GlobeCanvas({
 
       for (const arc of activeArcs) {
         const colors = arcColor(arc.kind, pal);
-        ctx.lineWidth = Math.min(2.6, 0.95 + arc.weight * 0.2);
+        ctx.lineWidth = Math.min(1.7, 0.8 + arc.weight * 0.12);
         ctx.lineCap = 'round';
         ctx.strokeStyle = colors.stroke;
         ctx.beginPath();
@@ -519,18 +508,11 @@ export function GlobeCanvas({
           ctx.beginPath();
           traceFront(arc.path.subarray(from * 3, (to + 1) * 3), -0.05);
           ctx.strokeStyle = colors.glow;
-          ctx.lineWidth = 7;
+          ctx.lineWidth = 5;
           ctx.stroke();
           ctx.strokeStyle = colors.dot;
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 1.9;
           ctx.stroke();
-          turn(arc.path, head);
-          if (pz > -0.05) {
-            ctx.fillStyle = pal.fg;
-            ctx.beginPath();
-            ctx.arc(px, py, arc.kind === 'probe' ? 2.6 : 2.1, 0, Math.PI * 2);
-            ctx.fill();
-          }
         }
 
         // Destination endpoint beacon + ripple
@@ -542,15 +524,15 @@ export function GlobeCanvas({
           const pulse = reduceMotion ? 0 : (tGlobal * (arc.kind === 'probe' ? 1.8 : 0.9) + arc.phase * 3) % 1;
           ctx.strokeStyle = colors.glow;
           ctx.globalAlpha = (1 - pulse) * 0.7;
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(dx, dy, 3.5 + pulse * (arc.kind === 'probe' ? 16 : 9), 0, Math.PI * 2);
+          ctx.arc(dx, dy, 3.5 + pulse * (arc.kind === 'probe' ? 11 : 7), 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
 
           ctx.fillStyle = colors.dot;
           ctx.beginPath();
-          ctx.arc(dx, dy, arc.kind === 'probe' ? 3.5 : 2.8, 0, Math.PI * 2);
+          ctx.arc(dx, dy, arc.kind === 'probe' ? 2.8 : 2.3, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -559,10 +541,10 @@ export function GlobeCanvas({
       if (hRot.z > 0) {
         const hx = cx + hRot.x * r;
         const hy = cy - hRot.y * r;
-        const pulse = reduceMotion ? 0 : (tGlobal * 1.1) % 1;
+        const pulse = reduceMotion ? 0 : (tGlobal * 0.5) % 1;
         ctx.strokeStyle = withAlpha(pal.success, 75);
         ctx.globalAlpha = 1 - pulse;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(hx, hy, 5 + pulse * 18, 0, Math.PI * 2);
         ctx.stroke();
@@ -712,23 +694,23 @@ export function GlobeCanvas({
       />
 
       {/* Legend HUD */}
-      <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-2 rounded-lg border bg-popover/85 px-2.5 py-1.5 text-xs text-foreground backdrop-blur-xs">
+      <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-chart-2" /> HTTPS/TCP
+          <span className="size-1.5 rounded-full bg-chart-2" /> HTTPS/TCP
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-chart-3" /> QUIC/Gaming
+          <span className="size-1.5 rounded-full bg-chart-3" /> QUIC/Gaming
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-chart-4" /> DNS/VPN
+          <span className="size-1.5 rounded-full bg-chart-4" /> DNS/VPN
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-destructive" /> Blocked probe
+          <span className="size-1.5 rounded-full bg-destructive" /> Blocked probe
         </span>
       </div>
 
       {/* Interactive hint */}
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-popover/80 px-2 py-1 text-xs text-muted-foreground backdrop-blur-xs">
+      <div className="pointer-events-none absolute bottom-3 left-3 px-1 text-xs text-muted-foreground/80">
         Drag to turn · Scroll to zoom · Click a dot for that country
       </div>
 

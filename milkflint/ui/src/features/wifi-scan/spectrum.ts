@@ -282,15 +282,23 @@ export function channelLoads(band: BandId, networks: readonly ScannedNetwork[]):
 }
 
 /**
- * Where a network `width` MHz wide can go: on 2.4 GHz channels 1, 6 and 11
- * (the three that don't overlap each other), elsewhere every block of that
- * width, as the 20 MHz channels it covers. `allowed` holds the 20 MHz
- * channels the radio may use.
+ * Where a network `width` MHz wide can go: on 2.4 GHz channels 1, 6 and 11 at
+ * 20 MHz (the three that don't overlap each other), or 40 MHz bonded pairs
+ * 1–5, 7–11, and 9–13; elsewhere every block of that width, as the 20 MHz
+ * channels it covers. `allowed` holds the 20 MHz channels the radio may use;
+ * `blockAllowed` checks regulatory width rules (`max_bw` / `auto_bw`).
  */
-function blocksOf(band: BandId, width: number, allowed: ReadonlySet<number> | undefined): number[][] {
+function blocksOf(
+  band: BandId,
+  width: number,
+  allowed: ReadonlySet<number> | undefined,
+  blockAllowed?: (block: readonly number[], width: number) => boolean,
+): number[][] {
   const blocks: number[][] = [];
-  if (band === '2g') blocks.push([1], [6], [11]);
-  else {
+  if (band === '2g') {
+    if (width >= 40) blocks.push([1, 5], [7, 11], [9, 13]);
+    else blocks.push([1], [6], [11]);
+  } else {
     const n = Math.max(1, width / 20);
     const all = new Set(bandChannels(band));
     for (const start of band === '5g' ? [36, 100, 149] : [1]) {
@@ -300,11 +308,24 @@ function blocksOf(band: BandId, width: number, allowed: ReadonlySet<number> | un
       }
     }
   }
-  return blocks.filter((block) => allowed === undefined || block.every((c) => allowed.has(c)));
+  return blocks.filter(
+    (block) =>
+      (allowed === undefined || block.every((c) => allowed.has(c))) && (blockAllowed === undefined || blockAllowed(block, width)),
+  );
 }
 
-function blockSpan(band: BandId, block: readonly number[]): [number, number] {
+/** Frequency span [low, high] MHz covered by a block of 20 MHz channels. */
+export function blockSpan(band: BandId, block: readonly number[]): [number, number] {
   return [channelMhz(band, block[0] ?? 0) - 10, channelMhz(band, block.at(-1) ?? 0) + 10];
+}
+
+/** Overlap load for an arbitrary frequency span on a band. */
+export function spanLoad(band: BandId, span: readonly [number, number], networks: readonly ScannedNetwork[]): number {
+  const spanWidth = span[1] - span[0];
+  if (spanWidth <= 0) return 0;
+  return networks
+    .filter((n) => n.band === band)
+    .reduce((sum, n) => sum + (overlapMhz(span, spanOf(n)) / spanWidth) * loudness(n.signal), 0);
 }
 
 /**
@@ -317,13 +338,11 @@ export function quietest(
   width: number,
   networks: readonly ScannedNetwork[],
   allowed: ReadonlySet<number> | undefined,
+  blockAllowed?: (block: readonly number[], width: number) => boolean,
 ): { channels: number[]; load: number } | undefined {
   let best: { channels: number[]; load: number } | undefined;
-  for (const block of blocksOf(band, width, allowed)) {
-    const span = blockSpan(band, block);
-    const load = networks
-      .filter((n) => n.band === band)
-      .reduce((sum, n) => sum + (overlapMhz(span, spanOf(n)) / (span[1] - span[0])) * loudness(n.signal), 0);
+  for (const block of blocksOf(band, width, allowed, blockAllowed)) {
+    const load = spanLoad(band, blockSpan(band, block), networks);
     if (best === undefined || load < best.load - 0.001) best = { channels: block, load };
   }
   return best;
@@ -339,11 +358,14 @@ export function emptyNarrower(
   width: number,
   networks: readonly ScannedNetwork[],
   allowed: ReadonlySet<number> | undefined,
+  blockAllowed?: (block: readonly number[], width: number) => boolean,
 ): { width: number; blocks: number[][] } | undefined {
   if (band === '2g') return undefined;
   const here = networks.filter((n) => n.band === band);
   const empty = (w: number): number[][] =>
-    blocksOf(band, w, allowed).filter((block) => here.every((n) => overlapMhz(blockSpan(band, block), spanOf(n)) <= 0));
+    blocksOf(band, w, allowed, blockAllowed).filter((block) =>
+      here.every((n) => overlapMhz(blockSpan(band, block), spanOf(n)) <= 0),
+    );
   if (empty(width).length > 0) return undefined;
   for (let w = width / 2; w >= 20; w /= 2) {
     const blocks = empty(w);

@@ -150,7 +150,7 @@ export function TuningPage(): ReactElement {
     <>
       <PageHeader
         title="Performance Tuning"
-        description="How the Flint 4 moves packets and tunes kernel defaults. Live readbacks confirm what is actually running right now."
+        description="How the router moves packets and tunes kernel defaults. Live readbacks confirm what is actually running right now."
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />

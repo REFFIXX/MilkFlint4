@@ -1,6 +1,7 @@
 // What the Guest Wi-Fi page reads: OpenWrt's own config (UCI) for each
 // guest network's parts, MilkFlint's for their labels, and the access
 // points' connected devices.
+import { twinOf } from '@/lib/twins';
 import { getInterfaces, getLeases, ipToInt, type NetworkInterface, prefixLength } from '@/lib/api/network';
 import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
@@ -78,6 +79,7 @@ export async function loadGuest(): Promise<GuestData> {
   // as on Radios & SSIDs: a radio that's off with no access point (unused, or lent to something else) isn't offered
   const radios = guestRadioSections(wireless)
     .map((s): Radio => ({ name: s['.name'], band: str(s, 'band') ?? '', on: !bool(s, 'disabled') }))
+    .map((r, _, all) => ({ ...r, twin: twinOf(all, r.name) }))
     .sort((a, b) => ['2g', '5g', '6g'].indexOf(a.band) - ['2g', '5g', '6g'].indexOf(b.band));
   // a band's own network, not the Multi-Link one, is what a new guest network takes its DTIM and name from
   const mainAps = wireless.filter((s) => isApIface(s) && !isGuestIface(s) && !isMloIface(s));

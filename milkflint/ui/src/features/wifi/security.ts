@@ -22,9 +22,17 @@ const security6g = [
   },
 ] as const;
 
-/** The security modes a band may be set to. 6 GHz is WPA3 or OWE. */
-export function securityOptionsFor(band: string): readonly { value: string; label: string; hint: string }[] {
-  return band === '6g' ? security6g : securityOptions;
+/**
+ * The security modes a band may be set to. 6 GHz is WPA3 or OWE. Without WPA3 or OWE in the router's
+ * Wi-Fi program (some small builds), what needs it would keep the network off the air.
+ */
+export function securityOptionsFor(
+  band: string,
+  wpad?: Readonly<Record<string, boolean>>,
+): readonly { value: string; label: string; hint: string }[] {
+  return (band === '6g' ? security6g : securityOptions).filter(
+    (o) => !(o.value.startsWith('sae') && wpad?.['sae'] === false) && !(o.value === 'owe' && wpad?.['owe'] === false),
+  );
 }
 
 /** OWE encrypts without a password, the same as an open network for the password field. */

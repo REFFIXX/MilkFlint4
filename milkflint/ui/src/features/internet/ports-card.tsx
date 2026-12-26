@@ -1,16 +1,15 @@
-// The Flint 4 ports on the Internet page: role, the speed the board is
+// The router's ports on the Internet page: role, the speed each is
 // built for, the link that is up now, and which port is the internet port.
-import { InfoIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
-import { Note } from '@/components/note';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLoad } from '@/hooks/use-load';
 import { getBuiltinPorts, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
+import { useDevice } from '@/lib/device';
 import { cn, errorMessage } from '@/lib/utils';
-import { BOARD_RATED, boardPort, chipText, FLINT4_PORTS, portList, portsOf, speedText } from '../dashboard/ports';
+import { byCase, portList, portsOf, speedText } from '../dashboard/ports';
 
 export function InternetPorts({
   devices,
@@ -25,12 +24,12 @@ export function InternetPorts({
   sqmOn: boolean;
   onUsePort: (device: string) => Promise<boolean>;
 }): ReactElement {
-  const builtin = useLoad(() => getBuiltinPorts().catch(() => [...FLINT4_PORTS]));
-  const board = builtin.data !== undefined && builtin.data.length > 0 ? builtin.data : FLINT4_PORTS;
+  const builtin = useLoad(() => getBuiltinPorts().catch(() => []));
+  const board = builtin.data ?? [];
   const wan = interfaces?.find((i) => i.interface === 'wan');
-  const ports = portsOf(portList(board, devices ?? {}, wan), devices ?? {}, interfaces ?? [], () => undefined).sort(
-    (a, b) => (boardPort(a.device)?.casePort ?? 100) - (boardPort(b.device)?.casePort ?? 100),
-  );
+  const ports = portsOf(portList(board, devices ?? {}, wan), devices ?? {}, interfaces ?? [], () => undefined).sort(byCase);
+  const numbered = ports.some((p) => p.casePort !== undefined);
+  const wedges = useDevice()?.quirks.includes('wan-needs-power-cycle') === true;
   const [chosen, setChosen] = useState<string>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -40,13 +39,9 @@ export function InternetPorts({
     <Card>
       <CardHeading
         title="Ports"
-        description="Ports 01–10 match case labels. Any port can be assigned as WAN (default: Port 02)."
+        description={`${numbered ? 'The numbers are those on the case. ' : ''}Any of these ports can be the internet port.`}
       />
       <CardContent className="flex flex-col gap-4">
-        <Note tone="info" icon={<InfoIcon />} title="Port layout">
-          Port 02 (10G copper, wan) has a dedicated PHY. Ports 01 (SFP+) and 03–06 (2.5G) share the YT9224 switch; ports 07–10
-          (1G) share the MT7988 switch.
-        </Note>
         {devices === undefined ? (
           <p className="text-sm text-muted-foreground">Reading the ports…</p>
         ) : (
@@ -60,20 +55,21 @@ export function InternetPorts({
               <span />
             </li>
             {ports.map((p) => {
-              const face = boardPort(p.device);
-              const wedged = p.device === 'wan' && p.link && p.mbit === undefined;
-              const known = BOARD_RATED[p.device] !== undefined;
+              const wedged = wedges && p.device === 'wan' && p.link && p.mbit === undefined;
+              const known = board.some((b) => b.device === p.device);
               return (
                 <li
                   key={p.device}
                   className="grid gap-2 py-3 sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_9rem] sm:items-center sm:gap-3"
                 >
-                  <span className="font-medium tabular">{face === undefined ? '–' : String(face.casePort).padStart(2, '0')}</span>
+                  <span className="font-medium tabular">
+                    {p.casePort === undefined ? '–' : String(p.casePort).padStart(2, '0')}
+                  </span>
                   <span>
                     <span className="block font-medium">{p.label}</span>
                     <span className="block text-xs text-muted-foreground">
                       {p.device}
-                      {face === undefined ? '' : ` · ${chipText(face.chip)}`}
+                      {p.chip === undefined ? '' : ` · ${p.chip}`}
                     </span>
                   </span>
                   <span className="text-sm text-muted-foreground">{p.wan ? 'Internet' : 'LAN'}</span>

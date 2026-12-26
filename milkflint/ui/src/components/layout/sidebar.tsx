@@ -6,6 +6,7 @@ import { menuBands, menuFor, type MenuGroup } from '@/features';
 import type { Feature, GroupId } from '@/features/types';
 import { reboot, type Board, firmwareName } from '@/lib/api/system';
 import { href, type Route } from '@/lib/router';
+import { useDevice } from '@/lib/device';
 import { useRouterMode } from '@/lib/router-mode';
 import { logout } from '@/lib/session';
 import { cn, errorMessage } from '@/lib/utils';
@@ -200,7 +201,7 @@ export function Sidebar({
   board: Board | undefined;
   onNavigate?: () => void;
 }): ReactElement {
-  const bands = menuBands(menuFor(useRouterMode()));
+  const bands = menuBands(menuFor(useRouterMode(), useDevice()));
   const activeGroup = bands
     .flatMap((b) => b.entries)
     .find((e) => e.kind === 'group' && e.group.features.some((f) => f.id === active));

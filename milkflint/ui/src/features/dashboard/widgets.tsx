@@ -144,6 +144,8 @@ export const widgets = {
     group: 'Wi-Fi',
     sizes: [size(1, 1), size(2, 1)],
     render: ({ d }) => <WifiTile d={d} />,
+    // a router without a radio
+    hidden: ({ d }) => d.radios.length === 0,
   },
   radios: {
     title: 'Radios',
@@ -152,6 +154,8 @@ export const widgets = {
     group: 'Wi-Fi',
     sizes: [size(1, 1), size(2, 1)],
     render: ({ d }) => <RadiosCard d={d} />,
+    // a router without a radio
+    hidden: ({ d }) => d.radios.length === 0,
   },
   'busiest-devices': {
     title: 'Busiest Wi-Fi devices',
@@ -160,6 +164,8 @@ export const widgets = {
     group: 'Devices',
     sizes: [size(3, 2), size(2, 2), size(4, 1), size(4, 2), size(1, 1)],
     render: ({ d, size: s }) => (s.w === 1 ? <BusiestTile d={d} /> : <ClientsCard d={d} rows={s.h} />),
+    // a router without a radio
+    hidden: ({ d }) => d.radios.length === 0,
   },
   devices: {
     title: 'Devices',
@@ -245,7 +251,7 @@ export const widgets = {
     sizes: [size(2, 1), size(1, 1)],
     render: () => <GuestCard />,
     // a router-mode page: the main router has the guest network
-    hidden: ({ ap }) => ap,
+    hidden: ({ d, ap }) => ap || d.radios.length === 0,
   },
   banip: {
     title: 'banIP',

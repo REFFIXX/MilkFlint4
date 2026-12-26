@@ -1,0 +1,36 @@
+Subject: mesh11sd: do not end when a state file is not there
+
+With a mesh interface of your own and auto_config 0, nothing calls
+get_portal_state, which writes is_portal. And no radio may have the band of
+auto_mesh_band, so nothing writes active_mesh_ifname. ash ends a script that
+sources a missing file: procd started the daemon again every ten seconds.
+
+--- a/src/mesh11sd
++++ b/src/mesh11sd
+@@ -2838,6 +2838,17 @@
+ }
+ 
+ get_portal_type() {
++	# get_portal_state writes this file, and nothing calls that while
++	# auto_config is off. To read a missing file ends the daemon.
++	if [ ! -f "$tmpdir/is_portal" ]; then
++		get_portal_state
++
++		if [ ! -f "$tmpdir/is_portal" ]; then
++			portal_type="UNKNOWN"
++			return 0
++		fi
++	fi
++
+ 	. $tmpdir/is_portal
+ 	. $tmpdir/devicemac
+ 
+@@ -4258,6 +4269,8 @@
+ }
+ 
+ mobility_settings() {
++	# not there when no radio has the band of auto_mesh_band
++	[ -f "$tmpdir/active_mesh_ifname" ] || return 0
+ 	. $tmpdir/active_mesh_ifname
+ 	stanza=$(uci show wireless | grep ".ifname='$active_mesh_ifname'" | awk -F "." '{printf "%s.%s", $1, $2}')
+ 	radio=$(uci get "$stanza.device")

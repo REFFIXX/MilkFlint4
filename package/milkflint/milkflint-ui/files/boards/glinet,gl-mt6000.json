@@ -1,0 +1,11 @@
+{
+	"name": "GL.iNet Flint 2 (GL-MT6000)",
+	"ports": [
+		{ "device": "eth1", "case": 1, "label": "WAN", "max": 2500, "chip": "Own 2.5G PHY" },
+		{ "device": "lan1", "case": 2, "label": "LAN 1", "max": 2500, "chip": "Built-in switch" },
+		{ "device": "lan2", "case": 3, "label": "LAN 2", "max": 1000, "chip": "Built-in switch" },
+		{ "device": "lan3", "case": 4, "label": "LAN 3", "max": 1000, "chip": "Built-in switch" },
+		{ "device": "lan4", "case": 5, "label": "LAN 4", "max": 1000, "chip": "Built-in switch" },
+		{ "device": "lan5", "case": 6, "label": "LAN 5", "max": 1000, "chip": "Built-in switch" }
+	]
+}

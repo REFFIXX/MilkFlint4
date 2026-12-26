@@ -54,6 +54,9 @@ test('wired devices: reachable neighbours on a local subnet that aren’t on the
   assert.equal(wiredDevices(neighbors, [lan], new Set(['aa:00:00:00:00:03']), new Set(['192.168.1.254'])), 2);
   const withGuest = [...neighbors, n('10.232.75.20', 'aa:00:00:00:00:07')];
   assert.equal(wiredDevices(withGuest, [lan, guest], new Set(['aa:00:00:00:00:03']), new Set(['192.168.1.254'])), 3);
+  // a device that never talked to the router: only the bridge of a local network counts
+  const silent = [n('', 'aa:00:00:00:00:09', STALE), { ...n('', 'aa:00:00:00:00:10', STALE), dev: 'br-wan' }];
+  assert.equal(wiredDevices(silent, [{ ...lan, device: 'br-lan' }], new Set(), new Set()), 1);
   // nothing known: no table, an empty one (a router without the reader), no LAN address
   assert.equal(wiredDevices(undefined, [lan], new Set(), new Set()), undefined);
   assert.equal(wiredDevices([], [lan], new Set(), new Set()), undefined);

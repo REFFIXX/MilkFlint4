@@ -21,7 +21,10 @@ import { isGuestIface } from '../wifi-guest/guest';
 import { airtimeBandsOf, airtimeOf, airtimeOption } from './airtime';
 import { HOLD_BACK_OPTIONS, holdBackOf } from './hold-back';
 import { type MloForm, mloOf } from './mlo';
+import { bandsOf, holds } from './band-choice';
 import { inBand, type RadioForm, type RadioOptions, radiosCountry, type WifiData } from './model';
+import { getDevice } from '@/lib/device';
+import { twinOf } from '@/lib/twins';
 import { muruOf, muruOption } from './muru';
 import { sprOf, sprOption } from './spatial-reuse';
 import { twtOf, twtOption } from './twt';
@@ -77,6 +80,10 @@ export function wirelessForms(sections: readonly Section[], milkflint: readonly 
     return {
       radio: name,
       band,
+      twin: twinOf(
+        used.map((u) => ({ name: u['.name'], band: str(u, 'band') ?? '2g' })),
+        name,
+      ),
       // OpenWrt 25.12 ships the radio on and its access point off, so
       // either one being disabled means nothing is broadcasting. A radio
       // with no network of its own that's on for the Multi-Link network
@@ -113,17 +120,18 @@ export function wirelessForms(sections: readonly Section[], milkflint: readonly 
 }
 
 export async function loadWifi(part: WifiPart): Promise<WifiData> {
-  const [sections, status, milkflint] = await Promise.all([
+  const networks = part === 'networks';
+  const [sections, status, milkflint, router] = await Promise.all([
     getConfig('wireless'),
     getWirelessStatus(),
     getConfig('milkflint').catch((): Section[] => []),
+    networks ? getDevice().catch(() => undefined) : undefined,
   ]);
   const radios = sections.filter((s) => s['.type'] === 'wifi-device');
   const { forms, mlo } = wirelessForms(sections, milkflint);
   // the Multi-Link network's interface is on several radios: ask each radio by one of its own
   const mloSections = new Set(sections.filter((s) => s['.type'] === 'wifi-iface' && isMloIface(s)).map((s) => s['.name']));
 
-  const networks = part === 'networks';
   const options: Record<string, RadioOptions> = {};
   await Promise.all(
     forms.map(async (f) => {
@@ -145,11 +153,14 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
         };
         return;
       }
+      const section = radios.find((r) => r['.name'] === f.radio);
+      const all = section === undefined ? [] : bandsOf(section, router, status[f.radio]?.iwinfo?.phy);
+      const bands = all.length > 1 && all.some((b) => b.band === f.band) ? all : [];
       const [channels, txpowers, dfs, radar, spr, twt, muru] = await Promise.all([
         networks ? getFrequencies(device).catch(() => []) : [],
         networks ? getTxPowers(device).catch(() => []) : [],
         getDfsFrequencies(device).catch((): number[] => []),
-        f.band === '5g' ? getRadar(device).catch(() => undefined) : undefined,
+        f.band === '5g' || bands.some((b) => b.band === '5g') ? getRadar(device).catch(() => undefined) : undefined,
         networks ? undefined : getSpatialReuse(device).catch(() => undefined),
         networks ? undefined : getTwt(device).catch(() => undefined),
         networks ? undefined : getMuru(device).catch(() => undefined),
@@ -164,6 +175,7 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
         spr,
         twtLimits: twt?.supported === true,
         muru,
+        ...(bands.length > 1 && { choice: { bands, channels, ...holds(f.radio, sections, f.iface) } }),
       };
     }),
   );

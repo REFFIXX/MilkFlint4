@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -3 56 70" width="448" height="560" role="img" aria-label="MilkFlint">
+<title>MilkFlint</title>
+<style>
+.w3{animation:l 5s linear infinite}.fl{animation:fl 6s ease-in-out infinite}
+@keyframes l{to{transform:translateX(32px)}}@keyframes fl{50%{transform:translateY(-1.8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<defs><clipPath id="m"><path d="M32 2.4C32 2.4 52.4 29.5 52.4 43A20.4 19.6 0 0 1 11.6 43C11.6 29.5 32 2.4 32 2.4Z"/></clipPath></defs>
+<g class="fl">
+<path fill="#3a363b" stroke="#6b656c" stroke-width="1.8" stroke-linejoin="round" d="M32 2.4C32 2.4 52.4 29.5 52.4 43A20.4 19.6 0 0 1 11.6 43C11.6 29.5 32 2.4 32 2.4Z"/>
+<g clip-path="url(#m)"><path class="w3" fill="#fcfcfa" d="M-32 40.6 q8.0 -3.4 16.0 0 q8.0 3.4 16.0 0 q8.0 -3.4 16.0 0 q8.0 3.4 16.0 0 q8.0 -3.4 16.0 0 q8.0 3.4 16.0 0 q8.0 -3.4 16.0 0 q8.0 3.4 16.0 0 V70 H-32 Z"/></g>
+<circle cx="25.6" cy="46.2" r="2" fill="#2d2a2e"/><circle cx="38.4" cy="46.2" r="2" fill="#2d2a2e"/>
+<path fill="none" stroke="#ff6188" stroke-width="2.8" stroke-linecap="round" d="M24.4 51.6Q32 58.6 39.6 51.6"/>
+</g>
+</svg>

@@ -3,18 +3,9 @@
 // port carries, through a bridge or a VLAN.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { NetworkDevice, NetworkInterface } from '@/lib/api/network';
-import {
-  boardPort,
-  fastest,
-  linkSpeed,
-  portLabel,
-  portList,
-  portNetworks,
-  portsOf,
-  ratedMbit,
-  speedText,
-} from '@/features/dashboard/ports';
+import type { BuiltinPort, NetworkDevice, NetworkInterface } from '@/lib/api/network';
+import { fastest, linkSpeed, portLabel, portList, portName, portNetworks, portsOf, speedText } from '@/features/dashboard/ports';
+import { flint4Ports } from './flint4-ports.ts';
 
 const iface = (name: string, device: string, over: Partial<NetworkInterface> = {}): NetworkInterface => ({
   interface: name,
@@ -56,29 +47,33 @@ test('labels: WAN for the internet port, LAN n for lann, else the device', () =>
   assert.equal(portLabel({ role: 'wan', device: 'eth1' }), 'WAN');
   assert.equal(portLabel({ role: 'lan', device: 'lan1' }), 'LAN 1');
   assert.equal(portLabel({ role: 'lan', device: 'eth0' }), 'eth0');
-  assert.equal(portLabel({ role: 'lan', device: 'sfp' }), 'SFP+');
 });
 
-test('Flint 4 sockets keep the case name, including WAN/LAN 1 whose Linux name is wan', () => {
-  assert.equal(portLabel({ role: 'wan', device: 'wan' }), 'WAN/LAN 1');
-  assert.equal(portLabel({ role: 'lan', device: 'wan' }), 'WAN/LAN 1');
-  assert.equal(portLabel({ role: 'lan', device: 'lan2' }), 'WAN/LAN 2');
-  assert.equal(portLabel({ role: 'wan', device: 'lan3' }), 'LAN 3');
-  assert.equal(boardPort('sfp')?.casePort, 1);
-  assert.equal(boardPort('wan')?.chip, 'phy');
-  assert.equal(boardPort('lan2')?.chip, 'motorcomm');
-  assert.equal(boardPort('lan6')?.chip, 'soc');
-  assert.equal(boardPort('lan9')?.casePort, 10);
-  assert.equal(boardPort('lan1'), undefined);
+const flint4 = (device: string): BuiltinPort => flint4Ports.find((p) => p.device === device) ?? { role: 'lan', device };
+
+test('a socket with a number on the case keeps its printed name, whatever its job', () => {
+  assert.equal(portLabel(flint4('wan')), 'WAN/LAN 1');
+  assert.equal(portLabel({ ...flint4('wan'), role: 'lan' }), 'WAN/LAN 1');
+  assert.equal(portLabel({ ...flint4('lan3'), role: 'wan' }), 'LAN 3');
+  assert.equal(portName(flint4('wan')), 'Port 02, WAN/LAN 1');
+  assert.equal(flint4Ports.length, 10);
 });
 
-test('a Flint 4 port’s rated speed fills in only when the port advertises none', () => {
-  assert.equal(ratedMbit('lan2', undefined), 2500);
-  assert.equal(ratedMbit('lan2', 1000), 1000);
-  assert.equal(ratedMbit('sfp', undefined), 10000);
-  assert.equal(ratedMbit('wan', undefined), 10000);
-  assert.equal(ratedMbit('lan9', undefined), 1000);
-  assert.equal(ratedMbit('eth1', undefined), undefined);
+test('without numbers, "WAN" goes along with the internet', () => {
+  assert.equal(portLabel({ role: 'lan', device: 'eth1', label: 'WAN' }), 'eth1');
+  assert.equal(portLabel({ role: 'wan', device: 'lan2', label: 'LAN 2' }), 'WAN');
+  assert.equal(portLabel({ role: 'wan', device: 'eth2', label: 'WAN 2' }), 'WAN 2');
+  assert.equal(portLabel({ role: 'lan', device: 'eth0', label: 'LAN' }), 'LAN');
+  assert.equal(portName({ role: 'lan', device: 'lan2', label: 'LAN 2' }), 'LAN 2');
+});
+
+test('the speed in the router’s own file fills in only when the port advertises none', () => {
+  const max = (device: string, supported?: string[]): number | undefined =>
+    portsOf([flint4(device)], { [device]: { 'link-supported': supported } }, [], () => undefined)[0]?.maxMbit;
+  assert.equal(max('lan2'), 2500);
+  assert.equal(max('lan2', ['1000baseT-F']), 1000);
+  assert.equal(max('sfp'), 10000);
+  assert.equal(max('eth1'), undefined);
 });
 
 test('the board’s list, the WAN port first; without it, the switch’s ports and the WAN interface’s', () => {
@@ -149,8 +144,8 @@ test('each port’s state: a link and its speed, and traffic as the household se
       // the WAN port receives what's downloaded; a LAN port sends it on
       ['WAN', true, 1000, false, 2500, 300, 20],
       ['LAN 1', true, 1000, false, 1000, 90, 5],
-      ['WAN/LAN 2', false, undefined, false, 2500, undefined, undefined],
-      ['LAN 3', true, 100, true, 2500, undefined, undefined],
+      ['LAN 2', false, undefined, false, undefined, undefined, undefined],
+      ['LAN 3', true, 100, true, undefined, undefined, undefined],
     ],
   );
 });

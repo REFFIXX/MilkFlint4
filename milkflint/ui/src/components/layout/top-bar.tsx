@@ -3,6 +3,7 @@ import { type ReactElement, type ReactNode, useCallback, useEffect, useId, useRe
 import { menuFor, type MenuGroup } from '@/features';
 import type { Board } from '@/lib/api/system';
 import { href, type Route } from '@/lib/router';
+import { useDevice } from '@/lib/device';
 import { useRouterMode } from '@/lib/router-mode';
 import { logout } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -81,7 +82,7 @@ function GroupMenu({ group, active }: { group: MenuGroup; active: Route }): Reac
 
 /** The menu's entries in a row: pages as links, groups as drop-down menus. */
 function MenuEntries({ active }: { active: Route }): ReactElement {
-  const menu = menuFor(useRouterMode());
+  const menu = menuFor(useRouterMode(), useDevice());
   const currentClass = useCurrentClass();
   return (
     <>

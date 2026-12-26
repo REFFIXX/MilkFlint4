@@ -129,9 +129,9 @@ test('local subnets are every interface except the internet side', () => {
     iface('loopback', '127.0.0.1', 8),
   ]);
   assert.deepEqual(subnets, [
-    { name: 'lan', address: '10.232.85.1', mask: 25 },
-    { name: 'guest', address: '10.232.75.1', mask: 24 },
-    { name: 'iot', address: '10.232.95.1', mask: 24 },
+    { name: 'lan', address: '10.232.85.1', mask: 25, device: undefined },
+    { name: 'guest', address: '10.232.75.1', mask: 24, device: undefined },
+    { name: 'iot', address: '10.232.95.1', mask: 24, device: undefined },
   ]);
   assert.equal(subnetOf('10.232.75.20', subnets)?.name, 'guest');
   assert.equal(subnetOf('10.232.85.20', subnets)?.name, 'lan');

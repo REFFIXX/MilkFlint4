@@ -364,7 +364,7 @@ export function WifiHealthPage(): ReactElement {
                 <Card>
                   <CardHeading
                     title="Radios on air"
-                    description="Channel, width, transmit power, and noise floor per Flint 4 radio."
+                    description="Channel, width, transmit power, and noise floor of each radio."
                     action={<GoLink href={href('wifi-scan')}>Nearby Networks</GoLink>}
                   />
                   <CardContent className="flex flex-col gap-2">

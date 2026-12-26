@@ -8,6 +8,7 @@ import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { MoreSettings } from '@/components/more-settings';
 import { GoLink } from '@/components/page-kit';
 import { SaveBar } from '@/components/save-bar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,6 +28,7 @@ import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
 import { getMeshStatus, reloadMesh } from './api';
+import { NetworkCard } from './network-card';
 import { supports25RoamingMesh } from './compat';
 import {
   encryptionLabel,
@@ -144,7 +146,7 @@ export function MeshPage(): ReactElement {
   if (error !== undefined && data === undefined) {
     return (
       <>
-        <PageHeader title="Mesh" description="802.11s backhaul with mesh11sd." />
+        <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
         <LoadError
           error={error}
           retry={() => {
@@ -157,7 +159,7 @@ export function MeshPage(): ReactElement {
   if (data === undefined || current === undefined) {
     return (
       <>
-        <PageHeader title="Mesh" description="802.11s backhaul with mesh11sd." />
+        <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
         <FormSkeleton />
       </>
     );
@@ -180,10 +182,7 @@ export function MeshPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Mesh"
-        description="Join this Flint 4 to an 802.11s backhaul: pick Main or peer, match identity, then deploy more APs."
-      />
+      <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
 
       {!data.compatible && (
         <Alert variant="destructive" className="mb-4">
@@ -209,16 +208,14 @@ export function MeshPage(): ReactElement {
       )}
 
       <div className="flex flex-col gap-4 pb-24">
+        <NetworkCard status={status} />
+
         <Card>
           <CardHeading
             title="Role"
-            description="One Main talks to your ISP; the others are access-point peers on the same mesh."
+            description="One main router has the modem on its WAN port; the others are access points with nothing in theirs. Leave this router on Main · auto, then set up the others with the steps below."
           />
           <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              Recommended path: leave this Flint 4 on <strong className="text-foreground">Main · auto</strong> with the modem on
-              WAN, then flash other APs as peers with the script below (WAN unplugged on those).
-            </p>
             <div className="grid gap-3 sm:grid-cols-3">
               {(
                 [
@@ -455,122 +452,77 @@ export function MeshPage(): ReactElement {
         </Card>
 
         <Card>
-          <CardHeading title="Topology" description="A live map of this node and any mesh peers that have joined." />
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              What to expect: this Flint 4 shows as Main or Peer. Healthy peers list a MAC, signal (dBm — closer to 0 is
-              stronger), and a routing metric (lower is better). Empty peers usually means other APs are not flashed yet, or Mesh
-              ID / band do not match.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{status?.local?.hostname ?? 'This node'}</Badge>
-              <Badge variant={current.role === 'peer' ? 'secondary' : 'success'}>
-                {current.role === 'peer' ? 'Peer' : 'Main'}
-              </Badge>
-              {status?.local?.portalType !== undefined && status.local.portalType !== null && status.local.portalType !== '' && (
-                <Badge variant="outline" className="font-mono">
-                  {status.local.portalType}
-                </Badge>
-              )}
-              {status?.installed === false && <Badge variant="warning">mesh11sd missing</Badge>}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(status?.peers ?? []).length === 0 && (
-                <p className="text-sm text-muted-foreground sm:col-span-2">
-                  No peers yet. Use Deploy other APs below, keep the same Mesh ID and band, power the new AP near this one, then
-                  wait a minute for paths to appear.
-                </p>
-              )}
-              {(status?.peers ?? []).map((p) => (
-                <div key={p.id ?? p.mac ?? '?'} className="flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm">
-                  <div className="flex items-center gap-2">
-                    <WaypointsIcon className="size-4 text-muted-foreground" />
-                    <span className="font-medium">{p.hostname ?? p.mac ?? p.id ?? 'Peer'}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-                    {p.hops !== null && p.hops !== undefined && p.hops > 1 && <span>{p.hops} hops</span>}
-                    {p.mac !== undefined && p.mac !== null && p.mac !== '' && <span>{p.mac}</span>}
-                    {p.signal !== null && p.signal !== undefined && <span>{p.signal} dBm</span>}
-                    {p.metric !== null && p.metric !== undefined && <span>metric {p.metric}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
           <CardHeading
             title="Deploy other APs"
             description="Step-by-step: build an OpenWrt 25.12+ image for another AP and drop this first-boot script in."
           />
-          <CardContent className="flex flex-col gap-3">
-            <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-              <li>
-                Open{' '}
-                <a
-                  className="link underline-offset-2 hover:underline"
-                  href="https://firmware-selector.openwrt.org"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  firmware-selector.openwrt.org
-                </a>
-                , pick the AP model and OpenWrt <strong className="text-foreground">25.12+</strong>.
-              </li>
-              <li>
-                Customize packages: remove basic wpad and add{' '}
-                <code className="font-mono text-foreground">-wpad-basic-mbedtls wpad-mbedtls mesh11sd ip-full vxlan</code>.
-              </li>
-              <li>Paste the script below into the first-boot / custom script box, request the build, then flash the AP.</li>
-              <li>
-                Plug the new AP in with <strong className="text-foreground">WAN unplugged</strong> (peer). Only the Main keeps WAN
-                → modem. Match Mesh ID and band with this page.
-              </li>
-              <li>
-                The script leaves <code className="font-mono text-foreground">mesh11sd</code> stopped while auto-config is off, so
-                it will not log errors before a mesh interface exists. After flashing, keep WAN unplugged and either create a
-                mesh-mode wireless interface or enable auto-config; then start the daemon. The command is in the script comments.
-              </li>
-              <li>
-                The script starts with <strong className="text-foreground">auto-config off</strong> (
-                <code className="font-mono text-foreground">auto_config=0</code>
-                ). Keep WAN unplugged while enabling mesh auto-configuration on the remote AP.
-              </li>
-              <li>
-                Then open <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> and enable the same Fast Transition options
-                on every gate SSID.
-              </li>
-            </ol>
-            <pre className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-5">{script}</pre>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  copyText(script);
-                  setCopied(true);
-                  if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
-                  copyTimer.current = window.setTimeout(() => {
-                    copyTimer.current = undefined;
-                    setCopied(false);
-                  }, 1500);
-                }}
-              >
-                {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy first-boot script'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  downloadText('milkflint-mesh-firstboot.sh', script);
-                }}
-              >
-                <DownloadIcon /> Download
-              </Button>
-            </div>
+          <CardContent>
+            <MoreSettings title="Show the steps and the script">
+              <div className="flex flex-col gap-3 pt-4">
+                <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                  <li>
+                    Open{' '}
+                    <a
+                      className="link underline-offset-2 hover:underline"
+                      href="https://firmware-selector.openwrt.org"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      firmware-selector.openwrt.org
+                    </a>
+                    , pick the AP model and OpenWrt <strong className="text-foreground">25.12+</strong>.
+                  </li>
+                  <li>
+                    Customize packages: remove basic wpad and add{' '}
+                    <code className="font-mono text-foreground">-wpad-basic-mbedtls wpad-mbedtls mesh11sd ip-full vxlan</code>.
+                  </li>
+                  <li>Paste the script below into the first-boot / custom script box, request the build, then flash the AP.</li>
+                  <li>
+                    Plug the new AP in with <strong className="text-foreground">WAN unplugged</strong> (peer). Only the Main keeps
+                    WAN → modem. Match Mesh ID and band with this page.
+                  </li>
+                  <li>
+                    On the new AP, turn on auto-config or add a mesh-mode wireless interface, then start the daemon. The commands
+                    are in the script’s comments; until then it stays stopped.
+                  </li>
+                  <li>
+                    Then open <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> and enable the same Fast Transition
+                    options on every gate SSID.
+                  </li>
+                </ol>
+                <pre className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-5">
+                  {script}
+                </pre>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      copyText(script);
+                      setCopied(true);
+                      if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
+                      copyTimer.current = window.setTimeout(() => {
+                        copyTimer.current = undefined;
+                        setCopied(false);
+                      }, 1500);
+                    }}
+                  >
+                    {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy first-boot script'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      downloadText('milkflint-mesh-firstboot.sh', script);
+                    }}
+                  >
+                    <DownloadIcon /> Download
+                  </Button>
+                </div>
+              </div>
+            </MoreSettings>
           </CardContent>
         </Card>
       </div>

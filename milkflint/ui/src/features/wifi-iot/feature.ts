@@ -10,6 +10,7 @@ export const feature = {
   group: 'wifi',
   order: 25,
   routerOnly: true,
+  needs: { wifi: true },
   page: lazyPage(
     () => import('./page'),
     (m) => m.IotWifiPage,

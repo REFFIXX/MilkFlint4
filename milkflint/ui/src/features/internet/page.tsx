@@ -18,7 +18,16 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
-import { getDevices, getInterfaces, ipv4, type NetworkDevice, randomLocalMac, wanInterfaces, wanIpv6 } from '@/lib/api/network';
+import {
+  getBuiltinPorts,
+  getDevices,
+  getInterfaces,
+  ipv4,
+  type NetworkDevice,
+  randomLocalMac,
+  wanInterfaces,
+  wanIpv6,
+} from '@/lib/api/network';
 import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -41,7 +50,8 @@ import {
   wanPort,
 } from './model';
 import { InternetPorts } from './ports-card';
-import { boardPort } from '../dashboard/ports';
+import { useDevice } from '@/lib/device';
+import { portName } from '../dashboard/ports';
 
 async function loadInternet(): Promise<InternetForm> {
   const [sections, sqm] = await Promise.all([getConfig('network'), getConfig('sqm').catch(() => undefined)]);
@@ -124,8 +134,10 @@ function InternetAnswer({
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
   const link = wanLink(wan, data?.devices ?? {});
   const base = (wan?.device ?? wan?.l3_device ?? 'wan').replace(/\.\d+$/, '');
-  const face = boardPort(base);
-  const portName = face === undefined ? `${base}.` : `Port ${String(face.casePort).padStart(2, '0')}, ${face.face}.`;
+  const device = useDevice();
+  const wedges = device?.quirks.includes('wan-needs-power-cycle') === true;
+  const socket = device?.ports.find((p) => p.device === base);
+  const portText = `${socket === undefined ? base : portName(socket)}.`;
   // pppd keeps looking for a server without reporting anything, and a stop
   // (USER_REQUEST) leaves its code behind: neither says what's wrong
   const code = wan?.up === true || proto !== 'pppoe' ? undefined : wan?.errors?.[0]?.code;
@@ -211,10 +223,10 @@ function InternetAnswer({
             {link.duplex !== undefined && <span>{link.duplex}.</span>}
             <span>
               {!link.wedged
-                ? portName
+                ? portText
                 : base === 'wan'
-                  ? `${portName} It has a link and reports no speed. If the internet doesn’t work, turn the router off and on again: its 10G chip sometimes needs that.`
-                  : `${portName} It doesn’t report its speed.`}
+                  ? `${portText} It has a link and reports no speed.${wedges ? ' If the internet doesn’t work, turn the router off and on again: its 10G chip sometimes needs that.' : ''}`
+                  : `${portText} It doesn’t report its speed.`}
             </span>
           </span>
         </AnswerCell>
@@ -274,14 +286,20 @@ export function InternetPage(): ReactElement {
           busy={state.phase === 'applying'}
           sqmOn={bool(data?.sqmQueue, 'enabled')}
           onUsePort={async (device) => {
-            const [sections, sqm, devices] = await Promise.all([
+            const [sections, sqm, devices, ports] = await Promise.all([
               getConfig('network'),
               getConfig('sqm').catch(() => undefined),
               getDevices().catch((): Record<string, NetworkDevice> => ({})),
+              getBuiltinPorts(),
             ]);
             const wan = sections.find((s) => s['.name'] === 'wan');
             const current = wanPort(sections, str(wan, 'device') ?? 'wan');
-            const result = portRoleChanges(sections, device, devices[current.port]?.macaddr);
+            const result = portRoleChanges(
+              sections,
+              ports.map((p) => p.device),
+              device,
+              devices[current.port]?.macaddr,
+            );
             if (!result.ok) throw new Error(result.error);
             const follow = sqmFollowPort(sections, internetQueue(sqm), device);
             const changes = follow === undefined ? result.changes : [...result.changes, follow];

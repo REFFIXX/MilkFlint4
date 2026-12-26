@@ -3,8 +3,9 @@
 // already on Home says so, and can be added again (another Guest Wi-Fi, a
 // CPU tile beside its graph); one with nothing to show on this router says
 // that instead. No live previews: each would poll the router.
-import { PlusIcon } from 'lucide-react';
+import { CheckIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useId } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useDecorativeIcons } from '@/lib/presentation';
@@ -61,11 +62,17 @@ export function AddWidgetSheet({
                       <li key={id} className="flex items-start gap-3 px-4 py-3">
                         {icons && <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="text-sm font-medium">{title}</span>
+                          <span className="flex items-center gap-2 text-sm font-medium">
+                            {title}
+                            {on > 0 && (
+                              <Badge variant="success">
+                                <CheckIcon /> {on === 1 ? 'On Home' : `${String(on)} on Home`}
+                              </Badge>
+                            )}
+                          </span>
                           <span className="text-sm text-muted-foreground">{description}</span>
                           <span className="text-xs text-muted-foreground tabular">
                             {sizes.length === 1 ? 'Size' : 'Sizes'} {sizes.map(sizeLabel).join(', ')}
-                            {on > 0 && ` · ${on === 1 ? 'on Home' : `${String(on)} on Home`}`}
                           </span>
                         </div>
                         <div className="flex min-h-8 shrink-0 items-center">
@@ -83,7 +90,7 @@ export function AddWidgetSheet({
                                 onAdd(id);
                               }}
                             >
-                              <PlusIcon /> Add
+                              <PlusIcon /> {on > 0 ? 'Add again' : 'Add'}
                             </Button>
                           )}
                         </div>

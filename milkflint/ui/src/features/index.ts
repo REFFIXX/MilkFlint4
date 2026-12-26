@@ -48,6 +48,7 @@ import { feature as themes } from './themes/feature';
 import { feature as time } from './time/feature';
 import { feature as trafficFlow } from './traffic-flow/feature';
 import { feature as tuning } from './tuning/feature';
+import { type Device, fits } from '@/lib/device';
 import type { RouterMode } from '@/lib/router-mode';
 import type { Band, Feature, Group } from './types';
 import { feature as upgrade } from './upgrade/feature';
@@ -148,15 +149,17 @@ export const menu: readonly MenuEntry[] = [
   ...menuGroups.map((group): MenuEntry & { order: number } => ({ kind: 'group', group, order: group.order })),
 ].sort((a, b) => a.order - b.order);
 
-/** The menu in access point mode: without the pages only a router needs, and any group left empty. */
-const accessPointMenu: readonly MenuEntry[] = menu.flatMap((entry): MenuEntry[] => {
-  if (entry.kind === 'page') return entry.feature.routerOnly === true ? [] : [entry];
-  const features = entry.group.features.filter((f) => f.routerOnly !== true);
-  return features.length === 0 ? [] : [{ kind: 'group', group: { ...entry.group, features } }];
-});
-
-export function menuFor(routerMode: RouterMode | undefined): readonly MenuEntry[] {
-  return routerMode === 'ap' ? accessPointMenu : menu;
+/**
+ * The menu of this router: without the pages its hardware has no use for, and
+ * in access point mode without those only a router needs. No group stays empty.
+ */
+export function menuFor(routerMode: RouterMode | undefined, device: Device | undefined): readonly MenuEntry[] {
+  const shown = (f: Feature): boolean => !(routerMode === 'ap' && f.routerOnly === true) && fits(f.needs, device);
+  return menu.flatMap((entry): MenuEntry[] => {
+    if (entry.kind === 'page') return shown(entry.feature) ? [entry] : [];
+    const features = entry.group.features.filter(shown);
+    return features.length === 0 ? [] : [{ kind: 'group', group: { ...entry.group, features } }];
+  });
 }
 
 /** A menu entry's band; top-level pages (Home, Internet) are everyday ones. */

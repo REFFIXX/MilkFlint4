@@ -126,7 +126,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   const prefix = lanIp?.includes('/') === true ? Number(lanIp.split('/')[1]) : prefixLength(str(lan, 'netmask'));
   const live = localIpv4Subnets(interfaces);
   const subnets = live.length > 0 ? live : uciSubnets(network);
-  const nets = subnets.length > 0 ? subnets : [{ name: 'lan', address: routerIp, mask: prefix }];
+  const nets: Ipv4Subnet[] = subnets.length > 0 ? subnets : [{ name: 'lan', address: routerIp, mask: prefix }];
   const own = new Set(nets.map((s) => s.address));
 
   const devices = new Map<string, Device>();
@@ -152,7 +152,15 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     return d;
   };
 
+  /** where a device without a known address is */
+  const heardOn = new Map<string, string>();
   for (const n of neighbors) {
+    const heard = n.ip === '' ? nets.find((s) => s.device === n.dev)?.name : undefined;
+    if (heard !== undefined) {
+      const d = get(n.mac);
+      d.online = true;
+      heardOn.set(d.mac, heard);
+    }
     if (own.has(n.ip) || !inAnySubnet(n.ip, nets)) continue;
     const d = get(n.mac);
     d.ip = n.ip;
@@ -160,7 +168,9 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   }
   for (const [mac, h] of Object.entries(hints)) {
     const d = devices.get(macKey(mac));
-    if (d !== undefined) d.name = hintName(h) ?? d.name;
+    if (d === undefined) continue;
+    d.name = hintName(h) ?? d.name;
+    d.ip ??= h.ipaddrs?.find((ip) => inAnySubnet(ip, nets));
   }
   for (const l of leases) {
     const d = get(l.macaddr);
@@ -239,7 +249,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   }
 
   for (const d of devices.values()) {
-    d.network = d.ip === undefined ? undefined : subnetOf(d.ip, nets)?.name;
+    d.network = d.ip === undefined ? heardOn.get(d.mac) : subnetOf(d.ip, nets)?.name;
   }
 
   const onlineMacs = [...devices.values()].filter((d) => d.online).map((d) => d.mac);

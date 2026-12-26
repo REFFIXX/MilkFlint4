@@ -61,7 +61,9 @@ jobs:
         # The files in milkflint/ui/tests/router.
         test:
           - device-control
+          - devices
           - firewall
+          - vlans
           - vpn-client
     steps:
       - name: Checkout

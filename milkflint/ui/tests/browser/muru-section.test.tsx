@@ -102,7 +102,7 @@ test('master toggle reveals download (on) and upload (off with warning), and col
   await expect.element(mimoUl).toHaveAttribute('aria-checked', 'false');
   await expect.element(ofdmaUl).toHaveAttribute('aria-checked', 'false');
   await expect.element(screen.getByText(/periodic Wi-Fi pauses and latency spikes/)).toBeVisible();
-  await expect.element(screen.getByText('In use now: download MU-MIMO, download OFDMA.')).toBeVisible();
+  await expect.element(screen.getByText('Download MU-MIMO, download OFDMA')).toBeVisible();
   await expect.element(screen.getByText(/Needs beamforming and MU-MIMO on/)).not.toBeInTheDocument();
 
   await master.click();
@@ -139,7 +139,7 @@ test('the last flag switched off turns the master off too', async () => {
 test('MU-MIMO off in Networks & radios: the switch says so and "In use now" leaves it out', async () => {
   const screen = await render(<Harness band={{ muMimo: false }} />);
   await expect.element(screen.getByText(/Needs beamforming and MU-MIMO on/)).toBeVisible();
-  await expect.element(screen.getByText('In use now: download OFDMA.')).toBeVisible();
+  await expect.element(screen.getByText('Download OFDMA', { exact: true })).toBeVisible();
 });
 
 test('a Wi-Fi 5 band has one switch, downlink MU-MIMO', async () => {
@@ -151,7 +151,7 @@ test('a Wi-Fi 5 band has one switch, downlink MU-MIMO', async () => {
   await expect.element(screen.getByRole('switch', { name: 'Uplink MU-MIMO' })).not.toBeInTheDocument();
   await expect.element(screen.getByText(/periodic Wi-Fi pauses/)).not.toBeInTheDocument();
   // the driver's DL OFDMA flag is on, but Wi-Fi 5 can't use it
-  await expect.element(screen.getByText('In use now: download MU-MIMO.')).toBeVisible();
+  await expect.element(screen.getByText('Download MU-MIMO', { exact: true })).toBeVisible();
 
   await mimoDl.click();
   await expect.element(mimoDl).toHaveAttribute('aria-checked', 'false');

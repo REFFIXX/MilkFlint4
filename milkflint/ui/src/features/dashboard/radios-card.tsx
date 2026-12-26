@@ -1,3 +1,4 @@
+import { withTwin } from '@/lib/twins';
 import type { ReactElement } from 'react';
 import { formatBitrate, formatNumber } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -42,7 +43,7 @@ export function RadiosCard({ d }: { d: Dashboard }): ReactElement {
               )}
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold">{r.band ?? r.name}</span>
+                <span className="font-semibold">{withTwin(r.band ?? r.name, r.twin)}</span>
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Dot tone={r.off ? 'off' : r.up ? 'success' : 'warning'} />
                   {r.off ? 'Off' : r.up ? 'On' : 'Down'}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { snrOf } from '@/lib/snr';
-import { call } from '@/lib/ubus';
+import { call, UbusError, UbusStatus } from '@/lib/ubus';
 
 const radioStatus = z.object({
   up: z.boolean(),
@@ -50,7 +50,11 @@ export type RadioStatus = z.output<typeof radioStatus>;
  * rejects the session argument the web API adds to every call.
  */
 export function getWirelessStatus(): Promise<Record<string, RadioStatus>> {
-  return call('luci-rpc', 'getWirelessDevices', {}, z.record(z.string(), radioStatus));
+  // a router without a radio has no answer
+  return call('luci-rpc', 'getWirelessDevices', {}, z.record(z.string(), radioStatus)).catch((e: unknown) => {
+    if (e instanceof UbusError && e.code === UbusStatus.notFound) return {};
+    throw e;
+  });
 }
 
 const iwinfoInfo = z

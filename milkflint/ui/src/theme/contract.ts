@@ -189,9 +189,9 @@ export interface PresentationTokens {
   /**
    * Page, card and widget descriptions, setting hints and "Why?": 'shown' as
    * they are, or 'on-request' behind a "?" beside the title or label they
-   * belong to. Live state, errors and warnings show either way.
+   * belong to; 'page' keeps only the line under a page's title in sight. Live state, errors and warnings show either way.
    */
-  explanations: 'shown' | 'on-request';
+  explanations: 'shown' | 'page' | 'on-request';
   /**
    * Icons that only decorate (Home's widget titles, the menu's groups and
    * pages, search results). Icons that are the control or carry a state

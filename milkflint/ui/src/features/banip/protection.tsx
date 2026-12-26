@@ -492,7 +492,9 @@ function Catalogue({
           );
         })}
         {shown.filter(match).length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">No list matches “{q}”.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {q.trim() === '' ? 'No lists here.' : `No list matches “${q}”.`}
+          </p>
         )}
         {c.custom?.state === 'edited' && (
           <p className="flex items-start gap-2 text-sm text-warning">

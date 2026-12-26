@@ -15,7 +15,7 @@ import {
   prefixLength,
 } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
-import { BOARD_PORTS, boardPort, FLINT4_PORTS, linkSpeed, portList, ratedMbit, fastest } from '../dashboard/ports';
+import { byCase, fastest, linkSpeed, portLabel, portList } from '../dashboard/ports';
 import {
   deviceDnsChanges,
   dnsServerRuleChanges,
@@ -347,8 +347,13 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
   const wanDevice = str(wanIface, 'device') ?? 'wan';
   const liveWan = wanPort([...input.network], wanDevice);
   const wanLiveObj = input.interfaces.find((i) => i.interface === 'wan');
-  const board = input.builtin.length > 0 ? input.builtin : FLINT4_PORTS;
-  const rawList = portList(board, input.devices, wanLiveObj);
+  const rawList = portList(input.builtin, input.devices, wanLiveObj);
+  // What else a person put in a bridge (another card, a tunnel) is a port here too. Without it, a save
+  // would take it out of its bridge, or leave it in two.
+  for (const entry of input.network.flatMap((s) => (str(s, 'type') === 'bridge' ? list(s, 'ports') : []))) {
+    const device = entry.replace(/\.\d{1,4}$/, '');
+    if (!rawList.some((p) => p.device === device)) rawList.push({ role: 'lan', device });
+  }
 
   const ownLine = new Set(
     input.network.filter((s) => s['.type'] === 'interface' && !bool(s, 'disabled')).map((s) => str(s, 'device') ?? ''),
@@ -356,34 +361,18 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
   const ports: PhysicalPortInfo[] = rawList
     .map((p): PhysicalPortInfo => {
       const dev = input.devices[p.device];
-      const face = boardPort(p.device);
       const speed = dev?.carrier === true ? linkSpeed(dev.speed) : undefined;
       return {
         device: p.device,
-        label: face?.face ?? (p.device === liveWan.port ? 'WAN' : p.device.toUpperCase()),
-        casePort: face?.casePort ?? 100,
-        maxMbit: ratedMbit(p.device, fastest(dev?.['link-supported'])),
+        label: portLabel(p),
+        casePort: p.case ?? 100,
+        maxMbit: fastest(dev?.['link-supported']) ?? p.max,
         linkMbit: speed?.mbit,
         carrier: dev?.carrier === true,
         isWan: p.device === liveWan.port || ownLine.has(p.device),
       };
     })
-    .sort((a, b) => a.casePort - b.casePort);
-
-  // Ensure every GL-BE14000 board port appears even if ubus devices missed one in mock/early boot.
-  if (ports.length === 0) {
-    for (const bp of BOARD_PORTS) {
-      ports.push({
-        device: bp.device,
-        label: bp.face,
-        casePort: bp.casePort,
-        maxMbit: bp.mbit,
-        linkMbit: undefined,
-        carrier: false,
-        isWan: bp.device === liveWan.port || ownLine.has(bp.device),
-      });
-    }
-  }
+    .sort(byCase);
 
   const knownPorts = new Set(ports.map((p) => p.device));
   const ssids = groupSsids(input.wireless);

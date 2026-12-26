@@ -3,7 +3,7 @@ import '@/styles.css';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { FLINT4_PORTS } from '@/features/dashboard/ports';
+import board from '../../../../package/milkflint/milkflint-ui/files/boards/glinet,gl-be14000.json';
 import { VlansPage } from '@/features/vlans/page';
 import { parseVlanState } from '@/features/vlans/model';
 import type { Change } from '@/lib/api/uci';
@@ -58,7 +58,7 @@ vi.mock('@/features/vlans/api', () => ({
           lan6: { carrier: false },
         },
         interfaces: [{ interface: 'wan', up: true, proto: 'dhcp', device: 'sfp' }],
-        builtin: [...FLINT4_PORTS],
+        builtin: board.ports.map((p) => ({ ...p, role: p.device === 'wan' ? 'wan' : 'lan' })),
       }),
     ),
 }));

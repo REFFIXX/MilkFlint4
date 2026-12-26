@@ -1,6 +1,8 @@
 // Target Wake Time on each band now: which devices can ask for it, the agreements
 // the radio has, and how requests have gone. Its settings are above it, on the
 // Wi-Fi driver page's Target Wake Time card.
+import { twinOf } from '@/lib/twins';
+import { radioLabel } from './model';
 import { LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -44,10 +46,6 @@ async function load(): Promise<Loaded> {
     bands,
     names: new Map(leases.flatMap((l) => (l.hostname === undefined ? [] : [[l.macaddr.toLowerCase(), l.hostname]]))),
   };
-}
-
-function bandLabel(band: string): string {
-  return band === '2g' ? '2.4 GHz' : band === '5g' ? '5 GHz' : band === '6g' ? '6 GHz' : band;
 }
 
 function requests(t: TwtStatus): string | undefined {
@@ -161,13 +159,14 @@ export function TwtLive(): ReactElement {
   if (data === undefined) return <p className="text-sm text-muted-foreground">Reading the radios…</p>;
   const order = (band: string): number => ['2g', '5g', '6g'].indexOf(band);
   const bands = [...data.bands].sort((a, b) => order(a.band) - order(b.band));
+  const named = data.bands.map((b) => ({ name: b.radio, band: b.band }));
   return (
     // the bands side by side like the settings above, each under its own hairline: no boxes
     <div className="@container">
-      <div className="grid gap-x-8 gap-y-5 @min-[44rem]:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 @min-[44rem]:grid-cols-3">
         {bands.map((b) => (
           <div key={b.radio} className="flex min-w-0 flex-col gap-2">
-            <h4 className="border-b pb-2 text-sm font-semibold">{bandLabel(b.band)}</h4>
+            <h4 className="border-b pb-2 text-sm font-semibold">{radioLabel({ band: b.band, twin: twinOf(named, b.radio) })}</h4>
             <BandStatus band={b} names={data.names} reload={refresh} />
           </div>
         ))}

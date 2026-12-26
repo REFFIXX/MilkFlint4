@@ -2,9 +2,20 @@
 // a scan: whether anyone shares its channels, the loudest that does, and
 // whether a clearly quieter place exists at its width. Pure, so it's tested
 // (tests/wifi-scan-model.test.ts).
-import type { RegRule } from '@/lib/api/wireless';
+import type { Frequency, RegRule } from '@/lib/api/wireless';
+import { widthAllowed } from '../wifi/model';
 import type { ScannedNetwork, ScanState } from './api';
-import { bandChannels, type BandId, channelMhz, emptyNarrower, overlapMhz, quietest, spanOf } from './spectrum';
+import {
+  bandChannels,
+  type BandId,
+  blockSpan,
+  channelMhz,
+  emptyNarrower,
+  overlapMhz,
+  quietest,
+  spanLoad,
+  spanOf,
+} from './spectrum';
 
 /** One of this router's radios, as it runs now. */
 export interface Radio {
@@ -21,6 +32,10 @@ export interface Radio {
   span: [number, number] | undefined;
   width: number;
   country: string | undefined;
+  /** True when `acs_exclude_dfs=1` keeps Auto off radar channels. */
+  acsExcludeDfs?: boolean | undefined;
+  /** True when this radio only has STA/client interfaces and no AP interface to scan from. */
+  staOnly?: boolean | undefined;
   /** The Wi-Fi names it sends. */
   ssids: string[];
 }
@@ -53,6 +68,22 @@ export function allowedChannels(band: BandId, rules: readonly RegRule[] | undefi
       return rules.some((r) => mhz - 10 >= r.start && mhz + 10 <= r.end && !r.no_ir);
     }),
   );
+}
+
+/** Predicate enforcing regulatory `max_bw` and `auto_bw` rules via `wifi/model`'s `widthAllowed`. */
+export function canUseBlock(
+  band: BandId,
+  rules: readonly RegRule[] | undefined,
+): ((block: readonly number[], width: number) => boolean) | undefined {
+  if (rules === undefined) return undefined;
+  const allFreqs: Frequency[] = bandChannels(band).map((c) => ({ channel: c, mhz: channelMhz(band, c) }));
+  return (block, width) => {
+    const first = block[0];
+    if (first === undefined) return false;
+    // On 2.4 GHz at 40 MHz, blockOf() pairs channels 7–13 downward (e.g. 11 -> [7, 11]).
+    const primary = band === '2g' && width >= 40 && first >= 7 ? (block.at(-1) ?? first) : first;
+    return widthAllowed(band, primary, width, allFreqs, rules);
+  };
 }
 
 /** The 20 MHz channels that need a radar check first (DFS). */
@@ -192,14 +223,16 @@ export function bandAnswer(
     undefined,
   );
   const allowed = allowedChannels(radio.band, rules);
+  const blockOk = canUseBlock(radio.band, rules);
   const dfs = dfsChannels(radio.band, rules);
   const block = (channels: number[]): Block => ({ channels, dfs: channels.some((c) => dfs.has(c)) });
-  const best = quietest(radio.band, radio.width, here, allowed);
-  const current = quietest(radio.band, radio.width, here, new Set(mine));
-  const isCurrent = best !== undefined && mine.length > 0 && best.channels.every((c) => mine.includes(c));
+  const best = quietest(radio.band, radio.width, here, allowed, blockOk);
+  const currentLoad = spanLoad(radio.band, span, here);
+  const bestSpan = best === undefined ? undefined : blockSpan(radio.band, best.channels);
+  const isCurrent = bestSpan !== undefined && Math.abs(bestSpan[0] - span[0]) <= 1 && Math.abs(bestSpan[1] - span[1]) <= 1;
   // worth moving only for a clearly quieter place (a loud neighbour or two)
-  const better = best !== undefined && current !== undefined && !isCurrent && current.load - best.load > WORTH_MOVING;
-  const free = emptyNarrower(radio.band, radio.width, here, allowed);
+  const better = best !== undefined && !isCurrent && currentLoad - best.load > WORTH_MOVING;
+  const free = emptyNarrower(radio.band, radio.width, here, allowed, blockOk);
   return {
     state: sharing.length === 0 ? 'clear' : better ? 'quieter' : 'shared',
     where,

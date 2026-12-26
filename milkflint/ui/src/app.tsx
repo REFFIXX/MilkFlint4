@@ -2,11 +2,14 @@ import { lazy, type ReactElement, Suspense } from 'react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AppShell } from '@/components/layout/app-shell';
 import { FormSkeleton } from '@/components/page-states';
+import { NotOnThisRouter } from '@/components/not-on-this-router';
 import { RouterOnly } from '@/components/router-only';
+import { UnsupportedRouter } from '@/components/unsupported-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { featureById } from '@/features';
 import { LoginPage } from '@/pages/login';
 import { useRawRoute, useRoute, useSubPath } from '@/lib/router';
+import { fits, useDevice } from '@/lib/device';
 import { useRouterMode } from '@/lib/router-mode';
 import { useSession } from '@/lib/session';
 
@@ -21,6 +24,7 @@ export function App(): ReactElement {
   const route = useRoute();
   const sub = useSubPath();
   const routerMode = useRouterMode();
+  const device = useDevice();
   const raw = useRawRoute();
 
   if (Specimen !== null && raw === 'specimen') {
@@ -42,6 +46,8 @@ export function App(): ReactElement {
   }
   if (session.status === 'anonymous') return <LoginPage reason={session.reason} />;
 
+  if (device?.switching === 'swconfig') return <UnsupportedRouter model={device.model} />;
+
   const feature = featureById(route);
   const Page = feature.page;
   return (
@@ -49,7 +55,13 @@ export function App(): ReactElement {
       <AppShell route={route} title={feature.title}>
         <ErrorBoundary resetKey={route}>
           <Suspense fallback={<FormSkeleton />}>
-            {routerMode === 'ap' && feature.routerOnly === true ? <RouterOnly feature={feature} /> : <Page />}
+            {routerMode === 'ap' && feature.routerOnly === true ? (
+              <RouterOnly feature={feature} />
+            ) : fits(feature.needs, device) ? (
+              <Page />
+            ) : (
+              <NotOnThisRouter feature={feature} />
+            )}
           </Suspense>
         </ErrorBoundary>
       </AppShell>

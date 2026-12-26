@@ -84,6 +84,8 @@ export const monokaiMilk = {
   id: 'monokai-milk',
   name: 'Monokai milk',
   description: 'Milky Monokai Pro: soft milk panels with pink, cyan and green accents.',
+  // a calm page: names and controls first, what they do behind a "?"
+  presentation: { ...plainMilk.presentation, explanations: 'page' },
   dashboard: {
     // Calmer 7-widget default layout — packs cleanly with zero holes at
     // 4-column desktop, 2-column tablet, and 1-column mobile widths.

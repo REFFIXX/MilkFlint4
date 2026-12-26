@@ -9,6 +9,7 @@ export const feature = {
   icon: RadioTowerIcon,
   group: 'wifi',
   order: 10,
+  needs: { wifi: true },
   page: lazyPage(
     () => import('./page'),
     (m) => m.WifiPage,

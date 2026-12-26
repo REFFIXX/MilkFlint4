@@ -1,0 +1,28 @@
+#!/bin/sh
+# Gives LuCI another language, in the background: LuCI's texts in that language
+# come from OpenWrt's packages, and so do those of each LuCI app that is here.
+# The page reads the pid file and, after a failure, the output that stays behind.
+code=$1
+PID=/var/run/milkflint-luci-language.pid
+OUT=/tmp/milkflint-luci-language.log
+
+case "$code" in
+''|*[!a-z-]*) exit 1 ;;
+esac
+echo $$ > "$PID"
+trap 'rm -f "$PID"' EXIT
+rm -f "$OUT"
+
+if [ "$code" != auto ] && [ "$code" != en ] && ! apk info -e "luci-i18n-base-$code" >/dev/null 2>&1; then
+	# one unreachable feed fails the update, and the others can still have it
+	apk --wait 300 update > "$OUT" 2>&1
+	apk --wait 300 add "luci-i18n-base-$code" >> "$OUT" 2>&1 || exit 1
+	rm -f "$OUT"
+	for app in $(apk info 2>/dev/null | sed -n 's/^luci-app-//p'); do
+		# not every app has every language
+		apk --wait 300 add "luci-i18n-$app-$code" >/dev/null 2>&1
+	done
+fi
+uci set luci.main.lang="$(echo "$code" | tr - _)"
+uci commit luci
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache

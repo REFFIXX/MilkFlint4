@@ -4,6 +4,7 @@
 'use strict';
 
 import { chmod, lsdir, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
+import * as packages from '/usr/libexec/milkflint/packages-keep.uc';
 import * as undo from '/usr/libexec/milkflint/undo.uc';
 
 const BACKUP = '/tmp/milkflint-restore.tar.gz';
@@ -178,6 +179,7 @@ function restore_snapshot(id) {
 	}
 	// a change that waits for its automatic undo must not come over the restored settings
 	undo.clear();
+	packages.begin();
 	system('(sleep 2; /sbin/reboot) > /dev/null 2>&1 &');
 	return { scheduled: true };
 }
@@ -218,6 +220,8 @@ function restore() {
 		return { error: wrong };
 	}
 
+	// the list of an earlier backup is not that of this one
+	unlink(packages.LIST);
 	const fd = popen(`/sbin/sysupgrade -r ${BACKUP} 2>&1`, 'r');
 	if (!fd)
 		return { error: 'Could not start OpenWrt’s configuration restore command.' };

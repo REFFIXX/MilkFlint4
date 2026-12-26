@@ -3,6 +3,7 @@
 // fills the rest of the tile (without one, the detail sits at the foot), and
 // the whole tile a link to its page. The busiest devices' is a short list
 // instead, as many as fit.
+import { withTwin } from '@/lib/twins';
 import { ChevronRightIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Sparkline } from '@/components/charts/sparkline';
@@ -249,7 +250,7 @@ export function WifiTile({ d }: { d: Dashboard }): ReactElement {
           ? ['No band is turned on']
           : d.radios.map(
               (r) =>
-                `${r.band ?? r.name} · ${r.off ? 'off' : r.up ? `${formatNumber(r.clients)} device${r.clients === 1 ? '' : 's'}` : 'down'}`,
+                `${withTwin(r.band ?? r.name, r.twin)} · ${r.off ? 'off' : r.up ? `${formatNumber(r.clients)} device${r.clients === 1 ? '' : 's'}` : 'down'}`,
             )
       }
       spark={

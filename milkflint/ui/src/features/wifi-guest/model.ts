@@ -5,6 +5,7 @@
 // the network's name, security and password or have its own. What the page
 // calls a network ("Guests", "Smart home") is MilkFlint's own setting
 // (milkflint.<id>.label): OpenWrt has nowhere for it.
+import { radioLabel } from '../wifi/model';
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { addIntercept, interceptSection } from '../dns/intercept';
@@ -32,6 +33,8 @@ export const kinds: Record<
 export interface Radio {
   name: string;
   band: string;
+  /** Its place among the radios of its band, on a router with two of them (lib/twins.ts). */
+  twin?: number | undefined;
   /** Turned on in Radios & SSIDs: a guest network on it only runs while it is. */
   on: boolean;
 }
@@ -162,9 +165,7 @@ export function leaseLabel(value: string): string {
   return LEASE_TIMES.find((l) => l.value === value)?.label ?? value;
 }
 
-export function bandLabel(band: string): string {
-  return band === '2g' ? '2.4 GHz' : band === '5g' ? '5 GHz' : band === '6g' ? '6 GHz' : band;
-}
+export { radioLabel };
 
 /** Easy to read out and type on a phone: three groups of four, no look-alike characters. */
 export function generateKey(): string {
@@ -587,8 +588,8 @@ export function networkSummary(f: NetForm, radios: readonly Radio[]): string {
   const on = bandCreds(f, radios);
   if (on.length === 0) return 'On no band';
   const names = [...new Set(on.map((b) => b.creds.ssid))];
-  if (names.length === 1) return `${names[0] ?? ''} on ${on.map((b) => bandLabel(b.radio.band)).join(' and ')}`;
-  return on.map((b) => `${b.creds.ssid} on ${bandLabel(b.radio.band)}`).join(', ');
+  if (names.length === 1) return `${names[0] ?? ''} on ${on.map((b) => radioLabel(b.radio)).join(' and ')}`;
+  return on.map((b) => `${b.creds.ssid} on ${radioLabel(b.radio)}`).join(', ');
 }
 
 /** What "More settings" holds now, in a line, so nothing there goes unseen while it's folded. */
@@ -627,7 +628,7 @@ export function joinCodes(f: NetForm, radios: readonly Radio[]): JoinCode[] {
   const on = bandCreds(f, radios);
   const codes = f.same
     ? on.slice(0, 1).map((b) => ({ ...b, band: undefined }))
-    : on.map((b) => ({ ...b, band: bandLabel(b.radio.band) }));
+    : on.map((b) => ({ ...b, band: radioLabel(b.radio) }));
   return codes.flatMap(({ radio, creds, band }) => {
     // OWE is open to a phone
     const encryption = creds.encryption === 'owe' ? 'none' : creds.encryption;

@@ -10,6 +10,7 @@ export const feature = {
   group: 'vpn',
   order: 30,
   routerOnly: true,
+  needs: { package: 'burrow' },
   page: lazyPage(
     () => import('./page'),
     (m) => m.BurrowVpnPage,

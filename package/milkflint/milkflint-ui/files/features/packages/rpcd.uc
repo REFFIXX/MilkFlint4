@@ -5,6 +5,8 @@
 'use strict';
 
 import { popen, readfile } from 'fs';
+import { cursor } from 'uci';
+import * as kept from '/usr/libexec/milkflint/packages-keep.uc';
 
 const DB = '/lib/apk/db/installed';
 const WORLD = '/etc/apk/world';
@@ -170,8 +172,43 @@ function search_packages(query) {
 	return { results: sort(out, (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0) };
 }
 
+// What an upgrade does with the packages someone added.
+function restore_status() {
+	return {
+		enabled: cursor().get('milkflint', 'packages', 'restore') != '0',
+		added: map(kept.added(), (p) => ({ name: p.name, file: p.file })),
+		pending: kept.pending(),
+		failed: kept.failed()
+	};
+}
+
 return {
 	'milkflint.packages': {
+		restore_status: {
+			call: restore_status
+		},
+		set_restore: {
+			args: { enabled: true },
+			call: function(req) {
+				const uci = cursor();
+				uci.set('milkflint', 'packages', 'packages');
+				uci.set('milkflint', 'packages', 'restore', req.args.enabled === false ? '0' : '1');
+				uci.commit('milkflint');
+				return restore_status();
+			}
+		},
+		// again: try the ones that failed once more; otherwise forget them
+		restore: {
+			args: { again: true },
+			call: function(req) {
+				if (req.args.again === false) {
+					system('/etc/init.d/milkflint-packages stop >/dev/null 2>&1');
+					kept.forget();
+				} else if (kept.retry())
+					system('/etc/init.d/milkflint-packages restart >/dev/null 2>&1');
+				return restore_status();
+			}
+		},
 		list: {
 			call: function() {
 				const pkgs = read_installed();

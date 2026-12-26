@@ -5,10 +5,11 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'lcd-setup',
   title: 'LCD Setup',
-  description: 'What the Flint 4 front panel shows, and when it sleeps.',
+  description: 'What the front panel shows, and when it sleeps.',
   icon: MonitorIcon,
   group: 'system',
   order: 34,
+  needs: { display: true },
   page: lazyPage(
     () => import('./page'),
     (m) => m.LcdSetupPage,

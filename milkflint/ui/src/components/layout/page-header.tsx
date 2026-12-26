@@ -15,7 +15,7 @@ export function PageHeader({
   status?: ReactNode;
   actions?: ReactNode;
 }): ReactElement {
-  const onRequest = useOnRequest() && description !== undefined;
+  const onRequest = useOnRequest('page') && description !== undefined;
   const ask = useAsk();
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-6">
@@ -24,10 +24,8 @@ export function PageHeader({
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
           {onRequest && <AskButton about={title} open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />}
         </div>
-        {description !== undefined && !onRequest && (
-          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>
-        )}
-        {shown(status) && <div className="mt-1 max-w-prose text-sm text-muted-foreground">{status}</div>}
+        {description !== undefined && !onRequest && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+        {shown(status) && <div className="mt-1 max-w-3xl text-sm text-muted-foreground">{status}</div>}
         {onRequest && (
           <AskPanel id={ask.panelId} open={ask.open} className="mt-2 text-sm">
             {description}

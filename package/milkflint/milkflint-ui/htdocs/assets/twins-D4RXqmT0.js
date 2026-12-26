@@ -1,0 +1,1 @@
+function e(e,t){let n=e.find(e=>e.name===t),r=e.filter(e=>e.band===n?.band);return n===void 0||r.length<2?void 0:r.indexOf(n)+1}function t(e,t){return t===void 0?e:`${e} (${String(t)})`}export{t as n,e as t};

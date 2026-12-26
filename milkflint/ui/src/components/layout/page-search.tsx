@@ -4,6 +4,7 @@ import { inputClass } from '@/components/ui/input';
 import { groupOf, menuFor } from '@/features';
 import { type PageMatch, searchPages } from '@/features/search';
 import type { Feature } from '@/features/types';
+import { useDevice } from '@/lib/device';
 import { useRouterMode } from '@/lib/router-mode';
 import { cn } from '@/lib/utils';
 import { useDecorativeIcons } from '@/lib/presentation';
@@ -25,7 +26,7 @@ export function PageSearch({
   /** Focus the box when it appears (the compact bar's search opens it on demand). */
   focusOnOpen?: boolean;
 }): ReactElement {
-  const menu = menuFor(useRouterMode());
+  const menu = menuFor(useRouterMode(), useDevice());
   const icons = useDecorativeIcons();
   const pages = useMemo(() => menu.flatMap((e): Feature[] => (e.kind === 'page' ? [e.feature] : [...e.group.features])), [menu]);
   const [query, setQuery] = useState('');

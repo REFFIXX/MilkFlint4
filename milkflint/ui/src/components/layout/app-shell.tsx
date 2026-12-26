@@ -4,6 +4,7 @@ import { type ReactElement, type ReactNode, useEffect, useRef, useState } from '
 import { usePoll } from '@/hooks/use-poll';
 import { getBoard } from '@/lib/api/system';
 import type { Route } from '@/lib/router';
+import { refreshDevice } from '@/lib/device';
 import { refreshRouterMode } from '@/lib/router-mode';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
@@ -34,6 +35,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
 
   useEffect(() => {
     void refreshRouterMode();
+    refreshDevice();
     // the theme every device shows, and the custom themes, from the router
     void syncThemes();
     // a change that waits for a page to reach the router

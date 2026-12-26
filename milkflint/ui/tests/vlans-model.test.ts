@@ -11,7 +11,7 @@ import {
   validateVlanDraft,
 } from '../src/features/vlans/model.ts';
 import { networkNames } from '../src/features/network-devices/names.ts';
-import { FLINT4_PORTS } from '../src/features/dashboard/ports.ts';
+import { flint4Devices, flint4Ports } from './flint4-ports.ts';
 import { portRoleChanges } from '../src/features/internet/model.ts';
 import type { NetworkInterface } from '../src/lib/api/network.ts';
 import { section } from './uci-fixture.ts';
@@ -54,7 +54,7 @@ function baseInputs(wanDevice = 'wan') {
       lan4: { carrier: false },
     },
     interfaces: [{ interface: 'wan', up: true, proto: 'dhcp', device: wanDevice }] as NetworkInterface[],
-    builtin: [...FLINT4_PORTS],
+    builtin: [...flint4Ports],
   };
 }
 
@@ -209,7 +209,7 @@ test('Internet portRoleChanges removes the new WAN port (untagged and tagged) fr
     section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['sfp', 'lan2', 'lan5'] }),
     section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan3', 'lan4', 'lan4.44'] }),
   ];
-  const res = portRoleChanges(sections, 'lan4');
+  const res = portRoleChanges(sections, flint4Devices, 'lan4');
   assert.equal(res.ok, true);
   const vlan44Update = res.changes.find((c) => c.op === 'set' && c.config === 'network' && c.section === 'br_vlan44');
   assert.ok(vlan44Update?.op === 'set');
@@ -357,7 +357,7 @@ test('portRoleChanges sets bridge_empty=1 when emptying a pre-existing bridge', 
     section('device', 'br_lan', { type: 'bridge', name: 'br-lan', ports: ['sfp', 'lan2', 'lan5'] }),
     section('device', 'br_vlan44', { type: 'bridge', name: 'br-vlan44', ports: ['lan4'] }),
   ];
-  const res = portRoleChanges(sections, 'lan4');
+  const res = portRoleChanges(sections, flint4Devices, 'lan4');
   assert.equal(res.ok, true);
   assert.ok(
     res.changes.some(

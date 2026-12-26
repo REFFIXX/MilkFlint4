@@ -1,6 +1,7 @@
 // Everything the dashboard shows, fetched every POLL_MS in two batched
 // requests, with a rolling history for the charts. Rates and CPU use come
 // from the difference between two samples.
+import { twinOf } from '@/lib/twins';
 import { useRef } from 'react';
 import { usePoll } from '@/hooks/use-poll';
 import {
@@ -105,6 +106,8 @@ export interface Sample {
 export interface Radio {
   name: string;
   /** phy0, …: what its temperature sensor is under */
+  /** Which of two radios on one band (lib/twins.ts). */
+  twin?: number | undefined;
   phy: string | undefined;
   up: boolean;
   /** No network switched on: off by choice (Networks & radios), not down. */
@@ -265,6 +268,10 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
         const iw = mine[0]?.info;
         return {
           name,
+          twin: twinOf(
+            Object.entries(wireless).map(([n, w]) => ({ name: n, band: w.config?.band ?? '' })),
+            name,
+          ),
           phy: r.iwinfo?.phy,
           // on when a network broadcasts: a radio with none on (a fresh install) is up all the same,
           // and a network hostapd couldn't start has no link

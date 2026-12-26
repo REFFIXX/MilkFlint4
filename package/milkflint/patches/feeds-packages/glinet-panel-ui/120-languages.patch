@@ -1,0 +1,35 @@
+diff --git a/ucode/pages/weather.uc b/ucode/pages/weather.uc
+index 1378f21..45ced56 100644
+--- a/ucode/pages/weather.uc
++++ b/ucode/pages/weather.uc
+@@ -13,10 +13,11 @@ import { WX_TEMP_X, WX_TEMP_Y, WX_DEG_GAP, WX_DEG_DY, WX_TEXT_X, WX_COND_Y,
+ import { header_new, label_new, box_new, icon_new, text_new, text_set,
+ 	 dialog_new } from 'lvgl.widget';
+ import { cells_at, centre } from 'lvgl.layout';
++import { tr } from 'lvgl.locale';
+ import { sky_image, sky_small, degrees, degrees_unit,
+ 	 NO_READING } from '../lib/weather.uc';
+ 
+-const TITLE = 'Weather';
++const TITLE = tr('Weather');
+ 
+ const CREDIT_TITLE = 'Weather data';
+ const CREDIT_BODY = 'Forecasts by Open-Meteo.com, from national weather ' +
+@@ -144,7 +145,7 @@ function page_update(source) {
+ 	if (!now) {
+ 		text_set(temp, NO_READING);
+ 		degree_place(NO_READING);
+-		text_set(cond, 'No forecast');
++		text_set(cond, tr('No forecast'));
+ 		text_set(feels, '');
+ 
+ 		for (let col in columns) {
+@@ -168,7 +169,7 @@ function page_update(source) {
+ 	text_set(cond, now.text);
+ 	sky.src(sky_image(now.glyph, now.day));
+ 
+-	text_set(feels, sprintf('Feels %s', degrees_unit(now.feels)));
++	text_set(feels, sprintf(tr('Feels %s'), degrees_unit(now.feels)));
+ 
+ 	for (let i = 0; i < length(columns); i++) {
+ 		let col = columns[i];

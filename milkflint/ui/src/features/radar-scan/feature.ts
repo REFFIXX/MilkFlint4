@@ -11,6 +11,7 @@ export const feature = {
   order: 40,
   // a tab of Nearby networks (#/wifi-scan/radar); this address opens it
   inMenu: false,
+  needs: { wifi: true },
   page: lazyPage(
     () => import('./page'),
     (m) => m.RadarScanPage,

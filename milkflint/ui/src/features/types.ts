@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, LazyExoticComponent } from 'react';
+import type { Needs } from '@/lib/device';
 import type { FeatureId } from './ids';
 
 /** Menu groups, by task. A group with no pages is hidden. */
@@ -32,6 +33,8 @@ export interface Feature {
   group?: GroupId;
   /** Position within its group (or in the menu, among top-level pages and groups). */
   order: number;
+  /** What the router must have: without it the page is out of the menu and its search. */
+  needs?: Needs;
   /** Only for the main router: out of the menu in access point mode, where another router does it. */
   routerOnly?: true;
   /** Out of the menu (and its search) but still reachable at its route: a page folded into another. */

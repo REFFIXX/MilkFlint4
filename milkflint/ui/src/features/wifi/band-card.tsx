@@ -13,13 +13,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useDevice } from '@/lib/device';
 import { formatBitrate, formatBytes, formatPercent } from '@/lib/format';
 import { wifiQrText } from '@/lib/qr';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { channelLabel, LIVE_HISTORY, LIVE_POLL_MS, type LiveBand, modeLabel } from './live';
-import { bandLabel, cipherFits, type RadioForm, type RadioOptions, SECURITY_PLAIN, validateNetwork } from './model';
+import { cipherFits, radioLabel, type RadioForm, type RadioOptions, SECURITY_PLAIN, validateNetwork } from './model';
 import { needsPassword, securityOptionsFor } from './security';
 import type { RegRule } from '@/lib/api/wireless';
 import { RadioFields } from './radio-card';
@@ -237,7 +238,7 @@ function JoinCode({ saved, edited }: { saved: RadioForm; edited: boolean }): Rea
       <Dialog open={large} onOpenChange={setLarge}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Join {bandLabel(saved.band)} with a camera</DialogTitle>
+            <DialogTitle>Join {radioLabel(saved)} with a camera</DialogTitle>
             <DialogDescription>Point a phone’s camera at it to join {saved.ssid}.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-1.5">
@@ -299,6 +300,7 @@ export function BandCard({
   onShowRadar,
   options,
   rules,
+  onBand,
 }: {
   form: RadioForm;
   /** The band as saved: what's on air, and what its QR code joins */
@@ -311,12 +313,15 @@ export function BandCard({
   options: RadioOptions | undefined;
   /** The country's rules, for each channel's power limit */
   rules: readonly RegRule[] | undefined;
+  /** Another band for a radio that has more than one */
+  onBand: (band: string) => void;
 }): ReactElement {
   const errors = validateNetwork(form);
   const id = (field: string): string => `${form.radio}-${field}`;
-  const band = bandLabel(form.band);
+  const band = radioLabel(form);
+  const wpad = useDevice()?.wpad;
   const iface = form.iface;
-  const choices = securityOptionsFor(form.band);
+  const choices = securityOptionsFor(form.band, wpad);
   const security = choices.find((o) => o.value === form.encryption);
   const credentialsEdited =
     form.ssid !== saved.ssid || form.key !== saved.key || form.encryption !== saved.encryption || form.hidden !== saved.hidden;
@@ -439,7 +444,7 @@ export function BandCard({
             <div className="@min-[28rem]:col-start-2 @min-[28rem]:row-span-2 @min-[28rem]:row-start-1">
               <JoinCode saved={saved} edited={credentialsEdited} />
             </div>
-            <RadioFields form={form} options={options} rules={rules} onChange={set} />
+            <RadioFields form={form} options={options} rules={rules} onChange={set} onBand={onBand} />
           </div>
         </div>
       </CardContent>

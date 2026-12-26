@@ -1,0 +1,10 @@
+{
+	"milkflint-device": {
+		"description": "MilkFlint web interface: what this router is and has",
+		"read": {
+			"ubus": {
+				"milkflint.device": [ "describe" ]
+			}
+		}
+	}
+}

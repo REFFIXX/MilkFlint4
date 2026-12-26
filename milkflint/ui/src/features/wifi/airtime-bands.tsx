@@ -7,9 +7,11 @@
 // it ends there. With auto, where slow links start being held back is worked
 // out from the good-link rate and the strength, so it's shown, not typed.
 import { Fragment, type ReactElement } from 'react';
+import { AskButton, AskPanel } from '@/components/on-request';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAsk } from '@/lib/presentation';
 import { cn } from '@/lib/utils';
 import {
   AIRTIME_AUTO_LABELS,
@@ -93,8 +95,10 @@ export function AirtimeBandsTable({
   errors: Partial<Record<AirtimeBandKey, string>>;
   onChange: (value: AirtimeBands) => void;
 }): ReactElement {
+  const ask = useAsk();
   const defaults = airtimeBandDefaults(band);
   const strength = value.auto === 'manual' ? undefined : value.auto;
+  const title = strength === undefined ? 'Link classes and airtime goals' : 'Link classes';
   // with auto the not-answering goal isn't shown, but no share goes under it: as saved, or its default
   const lost =
     /^\d+(\.\d+)?$/.test(value.goal_lost.trim()) && Number(value.goal_lost) >= 1 && Number(value.goal_lost) <= 100
@@ -140,8 +144,11 @@ export function AirtimeBandsTable({
     <div className="@container flex flex-col gap-2 py-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h4 className="text-sm font-semibold">{strength === undefined ? 'Link classes and airtime goals' : 'Link classes'}</h4>
-          <p className="text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <h4 className="text-sm font-medium">{title}</h4>
+            <AskButton about={title} open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />
+          </div>
+          <AskPanel id={ask.panelId} open={ask.open}>
             A device’s class goes by its useful rate: the rate the router sends to it at, times the share of its frames that get
             through.{' '}
             {strength === undefined ? (
@@ -156,8 +163,8 @@ export function AirtimeBandsTable({
                 it’s measured taking.
               </>
             )}
-          </p>
-          {example !== undefined && <p className="text-xs text-muted-foreground tabular">{example}</p>}
+            {example !== undefined && <p className="mt-1.5 tabular">{example}</p>}
+          </AskPanel>
         </div>
         <Button
           variant="outline"

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { flint4Devices } from './flint4-ports.ts';
 import { type PortRoleResult, portRoleChanges, sqmFollowPort } from '../src/features/internet/model.ts';
 import type { Change, Section } from '../src/lib/api/uci.ts';
 import { section } from './uci-fixture.ts';
@@ -18,7 +19,7 @@ function network(): Section[] {
 }
 
 test('LAN 3 becomes the internet port and the old WAN joins the bridge', () => {
-  const changes = changesOf(portRoleChanges(network(), 'lan3'));
+  const changes = changesOf(portRoleChanges(network(), flint4Devices, 'lan3'));
   const bridge = changes.find((change) => change.op === 'set' && change.section === 'br_lan');
   const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
   assert.deepEqual(bridge?.op === 'set' ? bridge.values['ports'] : undefined, ['lan2', 'sfp', 'wan']);
@@ -36,7 +37,7 @@ test('a provider VLAN moves onto the new port', () => {
     section('interface', 'wan', { device: 'wan.100', proto: 'dhcp' }),
     section('interface', 'wan6', { device: 'wan.100', proto: 'dhcpv6' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3'));
   const vlan = changes.find((change) => change.op === 'set' && change.section === 'wan_vlan');
   const wan6 = changes.find((change) => change.op === 'set' && change.section === 'wan6');
   const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
@@ -63,7 +64,7 @@ test('a custom MAC and MTU follow the internet port', () => {
     section('device', 'wan_dev', { name: 'wan', macaddr: '02:11:22:33:44:55', mtu: '1492' }),
     section('interface', 'wan', { device: 'wan', proto: 'dhcp' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3'));
   const next = changes.find((change) => change.op === 'add' && change.name === 'lan3_dev');
   const prev = changes.find((change) => change.op === 'unset' && change.section === 'wan_dev');
   assert.deepEqual(next?.op === 'add' ? next.values : undefined, {
@@ -75,7 +76,7 @@ test('a custom MAC and MTU follow the internet port', () => {
 });
 
 test('the provider keeps seeing the same MAC when the internet port moves', () => {
-  const changes = changesOf(portRoleChanges(network(), 'lan3', '94:83:C4:00:11:22'));
+  const changes = changesOf(portRoleChanges(network(), flint4Devices, 'lan3', '94:83:C4:00:11:22'));
   const next = changes.find((change) => change.op === 'add' && change.name === 'lan3_dev');
   const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
   assert.deepEqual(next?.op === 'add' ? next.values : undefined, { name: 'lan3', macaddr: '94:83:c4:00:11:22' });
@@ -88,7 +89,7 @@ test('a provider VLAN keeps the old port MAC on the VLAN device', () => {
     section('device', 'wan_vlan', { type: '8021q', ifname: 'wan', vid: '100', name: 'wan.100' }),
     section('interface', 'wan', { device: 'wan.100', proto: 'dhcp' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3', '94:83:C4:00:11:22'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3', '94:83:C4:00:11:22'));
   const vlan = changes.find((change) => change.op === 'set' && change.section === 'wan_vlan');
   assert.equal(vlan?.op === 'set' ? vlan.values['macaddr'] : undefined, '94:83:c4:00:11:22');
   assert.equal(vlan?.op === 'set' ? vlan.values['name'] : undefined, 'lan3.100');
@@ -100,7 +101,7 @@ test('a stored custom MAC is not replaced by the live port MAC', () => {
     section('device', 'wan_dev', { name: 'wan', macaddr: '02:11:22:33:44:55' }),
     section('interface', 'wan', { device: 'wan', proto: 'dhcp' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3', '94:83:C4:00:11:22'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3', '94:83:C4:00:11:22'));
   const next = changes.find((change) => change.op === 'add' && change.name === 'lan3_dev');
   assert.equal(next?.op === 'add' ? next.values['macaddr'] : undefined, '02:11:22:33:44:55');
 });
@@ -111,7 +112,7 @@ test('port 02 can take the internet role back', () => {
     section('interface', 'wan', { device: 'lan3', proto: 'dhcp' }),
     section('interface', 'wan6', { device: 'lan3', proto: 'dhcpv6' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'wan'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'wan'));
   const bridge = changes.find((change) => change.op === 'set' && change.section === 'br_lan');
   const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
   const wan6 = changes.find((change) => change.op === 'set' && change.section === 'wan6');
@@ -121,12 +122,12 @@ test('port 02 can take the internet role back', () => {
 });
 
 test('a missing LAN bridge is refused', () => {
-  const result = portRoleChanges([section('interface', 'wan', { device: 'wan' })], 'sfp');
+  const result = portRoleChanges([section('interface', 'wan', { device: 'wan' })], flint4Devices, 'sfp');
   assert.deepEqual(result, { ok: false, error: 'The LAN bridge is missing, so this port was left as it is.' });
 });
 
 test('a port that is not on this board is refused', () => {
-  const result = portRoleChanges(network(), 'lan1');
+  const result = portRoleChanges(network(), flint4Devices, 'lan1');
   assert.equal(result.ok, false);
 });
 
@@ -137,7 +138,7 @@ test('base-port MTU moves even when a provider VLAN is active', () => {
     section('device', 'wan_vlan', { type: '8021q', ifname: 'wan', vid: '100', name: 'wan.100' }),
     section('interface', 'wan', { device: 'wan.100', proto: 'pppoe' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3'));
   const next = changes.find((change) => change.op === 'add' && change.name === 'lan3_dev');
   const prev = changes.find((change) => change.op === 'unset' && change.section === 'wan_dev');
   assert.deepEqual(next?.op === 'add' ? next.values : undefined, { name: 'lan3', mtu: '1508' });
@@ -149,7 +150,7 @@ test('implicit VLAN creates a device override instead of writing legacy wan.maca
     section('device', 'br_lan', { name: 'br-lan', type: 'bridge', ports: ['lan2', 'lan3'] }),
     section('interface', 'wan', { device: 'wan.100', proto: 'dhcp' }),
   ];
-  const changes = changesOf(portRoleChanges(sections, 'lan3', '94:83:C4:00:11:22'));
+  const changes = changesOf(portRoleChanges(sections, flint4Devices, 'lan3', '94:83:C4:00:11:22'));
   const wan = changes.find((change) => change.op === 'set' && change.section === 'wan');
   const vlan = changes.find((change) => change.op === 'add' && change.name === 'wan_vlan');
   assert.equal(wan?.op === 'set' ? wan.values['macaddr'] : undefined, undefined);
@@ -164,8 +165,14 @@ test('implicit VLAN creates a device override instead of writing legacy wan.maca
 
 test('a port that carries another connection, such as a second internet line, is left alone', () => {
   for (const device of ['lan3', 'lan3.7']) {
-    const result = portRoleChanges([...network(), section('interface', 'wanb', { device, proto: 'dhcp' })], 'lan3');
+    const result = portRoleChanges(
+      [...network(), section('interface', 'wanb', { device, proto: 'dhcp' })],
+      flint4Devices,
+      'lan3',
+    );
     assert.ok(!result.ok && result.error.includes('wanb'), device);
   }
-  assert.ok(portRoleChanges([...network(), section('interface', 'wanb', { device: 'lan2', proto: 'dhcp' })], 'lan3').ok);
+  assert.ok(
+    portRoleChanges([...network(), section('interface', 'wanb', { device: 'lan2', proto: 'dhcp' })], flint4Devices, 'lan3').ok,
+  );
 });
