@@ -9,6 +9,7 @@ import { SignalReading } from '@/components/charts/signal-bars';
 import { EditorSheet } from '@/components/editor-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Change } from '@/lib/api/uci';
 import { formatBitrate, formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
@@ -16,6 +17,7 @@ import { DialogField, SwitchRow } from '../firewall/parts';
 import { GoLink } from '@/components/page-kit';
 import type { ClientsData, Device } from './api';
 import { formatFirstSeen } from './first-seen';
+import { DEVICE_ICONS, iconChanges } from './icons';
 import { connectionText, deviceLabel, editChanges, nameError, placeLabel, reservedIp, reserveError } from './model';
 import { formatLiveSpeed } from './speed';
 
@@ -34,6 +36,7 @@ export function DeviceSheet({
   onSave: (changes: Change[]) => void;
 }): ReactElement {
   const [name, setName] = useState(device.name ?? '');
+  const [icon, setIcon] = useState(device.icon ?? '');
   const [reserve, setReserve] = useState(reservedIp(device.reservation) !== undefined);
   const [ip, setIp] = useState(device.ip ?? '');
   const ipError = reserve ? reserveError(ip, device.mac, data) : undefined;
@@ -54,7 +57,10 @@ export function DeviceSheet({
           <Button
             disabled={ipError !== undefined || badName !== undefined}
             onClick={() => {
-              onSave(editChanges(device.reservation?.['.name'], device.mac, name, reserve, ip));
+              onSave([
+                ...editChanges(device.reservation?.['.name'], device.mac, name, reserve, ip),
+                ...iconChanges(device.mac, device.icon, icon),
+              ]);
             }}
           >
             Save &amp; apply
@@ -117,6 +123,28 @@ export function DeviceSheet({
               setName(e.target.value);
             }}
           />
+        </DialogField>
+        <DialogField id="dev-icon" label="Icon">
+          <Select
+            value={icon === '' ? 'auto' : icon}
+            onValueChange={(v) => {
+              setIcon(v === 'auto' ? '' : v);
+            }}
+          >
+            <SelectTrigger id="dev-icon">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">By its connection</SelectItem>
+              {Object.entries(DEVICE_ICONS).map(([key, { label, icon: Icon }]) => (
+                <SelectItem key={key} value={key}>
+                  <span className="flex items-center gap-2">
+                    <Icon className="size-4 text-muted-foreground" aria-hidden="true" /> {label}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </DialogField>
         <SwitchRow
           id="dev-reserve"

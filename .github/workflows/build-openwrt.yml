@@ -61,6 +61,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/upstream-watch.py
 
+      - name: Wait for a build of MilkFlint2 on this PC
+        run: scripts/wait-for-milkflint2.sh
+
       # git writes only the files that changed, so make sees what is new
       - name: Sync the source into the build tree
         env:
@@ -174,9 +177,20 @@ jobs:
     if: github.repository == 'REFFIXX/MilkFlint4'
     uses: ./.github/workflows/vm-test.yml
 
+  # the router's plugins, and real packets through its firewall
+  router-tests:
+    name: Router tests
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/router-tests.yml
+
+  network-tests:
+    name: Network tests
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/network-tests.yml
+
   release:
     name: Publish release
-    needs: [build, vm-test]
+    needs: [build, vm-test, router-tests, network-tests]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

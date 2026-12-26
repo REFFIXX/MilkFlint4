@@ -1,10 +1,13 @@
-# A speed limit for one device, as its page saves it.
+# A speed limit and an icon for one device, as its page saves them.
 on() {
 	uci -q batch <<-X
 		set milkflint.limit_021122334450=device_limit
 		set milkflint.limit_021122334450.mac='$HOME_MAC'
 		set milkflint.limit_021122334450.down='8000'
 		set milkflint.limit_021122334450.up='8000'
+		set milkflint.icon_021122334450=device_icon
+		set milkflint.icon_021122334450.mac='$HOME_MAC'
+		set milkflint.icon_021122334450.icon='tv'
 		commit milkflint
 	X
 	[ -x /etc/init.d/milkflint-device-limits ] && /etc/init.d/milkflint-device-limits restart
@@ -17,6 +20,7 @@ check() {
 	# the cable to the home client is new after each start (network.sh)
 	/etc/init.d/milkflint-device-limits restart
 	is milkflint.limit_021122334450.down 8000
+	is milkflint.icon_021122334450.icon tv
 	want "the ports have the limit" 'tc filter show dev home0 egress | grep -q "rate 8Mbit" && tc filter show dev home0 ingress | grep -q "rate 8Mbit"' 10
 	want "its downloads keep to 8 Mbit/s" 'n=$(down); echo "$n bytes/s"; [ "$n" -gt 600000 ] && [ "$n" -lt 1250000 ]'
 	want "its uploads keep to 8 Mbit/s" 'n=$(up); echo "$n bytes/s"; [ "$n" -gt 600000 ] && [ "$n" -lt 1250000 ]'

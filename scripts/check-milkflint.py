@@ -1027,6 +1027,9 @@ def check_apk_feeds_and_footstrap() -> None:
     if "raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download" not in geoip_text or "wc -c" not in geoip_text:
         fail("logviewer GeoIP patch must fetch raw.githubusercontent.com and measure files with wc -c")
     workflow = (ROOT / ".github/workflows/build-firmware.yml").read_text()
+    for folder in sorted((ROOT / "package/milkflint/patches/feeds-packages").iterdir()):
+        if folder.is_dir() and f"patches/feeds-packages/{folder.name}/" not in workflow:
+            fail(f"the firmware build does not copy the patches of {folder.name}, so they are not in the image")
     if "patches/feeds-logviewer/*.patch" not in workflow:
         fail("firmware workflow must apply feeds-logviewer patches before rearranging the logviewer feed")
     firewall = (ROOT / "package/milkflint/milkflint-ui/files/features/firewall-log/rpcd.uc").read_text()

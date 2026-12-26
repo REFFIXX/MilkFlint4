@@ -30,6 +30,7 @@ import {
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
 import { href, useSubPath } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
+import { sensorBand } from '../dashboard/sensors';
 
 interface Overview {
   board: Board;
@@ -101,7 +102,7 @@ function sensorLabel(t: Stats['temperatures'][number], wan: NetworkInterface | u
     const lan = /^lan(\d+)$/.exec(t.port);
     return lan === null ? `Port ${t.port}` : `LAN ${lan[1] ?? ''} port`;
   }
-  if (typeof t.wiphy === 'string') return `Wi-Fi radio ${t.wiphy}`;
+  if (typeof t.wiphy === 'string') return `Wi-Fi ${sensorBand(t, []) ?? `radio ${t.wiphy}`}`;
   return /cpu/i.test(t.name) ? 'CPU' : t.name;
 }
 

@@ -12,6 +12,19 @@ export const STEP_S = 10;
 
 type Sensor = Stats['temperatures'][number];
 
+/**
+ * The band that a radio's sensor belongs to. The Flint 4's three radios are one phy, and the
+ * driver ends each sensor's name with the radio's number: mt7996_phy0.1 is 5 GHz.
+ */
+export function sensorBand(
+  t: Pick<Sensor, 'name' | 'wiphy'>,
+  radios: readonly { phy: string | undefined; band: string | undefined }[],
+): string | undefined {
+  const radio = /^mt7996_phy\d+\.(\d)$/.exec(t.name)?.[1];
+  if (radio !== undefined) return ['2.4 GHz', '5 GHz', '6 GHz'][Number(radio)];
+  return radios.find((r) => r.phy === t.wiphy)?.band;
+}
+
 /** "WAN port", "LAN 1 port", "Wi-Fi 5 GHz", "CPU": what the sensor measures, rather than its driver's name. */
 export function sensorLabel(t: Sensor, d: Pick<Dashboard, 'wan' | 'radios'>): string {
   if (typeof t.port === 'string') {
@@ -20,7 +33,7 @@ export function sensorLabel(t: Sensor, d: Pick<Dashboard, 'wan' | 'radios'>): st
     return lan === null ? `Port ${t.port}` : `LAN ${lan[1] ?? ''} port`;
   }
   if (typeof t.wiphy === 'string') {
-    const band = d.radios.find((r) => r.phy === t.wiphy)?.band;
+    const band = sensorBand(t, d.radios);
     return band === undefined ? `Wi-Fi (${t.wiphy})` : `Wi-Fi ${band}`;
   }
   return /cpu/i.test(t.name) ? 'CPU' : t.name;

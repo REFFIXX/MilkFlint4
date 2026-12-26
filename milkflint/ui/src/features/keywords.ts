@@ -17,7 +17,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'wifi-health': 'wifi health signal weak clients snr roaming steering disconnects link quality mesh radios',
   mesh: 'mesh 802.11s mesh11sd backhaul portal peer access point',
   'wifi-scan': 'scan neighbours nearby interference channel survey radar dfs weather',
-  clients: 'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place import reservations',
+  clients:
+    'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place import reservations icon',
   'device-control':
     'parental controls kids children family bedtime schedule pause internet block screen time minutes budget safesearch youtube',
   lan: 'lan dhcp range subnet router address ip leases connections conntrack slaac',
@@ -51,7 +52,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',
   'wifi-driver':
     'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
-  tuning: 'flow offload packet steering rps cpu governor performance schedutil',
+  tuning: 'flow offload packet steering rps cpu governor performance schedutil fan cooling temperature noise rpm',
   'usb-share': 'usb disk samba smb share mount storage dlna minidlna tizen tv media',
   'system-overview': 'hardware model firmware memory storage about',
   startup: 'init services init.d rc.local boot enable disable start stop restart reload daemon',

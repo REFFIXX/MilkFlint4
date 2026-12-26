@@ -1,0 +1,11 @@
+#!/usr/bin/ucode
+// Gives the kernel the saved temperatures of the fan, at each start (init).
+'use strict';
+
+import { cursor } from 'uci';
+import * as fan from '/usr/libexec/milkflint/fan.uc';
+
+const saved = cursor().get('milkflint', 'tuning', 'fan');
+const temps = type(saved) == 'string' ? fan.parse(...split(saved, ' ')) : null;
+if (temps)
+	fan.set(temps);

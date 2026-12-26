@@ -10,6 +10,8 @@ start() {
 		cat /proc/sys/net/netfilter/nf_conntrack_max > /tmp/milkflint-conntrack-default 2>/dev/null || true
 	fi
 
+	[ -z "$(uci -q get milkflint.tuning.fan)" ] || /usr/libexec/milkflint/fan-start
+
 	gov="$(uci -q get milkflint.tuning.governor)"
 	if [ -n "$gov" ]; then
 		for cpu in /sys/devices/system/cpu/cpu[0-9]*; do

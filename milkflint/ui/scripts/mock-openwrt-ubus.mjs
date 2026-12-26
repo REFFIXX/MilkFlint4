@@ -402,6 +402,7 @@ const tunnel = { installed: false, enabled: false, token: false };
 let adguardOn = false;
 let lcdMode = 'on';
 let tuningSteering = '1';
+let tuningFan = [60, 80, 110];
 let tuningGovernor = 'schedutil';
 let benchState = null;
 let notifyState = {
@@ -1372,6 +1373,9 @@ function milkflintStub(object, method, params = {}) {
         })),
       };
     }
+    case 'milkflint.tuning fan':
+      tuningFan = [Number(params.low), Number(params.medium), Number(params.high)];
+      return { ok: true, fan: { temps: tuningFan, level: 1, rpm: 2140 } };
     case 'milkflint.tuning status':
     case 'milkflint.tuning apply':
       if (object === 'milkflint.tuning' && method === 'apply') {
@@ -1394,6 +1398,7 @@ function milkflintStub(object, method, params = {}) {
         conntrackCount: 412,
         conntrackSetting: typeof params.conntrackSetting === 'string' ? params.conntrackSetting : '',
         sqmOn: Object.values(configs.sqm ?? {}).some((q) => q.enabled === '1' || q.enabled === true),
+        fan: { temps: tuningFan, level: 1, rpm: 2140 },
       };
     case 'milkflint.wifiscan results':
       return { state: 'none', now: NOW(), radios: [], networks: [] };

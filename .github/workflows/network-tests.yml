@@ -4,6 +4,7 @@ name: Network tests
 # through. This is not in Router tests, because it must also run when the source of a page
 # changes, and those jobs do not use that source.
 on:
+  workflow_call: # a release waits for these (build-openwrt.yml)
   pull_request:
     paths:
       - .github/workflows/network-tests.yml

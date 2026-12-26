@@ -37,6 +37,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Wait for a build of MilkFlint2 on this PC
+        run: scripts/wait-for-milkflint2.sh
+
       - name: Build this commit, and the last release if it is not kept yet
         run: |
           rm -rf vm-images

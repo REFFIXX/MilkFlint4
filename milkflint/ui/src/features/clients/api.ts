@@ -22,6 +22,7 @@ import { getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
 import { syncFirstSeen } from './devices-api';
 import { macKey, type FirstSeenStore } from './first-seen';
+import { iconsOf } from './icons';
 import { getMeshLinks } from './mesh';
 import { isCleared } from './model';
 import { trafficRate } from './speed';
@@ -29,6 +30,8 @@ import { trafficRate } from './speed';
 export interface Device {
   mac: string;
   name: string | undefined;
+  /** picked by a person: a key of DEVICE_ICONS */
+  icon?: string | undefined;
   ip: string | undefined;
   wifi:
     | {
@@ -108,6 +111,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     getInterfaces().catch(() => []),
     getMeshLinks(),
   ]);
+  const icons = iconsOf(milkflint);
   const vlanLabels: Record<string, string> = {};
   for (const s of milkflint) {
     if (s['.type'] === 'vlan' || s['.type'] === 'guest_network') {
@@ -242,6 +246,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   const firstSeen: FirstSeenStore = await syncFirstSeen(onlineMacs).catch(() => ({}));
   for (const d of devices.values()) {
     d.firstSeen = firstSeen[d.mac]?.firstSeen;
+    d.icon = icons.get(d.mac);
   }
 
   const listed = [...devices.values()].filter((d) => !isCleared(d, firstSeen[d.mac]?.hidden));

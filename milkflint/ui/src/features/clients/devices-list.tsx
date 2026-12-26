@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { rowClick } from '../firewall/forms';
 import { HeadRow, RowButton } from '../firewall/table-parts';
 import type { Device } from './api';
+import { DEVICE_ICONS } from './icons';
 import { connectionText, deviceLabel, reservedIp } from './model';
 import { displaySpeed } from './speed';
 
@@ -25,7 +26,9 @@ const columns = [
 ] as const;
 
 function KindIcon({ d }: { d: Device }): ReactElement {
-  const Icon = d.wifi !== undefined ? WifiIcon : d.online ? CableIcon : MonitorSmartphoneIcon;
+  const picked = d.icon === undefined ? undefined : DEVICE_ICONS[d.icon];
+  const Icon =
+    picked !== undefined ? picked.icon : d.wifi !== undefined ? WifiIcon : d.online ? CableIcon : MonitorSmartphoneIcon;
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
 }
 

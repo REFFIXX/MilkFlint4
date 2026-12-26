@@ -5,6 +5,7 @@
 
 import { cursor } from 'uci';
 import { lsdir, mkdir, popen, readfile, writefile } from 'fs';
+import * as fan from '/usr/libexec/milkflint/fan.uc';
 
 const CT_DEFAULT_PATH = '/tmp/milkflint-conntrack-default';
 
@@ -97,6 +98,7 @@ function status() {
 		conntrackCount: read_int('/proc/sys/net/netfilter/nf_conntrack_count'),
 		conntrackSetting: match(ct_saved, /^[0-9]+$/) ? ct_saved : '',
 		sqmOn: sqm_on(),
+		fan: fan.status(),
 	};
 }
 
@@ -183,6 +185,27 @@ return {
 			call: function() {
 				remember_default_ct();
 				return status();
+			}
+		},
+		// The temperatures at which the fan goes to each speed. The board's own ones are not saved.
+		fan: {
+			args: { low: 0, medium: 0, high: 0 },
+			call: function(req) {
+				const temps = fan.parse(req.args.low, req.args.medium, req.args.high);
+				if (!temps)
+					return { error: 'temperatures' };
+				if (!fan.set(temps))
+					return { error: 'fan' };
+				const c = cursor();
+				if (c.get('milkflint', 'tuning') == null)
+					c.set('milkflint', 'tuning', 'tuning');
+				if (join(' ', temps) == join(' ', fan.DEFAULT))
+					c.delete('milkflint', 'tuning', 'fan');
+				else
+					c.set('milkflint', 'tuning', 'fan', join(' ', temps));
+				if (!c.commit('milkflint'))
+					return { error: 'write' };
+				return { ok: true, fan: fan.status() };
 			}
 		},
 		apply: {

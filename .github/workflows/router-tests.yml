@@ -1,9 +1,10 @@
 name: Router tests
 
 # Runs the real router plugins in OpenWrt in Docker. This is not part of Check
-# MilkFlint, because a release waits for that check, and this one needs an
-# image from Docker Hub and packages from downloads.openwrt.org.
+# MilkFlint, because it needs an image from Docker Hub and packages from
+# downloads.openwrt.org.
 on:
+  workflow_call: # a release waits for these (build-openwrt.yml)
   pull_request:
     paths:
       - .github/workflows/router-tests.yml
