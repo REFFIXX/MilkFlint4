@@ -279,7 +279,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-md`}
                 label="Roaming ID (mobility domain)"
                 {...explain(
-                  'Leave it empty. OpenWrt makes it from your Wi-Fi name, so it is the same on each access point with that name. Fill it in only when an access point needs one typed in: four hex digits, the same on every access point.',
+                  'Leave it empty, and OpenWrt makes it from your Wi-Fi name. It is then the same on each access point with that name. Fill it in only when an access point needs one typed in: four hex digits, the same on every access point.',
                   ['wireless.@wifi-iface.mobility_domain'],
                   { recommended: 'Empty' },
                 )}

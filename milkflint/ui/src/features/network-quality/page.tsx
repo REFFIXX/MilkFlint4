@@ -540,7 +540,7 @@ export function NetworkQualityPage(): ReactElement {
                 id="nq-routes"
                 label="Compare routes"
                 {...explain(
-                  'Pings test servers in London, Frankfurt, and New Jersey once a minute.',
+                  'Pings test servers in London, Frankfurt, and New Jersey once a minute. They don’t count toward your quality score.',
                   ['milkflint.netquality.routes'],
                   { recommended: 'On, to spot ISP peering changes' },
                 )}

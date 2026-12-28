@@ -31,7 +31,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
     <Card id={id} className="scroll-mt-6">
       <CardHeading
         title="HTTPS"
-        description="An encrypted connection to MilkFlint, with the router’s own certificate."
+        description="An encrypted connection to MilkFlint, with the router’s own certificate. On by default."
         action={
           <Switch
             checked={form.https}

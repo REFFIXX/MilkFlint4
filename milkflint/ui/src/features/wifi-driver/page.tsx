@@ -2,7 +2,7 @@
 // the mechanism. Airtime fairness, Target Wake Time, spatial reuse, the
 // hold-back after a scheduled turn (MU EDCA), multicast to each device, what
 // each DSCP mark gets on Wi-Fi, and the beamforming the bands run with. The
-// everyday settings (names, passwords, channels) are on Networks & radios;
+// everyday settings (names, passwords, channels) are on Networks & Radios;
 // this page writes only its own options, so a save here never rewrites those.
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -80,7 +80,7 @@ export function WifiDriverPage(): ReactElement {
           <>
             Network names, passwords and channels are on{' '}
             <a href={href('wifi')} className="font-medium link">
-              Networks &amp; radios
+              Networks &amp; Radios
             </a>
             .
           </>

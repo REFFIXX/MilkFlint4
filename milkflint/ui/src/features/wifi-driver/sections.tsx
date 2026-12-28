@@ -128,7 +128,7 @@ export function AirtimeSection({
                 key: 'airtime',
                 label: 'Smaller share for poor links',
                 ...explain(
-                  'Applies within a second, without restarting Wi-Fi. The slowest devices are held back while a device with a good link is waiting. When off, every busy device gets an equal share, however slow its link.',
+                  'Devices with a poor link get a smaller share of the air, and the slowest wait while a device with a good link is waiting. Applies within a second, without restarting Wi-Fi. When off, every busy device gets an equal share, however slow its link.',
                   each(forms, (f) => `milkflint.wifi.airtime_${f.band}`),
                   <p>{AIRTIME_COST_NOTE}</p>,
                 ),
@@ -202,7 +202,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               key: 'twt',
               label: 'Offer wake schedules',
               ...explain(
-                'The device asks for a schedule and chooses it. The settings below say what the router agrees to. Changing this restarts this band’s network.',
+                'Wi-Fi 6 devices that ask can agree a schedule and sleep between wake times. The settings below say what the router agrees to. Changing this restarts this band’s network.',
                 each(forms, (f) => `wireless.${f.radio}.he_twt_responder`),
               ),
               cell: (f, control) =>
@@ -527,7 +527,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               <>
                 Needs Wi-Fi 5 or newer: this band runs an older Wi-Fi mode.{' '}
                 <a href={href('wifi')} className="font-medium link">
-                  Change it on Networks &amp; radios
+                  Change it on Networks &amp; Radios
                 </a>
                 .
               </>
@@ -578,7 +578,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
                     {shown}
                     {!muMimo(f) && (
                       <span className="text-xs text-muted-foreground">
-                        Needs beamforming and MU-MIMO on in Networks &amp; radios.
+                        Needs beamforming and MU-MIMO on in Networks &amp; Radios.
                       </span>
                     )}
                   </>

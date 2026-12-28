@@ -81,7 +81,7 @@ function LanAnswer({ saved }: { saved: LanForm }): ReactElement {
             </>
           )
         ) : (
-          'The DHCP server is off. Turn it on below, or give each device a fixed address.'
+          'The DHCP server is off. Devices need a fixed address or another DHCP server. Turn it on below.'
         )}
       </AnswerCell>
       <AnswerCell title="Network size" value={<Figure>/{saved.prefix}</Figure>}>

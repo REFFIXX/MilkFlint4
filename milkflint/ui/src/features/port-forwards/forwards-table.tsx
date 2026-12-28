@@ -94,7 +94,7 @@ function Notes({ r, data }: { r: Redirect; data: FirewallData }): ReactElement |
         key="res"
         variant="warning"
         className="h-5 px-2 font-normal"
-        title="The device can get another address, and then the forward stops working. Reserve it here or on the Clients page."
+        title="The device can get another address, and then the forward stops working. Reserve it here or on the All Devices page."
       >
         address not reserved
       </Badge>,

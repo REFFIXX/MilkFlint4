@@ -1,4 +1,4 @@
-// Networks & radios: the country first (it decides what every band may do),
+// Networks & Radios: the country first (it decides what every band may do),
 // then one card per band with its network (on air now, name, password,
 // security, QR code) and its radio together, the Multi-Link (MLO) network
 // across several bands, and the radar log that explains a 5 GHz band

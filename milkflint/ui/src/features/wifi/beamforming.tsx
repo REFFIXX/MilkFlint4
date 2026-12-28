@@ -1,6 +1,6 @@
 // What beamforming each band runs with now, from hostapd's config for each
 // radio. OpenWrt turns on every kind the radio supports (wifi-scripts'
-// defaults); each band's More settings on Networks & radios have switches for
+// defaults); each band's More settings on Networks & Radios have switches for
 // beamforming and MU-MIMO, which some Wi-Fi cards handle badly.
 import type { ReactElement } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -63,7 +63,7 @@ export function BeamformingCard({ className }: { className?: string }): ReactEle
           <>
             What each band runs with now. Switch it on{' '}
             <a href={href('wifi')} className="font-medium link">
-              Networks &amp; radios
+              Networks &amp; Radios
             </a>
             , under More settings.
           </>

@@ -192,7 +192,7 @@ export function SshSettingsPanel(): ReactElement {
               id="ssh-gateway"
               label="Gateway ports"
               {...explain(
-                'Let other devices connect to ports forwarded through an SSH session. Leave this off unless a tool needs it.',
+                'Let other devices connect to ports forwarded through an SSH session. Off by default. Leave it off unless a tool needs it.',
                 ['dropbear.@dropbear[0].GatewayPorts'],
               )}
             >

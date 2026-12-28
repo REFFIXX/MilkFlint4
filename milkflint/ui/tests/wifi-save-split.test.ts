@@ -1,4 +1,4 @@
-// The two Wi-Fi pages share one form per band: Networks & radios writes the
+// The two Wi-Fi pages share one form per band: Networks & Radios writes the
 // band's network and radio, the Wi-Fi driver page its driver settings, and
 // neither writes the other's. Before a save, each says which band's devices
 // will drop (and this browser's device with them, if it's on that band).

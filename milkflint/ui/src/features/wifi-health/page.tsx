@@ -172,7 +172,7 @@ export function WifiHealthPage(): ReactElement {
                 <CardHeading
                   title="Client link quality"
                   description="Connected devices, weakest signal first."
-                  action={<GoLink href={href('wifi')}>Networks &amp; radios</GoLink>}
+                  action={<GoLink href={href('wifi')}>Networks &amp; Radios</GoLink>}
                 />
                 {data.clients.length === 0 ? (
                   <CardContent className="border-t py-6">

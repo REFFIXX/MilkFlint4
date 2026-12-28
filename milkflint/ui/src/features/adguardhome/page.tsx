@@ -289,7 +289,7 @@ function SignInCard({
               {switchOn
                 ? 'Opening AdGuard Home from this page signs you in for an hour. Signing out here signs you out there too. You can’t sign in directly at its address.'
                 : routerLogin
-                  ? 'Router login stays on until you save a separate user name and password below.'
+                  ? 'Router login stays on until you save a separate user name and password below. Turn the switch back on to keep it.'
                   : 'Turn on to sign in from this page with your router login instead of a separate password. You then can’t sign in directly at its address.'}
             </p>
           </div>
@@ -518,7 +518,7 @@ function Answer({
             label="AdGuard Home"
             className="py-0"
             {...explain(
-              'AdGuard Home answers and filters your devices’ DNS lookups. The Content filter switch is separate and only works while AdGuard Home is on. Turning AdGuard Home off keeps your filter choices, and the router answers lookups itself. Turning Content filter off keeps AdGuard Home running with the lists you added there.',
+              'AdGuard Home answers and filters your devices’ DNS lookups. Content Filtering has its own switch, which only works while AdGuard Home is on. Turning AdGuard Home off keeps your filter choices, and the router answers lookups itself. Turning Content Filtering off keeps AdGuard Home running, with the lists you added in its web interface.',
               ['adguardhome.config.enabled'],
             )}
           >
@@ -590,7 +590,7 @@ function Answer({
                   'Open it from here to sign in with your router login.'
                 ) : (
                   <>
-                    The router login only works from the router’s home address. Open this page at{' '}
+                    AdGuard Home accepts the router login only from the router’s home address. Open this page at{' '}
                     <span className="font-mono text-xs text-foreground">http://{offHost}/</span> and sign in there, then open
                     AdGuard Home.
                   </>
@@ -696,7 +696,7 @@ export function AdGuardHomePage(): ReactElement {
       className="mt-2 w-fit"
       disabled={busy !== undefined}
       onClick={() => {
-        run('repair', repairAdGuard, 'Restored. AdGuard Home restarted, and the router answered DNS itself meanwhile.');
+        run('repair', repairAdGuard, 'Put back. AdGuard Home restarted, and the router answered lookups itself meanwhile.');
       }}
     >
       {busy?.what === 'repair' ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} Put back
@@ -734,7 +734,7 @@ export function AdGuardHomePage(): ReactElement {
           >
             The router answers your devices’ lookups itself, with the servers on the DNS page. Filtering resumes once AdGuard Home
             answers
-            {s.reason === 'stopped' ? '. The router tries to start it every few minutes' : ''}. Its messages are on the{' '}
+            {s.reason === 'stopped' ? '. The router tries to start it every few minutes' : ''}. AdGuard Home’s messages are on the{' '}
             <a href={href('logs')} className={link}>
               Logs page
             </a>
@@ -751,7 +751,7 @@ export function AdGuardHomePage(): ReactElement {
           >
             Lookups work again once AdGuard Home answers
             {s.reason === 'stopped' ? '. The router tries to start it every 30 seconds' : ''}. To keep DNS working meanwhile, turn
-            on “Answer them unfiltered” below. Its messages are on the{' '}
+            on “Answer them unfiltered” below. AdGuard Home’s messages are on the{' '}
             <a href={href('logs')} className={link}>
               Logs page
             </a>
@@ -828,7 +828,7 @@ export function AdGuardHomePage(): ReactElement {
                     AdGuard Home knows devices by address. To give a device its own rules, give it an address that doesn’t change
                     (a reservation on the{' '}
                     <a href={href('clients')} className={link}>
-                      Clients page
+                      All Devices page
                     </a>
                     ). To give a whole network its own rules, use its subnet:
                   </li>

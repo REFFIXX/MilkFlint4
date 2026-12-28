@@ -1,4 +1,4 @@
-// The Multi-Link (MLO) network's card on Networks & radios, below the bands'
+// The Multi-Link (MLO) network's card on Networks & Radios, below the bands'
 // cards: whether it's on, its name and password, the bands it links (each
 // with what that band is doing now), and what can go wrong with it. Off, it
 // is one short explanation and the switch; the page saves (page.tsx).

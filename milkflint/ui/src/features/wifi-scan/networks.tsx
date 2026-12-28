@@ -230,7 +230,7 @@ export function NearbyNetworks(): ReactElement {
                 ? 'This radio has no access point to scan from. Turn one on in '
                 : 'A band scans from its own network, so turn one on in '}
               <a href={href('wifi')} className="font-medium text-primary underline underline-offset-4">
-                Networks &amp; radios
+                Networks &amp; Radios
               </a>{' '}
               first.
             </p>

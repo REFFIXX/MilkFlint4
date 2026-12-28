@@ -1,4 +1,4 @@
-// The Multi-Link (MLO) network on Networks & radios: where it's read from,
+// The Multi-Link (MLO) network on Networks & Radios: where it's read from,
 // that a band's own network never picks it up, what saving it writes (and
 // keeps on), what's checked before, and what a save does to devices.
 import assert from 'node:assert/strict';

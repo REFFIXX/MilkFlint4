@@ -623,7 +623,7 @@ function DefaultsSheet({
               />
               <p className={cn('text-xs', rateError === undefined ? 'text-muted-foreground' : 'text-destructive')}>
                 {rateError ??
-                  `New connections a second to the router’s pages, SSH and DNS over TCP, all counted together. Twice as many may come at once (synflood_burst). Empty is OpenWrt’s ${String(SYN_RATE_FW4)}. MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
+                  `New connections a second to the router itself (its pages, SSH, DNS over TCP), all counted together. Twice as many may come at once (synflood_burst). Empty is OpenWrt’s ${String(SYN_RATE_FW4)}. MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
               </p>
             </div>
             {toggle(
@@ -650,7 +650,7 @@ function DefaultsSheet({
               'The Ethernet chip forwards established connections without the CPU, but Smart Queue can’t shape them. Needs software offloading.',
               !f.offload && !f.offloadHw,
               <>
-                Leave this off. Without Smart Queue, latency under load comes back. UCI option:{' '}
+                Leave this off. Its packets bypass Smart Queue, so latency under load comes back. UCI option:{' '}
                 <code className="font-mono">firewall.@defaults[0].flow_offloading_hw</code>.
               </>,
             )}

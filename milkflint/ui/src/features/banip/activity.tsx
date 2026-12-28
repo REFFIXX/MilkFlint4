@@ -123,7 +123,8 @@ function Recording({ c, s, onSaved }: { c: BanipConfig; s: BanipStatus | undefin
           <span className="flex flex-col gap-0.5">
             <span className="text-sm font-medium">Blocked attempts from the internet</span>
             <span className="text-xs text-muted-foreground">
-              There are many, because scanners try all day. They aren’t in the saved system log, but fill its memory faster.
+              There are many, because scanners try all day. They aren’t in the saved system log, but fill the log in memory
+              faster.
             </span>
           </span>
         </div>
@@ -385,7 +386,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
                   <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                     {Object.keys(filter).length > 0
                       ? 'Nothing matches.'
-                      : 'Nothing recorded yet. Turn on recording above to see each blocked connection here.'}
+                      : 'Nothing recorded yet. Turn on a switch under What’s recorded, above, to see each blocked connection here.'}
                   </TableCell>
                 </TableRow>
               )}
@@ -420,7 +421,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
             <li className="py-6 text-center text-sm text-muted-foreground">
               {Object.keys(filter).length > 0
                 ? 'Nothing matches.'
-                : 'Nothing recorded yet. Turn on recording above to see each blocked connection here.'}
+                : 'Nothing recorded yet. Turn on a switch under What’s recorded, above, to see each blocked connection here.'}
             </li>
           )}
         </ul>

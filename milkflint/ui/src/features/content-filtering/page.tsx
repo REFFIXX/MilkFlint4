@@ -349,7 +349,7 @@ export function ContentFilteringPage(): ReactElement {
                   <ShieldAlertIcon />
                   <AlertTitle>AdGuard Home is required for DNS content filtering</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
-                    <span>AdGuard Home does the filtering for everything on this page, SafeSearch included.</span>
+                    <span>AdGuard Home does the DNS filtering on this page, SafeSearch included.</span>
                     <GoLink href={href('adguardhome')}>Open AdGuard Home</GoLink>
                   </AlertDescription>
                 </Alert>
@@ -361,7 +361,7 @@ export function ContentFilteringPage(): ReactElement {
                   <AlertTitle>Transparent DNS intercept is off on some zones</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
                     <span>
-                      Devices with their own DNS server can skip filtering until the router intercepts their lookups (port 53).
+                      Devices with their own DNS server can skip filtering unless the router intercepts their lookups (port 53).
                     </span>
                     <Button
                       type="button"
@@ -399,7 +399,7 @@ export function ContentFilteringPage(): ReactElement {
                       }}
                       title="Enable network-wide content filtering"
                       {...explain(
-                        'Applies your preset, category blocks, lists and domain rules across the network. Turn it on once AdGuard Home is running. Start with Safe, or choose Family if children use the network. It filters DNS names and leaves Smart Queue on.',
+                        'Applies your preset, category blocks, lists and domain rules across the network. Turn it on once AdGuard Home is running. Start with Safe, or choose Family if children use the network. It filters DNS names and does not change Smart Queue.',
                         ['milkflint.contentfilter.enabled'],
                       )}
                     />
@@ -904,7 +904,7 @@ export function ContentFilteringPage(): ReactElement {
                         {
                           value: 'profiles',
                           label: 'Only filtered person profiles',
-                          hint: 'Blocks them only for devices in an enabled Content Filtering profile.',
+                          hint: 'Blocks DoT, DoQ and DoH only for devices in an enabled Content Filtering profile.',
                         },
                       ]}
                     />

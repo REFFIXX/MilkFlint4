@@ -288,7 +288,7 @@ export function ForwardSheet({
             }}
             title={`Keep ${f.ip} for ${device.name ?? 'this device'}`}
             hint="The device gets the same address every time, so the forward keeps working."
-            why="Reserves the address as the Clients page does, with a host entry in /etc/config/dhcp. Without it, the device can get another address and the forward then goes nowhere."
+            why="Reserves the address as the All Devices page does, with a host entry in /etc/config/dhcp. Without it, the device can get another address and the forward then goes nowhere."
           />
         )}
         <DialogField id={`${id}-name`} label="Name" error={shown('name')}>

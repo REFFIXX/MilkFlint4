@@ -361,7 +361,7 @@ export function RadarScanPanel(): ReactElement {
           <Note tone="destructive" icon={<TriangleAlertIcon />} title="5 GHz is still down">
             No access point came back after the scan. If radar was heard on its channel, the channel can stay off limits for about
             30 minutes. A restart usually doesn’t shorten that. Use 2.4 GHz meanwhile, or set 5 GHz to a non-DFS channel such as
-            36 on Networks &amp; radios.
+            36 on Networks &amp; Radios.
           </Note>
         </div>
       )}
@@ -382,7 +382,7 @@ export function RadarScanPanel(): ReactElement {
           <AlertTitle>No 5 GHz radio</AlertTitle>
           <AlertDescription>
             <p>
-              Radar channels are on 5 GHz, so the scan needs the 5 GHz radio. <LinkOn>Networks &amp; radios</LinkOn>
+              Radar channels are on 5 GHz, so the scan needs the 5 GHz radio. <LinkOn>Networks &amp; Radios</LinkOn>
             </p>
           </AlertDescription>
         </Alert>
@@ -543,7 +543,7 @@ export function RadarScanPanel(): ReactElement {
             </ul>
           )}
           <p className="text-sm text-muted-foreground">
-            The log of radar events is on <LinkOn>Networks &amp; radios</LinkOn>
+            The log of radar events is on <LinkOn>Networks &amp; Radios</LinkOn>
           </p>
         </CardContent>
       </Card>

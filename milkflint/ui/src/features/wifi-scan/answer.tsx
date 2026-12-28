@@ -51,7 +51,7 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
         {radio.staOnly === true
           ? 'This radio only joins other networks (client mode), so it can’t scan. '
           : 'Not on air now, so it has no channel to share. '}
-        <Link>Networks &amp; radios</Link>
+        <Link>Networks &amp; Radios</Link>
       </p>
     );
   if (a.state === 'unscanned') return <p className="text-sm text-muted-foreground">Scan it to see who shares {yours}.</p>;
@@ -79,7 +79,7 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
           {a.move.dfs && radio.acsExcludeDfs === true && (
             <span className="block text-xs text-muted-foreground">
               Auto leaves out radar channels now (acs_exclude_dfs=1). Pick this block yourself, or allow radar channels on
-              Networks &amp; radios.
+              Networks &amp; Radios.
             </span>
           )}
         </p>

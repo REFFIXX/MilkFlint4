@@ -192,7 +192,7 @@ function InterfaceDialogBody({
             <Field
               id="iface-tunlink"
               label="Bound interface (tunlink)"
-              {...explain('Optional. The interface that carries the outer tunnel, for example wan.', [
+              {...explain('The interface that carries the outer tunnel, for example wan (optional).', [
                 `network.${d.name !== '' ? d.name : 'gre0'}.tunlink`,
               ])}
             >

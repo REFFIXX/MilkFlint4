@@ -110,7 +110,7 @@ export interface Radio {
   twin?: number | undefined;
   phy: string | undefined;
   up: boolean;
-  /** No network switched on: off by choice (Networks & radios), not down. */
+  /** No network switched on: off by choice (Networks & Radios), not down. */
   off: boolean;
   band: string | undefined;
   channel: number | undefined;

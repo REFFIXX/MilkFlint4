@@ -1,4 +1,4 @@
-// The Wi-Fi country on Networks & radios: OpenWrt keeps one on each radio,
+// The Wi-Fi country on Networks & Radios: OpenWrt keeps one on each radio,
 // the page shows and saves one for all. What the page shows when the radios
 // don't all have the same one (LuCI sets each radio's apart, a radio added
 // since has none) mustn't pass for the router's setting, and mustn't be one

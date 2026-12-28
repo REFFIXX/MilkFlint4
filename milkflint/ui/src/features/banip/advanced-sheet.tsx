@@ -276,7 +276,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_nftexpiry',
           label: 'Forget them after',
-          hint: 'How long an address stays blocked, e.g. 2h, 1d or 1h30m. It’s then not added to the blocklist. Empty: for good.',
+          hint: 'How long an address stays blocked, e.g. 2h, 1d or 1h30m. With a time set, it isn’t added to the blocklist. Empty: for good.',
           placeholder: 'kept for good',
         },
         {

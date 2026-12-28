@@ -1,6 +1,6 @@
 // The Wi-Fi settings both Wi-Fi pages edit, as one form per band: what's read
 // from the wireless config (and milkflint.wifi), what each choice may be, and
-// what a save writes. Networks & radios (page.tsx) edits a band's network and
+// what a save writes. Networks & Radios (page.tsx) edits a band's network and
 // radio; the Wi-Fi driver page (features/wifi-driver) its driver settings.
 // Each page writes only its own part, so one never rewrites the other's.
 import type { BandChoice } from './band-choice';
@@ -57,7 +57,7 @@ export const cipherOptions = [
     label: 'TKIP and CCMP (AES)',
     modes: ['psk-mixed'],
     warning:
-      'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. Use it only while a WPA-only device needs it.',
+      'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. TKIP is outdated. Use it only while a WPA-only device needs it.',
   },
 ] as const;
 
@@ -242,7 +242,7 @@ export interface RadioForm {
   muru: MuruSetting;
 }
 
-/** What the Networks & radios page edits of a band; the rest is the Wi-Fi driver page's. */
+/** What the Networks & Radios page edits of a band; the rest is the Wi-Fi driver page's. */
 export const NETWORK_FIELDS = [
   'band',
   'enabled',
@@ -494,7 +494,7 @@ function pick<K extends keyof RadioForm>(f: RadioForm, keys: readonly K[]): Pick
   return Object.fromEntries(keys.map((k) => [k, f[k]])) as Pick<RadioForm, K>;
 }
 
-/** Whether the band's network or radio settings were changed (Networks & radios' part). */
+/** Whether the band's network or radio settings were changed (Networks & Radios' part). */
 export function networkChanged(f: RadioForm, before: RadioForm | undefined): boolean {
   return before === undefined || JSON.stringify(pick(f, NETWORK_FIELDS)) !== JSON.stringify(pick(before, NETWORK_FIELDS));
 }
@@ -718,7 +718,7 @@ export interface Impact {
 }
 
 /**
- * The bands a Networks & radios save drops devices from. Every change to a
+ * The bands a Networks & Radios save drops devices from. Every change to a
  * band's settings restarts its radio, and a new country restarts every band;
  * a band that was off has no devices to drop.
  */

@@ -216,7 +216,7 @@ export function serverHint(server: DnsServer): string {
 /** When the main server doesn't check DNSSEC (the router doesn't either): what that means. */
 export function dnssecWarning(main: ServerPick): string | undefined {
   if (main.provider === 'custom' || serverOf(main)?.dnssec !== false) return undefined;
-  return `${serverLabel(main)} doesn’t check DNSSEC, the signatures that prove an answer came from the site’s owner. The router doesn’t check them either, so a forged answer wouldn’t be caught. Every other provider here does.`;
+  return `${serverLabel(main)} doesn’t check DNSSEC, the signatures that prove an answer came from the site’s owner. The router doesn’t check them either, so a forged answer wouldn’t be caught. Every other provider here checks them.`;
 }
 
 /** When the backup doesn't check DNSSEC: when its answers are used unchecked. */

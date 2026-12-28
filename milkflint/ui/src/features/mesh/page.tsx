@@ -85,7 +85,7 @@ function downloadText(filename: string, text: string): void {
 const ROLE_HELP: Record<MeshRole, string> = {
   'main-auto': 'Main router when WAN is connected, access point when it isn’t.',
   'main-fixed': 'Main router, even without a WAN link.',
-  peer: 'Access point around your main router.',
+  peer: 'Access point around your main router. Leave its WAN port empty.',
 };
 
 export function MeshPage(): ReactElement {

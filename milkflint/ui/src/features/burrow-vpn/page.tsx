@@ -352,7 +352,10 @@ export function BurrowVpnPage(): ReactElement {
   const hasTunnels = (data?.instances.length ?? 0) > 0;
   const accountsCard = (
     <Card>
-      <CardHeading title="VPN accounts" description="Add provider accounts and manage their sign-in." />
+      <CardHeading
+        title="VPN accounts"
+        description="Add provider accounts and manage their sign-in. Burrow stores the credentials, and they are not sent back to MilkFlint."
+      />
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field id="burrow-new-provider" label="Provider" hint="The provider determines which connection options you get.">

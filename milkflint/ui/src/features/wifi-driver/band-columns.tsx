@@ -43,7 +43,7 @@ export function NeedsWifi6(): ReactElement {
     <>
       Needs Wi-Fi 6: this band runs an older Wi-Fi mode.{' '}
       <a href={href('wifi')} className="font-medium link">
-        Change it on Networks &amp; radios
+        Change it on Networks &amp; Radios
       </a>
       .
     </>
@@ -56,7 +56,7 @@ export function NoNetwork(): ReactElement {
     <>
       This band has no network of its own.{' '}
       <a href={href('wifi')} className="font-medium link">
-        Set it up in Networks &amp; radios
+        Set it up in Networks &amp; Radios
       </a>
       .
     </>

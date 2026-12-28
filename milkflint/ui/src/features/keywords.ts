@@ -1,5 +1,5 @@
 // Other words people use for what each page does, so the menu's search finds
-// "QoS" on Smart Queue and "SSID" on Networks & radios. Lower case. Pages out
+// "QoS" on Smart Queue and "SSID" on Networks & Radios. Lower case. Pages out
 // of the menu aren't searched: their words go on the tab or card they became
 // (sections.ts).
 import type { FeatureId } from './ids';

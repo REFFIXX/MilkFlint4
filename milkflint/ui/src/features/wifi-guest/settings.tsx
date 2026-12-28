@@ -325,7 +325,7 @@ export function NetworkSettings({
         <p className="text-xs text-warning">
           {offBands.map((r) => radioLabel(r)).join(' and ')} {offBands.length === 1 ? 'is' : 'are'} off in{' '}
           <a href={href('wifi')} className="font-medium underline underline-offset-2">
-            Networks &amp; radios
+            Networks &amp; Radios
           </a>
           : this network starts there once {offBands.length === 1 ? 'it’s' : 'they’re'} on.
         </p>
