@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **MilkFlint4 is now [LinkWRT](https://github.com/REFFIXX/LinkWRT).** The same firmware with a more professional name and look, and one home for all five routers. New versions come only there.
+>
+> **Your settings come along.** Get the `sysupgrade.bin` for your Flint 4 from [LinkWRT 4.0.0](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.0-gl-be14000), open **System → Upgrade**, choose the file, and leave Keep settings on. Everything here stays online.
+
 <p align="center">
   <a href="https://milkflint.dk/demo4/"><img src="docs/media/readme/hero.svg" width="100%" alt="MilkFlint4. The Flint 4, unlocked. For the GL-BE14000: Wi-Fi 7, two 10G ports, a touchscreen, kernel 6.18."></a>
 </p>
