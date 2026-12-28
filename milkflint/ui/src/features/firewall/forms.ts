@@ -81,7 +81,7 @@ export interface Actions {
 
 export const deleteChange = (section: string): Change[] => [{ op: 'delete', config: 'firewall', section }];
 
-const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** A counter for a table cell: 3.4k, 222.9k. */
 export function hitsText(n: number | undefined): string {

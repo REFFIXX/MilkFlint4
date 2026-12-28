@@ -49,11 +49,12 @@ export function SystemCard({ d }: { d: Dashboard }): ReactElement {
   const narrow = useWidgetInfo().size.w === 1;
   const release = d.board.release?.version;
   const ct = d.stats.conntrack;
-  const time = new Date(d.info.localtime * 1000).toLocaleString('en-GB', {
+  const time = new Date(d.info.localtime * 1000).toLocaleString('en-US', {
     timeZone: 'UTC',
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 
   return (

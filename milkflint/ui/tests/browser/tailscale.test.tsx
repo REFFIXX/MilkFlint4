@@ -84,17 +84,17 @@ async function draw(): Promise<Awaited<ReturnType<typeof render>>> {
   return screen;
 }
 
-test('the switch starts Tailscale, the login link appears, and logging out comes back to it', async () => {
+test('the switch starts Tailscale, the sign-in link appears, and logging out comes back to it', async () => {
   const screen = await draw();
   await expect.element(screen.getByText('Tailscale is off. Nothing is joined.')).toBeVisible();
   const toggle = screen.getByRole('switch', { name: 'Tailscale' });
   await expect.element(toggle).not.toBeChecked();
 
   await toggle.click();
-  await expect.element(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
-  await expect.element(screen.getByText('Waiting for login')).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect.element(screen.getByText('Waiting for sign-in')).toBeVisible();
 
-  await screen.getByRole('button', { name: 'Log in' }).click();
+  await screen.getByRole('button', { name: 'Sign in' }).click();
   const link = screen.getByRole('link', { name: 'https://login.tailscale.com/a/abc' });
   await expect.element(link).toBeVisible();
   await expect.element(link).toHaveAttribute('href', 'https://login.tailscale.com/a/abc');
@@ -111,9 +111,9 @@ test('a joined router shows its name and address, and logging out waits for a ne
   await expect.element(screen.getByText('flint.tailnet.ts.net · 100.64.0.2')).toBeVisible();
   await expect.element(screen.getByRole('switch', { name: 'Tailscale' })).toBeChecked();
 
-  await screen.getByRole('button', { name: 'Log out' }).click();
+  await screen.getByRole('button', { name: 'Sign out' }).click();
   await expect.element(screen.getByRole('dialog', { name: 'Sign out of Tailscale?' })).toBeVisible();
-  await screen.getByRole('dialog').getByRole('button', { name: 'Log out' }).click();
-  await expect.element(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
-  await expect.element(screen.getByText('Waiting for login')).toBeVisible();
+  await screen.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect.element(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect.element(screen.getByText('Waiting for sign-in')).toBeVisible();
 });

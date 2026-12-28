@@ -155,12 +155,18 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
           <p className="text-3xl font-semibold tracking-tight tabular">
             {shown === undefined
               ? '—'
-              : shown.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              : shown.toLocaleTimeString('en-US', {
+                  timeZone,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hourCycle: 'h23',
+                })}
           </p>
           <p className="text-sm text-muted-foreground">
             {shown === undefined
               ? 'Reading the router’s clock…'
-              : shown.toLocaleDateString('en-GB', {
+              : shown.toLocaleDateString('en-US', {
                   timeZone,
                   weekday: 'long',
                   day: 'numeric',

@@ -25,8 +25,8 @@ export interface ChartMarks {
 }
 
 const fmt = (n: number): string => n.toFixed(2);
-const fmtHm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const fmtHms = new Intl.DateTimeFormat(undefined, {
+const fmtHm = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHms = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',

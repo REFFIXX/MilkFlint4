@@ -146,7 +146,7 @@ export function NetworkList({
       if (sort.key === 'name') {
         // hidden ones last either way
         if ((x.ssid === null) !== (y.ssid === null)) return x.ssid === null ? 1 : -1;
-        return dir * (x.ssid ?? '').localeCompare(y.ssid ?? '', 'en-GB', { sensitivity: 'base' });
+        return dir * (x.ssid ?? '').localeCompare(y.ssid ?? '', 'en-US', { sensitivity: 'base' });
       }
       if (sort.key === 'channel') return x.mhz !== y.mhz ? dir * (x.mhz - y.mhz) : (y.signal ?? -200) - (x.signal ?? -200);
       return dir * ((x.signal ?? -200) - (y.signal ?? -200));

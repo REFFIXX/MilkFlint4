@@ -379,7 +379,7 @@ function InUse({ text }: { text: string }): ReactElement {
 }
 
 const SPR_WHAT =
-  'Sends while a weak neighbouring network is on the air, instead of waiting for it. This can add speed in a crowded area, but cost retries if a device can’t hear past the neighbour.';
+  'Sends while a weak neighboring network is on the air, instead of waiting for it. This can add speed in a crowded area, but cost retries if a device can’t hear past the neighbor.';
 
 export function SharingSection({ forms, options, set }: SectionProps): ReactElement {
   const rows: BandRow<RadioForm>[] = [
@@ -426,10 +426,10 @@ export function SharingSection({ forms, options, set }: SectionProps): ReactElem
     },
     {
       key: 'sprThreshold',
-      label: 'Ignore neighbours weaker than',
+      label: 'Ignore neighbors weaker than',
       sub: true,
       ...explain(
-        'A neighbour weaker than this doesn’t hold back sending. Higher reuses more of the air, with more risk of retries.',
+        'A neighbor weaker than this doesn’t hold back sending. Higher reuses more of the air, with more risk of retries.',
         each(forms, (f) => `wireless.${f.radio}.he_spr_non_srg_obss_pd_max_offset`),
       ),
       cell: (f, control) =>

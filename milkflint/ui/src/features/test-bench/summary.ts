@@ -60,5 +60,5 @@ export function runOn(run: Pick<Run, 'state'> | null | undefined): boolean {
 /** "Mac, iPhone and PC"; past `max` names, "Mac, iPhone, PC and 2 more". */
 export function namesText(names: readonly string[], max = 4): string {
   const shown = names.length > max ? [...names.slice(0, max - 1), `${String(names.length - max + 1)} more`] : [...names];
-  return new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' }).format(shown);
+  return new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' }).format(shown);
 }

@@ -112,7 +112,7 @@ test('a share says what it is and who can open it', () => {
 
 test('a share says why nobody can open it', () => {
   const paused = new Date(2026, 11, 24, 12).getTime() / 1000;
-  assert.deepEqual(state({ paused }), ['secondary', 'Paused', 'Paused since 24 December. Settings and files are safe.']);
+  assert.deepEqual(state({ paused }), ['secondary', 'Paused', 'Paused since December 24. Settings and files are safe.']);
   assert.deepEqual(state({ paused: 1 }), ['secondary', 'Paused', 'Paused. Settings and files are safe.']);
   assert.deepEqual(state({ paused }, false), ['warning', 'Not connected', 'Shared folder · anna, ben']);
   assert.deepEqual(state({ missing: true }), ['warning', 'Folder not found', 'The folder Family is not on the disk.']);

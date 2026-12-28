@@ -78,7 +78,7 @@ test('this week and the one before, on a phone', async () => {
   await expect.element(screen.getByText('90%')).toBeInTheDocument();
   await expect.element(screen.getByText('Weak, -82 dBm')).toBeInTheDocument();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  await screen.getByRole('button', { name: '14 – 20 December' }).click();
+  await screen.getByRole('button', { name: 'December 14 – 20' }).click();
   await expect.element(screen.getByText('No outages')).toBeInTheDocument();
   await screen.getByRole('button', { name: 'Delete the reports' }).click();
   expect(router.calls).not.toContain('clear');

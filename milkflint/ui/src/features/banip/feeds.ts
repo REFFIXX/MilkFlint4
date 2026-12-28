@@ -34,7 +34,7 @@ export const CATEGORIES: readonly { id: Category; title: string; text: string }[
   },
   {
     id: 'anonymizers',
-    title: 'Tor, proxies, VPNs and data centres',
+    title: 'Tor, proxies, VPNs and data centers',
     text: 'Addresses people hide behind. Useful for a server at home. Outbound, these lists block a lot that’s legitimate.',
   },
   { id: 'spam', title: 'Spam senders', text: 'Addresses and networks that send spam. For a mail server at home.' },
@@ -208,9 +208,9 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   vpndc: {
     category: 'anonymizers',
-    text: 'Data centre and cloud ranges, both ways.',
+    text: 'Data center and cloud ranges, both ways.',
     risk: 'high',
-    riskText: 'Many legitimate services run in data centres. Outbound, many sites and apps stop working.',
+    riskText: 'Many legitimate services run in data centers. Outbound, many sites and apps stop working.',
   },
   uceprotect1: {
     category: 'spam',

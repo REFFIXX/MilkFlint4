@@ -22,7 +22,7 @@ function color(css: string): unknown {
     };
   }
   const m = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)\s*)?\)$/.exec(css);
-  if (m === null) throw new Error(`can't export colour ${css}`);
+  if (m === null) throw new Error(`can't export color ${css}`);
   const value: { colorSpace: string; components: number[]; alpha?: number } = {
     colorSpace: 'oklch',
     components: [Number(m[1]) / 100, Number(m[2]), Number(m[3])],

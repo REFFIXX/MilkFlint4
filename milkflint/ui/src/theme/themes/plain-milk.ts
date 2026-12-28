@@ -11,7 +11,7 @@ const shade = (alpha: number): string => `oklch(5% 0.01 258 / ${alpha})`;
 export const plainMilk = {
   id: 'plain-milk',
   name: 'Plain milk',
-  description: 'White panels on a cool grey page, with one blue for actions.',
+  description: 'White panels on a cool gray page, with one blue for actions.',
   schemes: {
     light: {
       color: {

@@ -15,7 +15,7 @@ import { type RunData, type RunReader, useRunData } from './run-data';
 import { RunReport } from './run-report';
 
 const when = (epoch: number): string =>
-  new Date(epoch * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(epoch * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 
 function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => void }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -223,7 +223,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
             </div>
             <RunReport
               data={file.data}
-              note={`From a file saved ${new Date(file.exported).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. The checks use this browser’s thresholds.`}
+              note={`From a file saved ${new Date(file.exported).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}. The checks use this browser’s thresholds.`}
             />
           </div>
         )}

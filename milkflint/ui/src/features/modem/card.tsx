@@ -503,12 +503,12 @@ function ModemDialogBody({
         </Field>
         {isDialled(d.proto) && (
           <MoreSettings
-            summary={d.auth === 'none' ? undefined : `Login ${d.auth.toUpperCase()}`}
+            summary={d.auth === 'none' ? undefined : `Sign-in ${d.auth.toUpperCase()}`}
             forceOpen={errors.username !== undefined}
           >
             <Field
               id="modem-auth"
-              label="Login"
+              label="Sign-in"
               {...explain('Only when your provider gives a username and password with the APN.', ['network.modem.auth'])}
             >
               <Select

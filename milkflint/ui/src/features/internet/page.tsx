@@ -335,7 +335,7 @@ export function InternetPage(): ReactElement {
           <FormSkeleton />
         ) : (
           <Card>
-            <CardHeading title="Connection settings" description="Most fibre and cable connections use Automatic." />
+            <CardHeading title="Connection settings" description="Most fiber and cable connections use Automatic." />
             <CardContent className="flex flex-col">
               <div className="divide-y border-t">
                 <Field

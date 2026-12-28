@@ -31,7 +31,8 @@ const titleOf = (page: string): string | undefined => {
   return id === undefined ? undefined : featureById(id).title;
 };
 
-const clock = (at: number): string => new Date(at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (at: number): string =>
+  new Date(at * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function Changes({ id }: { id: number }): ReactElement {
   const { data, error, reload } = useLoad(() => loadChanges(id));
@@ -201,7 +202,7 @@ export function HistoryPage(): ReactElement {
             <DialogTitle>{ask === 'clear' ? 'Clear the history?' : 'Go back to before this change?'}</DialogTitle>
             <DialogDescription>
               {ask === 'clear'
-                ? 'You can’t go back to these steps afterwards. Your settings stay as they are.'
+                ? 'You can’t go back to these steps afterward. Your settings stay as they are.'
                 : newer > 0
                   ? `This undoes the change and the ${newer === 1 ? 'newer change' : `${String(newer)} newer changes`} above it. Your internet or Wi-Fi can drop for a moment.`
                   : 'Your internet or Wi-Fi can drop for a moment.'}

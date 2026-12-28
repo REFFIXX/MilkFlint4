@@ -354,7 +354,12 @@ export function BackupResetPage(): ReactElement {
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground">{s.label}</p>
                       <p className="text-muted-foreground tabular">
-                        {new Date(s.created * 1000).toLocaleString()} · {Math.max(1, Math.round(s.size / 1024))} KB
+                        {new Date(s.created * 1000).toLocaleString('en-US', {
+                          dateStyle: 'medium',
+                          timeStyle: 'medium',
+                          hourCycle: 'h23',
+                        })}{' '}
+                        · {Math.max(1, Math.round(s.size / 1024))} KB
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -469,7 +474,14 @@ export function BackupResetPage(): ReactElement {
             <DialogTitle>Restore snapshot “{snapRestore?.label}”?</DialogTitle>
             <DialogDescription>
               Replaces <code className="font-mono">/etc/config</code> with this snapshot from{' '}
-              {snapRestore !== undefined ? new Date(snapRestore.created * 1000).toLocaleString() : ''} and restarts the router.
+              {snapRestore !== undefined
+                ? new Date(snapRestore.created * 1000).toLocaleString('en-US', {
+                    dateStyle: 'medium',
+                    timeStyle: 'medium',
+                    hourCycle: 'h23',
+                  })
+                : ''}{' '}
+              and restarts the router.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -509,7 +521,7 @@ export function BackupResetPage(): ReactElement {
                   <span className="font-mono font-semibold text-foreground">reset</span> to confirm.
                 </DialogDescription>
               </DialogHeader>
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="Afterwards Wi-Fi is off">
+              <Note tone="warning" icon={<TriangleAlertIcon />} title="Afterward Wi-Fi is off">
                 {AFTER_RESET}
               </Note>
               <BackupFirst />
@@ -552,7 +564,7 @@ export function BackupResetPage(): ReactElement {
                 </DialogDescription>
               </DialogHeader>
               <Note tone="warning" icon={<TriangleAlertIcon />} title="Check the backup before restoring">
-                Use a backup from this router or a compatible MilkFlint/OpenWrt build. The router restarts afterwards.
+                Use a backup from this router or a compatible MilkFlint/OpenWrt build. The router restarts afterward.
               </Note>
               <DialogFooter>
                 <Button

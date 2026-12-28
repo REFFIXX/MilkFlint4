@@ -151,7 +151,7 @@ export function RunInfo({ data }: { data: RunData }): ReactElement {
           {m.schedule.dry ? ' · rehearsal' : ''}
         </Item>
         <Item label="Started">
-          {started.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+          {started.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}
           {m.coordinator !== null && m.coordinator !== undefined && ` by ${m.coordinator}`}
         </Item>
         <Item label="Ended">

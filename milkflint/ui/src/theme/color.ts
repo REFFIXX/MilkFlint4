@@ -19,7 +19,7 @@ export function toLinearRgb(css: string): Rgb {
     return [channel((n >> 16) & 255), channel((n >> 8) & 255), channel(n & 255)];
   }
   const m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*[\d.]+%?\s*)?\)$/i.exec(value);
-  if (m === null) throw new Error(`not an oklch() or #rrggbb colour: ${css}`);
+  if (m === null) throw new Error(`not an oklch() or #rrggbb color: ${css}`);
   const lightness = Number(m[1]) / (m[2] === '%' ? 100 : 1);
   const chroma = Number(m[3]);
   const hue = (Number(m[4]) * Math.PI) / 180;

@@ -253,8 +253,8 @@ export function describeTimes(fields: Fields): string {
   if (hourStep !== undefined) return `every ${String(hourStep)} hours at :${pad(m)}${daily}`;
   if (t.hours.length <= 4) {
     const times = t.hours.map((h) => clock(h, m));
-    const list = times.length === 1 ? times[0] : `${times.slice(0, -1).join(', ')} and ${times.at(-1) ?? ''}`;
-    return `at ${list ?? ''} ${days}`;
+    const list = new Intl.ListFormat('en-US').format(times);
+    return `at ${list} ${days}`;
   }
   return raw;
 }

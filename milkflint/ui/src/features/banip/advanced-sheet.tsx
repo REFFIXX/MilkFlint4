@@ -167,7 +167,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_icmplimit',
           label: 'ICMP',
-          hint: 'Packets a second from the whole internet. 0 turns the limit off. It’s off here because a flood would also drop your own ping replies and IPv6’s neighbour messages. banIP’s default is 25.',
+          hint: 'Packets a second from the whole internet. 0 turns the limit off. It’s off here because a flood would also drop your own ping replies and IPv6’s neighbor messages. banIP’s default is 25.',
           unit: '/s',
         },
         {
@@ -553,7 +553,7 @@ const ERR: Record<string, string> = {
   format: 'Not in the right form.',
   value: 'Not one of the choices.',
   item: 'An entry isn’t in the right form.',
-  feed: 'A list that isn’t in the catalogue.',
+  feed: 'A list that isn’t in the catalog.',
   duplicate: 'An entry is there twice.',
   regex: 'Not a valid pattern.',
   path: 'A full path, from /.',
@@ -565,7 +565,7 @@ function LogTerms({ o, set }: { o: Options; set: (n: OptionName, v: OptionValue)
   const [t, setT] = useState('');
   const presets = [
     { value: 'Exit before auth from', label: 'SSH (dropbear)' },
-    { value: 'luci: failed login', label: 'Router web login' },
+    { value: 'luci: failed login', label: 'Router web sign-in' },
     { value: 'error: maximum authentication attempts exceeded', label: 'SSH (OpenSSH)' },
     { value: 'sshd.*Connection closed by.*\\[preauth\\]', label: 'SSH closed (OpenSSH)' },
     { value: 'SecurityEvent=\\"InvalidAccountID\\".*RemoteAddress=', label: 'Asterisk' },
@@ -691,8 +691,8 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
     <section className="flex flex-col gap-3 border-t pt-5">
       <h3 className="text-sm font-semibold">Your own lists’ file</h3>
       <p className="text-xs text-muted-foreground">
-        banIP reads /etc/banip/banip.custom.feeds instead of its own catalogue when the file isn’t empty. MilkFlint fills it with
-        banIP’s catalogue and your lists, and updates it when an upgrade brings a new catalogue.{' '}
+        banIP reads /etc/banip/banip.custom.feeds instead of its own catalog when the file isn’t empty. MilkFlint fills it with
+        banIP’s catalog and your lists, and updates it when an upgrade brings a new catalog.{' '}
         {c.custom?.state === 'edited'
           ? 'The file was changed outside this page. Take it over to edit your lists here, or restore banIP’s defaults.'
           : own.length === 0
@@ -745,10 +745,10 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
             className="text-destructive"
             disabled={busy !== undefined}
             onClick={() => {
-              run('reset', () => customFile('reset'), 'Back to banIP’s own catalogue.');
+              run('reset', () => customFile('reset'), 'Back to banIP’s own catalog.');
             }}
           >
-            Back to banIP’s catalogue
+            Back to banIP’s catalog
           </Button>
         )}
       </div>
@@ -882,7 +882,7 @@ function MailAccountForm({ c, onChanged }: { c: BanipConfig; onChanged: () => vo
           </Select>
         </div>
         {input('from', 'Sent as', { placeholder: 'router@example.com', mono: true })}
-        {input('user', 'User name')}
+        {input('user', 'Username')}
         {input('password', m?.password === true ? 'Password (kept if empty)' : 'Password', { type: 'password' })}
       </div>
       <div className="flex flex-wrap gap-2">

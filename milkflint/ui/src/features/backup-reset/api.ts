@@ -62,7 +62,7 @@ export function uploadBackup(file: File): Promise<void> {
       reject(new Error('Upload timed out before the router finished receiving the backup.'));
     };
     request.onabort = () => {
-      reject(new Error('Upload was cancelled.'));
+      reject(new Error('Upload was canceled.'));
     };
     request.send(form);
   });

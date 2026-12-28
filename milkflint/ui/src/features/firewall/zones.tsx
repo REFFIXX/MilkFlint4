@@ -356,7 +356,7 @@ function ZoneSheet({
             {internet && f.input === 'ACCEPT' && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  Anyone on the internet could reach the router’s login and every service on it.
+                  Anyone on the internet could reach the router’s sign-in page and every service on it.
                 </AlertDescription>
               </Alert>
             )}

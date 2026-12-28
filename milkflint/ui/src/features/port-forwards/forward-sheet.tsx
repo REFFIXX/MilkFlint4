@@ -73,7 +73,7 @@ function validate(
     e.ip = 'That’s the router. Choose “This router” instead.';
   // every port to the router: its login, DNS and the rest, accepted from wherever the forward comes from
   if (f.dmz && f.ip === ROUTER) e.dmz = 'The router can’t be the DMZ.';
-  if (servicesReached(f).length > 0 && !f.routerConfirmed) e.routerConfirmed = 'Tick to confirm.';
+  if (servicesReached(f).length > 0 && !f.routerConfirmed) e.routerConfirmed = 'Check to confirm.';
   if (!f.dmz) {
     const ext = portError(f.extPort);
     if (ext !== undefined) e.extPort = ext;
@@ -93,7 +93,7 @@ function validate(
       if (clash !== undefined) e.extPort = `Already forwarded by “${clash.name ?? clash.label}”.`;
     }
   } else if (!f.dmzConfirmed) {
-    e.dmzConfirmed = 'Tick to confirm.';
+    e.dmzConfirmed = 'Check to confirm.';
   }
   const from = splitList(f.srcIp);
   if (from.length > 1) e.srcIp = 'One address or network. For several, add a firewall rule.';
@@ -191,7 +191,7 @@ export function ForwardSheet({
           {!valid && (
             <p className="text-xs text-muted-foreground">
               {missing.length > 0
-                ? `Still needed: ${new Intl.ListFormat('en-GB').format(missing)}.`
+                ? `Still needed: ${new Intl.ListFormat('en-US').format(missing)}.`
                 : 'Fix what’s marked to save.'}
             </p>
           )}
@@ -364,10 +364,10 @@ export function ForwardSheet({
           <Alert variant="destructive">
             <TriangleAlertIcon />
             <AlertTitle>
-              This opens the router’s {new Intl.ListFormat('en-GB').format(services)} to {from}
+              This opens the router’s {new Intl.ListFormat('en-US').format(services)} to {from}
             </AlertTitle>
             <AlertDescription>
-              Anyone there can reach it and try its login. To reach the router from outside, a VPN such as WireGuard is safer.
+              Anyone there can reach it and try to sign in. To reach the router from outside, a VPN such as WireGuard is safer.
               <Understood
                 checked={f.routerConfirmed}
                 onChange={(v) => {
@@ -462,7 +462,7 @@ export function ForwardSheet({
                 <TriangleAlertIcon />
                 <AlertTitle>The router can’t be the DMZ</AlertTitle>
                 <AlertDescription>
-                  That would open its login and every service on it to {from}. Choose a device, or forward only the ports a
+                  That would open its sign-in page and every service on it to {from}. Choose a device, or forward only the ports a
                   service on the router needs.
                 </AlertDescription>
               </Alert>

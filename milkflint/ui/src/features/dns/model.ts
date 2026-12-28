@@ -164,7 +164,7 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
     form.cacheSize = `A whole number from 1 to ${String(MAX_CACHE_SIZE)}, or empty for ${DEFAULT_CACHE_SIZE}.`;
   }
   for (const r of f.records) {
-    if (!NAME.test(r.name)) records[r.key] = 'Enter a host name, e.g. nas or printer.home.';
+    if (!NAME.test(r.name)) records[r.key] = 'Enter a hostname, e.g. nas or printer.home.';
     else if (ipToInt(r.ip) === undefined) records[r.key] = 'Enter an IPv4 address.';
   }
   return { form, records };

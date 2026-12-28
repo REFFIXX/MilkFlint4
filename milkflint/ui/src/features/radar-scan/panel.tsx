@@ -65,12 +65,13 @@ async function loadRadio(): Promise<Radio | null> {
 }
 
 function time(unixS: number): string {
-  return new Date(unixS * 1000).toLocaleString(undefined, {
+  return new Date(unixS * 1000).toLocaleString('en-US', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hourCycle: 'h23',
   });
 }
 
@@ -555,7 +556,7 @@ export function RadarScanPanel(): ReactElement {
             <DialogDescription>
               The router listens for radar on {chosen.length === 1 ? 'one block' : `${String(chosen.length)} blocks`},{' '}
               {minutes(plan.ok ? seconds : 0)} each. Devices on 5 GHz lose their connection until the scan ends. If this browser
-              is one of them, the page catches up afterwards. You can stop the scan early. Radar, or a false detection, puts those
+              is one of them, the page catches up afterward. You can stop the scan early. Radar, or a false detection, puts those
               channels off limits for about 30 minutes. If that includes your own channel, 5 GHz moves to channel 36.
             </DialogDescription>
           </DialogHeader>

@@ -87,7 +87,7 @@ function DiagColumn({ s }: { s: Side }): ReactElement {
         <span className="text-muted-foreground">Sent nothing about this pair.</span>
       ) : (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">Signalling</dt>
+          <dt className="text-muted-foreground">Signaling</dt>
           <dd>
             {d.offerer ? 'made the offer' : 'answers'}; {d.offerer ? 'offer' : 'answer'} {d.sent ? 'sent' : 'not sent'};{' '}
             {d.offerer ? 'answer' : 'offer'} {d.got ? 'arrived' : 'never came'}

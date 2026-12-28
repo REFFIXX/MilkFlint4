@@ -60,5 +60,5 @@ export function formatFirstSeen(epochSeconds: number | undefined, now = Date.now
     const days = Math.floor(age / 86400);
     return days === 1 ? '1 day ago' : `${String(days)} days ago`;
   }
-  return new Date(epochSeconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(epochSeconds * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }

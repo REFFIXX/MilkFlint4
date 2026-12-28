@@ -362,7 +362,7 @@ export function NetworkQualityPage(): ReactElement {
   };
 
   const errors: Partial<Record<keyof QualityForm, string>> = {};
-  if (form?.pingTarget === 'custom' && !HOST.test(form.customTarget)) errors.customTarget = 'An IP address or host name.';
+  if (form?.pingTarget === 'custom' && !HOST.test(form.customTarget)) errors.customTarget = 'An IP address or hostname.';
   if (form !== undefined && !/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(form.dnsDomain))
     errors.dnsDomain = 'A domain name, e.g. openwrt.org.';
   if (form !== undefined && form.dnsServer !== '' && !DNS_SERVER.test(form.dnsServer))

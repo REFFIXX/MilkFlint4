@@ -28,7 +28,7 @@ const clock = (time: string): string => {
   const at = new Date(time);
   return Number.isNaN(at.getTime())
     ? '—'
-    : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    : at.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 };
 
 export function LiveLogCard(): ReactElement {

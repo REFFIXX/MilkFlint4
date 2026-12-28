@@ -104,7 +104,7 @@ export function radarSummary(radar: Radar | undefined, options: readonly BlockOp
   ].filter((p) => p !== undefined);
   if (parts.length === 0) return 'This radio has no radar channels in this country.';
   const blocks = `${String(options.length)} block${options.length === 1 ? '' : 's'}`;
-  return `${blocks}: ${new Intl.ListFormat('en-GB').format(parts)}.`;
+  return `${blocks}: ${new Intl.ListFormat('en-US').format(parts)}.`;
 }
 
 /** Whether a scan of `blocks`, `seconds` each, may start, and if not why; if so, what it costs. */

@@ -856,7 +856,7 @@ function dayRange(days: readonly Day[]): string {
   const parts = runs.map((r) =>
     r.length >= 3 ? `${DAYS[r[0] ?? 0] ?? ''}–${DAYS[r.at(-1) ?? 0] ?? ''}` : r.map((i) => DAYS[i] ?? '').join(', '),
   );
-  return new Intl.ListFormat('en-GB').format(parts.join(', ').split(', '));
+  return new Intl.ListFormat('en-US').format(parts.join(', ').split(', '));
 }
 
 const FULL: Record<Day, string> = {
@@ -891,7 +891,7 @@ export function windowText(w: Window): string {
 export function scheduleSummary(windows: readonly Window[], always: boolean): string {
   if (always) return 'Always off';
   if (windows.length === 0) return 'No set times';
-  return `Off ${new Intl.ListFormat('en-GB').format(windows.map(windowText))}`;
+  return `Off ${new Intl.ListFormat('en-US').format(windows.map(windowText))}`;
 }
 
 /** A time from now on the router's clock: "07:00", "Monday 07:00" past the next 24 hours. */

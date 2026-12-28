@@ -403,7 +403,7 @@ export const builtInRules: Record<string, string> = {
   'Allow-DHCPv6': 'Lets your provider give the router its IPv6 address and your network’s IPv6 prefix (DHCPv6).',
   'Allow-MLD': 'IPv6 multicast listening on the internet side (MLD), from the provider’s link only.',
   'Allow-ICMPv6-Input':
-    'The control messages IPv6 needs to work (neighbour discovery, “packet too big”, errors), rate-limited. Covers pings only if echo-request is listed. MilkFlint removes it.',
+    'The control messages IPv6 needs to work (neighbor discovery, “packet too big”, errors), rate-limited. Covers pings only if echo-request is listed. MilkFlint removes it.',
   'Allow-ICMPv6-Forward':
     'The same IPv6 control messages on to your devices, rate-limited. Covers pings only if echo-request is listed. MilkFlint removes it.',
   'Allow-IPSec-ESP': 'Lets IPsec VPN traffic from the internet reach a VPN server on your home network.',
@@ -491,7 +491,7 @@ export function protoText(proto: readonly string[]): string {
 export function portsText(ports: readonly string[]): string {
   const shown = ports.map((p) => p.replace(/[-:]/, '–'));
   const plural = shown.length > 1 || shown.some((p) => p.includes('–'));
-  const joined = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1) ?? ''}` : (shown[0] ?? '');
+  const joined = new Intl.ListFormat('en-US').format(shown);
   return `${plural ? 'ports' : 'port'} ${joined}`;
 }
 

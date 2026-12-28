@@ -148,8 +148,8 @@ export function firewallSummary(cfg: FirewallConfig, upnp = 0): FirewallSummary 
 /** "Allow-SSH", "Allow-SSH and Plex", "Allow-SSH, Plex and 2 more". */
 export function namesText(rules: readonly Rule[], max = 2): string {
   const names = rules.map((r) => r.name ?? r.label);
-  if (names.length <= max) return new Intl.ListFormat('en-GB').format(names);
-  return `${names.slice(0, max).join(', ')} and ${String(names.length - max)} more`;
+  if (names.length <= max) return new Intl.ListFormat('en-US').format(names);
+  return new Intl.ListFormat('en-US').format([...names.slice(0, max), `${String(names.length - max)} more`]);
 }
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;

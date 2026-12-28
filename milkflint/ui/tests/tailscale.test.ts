@@ -6,7 +6,7 @@ import { authUrl, phaseText } from '@/features/tailscale/model';
 test('each Tailscale state has a word', () => {
   assert.equal(phaseText('off'), 'Off');
   assert.equal(phaseText('starting'), 'Starting');
-  assert.equal(phaseText('login'), 'Waiting for login');
+  assert.equal(phaseText('login'), 'Waiting for sign-in');
   assert.equal(phaseText('connected'), 'Connected');
   assert.equal(phaseText('stopped'), 'Stopped');
 });

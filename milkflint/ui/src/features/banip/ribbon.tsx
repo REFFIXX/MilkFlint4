@@ -101,7 +101,9 @@ export function DropRibbon({
               )}
               style={{ left: `${String((at / SLOTS) * 100)}%` }}
             >
-              <span className="tabular">{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              <span className="tabular">
+                {time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+              </span>
               <span className="text-muted-foreground">, </span>
               <span className="font-medium tabular">{formatNumber(count ?? 0)}</span>
               <span className="text-muted-foreground"> {count === 1 ? 'drop' : 'drops'}</span>

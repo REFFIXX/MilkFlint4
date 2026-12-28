@@ -268,7 +268,7 @@ export function WifiHealthPage(): ReactElement {
                       id="wh-wpad"
                       label="802.11k/r/v daemon (wpad)"
                       {...explain(
-                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbour reports (802.11k), and BSS transition (802.11v).',
+                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbor reports (802.11k), and BSS transition (802.11v).',
                         [],
                       )}
                       status={

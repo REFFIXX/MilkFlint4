@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { canServe, cantServeText, type Https } from './use-https';
 import { href } from '@/lib/router';
 
-const date = (d: Date): string => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const date = (d: Date): string => d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The HTTPS settings; `id` is where #/https scrolls to. */
 export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | null {

@@ -776,7 +776,7 @@ export function driverImpacts(
 }
 
 function list(items: readonly string[]): string {
-  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${String(items.at(-1))}`;
+  return new Intl.ListFormat('en-US').format(items);
 }
 
 /**

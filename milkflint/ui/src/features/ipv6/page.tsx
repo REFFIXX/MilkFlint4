@@ -323,7 +323,7 @@ export function Ipv6Page(): ReactElement {
       : undefined;
   const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form);
   const modeWhy = explain(
-    'Native asks your provider for a prefix (DHCPv6-PD) and runs an IPv6 server for your devices. Pass-through relays router adverts, DHCPv6 and neighbour discovery between your provider and your network.',
+    'Native asks your provider for a prefix (DHCPv6-PD) and runs an IPv6 server for your devices. Pass-through relays router adverts, DHCPv6 and neighbor discovery between your provider and your network.',
     ['network.wan6.disabled', 'dhcp.lan.ra', 'dhcp.lan.dhcpv6', 'dhcp.lan.ndp', 'dhcp.wan6'],
   );
 

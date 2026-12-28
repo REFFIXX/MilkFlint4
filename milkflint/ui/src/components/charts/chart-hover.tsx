@@ -15,14 +15,15 @@ export interface HoverSeries {
   upper?: readonly (number | undefined)[];
 }
 
-const fmtHm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-const fmtHms = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const fmtWeekHm = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-const fmtWeekHms = new Intl.DateTimeFormat(undefined, {
+const fmtHm = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHms = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const fmtWeekHm = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtWeekHms = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
+  hourCycle: 'h23',
 });
 
 /** "14:30:05" within minutes, "14:30" within a day, "Tue 14:30" beyond. */

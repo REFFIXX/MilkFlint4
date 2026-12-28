@@ -139,7 +139,7 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
     <Field
       id="link"
       label="Connection type"
-      hint="So shaping counts each packet’s overhead on your line. Not sure? Fibre / Ethernet."
+      hint="So shaping counts each packet’s overhead on your line. Not sure? Fiber / Ethernet."
       status={
         ((!ask && form.link === 'none') || near !== undefined) && (
           <>
@@ -221,7 +221,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="simple">Simple (piece_of_cake)</SelectItem>
-            <SelectItem value="layer">Prioritise by traffic type (layer_cake)</SelectItem>
+            <SelectItem value="layer">Prioritize by traffic type (layer_cake)</SelectItem>
           </SelectContent>
         </Select>
       </Field>
@@ -274,7 +274,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
             Devices mark calls, video and background transfers (DSCP), but the marks don’t survive the way back from the internet.
             This puts each connection’s mark back on its downloads, so Wi-Fi sends calls ahead of other traffic and backups behind
             it
-            {form.prioritise ? ', and Prioritise by traffic type applies to downloads as well' : ''}. Sets
+            {form.prioritise ? ', and Prioritize by traffic type applies to downloads as well' : ''}. Sets
             milkflint.cake.dscp_restore, with sqm’s squash_dscp and squash_ingress.
             {!form.restoreDscp && data.squash.squash_dscp === '0' && (
               <span className="mt-1 block">
@@ -376,7 +376,7 @@ export function SettingsCard({
               className="py-3.5"
             >
               {ackChanged ? (
-                'It’s in Advanced (Upload) afterwards, with the rest of CAKE’s options.'
+                'It’s in Advanced (Upload) afterward, with the rest of CAKE’s options.'
               ) : (
                 <div className="flex flex-col items-start gap-2">
                   <span>

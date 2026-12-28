@@ -7,7 +7,7 @@ export function monotonicTime(previous: number | undefined, candidate: number): 
 export function supportedTimeZone(candidate: string | undefined): string {
   if (candidate === undefined || candidate === '') return 'UTC';
   try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: candidate });
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate });
     return candidate;
   } catch {
     return 'UTC';

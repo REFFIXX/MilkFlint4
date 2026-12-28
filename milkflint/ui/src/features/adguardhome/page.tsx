@@ -170,7 +170,7 @@ function CredentialsForm({
         if (Object.keys(errors).length === 0) onSubmit(c);
       }}
     >
-      <Field id="agh-user" label="User name" error={show('user')}>
+      <Field id="agh-user" label="Username" error={show('user')}>
         <Input
           id="agh-user"
           autoComplete="username"
@@ -284,13 +284,13 @@ function SignInCard({
       <CardContent className="flex flex-col gap-4 border-t pt-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <Label htmlFor="agh-router-login">Use router login</Label>
+            <Label htmlFor="agh-router-login">Use router sign-in</Label>
             <p className="max-w-prose text-xs text-muted-foreground">
               {switchOn
                 ? 'Opening AdGuard Home from this page signs you in for an hour. Signing out here signs you out there too. You can’t sign in directly at its address.'
                 : routerLogin
-                  ? 'Router login stays on until you save a separate user name and password below. Turn the switch back on to keep it.'
-                  : 'Turn on to sign in from this page with your router login instead of a separate password. You then can’t sign in directly at its address.'}
+                  ? 'Router sign-in stays on until you save a separate username and password below. Turn the switch back on to keep it.'
+                  : 'Turn on to use your router sign-in from this page instead of a separate password. You then can’t sign in directly at its address.'}
             </p>
           </div>
           <Switch
@@ -303,11 +303,7 @@ function SignInCard({
               } else if (routerLogin) {
                 setWantSeparate(false);
               } else {
-                run(
-                  'router_login',
-                  enableRouterLogin,
-                  'Saved. Open AdGuard Home from this page to sign in with your router login.',
-                );
+                run('router_login', enableRouterLogin, 'Saved. Open AdGuard Home from this page to use your router sign-in.');
               }
             }}
           />
@@ -318,8 +314,8 @@ function SignInCard({
           <div className="flex flex-col gap-3 border-t pt-4">
             <p className="max-w-prose text-sm text-muted-foreground">
               {routerLogin
-                ? 'Set a user name and password for AdGuard Home’s web interface and third-party apps. Saving turns off router login and restarts AdGuard Home. The router answers lookups meanwhile.'
-                : 'Change the user name or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home. The router answers lookups meanwhile.'}
+                ? 'Set a username and password for AdGuard Home’s web interface and third-party apps. Saving turns off router sign-in and restarts AdGuard Home. The router answers lookups meanwhile.'
+                : 'Change the username or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home. The router answers lookups meanwhile.'}
             </p>
             <CredentialsForm
               key={s.user ?? ''}
@@ -360,11 +356,11 @@ function SetupSection({
       </p>
       <div className="flex items-start justify-between gap-4 border-t pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Label htmlFor="agh-setup-router-login">Use router login</Label>
+          <Label htmlFor="agh-setup-router-login">Use router sign-in</Label>
           <p className="max-w-prose text-xs text-muted-foreground">
             {routerLogin
-              ? 'Opening AdGuard Home from this page signs you in with your router login. You can’t sign in directly at its address.'
-              : 'Set a separate user name and password for AdGuard Home’s web interface and third-party apps.'}
+              ? 'Open AdGuard Home from this page to use your router sign-in. You can’t sign in directly at its address.'
+              : 'Set a separate username and password for AdGuard Home’s web interface and third-party apps.'}
           </p>
         </div>
         <Switch
@@ -587,10 +583,10 @@ function Answer({
             {routerLogin ? (
               <>
                 {offHost === undefined ? (
-                  'Open it from here to sign in with your router login.'
+                  'Open it from here to use your router sign-in.'
                 ) : (
                   <>
-                    AdGuard Home accepts the router login only from the router’s home address. Open this page at{' '}
+                    AdGuard Home accepts the router sign-in only from the router’s home address. Open this page at{' '}
                     <span className="font-mono text-xs text-foreground">http://{offHost}/</span> and sign in there, then open
                     AdGuard Home.
                   </>

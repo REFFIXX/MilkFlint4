@@ -18,7 +18,7 @@ import { Figure, OffNote, StateBadge, Widget, WidgetLink } from './widget';
 
 const HOUR = 3600;
 
-const fmtHhmm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHhmm = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function hhmm(t: number): string {
   return fmtHhmm.format(t * 1000);

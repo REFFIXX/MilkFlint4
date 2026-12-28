@@ -174,12 +174,13 @@ function rowsOf(events: readonly RadarEvent[], dfs: ReadonlySet<number>): Row[] 
 }
 
 function time(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
+  return new Date(ms).toLocaleString('en-US', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hourCycle: 'h23',
   });
 }
 

@@ -652,7 +652,7 @@ function whoText(f: ClientForm, d: ClientData): string {
   const guests = f.guests.map((g) => `everything on ${d.guestZones.find((z) => z.id === g)?.label ?? g}`);
   const vlans = (f.vlans ?? []).map((v) => `everything on ${d.vlanZones?.find((z) => z.id === v)?.label ?? v}`);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
-  return parts.length <= 1 ? (parts[0] ?? 'nothing') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
+  return parts.length === 0 ? 'nothing' : new Intl.ListFormat('en-US').format(parts);
 }
 
 /** Who uses it, in a few words for the page's answer: "Every home device", "Only 2 devices and Guest Wi-Fi". */
@@ -664,7 +664,7 @@ export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones' | 'vl
   const vlans = (f.vlans ?? []).map((v) => d.vlanZones?.find((z) => z.id === v)?.label ?? v);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   if (parts.length === 0) return 'No one';
-  const text = parts.length === 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
+  const text = new Intl.ListFormat('en-US').format(parts);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

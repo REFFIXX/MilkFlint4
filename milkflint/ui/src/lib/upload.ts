@@ -42,7 +42,7 @@ export function uploadFile(path: string, file: File, onProgress: (fraction: numb
       reject(new Error('Upload timed out before the router finished receiving the file.'));
     };
     xhr.onabort = () => {
-      reject(new Error('Upload was cancelled.'));
+      reject(new Error('Upload was canceled.'));
     };
     xhr.send(form);
   });

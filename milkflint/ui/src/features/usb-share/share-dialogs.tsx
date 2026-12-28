@@ -129,7 +129,7 @@ export function DeleteDialog({
       <p className="break-words">
         <b>The files stay on the disk</b>, {folder === '' ? `the ${disk?.name ?? ''}` : `in the folder ${folder}`}.
       </p>
-      {share.type === 'tm' && <p>The Mac cannot back up here any more. The old backup stays on the disk.</p>}
+      {share.type === 'tm' && <p>The Mac cannot back up here anymore. The old backup stays on the disk.</p>}
       {others && <p>{OTHERS_STOP}</p>}
       {canPause && <p>To keep the settings, pause the share instead.</p>}
       {only.map((name) => (

@@ -135,7 +135,7 @@ test('rule names in a sentence', () => {
   const cfg = parseFirewall(stock);
   assert.equal(namesText(cfg.rules.slice(0, 1)), 'Allow-DHCP-Renew');
   assert.equal(namesText(cfg.rules.slice(0, 2)), 'Allow-DHCP-Renew and Allow-Ping');
-  assert.equal(namesText(cfg.rules), 'Allow-DHCP-Renew, Allow-Ping and 2 more');
+  assert.equal(namesText(cfg.rules), 'Allow-DHCP-Renew, Allow-Ping, and 2 more');
 });
 
 test('port forwards: which ports go to which device, UPnP’s among them', () => {

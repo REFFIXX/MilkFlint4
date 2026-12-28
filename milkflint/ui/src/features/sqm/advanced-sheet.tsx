@@ -265,7 +265,7 @@ function CakePreview({ f, data, dir }: { f: AdvancedForm; data: AdvancedData; di
         ))}
       </div>
       <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
-        Grey: from sqm-scripts and the other tabs. <span className="text-primary">Highlighted</span>: this direction’s options (
+        Gray: from sqm-scripts and the other tabs. <span className="text-primary">Highlighted</span>: this direction’s options (
         {dir === 'down' ? 'iqdisc_opts' : 'eqdisc_opts'}). CAKE takes the last of each kind.
       </p>
     </div>
@@ -738,7 +738,7 @@ function LineTab({
             value={f.linklayer}
             options={[
               { value: 'none', label: 'None: no compensation' },
-              { value: 'ethernet', label: 'Ethernet, fibre, cable, VDSL2' },
+              { value: 'ethernet', label: 'Ethernet, fiber, cable, VDSL2' },
               { value: 'atm', label: 'ATM (ADSL): 53-byte cells' },
             ]}
             onChange={(v) => {
@@ -883,7 +883,7 @@ function QueueTab({
             value={f.script}
             options={[
               { value: 'piece_of_cake.qos', label: 'One fair queue (piece_of_cake.qos)' },
-              { value: 'layer_cake.qos', label: 'Prioritise by traffic type (layer_cake.qos)' },
+              { value: 'layer_cake.qos', label: 'Prioritize by traffic type (layer_cake.qos)' },
             ]}
             onChange={(v) => {
               set('script', v);

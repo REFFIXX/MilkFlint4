@@ -86,7 +86,7 @@ function LanAnswer({ saved }: { saved: LanForm }): ReactElement {
       </AnswerCell>
       <AnswerCell title="Network size" value={<Figure>/{saved.prefix}</Figure>}>
         <span className="font-mono text-xs text-foreground">{netmaskOf(prefix)}</span> ·{' '}
-        {hostCount(prefix).toLocaleString('en-GB')} addresses
+        {hostCount(prefix).toLocaleString('en-US')} addresses
       </AnswerCell>
     </Answer>
   );
@@ -197,7 +197,7 @@ function SettingsTab({
                 <SelectContent>
                   {prefixes.map((p) => (
                     <SelectItem key={p} value={p}>
-                      /{p} · {netmaskOf(Number(p))} · {hostCount(Number(p)).toLocaleString('en-GB')} addresses
+                      /{p} · {netmaskOf(Number(p))} · {hostCount(Number(p)).toLocaleString('en-US')} addresses
                     </SelectItem>
                   ))}
                   {!(prefixes as readonly string[]).includes(form.prefix) && (
@@ -283,7 +283,7 @@ function SettingsTab({
         visible={dirty}
         busy={state.phase === 'applying'}
         invalid={Object.keys(errors).length > 0}
-        warnings={moving ? [`Afterwards it answers at ${routerUrl(form.ipaddr)}, and devices need to reconnect.`] : []}
+        warnings={moving ? [`Afterward it answers at ${routerUrl(form.ipaddr)}, and devices need to reconnect.`] : []}
         warningTitle="This moves the router"
         confirm={
           moving

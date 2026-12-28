@@ -59,6 +59,6 @@ export function describeChannels(list: readonly number[]): string {
     else runs.push([c]);
   }
   const text = runs.map((r) => (r.length === 1 ? String(r[0]) : `${String(r[0])}–${String(r.at(-1))}`));
-  const joined = text.length > 1 ? `${text.slice(0, -1).join(', ')} and ${String(text.at(-1))}` : (text[0] ?? '');
+  const joined = new Intl.ListFormat('en-US').format(text);
   return `${sorted.length === 1 ? 'channel' : 'channels'} ${joined}`;
 }

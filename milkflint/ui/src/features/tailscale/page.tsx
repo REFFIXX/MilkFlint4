@@ -92,7 +92,7 @@ export function TailscalePage(): ReactElement {
                   id="tailscale-on"
                   label="Tailscale"
                   {...explain(
-                    'Turning this on starts Tailscale now and after every restart. Until then, it does not run or open a port. Turning it off keeps the login, so Tailscale reconnects next time. Tailscale does not replace the router’s DNS and does not accept other nodes’ routes. Exit node and subnet routing stay on the command line, because each one changes who can see this network.',
+                    'Turning this on starts Tailscale now and after every restart. Until then, it does not run or open a port. Turning it off keeps the sign-in, so Tailscale reconnects next time. Tailscale does not replace the router’s DNS and does not accept other nodes’ routes. Exit node and subnet routing stay on the command line, because each one changes who can see this network.',
                     [],
                   )}
                 >
@@ -128,7 +128,7 @@ export function TailscalePage(): ReactElement {
                             : 'secondary'
                     }
                   >
-                    Live: {data.running ? data.state : data.enabled ? 'stopped' : 'off'}
+                    Live: {phaseText(data.running ? data.state : data.enabled ? 'stopped' : 'off').toLowerCase()}
                   </Badge>
                 </div>
                 {data.state === 'off' && <p className="text-sm text-muted-foreground">Tailscale is off. Nothing is joined.</p>}
@@ -138,7 +138,7 @@ export function TailscalePage(): ReactElement {
                 )}
                 {data.state === 'login' && (
                   <p className="text-sm text-muted-foreground">
-                    Open the login link and sign in. This page updates when the router joins.
+                    Open the sign-in link and sign in. This page updates when the router joins.
                   </p>
                 )}
                 {data.state === 'connected' && (
@@ -159,13 +159,13 @@ export function TailscalePage(): ReactElement {
                       onClick={() => {
                         void run(
                           () => call('milkflint.tailscale', 'login', {}, statusSchema),
-                          'Tailscale could not start a login.',
-                          data.state === 'login' ? 'Login link requested.' : 'Reconnect requested.',
+                          'Tailscale could not start a sign-in.',
+                          data.state === 'login' ? 'Sign-in link requested.' : 'Reconnect requested.',
                         );
                       }}
                     >
                       {busy && <LoaderCircleIcon className="animate-spin" />}
-                      {data.state === 'login' ? 'Log in' : 'Connect'}
+                      {data.state === 'login' ? 'Sign in' : 'Connect'}
                     </Button>
                   )}
                   {data.state === 'connected' && (
@@ -177,7 +177,7 @@ export function TailscalePage(): ReactElement {
                       }}
                     >
                       {busy && <LoaderCircleIcon className="animate-spin" />}
-                      Log out
+                      Sign out
                     </Button>
                   )}
                 </div>
@@ -195,7 +195,7 @@ export function TailscalePage(): ReactElement {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Sign out of Tailscale?</DialogTitle>
-            <DialogDescription>This router leaves your tailnet and needs a new login link to reconnect.</DialogDescription>
+            <DialogDescription>This router leaves your tailnet and needs a new sign-in link to reconnect.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -220,7 +220,7 @@ export function TailscalePage(): ReactElement {
               }}
             >
               {busy && <LoaderCircleIcon className="animate-spin" />}
-              Log out
+              Sign out
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -169,7 +169,7 @@ const errors: Record<string, string> = {
   access_point: 'In access point mode the main router answers DNS.',
   router_login_off: 'Router sign-in is off. Sign in at AdGuard Home with its own password.',
   login: 'The router couldn’t sign in to AdGuard Home.',
-  user: 'The user name can have letters, digits and . _ @ -, but can’t be “milkflint”.',
+  user: 'The username can have letters, digits and . _ @ -, but can’t be “milkflint”.',
   password: 'The password needs 8 to 72 characters, on one line.',
   hash: 'The router couldn’t hash the password.',
   write: 'The router couldn’t write AdGuard Home’s settings.',

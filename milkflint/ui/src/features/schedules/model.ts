@@ -202,6 +202,6 @@ export function whenText(r: NextRun): string {
           ? `on ${name}`
           : r.inDays === 7
             ? `next ${name}`
-            : `on ${d.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' })}`;
+            : `on ${d.toLocaleDateString('en-US', { timeZone: 'UTC', day: 'numeric', month: 'long' })}`;
   return `${on} at ${time}`;
 }

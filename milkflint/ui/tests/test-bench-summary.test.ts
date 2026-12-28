@@ -48,11 +48,11 @@ test('a run is on from its start until it has stopped', () => {
   assert.equal(runOn({ state: 'done' }), false);
 });
 
-test('names: a list in British English, cut short past the maximum', () => {
+test('names: a list in American English, cut short past the maximum', () => {
   assert.equal(namesText([]), '');
   assert.equal(namesText(['Mac']), 'Mac');
   assert.equal(namesText(['Mac', 'PC']), 'Mac and PC');
-  assert.equal(namesText(['Mac', 'iPhone', 'PC']), 'Mac, iPhone and PC');
-  assert.equal(namesText(['A', 'B', 'C', 'D']), 'A, B, C and D');
-  assert.equal(namesText(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C and 3 more');
+  assert.equal(namesText(['Mac', 'iPhone', 'PC']), 'Mac, iPhone, and PC');
+  assert.equal(namesText(['A', 'B', 'C', 'D']), 'A, B, C, and D');
+  assert.equal(namesText(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, and 3 more');
 });

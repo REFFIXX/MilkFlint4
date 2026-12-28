@@ -280,7 +280,7 @@ export function SystemOverviewPage(): ReactElement {
             <Cell label="Firmware">{firmwareName(board.release) ?? '—'}</Cell>
             <Cell label="Up for">{formatDuration(info.uptime)}</Cell>
             <Cell label="Router time">
-              {time.toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' })}
+              {time.toLocaleString('en-US', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}
             </Cell>
           </dl>
         </Card>

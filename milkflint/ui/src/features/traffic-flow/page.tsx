@@ -31,7 +31,7 @@ const HISTORY = 200;
 /** A replay shows one sample this often. */
 const REPLAY_MS = 500;
 
-const clock = (ts: number): string => new Date(ts * 1000).toLocaleTimeString('en-GB');
+const clock = (ts: number): string => new Date(ts * 1000).toLocaleTimeString('en-US', { hourCycle: 'h23' });
 
 const VIEW_OPTIONS: readonly { value: ViewMode; label: string; title: string }[] = [
   { value: 'split', label: 'Globe + Flow', title: 'Show the 3D globe and Flint 4 pipeline side by side' },

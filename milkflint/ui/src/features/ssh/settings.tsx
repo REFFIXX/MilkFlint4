@@ -174,7 +174,7 @@ export function SshSettingsPanel(): ReactElement {
             </Field>
             <Field
               id="ssh-root-password"
-              label="Root password login"
+              label="Root password sign-in"
               {...explain('Allow the root account to sign in with its password. Password authentication must be on too.', [
                 'dropbear.@dropbear[0].RootPasswordAuth',
               ])}

@@ -71,7 +71,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
   const size = f.cacheSize === '' ? DEFAULT_CACHE_SIZE : f.cacheSize;
   const cache = !f.cacheOn
     ? 'Every lookup goes out to the DNS server.'
-    : `Keeps up to ${Number(size).toLocaleString('en-GB')} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
+    : `Keeps up to ${Number(size).toLocaleString('en-US')} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
   const caught = f.devices.own
     ? undefined
     : f.intercept

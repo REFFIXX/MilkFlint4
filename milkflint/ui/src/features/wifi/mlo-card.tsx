@@ -23,7 +23,7 @@ import { radioLabel, bandOrder, type RadioForm } from './model';
 /** "5 GHz", "5 GHz and 6 GHz", "2.4 GHz, 5 GHz and 6 GHz". */
 function sentenceList(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`;
+  return new Intl.ListFormat('en-US').format(items);
 }
 
 /**

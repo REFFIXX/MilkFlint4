@@ -101,7 +101,7 @@ export function serverLabel(pick: ServerPick): string {
 function blockList(blocks: readonly Block[]): string {
   const names = blocks.map((b) => blockLabels[b]);
   const last = names.pop();
-  return last === undefined ? 'nothing' : names.length === 0 ? last : `${names.join(', ')} and ${last}`;
+  return last === undefined ? 'nothing' : names.length === 0 ? last : new Intl.ListFormat('en-US').format([...names, last]);
 }
 
 /**

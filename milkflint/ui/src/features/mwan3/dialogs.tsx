@@ -759,9 +759,10 @@ function RuleDialogBody({
         <Field
           id="mwan-rule-sticky"
           label="Sticky session"
-          {...explain('Keeps a device’s traffic to the same destination on one WAN. Banking sites and logins often need this.', [
-            `mwan3.${d.name !== '' ? d.name : 'rule'}.sticky`,
-          ])}
+          {...explain(
+            'Keeps a device’s traffic to the same destination on one WAN. Banking sites and sign-ins often need this.',
+            [`mwan3.${d.name !== '' ? d.name : 'rule'}.sticky`],
+          )}
         >
           <Switch
             id="mwan-rule-sticky"

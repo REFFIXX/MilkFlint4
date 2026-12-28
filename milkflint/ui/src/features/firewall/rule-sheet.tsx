@@ -76,7 +76,7 @@ function opensEverything(f: SheetForm, cfg: FirewallConfig): { from: string; to:
   if ((['dest_port', 'src_ip', 'src_mac'] as const).some((k) => (f.conds[k]?.include.length ?? 0) > 0)) return undefined;
   return {
     from: f.src === ANY ? 'every network, including the internet' : zonePhrase(f.src, 'src', cfg),
-    to: f.dest === ROUTER ? 'the router, including its login' : `the devices on ${zonePhrase(f.dest, 'dest', cfg)}`,
+    to: f.dest === ROUTER ? 'the router, including its sign-in page' : `the devices on ${zonePhrase(f.dest, 'dest', cfg)}`,
   };
 }
 
@@ -102,7 +102,8 @@ function validate(f: SheetForm, cfg: FirewallConfig): Errors {
       e[c.key] = `The rule covers only ${f.family === 'ipv4' ? 'IPv4' : 'IPv6'} addresses.`;
     }
   }
-  if (!f.openAll && opensEverything(f, cfg) !== undefined) e.open = 'Add the ports it needs, or tick to open every port.';
+  if (!f.openAll && opensEverything(f, cfg) !== undefined)
+    e.open = 'Add the ports it needs, or check the box to open every port.';
   if (f.limit.trim() !== '' && !/^\d+\/(s|sec|second|m|min|minute|h|hour|d|day)$/i.test(f.limit.trim()))
     e.limit = 'A rate like 10/second or 100/minute.';
   else if (f.limitBurst.trim() !== '' && !/^\d+$/.test(f.limitBurst.trim())) e.limit = 'The burst is a number of packets.';

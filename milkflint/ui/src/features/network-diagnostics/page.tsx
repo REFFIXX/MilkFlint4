@@ -77,7 +77,7 @@ const TABS: readonly { id: DiagTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
   { id: 'phy', label: ADDON ? 'Ports & PHY' : '10G WAN & PHY' },
   { id: 'iperf', label: 'iPerf3' },
-  { id: 'neighbors', label: 'Neighbour Table' },
+  { id: 'neighbors', label: 'Neighbor Table' },
   { id: 'routes', label: 'Routing Table' },
 ];
 
@@ -388,7 +388,7 @@ function NeighborsTab({
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Neighbour table"
+        title="Neighbor table"
         description="ARP (IPv4) and NDP (IPv6) entries the router knows now."
         action={
           <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
@@ -405,7 +405,7 @@ function NeighborsTab({
             }}
             placeholder="Filter by name, IP, MAC, interface, or state…"
             className="max-w-sm"
-            aria-label="Filter neighbours"
+            aria-label="Filter neighbors"
           />
           <Select
             value={family}
@@ -425,7 +425,7 @@ function NeighborsTab({
         </div>
 
         {filtered.length === 0 ? (
-          <p className="pb-5 text-sm text-muted-foreground">No matching neighbours in the kernel table.</p>
+          <p className="pb-5 text-sm text-muted-foreground">No matching neighbors in the kernel table.</p>
         ) : (
           <>
             <div className="-mx-6 hidden overflow-x-auto border-t lg:block">
@@ -715,7 +715,7 @@ function PhyTab({
               {(history ?? []).map((h, i) => {
                 const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
                 const speedText = h.link ? (h.speed_mbps !== null && h.speed_mbps > 0 ? speedLabel(h.speed_mbps) : 'Up') : 'Down';
-                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                const title = `${new Date(h.t * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
                 return (
                   <span
                     key={`${String(h.t)}-${h.port}-${String(i)}`}
@@ -894,7 +894,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
     <>
       <PageHeader
         title="Network Diagnostics"
-        description={`Test reachability, latency, DNS resolution, ${ADDON ? 'port' : '10G WAN PHY'} counters, routes, and nearby neighbours.`}
+        description={`Test reachability, latency, DNS resolution, ${ADDON ? 'port' : '10G WAN PHY'} counters, routes, and nearby neighbors.`}
         actions={
           <Button
             variant="outline"

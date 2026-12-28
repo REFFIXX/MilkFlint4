@@ -602,7 +602,7 @@ export function BurrowVpnPage(): ReactElement {
                       <Field
                         id={`burrow-proton-user-${account.id}`}
                         label="Proton username"
-                        hint="Use your main Proton login, not the OpenVPN/IKEv2 credentials. Your password stays in this browser and is never sent to the router."
+                        hint="Use your main Proton account, not the OpenVPN/IKEv2 credentials. Your password stays in this browser and is never sent to the router."
                       >
                         <Input
                           id={`burrow-proton-user-${account.id}`}
@@ -869,7 +869,7 @@ export function BurrowVpnPage(): ReactElement {
                         void run(
                           `disconnect:${tunnel.instance}`,
                           () => disconnectBurrowInstance(tunnel.instance),
-                          'Connection cancelled.',
+                          'Connection canceled.',
                         )
                       }
                     >

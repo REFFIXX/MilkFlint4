@@ -93,7 +93,7 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
       )}
       {a.sharing > 0 && a.ranking.length > 1 && (
         <p className="text-sm text-muted-foreground">
-          The neighbours together, quietest first:{' '}
+          The neighbors together, quietest first:{' '}
           {a.ranking.map((r) => `${blockLabel(r.channels)} ${together(r.dbm)}`).join(' · ')}. Yours {together(a.nowDbm)}.
         </p>
       )}

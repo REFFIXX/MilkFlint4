@@ -585,7 +585,7 @@ export const RESULTS: Record<string, string> = {
   empty: 'was empty',
   load: 'couldn’t be loaded into the firewall',
   incomplete: 'has no address or rule',
-  unknown: 'isn’t in the catalogue any more',
+  unknown: 'isn’t in the catalog anymore',
   skipped: 'not needed in allowlist-only mode',
   nokey: 'was skipped: it needs an Auth-Key',
 };

@@ -32,7 +32,7 @@ export interface LinkPresetDef {
 }
 export const linkPresets = {
   none: { label: 'No compensation', linklayer: 'none', overhead: '0' },
-  ethernet: { label: 'Fibre / Ethernet', linklayer: 'ethernet', overhead: '44', pppoe: '52', mpu: '84' },
+  ethernet: { label: 'Fiber / Ethernet', linklayer: 'ethernet', overhead: '44', pppoe: '52', mpu: '84' },
   docsis: { label: 'Cable (DOCSIS)', linklayer: 'ethernet', overhead: '18', pppoe: '26', mpu: '64' },
   vdsl: { label: 'VDSL2 (PTM)', linklayer: 'ethernet', overhead: '34', mpu: '68', ptm: true },
   adsl: { label: 'ADSL (ATM)', linklayer: 'atm', overhead: '44' },

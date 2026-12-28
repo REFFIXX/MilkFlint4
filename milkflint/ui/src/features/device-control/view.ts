@@ -155,7 +155,7 @@ export function spansText(spans: readonly Span[]): string {
         ? `from ${spanTime(s.from)}`
         : `${spanTime(s.from)}–${spanTime(s.to)}`,
   );
-  return `off ${new Intl.ListFormat('en-GB').format(parts)}`;
+  return `off ${new Intl.ListFormat('en-US').format(parts)}`;
 }
 
 /** The week a form's times would make, before it's saved. */

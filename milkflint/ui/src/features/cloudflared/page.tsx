@@ -159,7 +159,7 @@ export function CloudflaredPage(): ReactElement {
                   id="cloudflared-on"
                   label="Cloudflare Tunnel"
                   {...explain(
-                    'The router connects out to Cloudflare and opens no port in the firewall. The tunnel starts again after a restart. Anyone who can change the tunnel in your Cloudflare account can reach devices on this network, so protect that account with two-step login. If you publish this router’s own page, put Cloudflare Access in front of it.',
+                    'The router connects out to Cloudflare and opens no port in the firewall. The tunnel starts again after a restart. Anyone who can change the tunnel in your Cloudflare account can reach devices on this network, so protect that account with two-step sign-in. If you publish this router’s own page, put Cloudflare Access in front of it.',
                     ['milkflint.cloudflared.enabled'],
                     { recommended: 'Off, unless you use a tunnel' },
                   )}
@@ -241,7 +241,7 @@ export function CloudflaredPage(): ReactElement {
                   <Note
                     tone={data.state === 'connected' ? 'info' : 'destructive'}
                     icon={<TriangleAlertIcon />}
-                    title={`Last error, ${new Date(data.error_time * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}`}
+                    title={`Last error, ${new Date(data.error_time * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}`}
                   >
                     <p className="break-words">{errorText(data.error_text)}</p>
                     {data.state !== 'connected' && errorAdvice(data.error_text) !== undefined && (

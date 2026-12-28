@@ -154,7 +154,7 @@ export function WifiRoamingPage(): ReactElement {
               id={`${id}-smooth`}
               label="Smooth roaming"
               {...explain(
-                'Turns on everything that makes the change between access points quick, on all your networks. That is Fast Transition (802.11r), neighbour reports (802.11k), hints to change (802.11v), and steering (usteer). Guest and IoT networks have a switch of their own. If an old device can no longer join, turn off Fast Transition under More settings.',
+                'Turns on everything that makes the change between access points quick, on all your networks. That is Fast Transition (802.11r), neighbor reports (802.11k), hints to change (802.11v), and steering (usteer). Guest and IoT networks have a switch of their own. If an old device can no longer join, turn off Fast Transition under More settings.',
                 [
                   'wireless.@wifi-iface.ieee80211r',
                   'wireless.@wifi-iface.ieee80211k',
@@ -320,7 +320,7 @@ export function WifiRoamingPage(): ReactElement {
 
               <Field
                 id={`${id}-k`}
-                label="Neighbour reports (802.11k)"
+                label="Neighbor reports (802.11k)"
                 {...explain(
                   'Tells devices about nearby access points, so they scan less and switch sooner. Needs full wpad, and works best with usteer steering below.',
                   ['wireless.@wifi-iface.ieee80211k'],

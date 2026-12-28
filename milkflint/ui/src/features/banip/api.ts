@@ -241,7 +241,7 @@ const REASONS: Record<string, string> = {
   off: 'Turn banIP on first.',
   allowlist_empty: 'First add what devices may reach to the allowlist. Allowlist-only mode blocks everything else.',
   edited:
-    'The custom feed file was changed outside this page. Take it over or go back to banIP’s catalogue first (Advanced, Downloads).',
+    'The custom feed file was changed outside this page. Take it over or go back to banIP’s catalog first (Advanced, Downloads).',
   no_conntrack: 'Ending open connections needs conntrack, which isn’t installed.',
   no_msmtp: 'Mail needs msmtp, which isn’t installed.',
   no_receiver: 'Set the address to send to first.',
@@ -256,7 +256,7 @@ const FIELD_REASONS: Record<string, string> = {
   format: 'not in the right form',
   value: 'not one of the choices',
   item: 'an entry isn’t in the right form',
-  feed: 'a list that isn’t in the catalogue',
+  feed: 'a list that isn’t in the catalog',
   country: 'a country banIP doesn’t know',
   duplicate: 'an entry is there twice',
   regex: 'not a valid pattern',

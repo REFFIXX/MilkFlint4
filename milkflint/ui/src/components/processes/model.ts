@@ -90,7 +90,7 @@ export const firstDirection = (key: SortKey): boolean => key === 'cpu' || key ==
 
 /** The first comparison that tells two rows apart. */
 const first = (...order: number[]): number => order.find((n) => n !== 0) ?? 0;
-const words = (a: string, b: string): number => a.localeCompare(b, 'en-GB', { sensitivity: 'base' });
+const words = (a: string, b: string): number => a.localeCompare(b, 'en-US', { sensitivity: 'base' });
 const byName = (a: ProcessRow, b: ProcessRow): number => first(words(a.name, b.name), a.p.pid - b.p.pid);
 
 /** The rows in view: by kind and by a few typed letters of a name, command, user or pid; then sorted. */

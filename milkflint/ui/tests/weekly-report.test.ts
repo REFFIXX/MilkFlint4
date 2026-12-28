@@ -4,8 +4,8 @@ import { change, uptime, weekLabel } from '@/features/weekly-report/model';
 
 test('a week has its days as its name', () => {
   const at = (iso: string): { start: number } => ({ start: new Date(iso).getTime() / 1000 });
-  assert.equal(weekLabel(at('2026-12-21T00:00:00')), '21 – 27 December');
-  assert.equal(weekLabel(at('2026-11-30T00:00:00')), '30 November – 6 December');
+  assert.equal(weekLabel(at('2026-12-21T00:00:00')), 'December 21 – 27');
+  assert.equal(weekLabel(at('2026-11-30T00:00:00')), 'November 30 – December 6');
 });
 
 test('uptime counts from when the router began to count', () => {
