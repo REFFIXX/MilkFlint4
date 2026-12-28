@@ -1,6 +1,7 @@
 // First-seen / last-seen for devices: the shape milkflint.devices keeps in
 // /etc/milkflint/devices.json, and the merge + 30-day forget the router (and
 // these helpers) apply when All devices refreshes.
+import { LOCALE } from '@/lib/locale';
 
 /** How long a device may stay offline before its first-seen record is forgotten. */
 export const RETAIN_SECONDS = 30 * 24 * 3600;
@@ -60,5 +61,5 @@ export function formatFirstSeen(epochSeconds: number | undefined, now = Date.now
     const days = Math.floor(age / 86400);
     return days === 1 ? '1 day ago' : `${String(days)} days ago`;
   }
-  return new Date(epochSeconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(epochSeconds * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }

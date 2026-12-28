@@ -66,10 +66,10 @@ export function overridesOf(s: DcStatus): Overrides {
 const resultSchema = z.object({ ok: z.boolean().optional(), error: z.string().optional() });
 
 const errors: Record<string, string> = {
-  devices: 'Those devices’ addresses weren’t right.',
-  until: 'That time isn’t in the next week.',
+  devices: 'The addresses of those devices aren’t valid.',
+  until: 'Choose a time within the next week.',
   write: 'The router couldn’t save it.',
-  nft: 'The firewall didn’t take it: is it running?',
+  nft: 'The firewall didn’t accept it. Is it running?',
 };
 
 async function act(method: 'pause' | 'extra' | 'resume', params: Record<string, unknown>): Promise<void> {

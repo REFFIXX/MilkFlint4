@@ -239,16 +239,16 @@ const REASONS: Record<string, string> = {
   not_installed: 'banIP isn’t in this firmware.',
   access_point: 'In access point mode the main router faces the internet, so banIP stays off here.',
   off: 'Turn banIP on first.',
-  allowlist_empty: 'Add what devices may reach to the allowlist first: allowlist-only mode blocks everything else.',
+  allowlist_empty: 'First add what devices may reach to the allowlist. Allowlist-only mode blocks everything else.',
   edited:
-    'The custom feed file was changed outside this page. Take it over or go back to banIP’s catalogue first (Advanced, Downloads).',
+    'The custom feed file was changed outside this page. Take it over or go back to banIP’s catalog first (Advanced, Downloads).',
   no_conntrack: 'Ending open connections needs conntrack, which isn’t installed.',
   no_msmtp: 'Mail needs msmtp, which isn’t installed.',
   no_receiver: 'Set the address to send to first.',
-  busy: 'An install is running already.',
+  busy: 'An install is already running.',
   write: 'The router couldn’t write the file.',
   lookup: 'The registry didn’t answer.',
-  internal: 'The router hit an error doing that; it’s in the system log.',
+  internal: 'That failed. The error is in the system log.',
 };
 
 const FIELD_REASONS: Record<string, string> = {
@@ -256,7 +256,7 @@ const FIELD_REASONS: Record<string, string> = {
   format: 'not in the right form',
   value: 'not one of the choices',
   item: 'an entry isn’t in the right form',
-  feed: 'a list that isn’t in the catalogue',
+  feed: 'a list that isn’t in the catalog',
   country: 'a country banIP doesn’t know',
   duplicate: 'an entry is there twice',
   regex: 'not a valid pattern',
@@ -279,7 +279,7 @@ export function errorText(r: Result): string {
   if (r.error === 'memory' && r.memory !== undefined && r.memory !== null) {
     const need = Math.round(((r.memory.kept_kb ?? 0) + (r.memory.load_kb ?? 0)) / 1024);
     const free = Math.round((r.memory.available_kb + r.memory.freed_kb - r.memory.reserve_kb) / 1024);
-    return `Refused: these lists need about ${String(need)} MB while they load, and the router can spare about ${String(Math.max(0, free))} MB. Choose fewer, or a smaller split size (Advanced, Firewall).`;
+    return `Refused. These lists need about ${String(need)} MB while they load, and the router can spare about ${String(Math.max(0, free))} MB. Choose fewer, or a smaller split size (Advanced, Firewall).`;
   }
   if (r.error === 'invalid' && r.problems !== undefined) {
     const p = r.problems

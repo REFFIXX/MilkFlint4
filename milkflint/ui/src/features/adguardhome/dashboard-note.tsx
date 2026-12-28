@@ -34,9 +34,9 @@ export function AdGuardHomeNote(): ReactElement | null {
       </AlertTitle>
       <AlertDescription>
         {blocking
-          ? `It ${down}: your devices’ lookups fail until it’s back, so nothing gets through unfiltered.`
+          ? `It ${down}. Your devices’ lookups fail until it’s back.`
           : fallback
-            ? `It ${down}: your devices get answers from the router itself, unfiltered, until it does again.`
+            ? `It ${down}. Until it’s back, the router answers your devices’ lookups itself, unfiltered.`
             : broken.map((b) => b.what).join(' ')}
         {failed !== undefined && <span className="text-destructive">{failed}</span>}
         <div className="mt-2 flex flex-wrap gap-2">

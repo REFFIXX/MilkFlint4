@@ -234,9 +234,7 @@ test('an NTFS disk is like any other disk, with a warning symbol after its name'
   await screen.getByRole('button', { name: 'About the format of this disk' }).click();
   await expect
     .element(screen.getByRole('tooltip'))
-    .toHaveTextContent(
-      'This disk uses a Windows file system (NTFS). Reliability on this router is not guaranteed. Keep a copy of important files.',
-    );
+    .toHaveTextContent('The router may not handle its Windows file system (NTFS) reliably. Keep a copy of important files.');
 });
 
 test('eject asks first, and says when a device uses the disk', async () => {

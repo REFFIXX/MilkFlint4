@@ -278,7 +278,7 @@ export function DashboardPage(): ReactElement {
         description={undefined}
         status={
           draft !== undefined
-            ? 'Editing layout · Done saves globally.'
+            ? 'Editing the layout. Done saves it for every browser.'
             : data === undefined
               ? undefined
               : [data.board.hostname, data.board.model, firmwareName(data.board.release)].filter(Boolean).join(' · ')
@@ -305,7 +305,7 @@ export function DashboardPage(): ReactElement {
             <Alert variant="destructive">
               <ActivityIcon />
               <AlertTitle>Home wasn’t saved</AlertTitle>
-              <AlertDescription>{failed} Your changes are still here: try Done again, or Cancel.</AlertDescription>
+              <AlertDescription>{failed} Your changes are still here. Try Done again, or Cancel.</AlertDescription>
             </Alert>
           )}
           <div className="flex flex-col gap-2 empty:hidden">
@@ -332,7 +332,7 @@ export function DashboardPage(): ReactElement {
             <Card className="items-center gap-2 px-5 py-10 text-center">
               <LayoutGridIcon className="size-6 text-muted-foreground" aria-hidden="true" />
               <h2 className="font-semibold">Home has no widgets</h2>
-              <p className="max-w-prose text-sm text-muted-foreground">Add widgets to customise your dashboard.</p>
+              <p className="max-w-prose text-sm text-muted-foreground">Add widgets to customize your dashboard.</p>
               <Button className="mt-2" onClick={openCatalogue}>
                 <PlusIcon /> Add widget
               </Button>

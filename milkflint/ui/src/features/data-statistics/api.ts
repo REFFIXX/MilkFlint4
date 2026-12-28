@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getHostHints, getInterfaces, getLeases } from '@/lib/api/network';
 import { getConfig, list, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { call } from '@/lib/ubus';
 import { deviceName } from '../clients/model';
 import type { HistoryHours, HistorySample } from './history';
@@ -104,5 +105,5 @@ export async function loadRouterIps(): Promise<Set<string>> {
 /** "1 Oct 2026" for an accounting period's start (YYYY-MM-DD). */
 export function periodStart(start: string): string {
   const d = new Date(`${start}T00:00:00Z`);
-  return d.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 }

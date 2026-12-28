@@ -90,7 +90,7 @@ function ColorRow({
         <input
           type="color"
           value={value}
-          aria-label={`${label}: pick a colour`}
+          aria-label={`${label}: pick a color`}
           onChange={(e) => {
             onPick(e.target.value);
           }}
@@ -294,8 +294,8 @@ export function ThemeEditor({
   return (
     <>
       <PageHeader
-        title={editing ? `Edit ${source.name}` : `Customise ${base.name}`}
-        description="Change its colours for light and dark; the preview shows them as you go."
+        title={editing ? `Edit ${source.name}` : `Customize ${base.name}`}
+        description="Change its colors for light and dark. The preview shows them as you go."
         actions={
           <Button variant="outline" asChild>
             <a href="#/themes">
@@ -345,9 +345,9 @@ export function ThemeEditor({
         <Card className="lg:col-start-1">
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>{scheme === 'light' ? 'Light colours' : 'Dark colours'}</CardTitle>
+              <CardTitle>{scheme === 'light' ? 'Light colors' : 'Dark colors'}</CardTitle>
               <Segmented
-                label="Colours changed"
+                label="Colors changed"
                 value={scheme}
                 options={[
                   { value: 'light', label: 'Light' },
@@ -357,25 +357,25 @@ export function ThemeEditor({
               />
             </div>
             <Tabs
-              label="Which colours"
+              label="Which colors"
               prefix="theme-colors"
               items={[
-                { id: 'main', label: 'Main colours' },
-                { id: 'all', label: 'Every colour' },
+                { id: 'main', label: 'Main colors' },
+                { id: 'all', label: 'Every color' },
               ]}
               value={tab}
               onChange={setTab}
             />
             <TabPanel prefix="theme-colors" id="main" value={tab} className="flex flex-col gap-4">
               <p className="text-xs text-muted-foreground">
-                Each also sets the colours that go with it: a new accent brings its hover, tints and focus rings.
+                Each also sets the colors that go with it. A new accent changes its hover, tints and focus rings.
               </p>
               {mainRows(MAIN_COLORS)}
               <h3 className="pt-2 text-sm font-semibold">States</h3>
               {mainRows(STATUS_COLORS)}
             </TabPanel>
             <TabPanel prefix="theme-colors" id="all" value={tab} className="flex flex-col gap-4">
-              <p className="text-xs text-muted-foreground">One colour at a time, nothing else moves with it.</p>
+              <p className="text-xs text-muted-foreground">Each color changes on its own.</p>
               {TOKEN_GROUPS.map((g) => (
                 <section key={g.title} aria-label={g.title} className="flex flex-col">
                   <h3 className="text-sm font-semibold">{g.title}</h3>
@@ -410,7 +410,7 @@ export function ThemeEditor({
           total === 0
             ? []
             : [
-                `${String(total)} colour ${total === 1 ? 'pair is' : 'pairs are'} below WCAG 2.2 AA (see Contrast). It saves anyway.`,
+                `${String(total)} color ${total === 1 ? 'pair is' : 'pairs are'} below WCAG 2.2 AA (see Contrast). It saves anyway.`,
               ]
         }
         warningTitle="Some text or lines are hard to see"

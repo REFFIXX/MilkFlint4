@@ -118,7 +118,7 @@ export function SqmPage(): ReactElement {
       : [
           ...(data.lanPort
             ? [
-                `Smart Queue is on ${data.form.device}, a port of your home network. Downloads and uploads are the other way round there. Under More settings, choose ${data.wanDevice ?? 'the internet port'}.`,
+                `Smart Queue is on ${data.form.device}, a port of your home network, where downloads and uploads are swapped. Under More settings, choose ${data.wanDevice ?? 'the internet port'}.`,
               ]
             : []),
           ...shapingProblems(data.queue, live.data.net.qdiscs),
@@ -172,7 +172,7 @@ export function SqmPage(): ReactElement {
     <>
       <PageHeader
         title="Smart Queue"
-        description="Keeps latency low when the line is busy, by shaping traffic just below your line’s speed (SQM with CAKE)."
+        description="Keeps latency low when the line is busy (SQM with CAKE)."
         actions={
           <>
             {form !== undefined && (
@@ -239,8 +239,7 @@ export function SqmPage(): ReactElement {
                   <TriangleAlertIcon />
                   <AlertTitle>SQM isn&apos;t installed</AlertTitle>
                   <AlertDescription>
-                    The sqm-scripts package is missing from this firmware image. Install it with apk or upgrade to a MilkFlint
-                    image.
+                    This firmware has no sqm-scripts package. Install it with apk, or upgrade to a MilkFlint image.
                   </AlertDescription>
                 </Alert>
               </NeedsPackage>
@@ -250,8 +249,8 @@ export function SqmPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>Hardware flow offloading bypasses Smart Queue</AlertTitle>
                 <AlertDescription>
-                  Once a connection is offloaded, the Ethernet forwards its packets itself and CAKE never sees them, so shaping
-                  won&apos;t work. Software offloading is fine with Smart Queue.
+                  Hardware offloading forwards packets past CAKE, so shaping doesn’t work. Software offloading is fine with Smart
+                  Queue.
                   <Button
                     size="sm"
                     variant="outline"
@@ -271,9 +270,8 @@ export function SqmPage(): ReactElement {
                 <AlertTitle>Smart Queue shapes the port under PPPoE</AlertTitle>
                 <AlertDescription>
                   Your internet connection is PPPoE, but Smart Queue shapes {form.device}, where CAKE sees only PPPoE frames and
-                  can&apos;t read the packets inside them: Fair share per device, ECN marks, the upload ACK filter and priorities
-                  don&apos;t work there. The session&apos;s own device, {data.pppoe}, carries the same traffic as plain IP
-                  packets.
+                  can’t read the packets inside. Fair share per device, ECN marks, the upload ACK filter and priorities don’t work
+                  there. The session’s own device, {data.pppoe}, carries the same traffic as plain IP packets.
                   <Button
                     size="sm"
                     variant="outline"

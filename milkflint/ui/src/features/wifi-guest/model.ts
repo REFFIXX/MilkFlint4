@@ -320,10 +320,10 @@ export function validate(f: NetForm, net: NetData, d: GuestData, others: readonl
       e[`${id}-ip`] = 'Use a private address (10.x, 172.16–31.x or 192.168.x).';
     else if (host === 0 || host === 255) e[`${id}-ip`] = 'End it in 1 to 254.';
     else if (d.lan !== undefined && overlaps(ip, PREFIX, d.lan.ip, d.lan.prefix))
-      e[`${id}-ip`] = 'That’s inside your main network (LAN): pick another range.';
+      e[`${id}-ip`] = 'That’s inside your main network (LAN). Pick another range.';
     else if (clash !== undefined)
-      e[`${id}-ip`] = `That’s the range of another network on the router (${clash.name}): pick another.`;
-    else if (sibling !== undefined) e[`${id}-ip`] = `${labelOf(sibling)} uses that range: pick another.`;
+      e[`${id}-ip`] = `That’s the range of another network on the router (${clash.name}). Pick another.`;
+    else if (sibling !== undefined) e[`${id}-ip`] = `${labelOf(sibling)} uses that range. Pick another.`;
   }
   if (!speedOk(f.downMbit) || !speedOk(f.upMbit)) e[`${id}-speed`] = 'Use 0.5 to 10,000 Mbit/s, or leave it empty for no limit.';
   for (const r of d.radios) {
@@ -669,7 +669,7 @@ export function saveWarnings(forms: readonly NetForm[], saved: readonly NetForm[
     if (before?.enabled !== true) continue;
     const label = labelOf(f);
     if (!f.enabled) {
-      out.push(`${label} goes off the air: its devices lose it.`);
+      out.push(`${label} goes off the air, and its devices lose it.`);
       continue;
     }
     const was = new Map(bandCreds(before, radios).map((b) => [b.radio.name, b.creds]));
@@ -686,7 +686,7 @@ export function saveWarnings(forms: readonly NetForm[], saved: readonly NetForm[
       const what = renamed && rekeyed ? 'name and password' : renamed ? 'name' : 'password';
       out.push(`Devices on ${label} have to join again with its new ${what}.`);
     } else if (restarted) {
-      out.push(`${label}’s Wi-Fi restarts where it changes: its devices reconnect within a few seconds.`);
+      out.push(`${label}’s Wi-Fi restarts where it changes. Its devices reconnect within a few seconds.`);
     }
   }
   return out;

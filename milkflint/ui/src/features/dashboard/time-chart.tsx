@@ -7,6 +7,7 @@ import { type PointerEvent, type ReactElement, useId, useMemo, useState } from '
 import { nearest, pointerTime, type TimePoint } from '@/components/charts/time-axis';
 import { cn } from '@/lib/utils';
 import { seriesDash } from '@/components/charts/series';
+import { LOCALE } from '@/lib/locale';
 
 export interface ChartLine {
   label: string;
@@ -25,8 +26,8 @@ export interface ChartMarks {
 }
 
 const fmt = (n: number): string => n.toFixed(2);
-const fmtHm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const fmtHms = new Intl.DateTimeFormat(undefined, {
+const fmtHm = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHms = new Intl.DateTimeFormat(LOCALE, {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',

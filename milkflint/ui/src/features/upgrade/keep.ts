@@ -57,13 +57,13 @@ export function keepChoice({
           keep: true,
           allowed: true,
           kind,
-          reason: 'An OpenWrt image on OpenWrt: your settings stay, and MilkUI comes back by itself when the router is online.',
+          reason: 'An OpenWrt image on OpenWrt keeps your settings. MilkUI comes back by itself when the router is online.',
         }
       : {
           keep: false,
           allowed: true,
           kind,
-          reason: 'Its name doesn’t say that it is OpenWrt: turn this on if you know that your settings fit it.',
+          reason: 'The file name doesn’t say that this is OpenWrt. Turn this on if you know that your settings fit.',
         };
   }
   const fromMilkFlint = running?.trim().toLowerCase().startsWith('milkflint') === true;
@@ -74,33 +74,33 @@ export function keepChoice({
       kind,
       reason:
         running === undefined
-          ? 'Couldn’t read which firmware the router runs now, so settings are erased unless you turn this on.'
-          : `The router runs ${running} now, not MilkFlint: start the new firmware with factory settings.`,
+          ? 'Couldn’t read the router’s current firmware, so settings are erased unless you turn this on.'
+          : `The router runs ${running} now, not MilkFlint. Start the new firmware with factory settings.`,
     };
   }
   switch (kind) {
     case 'milkflint':
-      return { keep: true, allowed: true, kind, reason: 'A MilkFlint image: upgrading from MilkFlint keeps your settings.' };
+      return { keep: true, allowed: true, kind, reason: 'Upgrading from MilkFlint to a MilkFlint image keeps your settings.' };
     case 'openwrt':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'A stock OpenWrt image: MilkFlint’s settings may not suit it, so it starts with factory settings.',
+        reason: 'MilkFlint’s settings may not suit stock OpenWrt, so it starts with factory settings.',
       };
     case 'glinet':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'A GL.iNet image: MilkFlint’s settings may not suit it, so it starts with factory settings.',
+        reason: 'MilkFlint’s settings may not suit GL.iNet firmware, so it starts with factory settings.',
       };
     case 'unknown':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'Its name doesn’t say which firmware it is: turn this on if it’s a MilkFlint image.',
+        reason: 'The file name doesn’t say which firmware this is. Turn this on if it’s a MilkFlint image.',
       };
   }
 }
@@ -108,6 +108,6 @@ export function keepChoice({
 /** What an upgrade that erases the settings leaves the router as. */
 export function erasedText(kind: ImageKind): string {
   return kind === 'glinet'
-    ? 'It comes back with GL.iNet’s own factory settings.'
-    : 'It comes back as new, at http://192.168.1.1/, with no admin password and Wi-Fi off: only a device on a cable can sign in.';
+    ? 'The router comes back with GL.iNet’s own factory settings.'
+    : 'The router comes back at http://192.168.1.1/ with no admin password and Wi-Fi off. Only a device on a cable can sign in.';
 }

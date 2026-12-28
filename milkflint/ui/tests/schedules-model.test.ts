@@ -125,7 +125,7 @@ test('when, in words', () => {
   assert.equal(words('0 9 * * 0,6'), 'at 09:00 at weekends');
   assert.equal(words('0 9 * * 1,3'), 'at 09:00 on Mon, Wed');
   assert.equal(words('34 3,15 * * *'), 'at 03:34 and 15:34 every day');
-  assert.equal(words('0 1,2,3 * * *'), 'at 01:00, 02:00 and 03:00 every day');
+  assert.equal(words('0 1,2,3 * * *'), 'at 01:00, 02:00, and 03:00 every day');
   assert.equal(words('*/5 * * * *'), 'every 5 minutes');
   assert.equal(words('0,30 * * * *'), 'every 30 minutes');
   assert.equal(words('* * * * *'), 'every minute');
@@ -244,7 +244,7 @@ test('the next to run: switched-on, occasional tasks only; the earliest; a week 
   assert.equal(whenText(saturday), 'on Saturday at 04:00');
   const monthly = nextRun(tasksFrom('0 4 1 * * reboot\n'), NOW);
   assert.ok(monthly !== undefined);
-  assert.equal(whenText(monthly), 'on 1 July at 04:00');
+  assert.equal(whenText(monthly), 'on July 1 at 04:00');
   assert.equal(nextRun(tasksFrom('# 0 23 * * * reboot\n*/5 * * * * x\n'), NOW), undefined);
   assert.equal(nextRun([], NOW), undefined);
 });

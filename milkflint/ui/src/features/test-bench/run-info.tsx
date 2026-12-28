@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 import { percentile } from './analysis';
 import type { RunSettings } from './api';
@@ -151,7 +152,7 @@ export function RunInfo({ data }: { data: RunData }): ReactElement {
           {m.schedule.dry ? ' · rehearsal' : ''}
         </Item>
         <Item label="Started">
-          {started.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+          {started.toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}
           {m.coordinator !== null && m.coordinator !== undefined && ` by ${m.coordinator}`}
         </Item>
         <Item label="Ended">

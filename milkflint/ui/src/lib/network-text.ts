@@ -22,14 +22,14 @@ export function pathSentence(live: NetworkLive): string {
     const rings = live.rings.filter((r) => r.share > 0);
     const where = cpuText([...new Set(rings.map((r) => r.cpu).filter((c) => c !== undefined))].sort((a, b) => a - b));
     if (multi && pinned) {
-      return `RSS spreads downloads over ${String(rings.length)} rings on ${where}, and each ring feeds its own Smart Queue queue on the same CPU: a flow never changes CPU.`;
+      return `RSS spreads downloads over ${String(rings.length)} rings on ${where}, and each ring feeds its own Smart Queue queue on the same CPU. A flow never changes CPU.`;
     }
-    return `RSS spreads downloads over ${String(rings.length)} rings on ${where}; Smart Queue then shapes them in one CAKE, on one CPU at a time.`;
+    return `RSS spreads downloads over ${String(rings.length)} rings on ${where}. Smart Queue then shapes them in one CAKE, on one CPU at a time.`;
   }
   if (live.rps.length > 0) {
     const handed = `What the Ethernet receives arrives on one ring, and packet steering (RPS) hands it on to ${cpuText(live.rps)} by flow`;
     // a PPPoE line's download ifb has a sub-queue per CPU (sqm-scripts' XPS)
-    return multi && pinned ? `${handed}; each CPU then feeds its own Smart Queue queue.` : `${handed}.`;
+    return multi && pinned ? `${handed}. Each CPU then feeds its own Smart Queue queue.` : `${handed}.`;
   }
   return 'What the Ethernet receives is handled on the CPU it arrives on.';
 }

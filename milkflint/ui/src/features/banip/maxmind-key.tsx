@@ -50,10 +50,10 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
       <Field
         id="banip-maxmind"
         label="MaxMind license key"
-        hint="The key stays on the router and is never shown again; save an empty field to remove it. It also gives Firewall log its country names."
+        hint="The key stays on the router and is never shown again. Save an empty field to remove it. Firewall Log also uses it for country names."
         status={
           source === 'maxmind'
-            ? 'Country rules use MaxMind GeoLite2 (inbound only): save your key, then download.'
+            ? 'Country rules use MaxMind GeoLite2 (inbound only). Save your key, then download.'
             : 'Only for MaxMind. ipdeny needs no account.'
         }
       >

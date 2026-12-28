@@ -1,5 +1,5 @@
 // Reads the Wi-Fi settings for both Wi-Fi pages. Each asks the radios only
-// for what it shows: Networks & radios their channels, powers and countries,
+// for what it shows: Networks & Radios their channels, powers and countries,
 // the Wi-Fi driver page spatial reuse and TWT now (queries to the Wi-Fi
 // firmware); both what a radar check would take, for the warning beside Save.
 import { bool, getConfig, type Section, str } from '@/lib/api/uci';
@@ -43,7 +43,7 @@ const fallbackCountries: Country[] = [
   { code: 'CA', name: 'Canada' },
 ];
 
-/** The page asking: 'networks' (Networks & radios) or 'driver' (Wi-Fi driver). */
+/** The page asking: 'networks' (Networks & Radios) or 'driver' (Wi-Fi driver). */
 export type WifiPart = 'networks' | 'driver';
 
 /**

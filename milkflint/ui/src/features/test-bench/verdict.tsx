@@ -102,10 +102,10 @@ function ThresholdRow({ k, t }: { k: ThresholdKey; t: Thresholds }): ReactElemen
           </span>
         )}
       </div>
-      {d.warn === undefined && <span className="text-xs text-muted-foreground">Short of it is only noted, not a warning.</span>}
+      {d.warn === undefined && <span className="text-xs text-muted-foreground">Falling short is only noted, not a warning.</span>}
       {wrongWay && (
         <span className="text-xs text-warning">
-          The warning level is on the passing side, so nothing warns: past the pass level fails.
+          The warning level is on the passing side, so nothing warns. Values past the pass level fail.
         </span>
       )}
     </div>
@@ -123,7 +123,7 @@ export function ThresholdsSheet({ open, onOpenChange }: { open: boolean; onOpenC
         <div className="flex flex-col gap-1 border-b px-5 py-4 pr-12">
           <SheetTitle>Thresholds</SheetTitle>
           <SheetDescription>
-            What each check passes and warns at. They’re kept in this browser, and saved with the checks in an export.
+            The levels at which each check passes and warns. They’re kept in this browser, and saved with the checks in an export.
           </SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-5">

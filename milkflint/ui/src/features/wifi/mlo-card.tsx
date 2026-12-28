@@ -1,8 +1,9 @@
-// The Multi-Link (MLO) network's card on Networks & radios, below the bands'
+// The Multi-Link (MLO) network's card on Networks & Radios, below the bands'
 // cards: whether it's on, its name and password, the bands it links (each
 // with what that band is doing now), and what can go wrong with it. Off, it
 // is one short explanation and the switch; the page saves (page.tsx).
 import { useDevice } from '@/lib/device';
+import { LOCALE } from '@/lib/locale';
 import { EyeIcon, EyeOffIcon, FlaskConicalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { explain } from '@/components/explain';
@@ -23,7 +24,7 @@ import { radioLabel, bandOrder, type RadioForm } from './model';
 /** "5 GHz", "5 GHz and 6 GHz", "2.4 GHz, 5 GHz and 6 GHz". */
 function sentenceList(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`;
+  return new Intl.ListFormat(LOCALE).format(items);
 }
 
 /**
@@ -98,17 +99,17 @@ function bandLine(b: RadioForm, picked: boolean): string {
 
 /** What the password's line says, by the network's security as saved. */
 const SECURITY_STATUS: Record<Exclude<MloSecurity, 'other'>, string> = {
-  wpa3: 'WPA3 only: a device that only knows WPA2 can’t join this network.',
-  mixed: 'WPA2/WPA3, as it was set up by hand: a device that only knows WPA2 can join this network too.',
-  wpa2: 'WPA2, as it was set up by hand, which Multi-Link can’t use: a new password, or turning it on, makes it WPA3 only.',
+  wpa3: 'WPA3 only. A device that only knows WPA2 can’t join this network.',
+  mixed: 'WPA2/WPA3, set up by hand. A device that only knows WPA2 can join this network too.',
+  wpa2: 'WPA2, set up by hand, which Multi-Link can’t use. A new password, or turning it on, makes it WPA3 only.',
 };
 
 /** The password's "Why?", by the network's security as saved. */
 const SECURITY_WHY: Record<Exclude<MloSecurity, 'other'>, string> = {
-  wpa3: '8 to 63 characters. Multi-Link requires WPA3 with protected management frames, so there is no other security to choose; a device without WPA3 uses a band’s own network instead. Devices already joined need the new password to join again.',
+  wpa3: '8 to 63 characters. Multi-Link requires WPA3, so there is no other security to choose. A device without WPA3 uses a band’s own network instead. Devices already joined need the new password to join again.',
   mixed:
-    '8 to 63 characters. This network was set up by hand with WPA2/WPA3 and keeps it: Wi-Fi 7 devices use WPA3 on it, older ones may join with WPA2. Devices already joined need the new password to join again.',
-  wpa2: '8 to 63 characters. Multi-Link requires WPA3 with protected management frames: saving a new password, or turning the network on, switches it from WPA2 to WPA3 only, and a device without WPA3 then uses a band’s own network instead. Devices already joined need the new password to join again.',
+    '8 to 63 characters. This network was set up by hand with WPA2/WPA3 and keeps it. Wi-Fi 7 devices use WPA3 on it, and older ones may join with WPA2. Devices already joined need the new password to join again.',
+  wpa2: '8 to 63 characters. Multi-Link requires WPA3. A new password, or turning the network on, switches it from WPA2 to WPA3 only. A device without WPA3 then uses a band’s own network instead. Devices already joined need the new password to join again.',
 };
 
 /** The QR code's security for wifiQrText: WPA3 only says so, WPA2 or both is WPA. */
@@ -301,15 +302,15 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once: faster,
-          and steadier when one band gets busy.
-          {onlyNetwork ? '' : ' Older devices gain nothing from it and keep using each band’s own network above.'}
+          One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once. It is
+          faster, and steadier when one band gets busy.
+          {onlyNetwork ? '' : ' Older devices keep using each band’s own network above.'}
         </p>
         {onlyNetwork && (
           <Note tone="warning" icon={<TriangleAlertIcon />} title="Every band’s own network is off">
             {security === 'wpa3'
-              ? 'It’s the only network left for your devices: one without WPA3 can’t join your Wi-Fi at all, and an older device that does have WPA3 joins it on one band only, where a Multi-Link network can still trip up some of them. '
-              : 'It’s the only network left for your devices: an older device joins it on one band only, where a Multi-Link network can still trip up some of them. '}
+              ? 'This is the only network left for your devices. One without WPA3 can’t join your Wi-Fi at all. An older device with WPA3 joins on one band only, and a Multi-Link network can still trip up some of them. '
+              : 'This is the only network left for your devices. An older device joins on one band only, and a Multi-Link network can still trip up some of them. '}
             Turn a band’s own network on above to let older devices in.
           </Note>
         )}
@@ -324,13 +325,13 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                   status={
                     sameName !== undefined && (
                       <span className="text-warning">
-                        {radioLabel(sameName)}’s own network has this name too: a device can then join either one, and you can’t
-                        tell which.
+                        {radioLabel(sameName)}’s own network has this name too. A device can join either one, and you can’t tell
+                        which.
                       </span>
                     )
                   }
                   {...explain(
-                    'The name Wi-Fi 7 devices pick to use several bands at once. Give it a name of its own, not a band’s, so you can see which network a device joined. 1 to 32 characters.',
+                    'The name Wi-Fi 7 devices pick to use several bands at once. Use a different name from the bands, so you can see which network a device joined. 1 to 32 characters.',
                     [`${section}.ssid`],
                   )}
                 >
@@ -348,7 +349,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                 {security === 'other' ? (
                   <Part
                     title="Security"
-                    hint={`Set up outside this page (${mlo.encryption ?? 'none'}) and kept as it is: there’s no password to set here.`}
+                    hint={`Set up outside this page (${mlo.encryption ?? 'none'}) and kept as it is. There’s no password to set here.`}
                   >
                     {null}
                   </Part>
@@ -372,7 +373,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                 )}
                 <Part
                   title="Bands it links"
-                  hint={`At least ${String(MLO_MIN_LINKS)}. Each band keeps its own channel and width, set in its card above, and its radio stays on for this network even when its own network is off.`}
+                  hint={`At least ${String(MLO_MIN_LINKS)}. Each band keeps the channel and width from its card above. Its radio stays on for this network even when its own network is off.`}
                 >
                   <ul className="divide-y" aria-label="Bands it links">
                     {bands.map((b) => (
@@ -399,9 +400,9 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                       title={`${sentenceList(onAuto.map(radioLabel))} ${onAuto.length === 1 ? 'picks its' : 'pick their'} channel automatically`}
                       className="pt-1.5"
                     >
-                      On this router a Multi-Link network can hang while it starts when a linked 5 or 6 GHz band chooses its own
-                      channel, and then none of its bands come up. Set a fixed channel in that band’s card above (on 6 GHz, 37 is
-                      a good one) before you save.
+                      On this router, a Multi-Link network can hang at the start when a linked 5 or 6 GHz band chooses its own
+                      channel. Then none of its bands come up. Before you save, set a fixed channel in that band’s card above (on
+                      6 GHz, 37 is a good one).
                     </Note>
                   )}
                 </Part>
@@ -428,7 +429,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
             </div>
             <Note tone="info" icon={<FlaskConicalIcon />} className="border-t pt-3.5">
               Multi-Link is still young in OpenWrt and in many devices. If a device stutters or won’t stay on this network, join
-              it to a band’s own network instead: those work as before.
+              it to a band’s own network instead.
             </Note>
           </div>
         )}

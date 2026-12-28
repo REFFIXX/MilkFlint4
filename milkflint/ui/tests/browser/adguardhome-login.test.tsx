@@ -117,14 +117,14 @@ async function drawPage(): Promise<Awaited<ReturnType<typeof render>>> {
 }
 
 async function fillCredentials(screen: Awaited<ReturnType<typeof render>>, user: string, pw: string): Promise<void> {
-  await screen.getByLabelText('User name').fill(user);
+  await screen.getByLabelText('Username').fill(user);
   await screen.getByLabelText('Password', { exact: true }).fill(pw);
   await screen.getByLabelText('Password again').fill(pw);
 }
 
 test('first-time setup: router login is on by default and turns on without a password; off reveals the password form', async () => {
   const screen = await drawPage();
-  const toggle = screen.getByRole('switch', { name: 'Use router login' });
+  const toggle = screen.getByRole('switch', { name: 'Use router sign-in' });
   await expect.element(toggle).toHaveAttribute('aria-checked', 'true');
   await expect.element(screen.getByLabelText('Password', { exact: true })).not.toBeInTheDocument();
 
@@ -138,9 +138,9 @@ test('first-time setup: router login is on by default and turns on without a pas
   expect(router.calls).toEqual([{ method: 'setup', args: { routerLogin: true } }]);
 });
 
-test('first-time setup with router login off sets the chosen user name and password', async () => {
+test('first-time setup with router login off sets the chosen username and password', async () => {
   const screen = await drawPage();
-  await screen.getByRole('switch', { name: 'Use router login' }).click();
+  await screen.getByRole('switch', { name: 'Use router sign-in' }).click();
   await fillCredentials(screen, 'owner', 'correct horse');
   await screen.getByRole('button', { name: 'Turn on AdGuard Home' }).click();
 
@@ -162,7 +162,7 @@ test('configured: Open AdGuard Home uses session handoff; toggling off requires 
   expect(router.calls).toEqual([{ method: 'open' }]);
 
   // Flipping the Sign-in switch off reveals the form without calling the router yet
-  const toggle = screen.getByRole('switch', { name: 'Use router login' });
+  const toggle = screen.getByRole('switch', { name: 'Use router sign-in' });
   await toggle.click();
   await expect.element(screen.getByRole('button', { name: 'Use this password' })).toBeVisible();
   expect(router.calls).toHaveLength(1);
@@ -179,7 +179,7 @@ test('configured: Open AdGuard Home uses session handoff; toggling off requires 
   expect(router.calls[1]).toEqual({ method: 'credentials', args: { user: 'owner', password: 'new pass phrase' } });
 
   // Flipping back on calls enableRouterLogin immediately and hides the password form
-  await screen.getByRole('switch', { name: 'Use router login' }).click();
+  await screen.getByRole('switch', { name: 'Use router sign-in' }).click();
   await expect.element(screen.getByRole('button', { name: /Open AdGuard Home/ })).toBeVisible();
   await expect.element(screen.getByLabelText('Password', { exact: true })).not.toBeInTheDocument();
   expect(router.calls[2]).toEqual({ method: 'router_login' });
@@ -192,7 +192,9 @@ test('opened at another address than AdGuard Home’s (Remote access, IPv6), it 
   const screen = await drawPage();
   const link = screen.getByRole('link', { name: 'Open this page at 192.168.1.1' });
   await expect.element(link).toHaveAttribute('href', 'http://192.168.1.1/#/adguardhome');
-  await expect.element(screen.getByText(/the router login carries over only from the router’s home address/)).toBeVisible();
+  await expect
+    .element(screen.getByText(/AdGuard Home accepts the router sign-in only from the router’s home address/))
+    .toBeVisible();
   // no handoff from here: its cookie couldn't reach AdGuard Home
   await expect.element(screen.getByRole('button', { name: /Open AdGuard Home/ })).not.toBeInTheDocument();
   expect(open).not.toHaveBeenCalled();

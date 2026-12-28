@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'luci-access',
   title: 'LuCI Access',
-  description: 'Native LuCI and third-party LuCI app launcher.',
+  description: 'Open LuCI and third-party LuCI apps.',
   icon: AppWindowIcon,
   group: 'advanced',
   order: 30,

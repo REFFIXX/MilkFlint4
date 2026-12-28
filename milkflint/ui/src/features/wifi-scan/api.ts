@@ -106,7 +106,7 @@ export async function loadRadios(): Promise<Radio[]> {
       const band = r.config?.band;
       if (band !== '2g' && band !== '5g' && band !== '6g') return undefined;
       const aps = (r.interfaces ?? []).filter((i) => (i.config?.mode ?? 'ap') === 'ap' && i.ifname !== undefined);
-      // radios that are off with no access point aren't Wi-Fi networks here (as on Networks & radios)
+      // radios that are off with no access point aren't Wi-Fi networks here (as on Networks & Radios)
       if (r.disabled === true && aps.length === 0) return undefined;
       // its own access point: a Multi-Link one (ap-mld0) is shared by several radios, so it can't say which one to scan on
       const ifname = ownApIfname(r, mlo);

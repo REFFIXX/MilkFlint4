@@ -1,4 +1,4 @@
-// The pages beside Networks & radios with a Multi-Link (MLO) network on the
+// The pages beside Networks & Radios with a Multi-Link (MLO) network on the
 // router: one wifi-iface with `mlo` set and `device` naming several radios
 // (as a list, or one string of names), which netifd shows under each radio
 // it links with the same ifname (ap-mld0). They read it without dropping it,

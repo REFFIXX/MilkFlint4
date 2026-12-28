@@ -130,7 +130,7 @@ export function ClientsPage(): ReactElement {
       <>
         <PageHeader title="Unknown device" status={<span className="font-mono">{mac}</span>} />
         <Card className="items-start gap-3 px-5 py-6 text-sm">
-          <p className="text-muted-foreground">The router does not know this device now. It comes back when it connects again.</p>
+          <p className="text-muted-foreground">The router does not know this device now. It shows again when it reconnects.</p>
           <GoLink href={href('clients')}>All Devices</GoLink>
         </Card>
       </>
@@ -258,7 +258,7 @@ export function ClientsPage(): ReactElement {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        A cleared device comes back when it connects again. One that you gave a name or a reserved address stays.
+                        A cleared device comes back when it connects again. Devices with a name or a reserved address stay.
                       </p>
                       {clearError !== undefined && <p className="text-sm text-destructive">{clearError}</p>}
                       <DevicesList

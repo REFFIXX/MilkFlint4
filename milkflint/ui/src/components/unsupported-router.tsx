@@ -11,7 +11,7 @@ export function UnsupportedRouter({ model }: { model: string }): ReactElement {
         <AlertTitle>This router isn’t supported</AlertTitle>
         <AlertDescription>
           The {model} has an older kind of network switch, which this interface can’t set up. Nothing on the router was changed.
-          Use OpenWrt’s own interface on it.
+          Use OpenWrt’s own interface instead.
         </AlertDescription>
       </Alert>
     </main>

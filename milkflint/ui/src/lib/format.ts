@@ -1,8 +1,9 @@
 // Number formatting for the UI. Units follow what people expect from routers:
 // bytes in binary (MiB shown as "MB"), link and traffic rates in decimal bits.
+import { LOCALE } from './locale';
 
-const oneDecimal = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
-const noDecimals = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const noDecimals = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 
 /** 1536 -> "1.5 KB" (binary steps, as `free` and LuCI show memory). */
 export function formatBytes(bytes: number): string {
@@ -76,7 +77,7 @@ const numberFormatters = new Map<number, Intl.NumberFormat>();
 export function formatNumber(value: number, decimals = 0): string {
   let formatter = numberFormatters.get(decimals);
   if (formatter === undefined) {
-    formatter = new Intl.NumberFormat('en-GB', { maximumFractionDigits: decimals });
+    formatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: decimals });
     numberFormatters.set(decimals, formatter);
   }
   return formatter.format(value);

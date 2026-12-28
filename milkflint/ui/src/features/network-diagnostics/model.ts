@@ -54,14 +54,14 @@ export function isHostname(value: string): boolean {
 
 export function validateTarget(raw: string, family: AddressFamily = 'auto'): string | undefined {
   const target = raw.trim();
-  if (target === '') return 'Enter a host name or IP address.';
+  if (target === '') return 'Enter a hostname or IP address.';
   if (target.length > 253) return 'Target must be 253 characters or fewer.';
   if (target.startsWith('-')) return 'Host names and addresses cannot start with a dash.';
 
   const v4 = isIpv4Address(target);
   const v6 = isIpv6Address(target);
   if (!v4 && !v6 && !isHostname(target)) {
-    return 'Enter a valid host name, IPv4 address, or IPv6 address.';
+    return 'Enter a valid hostname, IPv4 address, or IPv6 address.';
   }
   if (family === 'ipv4' && v6) return 'This address is IPv6, while IPv4 only is selected.';
   if (family === 'ipv6' && v4) return 'This address is IPv4, while IPv6 only is selected.';

@@ -1,4 +1,4 @@
-// A band's card on Networks & radios, the whole band in one place: whether
+// A band's card on Networks & Radios, the whole band in one place: whether
 // it's on air and how it's doing now, its network (name, password, security,
 // the QR code to join it), then its radio (radio-card.tsx).
 import { ArrowDownIcon, ArrowUpIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
@@ -361,7 +361,7 @@ export function BandCard({
               <p className="py-4 text-sm text-muted-foreground">
                 This band has no network of its own.{' '}
                 <a href={href('wifi')} className="font-medium link">
-                  Set it up in Networks &amp; radios
+                  Set it up in Networks &amp; Radios
                 </a>
                 .
               </p>
@@ -371,9 +371,7 @@ export function BandCard({
                   id={id('ssid')}
                   label="Network name"
                   error={errors.ssid}
-                  {...explain('The name devices see in their list of Wi-Fi networks. 1 to 32 characters.', [
-                    `wireless.${iface}.ssid`,
-                  ])}
+                  {...explain('The name devices see in their Wi-Fi list. 1 to 32 characters.', [`wireless.${iface}.ssid`])}
                 >
                   <Input
                     id={id('ssid')}
@@ -409,7 +407,7 @@ export function BandCard({
                   id={id('security')}
                   label="Security"
                   {...explain(
-                    `${security?.hint ?? 'Set outside this page.'} ${security === undefined ? '' : `In OpenWrt’s terms: ${security.label} (${security.value}).`} The cipher is further down this card.`,
+                    `${security?.hint ?? 'Set outside this page.'} ${security === undefined ? '' : `In OpenWrt’s terms: ${security.label} (${security.value}).`}`,
                     [`wireless.${iface}.encryption`],
                   )}
                 >

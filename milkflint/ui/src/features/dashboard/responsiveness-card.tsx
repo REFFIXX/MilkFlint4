@@ -7,6 +7,7 @@ import { memo, type ReactElement, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Poll } from '@/hooks/use-poll';
 import { formatNumber, formatPercent } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { timeTicks } from '../network-quality/chart-data';
 import { type Live, WINDOW_SECONDS } from '../network-quality/live';
@@ -18,7 +19,7 @@ import { Figure, OffNote, StateBadge, Widget, WidgetLink } from './widget';
 
 const HOUR = 3600;
 
-const fmtHhmm = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const fmtHhmm = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function hhmm(t: number): string {
   return fmtHhmm.format(t * 1000);

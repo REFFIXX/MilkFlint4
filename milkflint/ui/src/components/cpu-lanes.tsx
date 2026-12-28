@@ -59,7 +59,7 @@ function sharedQueues(queues: QueueNow[], download: boolean): Chip | undefined {
     title: `${download ? 'Download' : 'Upload'}: ${String(busy.length)} of ${String(qs.length)} queues busy`,
     detail: bits === undefined ? '—' : formatBitrate(bits),
     idle: busy.length === 0 && bits !== undefined,
-    hint: `Smart Queue’s multi-queue CAKE on ${only.dev}: each queue runs on whichever CPU sends its packets.`,
+    hint: `Smart Queue (multi-queue CAKE) on ${only.dev}. Each queue runs on the CPU that sends its packets.`,
   };
 }
 
@@ -75,7 +75,7 @@ function lanes(live: NetworkLive): { perCpu: Chip[][]; shared: Chip[]; sharedCpu
       tone: 'ring',
       title: `Ring ${String(r.ring)}`,
       ...ringSummary(r),
-      hint: 'An Ethernet receive ring: its interrupt and NAPI thread, the share of flows the RSS table sends it, interrupts a second and its thread’s CPU use. Ring 0 also gets what the hash can’t spread: the switch’s ports, and PPPoE.',
+      hint: 'An Ethernet receive ring with its interrupt, NAPI thread, share of flows, interrupts per second and CPU use. Ring 0 also gets the switch’s ports and PPPoE, which the hash can’t spread.',
     };
     (at(r.cpu) ?? shared).push(chip);
   }
@@ -86,7 +86,7 @@ function lanes(live: NetworkLive): { perCpu: Chip[][]; shared: Chip[]; sharedCpu
       tone: 'muted',
       title: 'Ethernet send',
       detail: `${perSecond(live.send.irqRate)} · ${load(live.send.load)}`,
-      hint: 'The Ethernet’s send-done interrupt and the thread that frees what was sent (to the internet and the wired ports).',
+      hint: 'The Ethernet’s send-done interrupt and the thread that frees sent packets, for the internet and the wired ports.',
     });
   }
   for (const w of live.wifi.irqs) {
@@ -96,7 +96,7 @@ function lanes(live: NetworkLive): { perCpu: Chip[][]; shared: Chip[]; sharedCpu
       tone: 'wifi',
       title: 'Wi-Fi interrupt',
       detail: perSecond(w.irqRate),
-      hint: `The Wi-Fi chip’s interrupt (${w.name}); it wakes the Wi-Fi threads.`,
+      hint: `The Wi-Fi chip’s interrupt (${w.name}). It wakes the Wi-Fi threads.`,
     });
   }
   for (const q of live.queues.filter((x) => x.cpu !== undefined)) at(q.cpu)?.push(queueChip(q));
@@ -123,7 +123,7 @@ function lanes(live: NetworkLive): { perCpu: Chip[][]; shared: Chip[]; sharedCpu
       tone: 'muted',
       title: 'Packet steering (RPS)',
       detail: `to ${cpuText(live.rps)}`,
-      hint: 'What the wired ports receive is handed on to these CPUs by flow, in software.',
+      hint: 'These CPUs process what the wired ports receive, spread by flow in software.',
     });
   }
   const sharedCpus = [...new Set([...live.wifi.cpus, ...live.rps])].sort((a, b) => a - b);
@@ -212,7 +212,7 @@ export function CpuLanes({ live }: { live: NetworkLive }): ReactElement {
           </div>
           <div className="flex min-w-0 flex-wrap gap-1.5">
             {(perCpu[i] ?? []).length === 0 ? (
-              <span className="text-xs text-muted-foreground">nothing of the network’s pinned here</span>
+              <span className="text-xs text-muted-foreground">no network work pinned here</span>
             ) : (
               (perCpu[i] ?? []).map((chip) => <ChipView key={chip.key} chip={chip} />)
             )}

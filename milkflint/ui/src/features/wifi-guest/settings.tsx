@@ -127,7 +127,7 @@ function CredsFields({
         id={`${at}-ssid`}
         label="Wi-Fi name"
         error={ssidError}
-        {...explain('The name devices see in their list of Wi-Fi networks. 1 to 32 characters.', options(aps, 'ssid'))}
+        {...explain('The name devices see in their Wi-Fi list. 1 to 32 characters.', options(aps, 'ssid'))}
       >
         <Input
           id={`${at}-ssid`}
@@ -146,7 +146,7 @@ function CredsFields({
           label="Password"
           error={keyError}
           {...explain(
-            '8 to 63 characters. A new one locks out every device that has the old, until it joins again with the new.',
+            '8 to 63 characters. After a change, every device has to join again with the new password.',
             options(aps, 'key'),
           )}
         >
@@ -279,7 +279,7 @@ export function NetworkSettings({
   const enabledChanged = form.enabled !== net.form.enabled && setUp;
 
   // why it can't be changed here: shown in every theme
-  const addressFixed = net.addressFixed ? `Set up differently outside MilkFlint (${id}), so it’s left as it is here.` : undefined;
+  const addressFixed = net.addressFixed ? `Set up differently outside MilkFlint (${id}) and left as it is here.` : undefined;
   let addressHint: string | undefined;
   if (range !== undefined && !net.addressFixed)
     addressHint = `Devices get ${intToIp(Math.floor(range / 256) * 256 + 100)} to ${intToIp(Math.floor(range / 256) * 256 + 249)}, on a network of their own.`;
@@ -290,7 +290,7 @@ export function NetworkSettings({
       label="Bands"
       error={bandsError}
       {...explain(
-        'Which bands it’s on. Saving restarts its Wi-Fi where it changes: its devices reconnect within a few seconds. Your main network keeps running.',
+        'Which bands it’s on. Saving restarts its Wi-Fi where it changes, and its devices reconnect within a few seconds. Your main network keeps running.',
         options(
           data.radios.map((r) => apOf(r.name)),
           'disabled',
@@ -325,7 +325,7 @@ export function NetworkSettings({
         <p className="text-xs text-warning">
           {offBands.map((r) => radioLabel(r)).join(' and ')} {offBands.length === 1 ? 'is' : 'are'} off in{' '}
           <a href={href('wifi')} className="font-medium underline underline-offset-2">
-            Networks &amp; radios
+            Networks &amp; Radios
           </a>
           : this network starts there once {offBands.length === 1 ? 'it’s' : 'they’re'} on.
         </p>
@@ -357,7 +357,7 @@ export function NetworkSettings({
         <div className="flex flex-col gap-2 px-5 pt-4">
           <p className="text-sm font-medium">What it’s for</p>
           <KindChoice label="What it’s for" value={kind} onPick={onKind} />
-          <p className="text-xs text-muted-foreground">Switching starts the settings below again for that kind.</p>
+          <p className="text-xs text-muted-foreground">Switching resets the settings below for that kind.</p>
         </div>
       )}
       <CardContent className="mt-4">
@@ -399,7 +399,7 @@ export function NetworkSettings({
             id={`${id}-label`}
             label="What it’s for"
             error={errors[`${id}-label`]}
-            {...explain('What this page calls it, e.g. Guests or Smart home. Devices see the Wi-Fi name, not this.', [
+            {...explain('What this page calls it, e.g. Guests or Smart home. Devices see the Wi-Fi name.', [
               `milkflint.${id}.label`,
             ])}
           >
@@ -418,7 +418,7 @@ export function NetworkSettings({
               id={`${id}-same`}
               label={data.radios.length === 2 ? 'Same on both bands' : 'Same on every band'}
               {...explain(
-                'One Wi-Fi name, security and password everywhere. Turn it off to give each band its own, e.g. a 2.4 GHz name for devices that can’t use 5 GHz.',
+                'One Wi-Fi name, security and password everywhere. Turn it off to give each band its own, e.g. for devices that can’t use 5 GHz.',
                 [],
               )}
             >
@@ -449,7 +449,7 @@ export function NetworkSettings({
             id={`${id}-isolate`}
             label="Keep devices apart"
             {...explain(
-              'Devices on it can’t reach each other, on any band. They never reach yours. Recommended: On for guest and IoT networks; Off only when printers or cast devices on this SSID must talk to each other.',
+              'Devices on it can’t reach each other, on any band. They never reach yours. Turn this off only when printers or cast devices on this network must talk to the others.',
               [...options(aps, 'isolate'), ...options(aps, 'bridge_isolate')],
             )}
           >
@@ -466,10 +466,10 @@ export function NetworkSettings({
               id={`${id}-down`}
               label="Speed limit"
               error={errors[`${id}-speed`]}
-              {...explain(
-                'For all its devices together, shared evenly between them. Leave a box empty for no limit that way. It’s a queue of its own on the network’s bridge, where upload is what its devices download.',
-                [`sqm.${queue}.upload`, `sqm.${queue}.download`],
-              )}
+              {...explain('For all its devices together, shared evenly between them. Leave a box empty for no limit that way.', [
+                `sqm.${queue}.upload`,
+                `sqm.${queue}.download`,
+              ])}
             >
               <div className="grid grid-cols-2 gap-2">
                 <SpeedInput
@@ -512,7 +512,7 @@ export function NetworkSettings({
                     label={`${radioLabel(r)} hardware address`}
                     error={errors[`${id}-${r.name}-bssid`]}
                     {...explain(
-                      'Optional fixed hardware address (BSSID) for this network on this band. Leave blank for the factory address. It has to be that address, or that address with only the first byte changed, and it has to differ from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',
+                      'Optional fixed hardware address (BSSID) for this network on this band. Leave blank for the factory address. Only the first byte may differ from the factory address, and no other network on the band may use it. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot use one.',
                       macPath,
                     )}
                   >
@@ -554,7 +554,7 @@ export function NetworkSettings({
             id={`${id}-lease`}
             label="Address lease"
             {...explain(
-              'How long a device keeps its address before it asks again. Visitors come and go: a short time hands their addresses on sooner.',
+              'How long a device keeps its address before it asks again. With many visitors, a short time frees addresses sooner.',
               [`dhcp.${pool}.leasetime`],
             )}
           >
@@ -591,7 +591,7 @@ export function NetworkSettings({
           <Trash2Icon />
           {setUp ? 'Remove this network' : 'Don’t add it'}
         </Button>
-        {setUp && <p className="text-xs text-muted-foreground">To only pause it, turn it off with the switch at the top.</p>}
+        {setUp && <p className="text-xs text-muted-foreground">To only pause it, turn it off at the top.</p>}
       </div>
     </Card>
   );

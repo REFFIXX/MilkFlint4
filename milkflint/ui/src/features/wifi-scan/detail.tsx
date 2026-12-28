@@ -68,7 +68,7 @@ export function NetworkSheet({
             >
               {exact
                 ? 'Your devices and its take turns to use the air.'
-                : `It overlaps ${String(shared)} MHz of your ${String(mine === undefined ? 0 : mine[1] - mine[0])} MHz. Partly overlapping networks can’t take turns cleanly, so they get in each other’s way.`}
+                : `It overlaps ${String(shared)} MHz of your ${String(mine === undefined ? 0 : mine[1] - mine[0])} MHz. Partly overlapping networks can’t take turns cleanly, so they disturb each other.`}
             </Note>
           )}
           {hasOwnName(n, radios) && (

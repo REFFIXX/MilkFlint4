@@ -87,7 +87,7 @@ function ThemeCard({
           </>
         ) : (
           <Button size="sm" variant="outline" asChild>
-            <a href={actions.customise}>Customise</a>
+            <a href={actions.customise}>Customize</a>
           </Button>
         )}
       </div>

@@ -4,6 +4,7 @@
 // channels bond in fixed blocks of 2, 4, 8 or 16, counted from the first
 // channel of each run (80 MHz: 36–48, 52–64, …, 149–161), so every channel
 // in a block gives the same block: only the primary channel differs.
+import { LOCALE } from '@/lib/locale';
 
 const runs: Record<string, number[]> = { '5g': [36, 100, 149], '6g': [1] };
 
@@ -59,6 +60,6 @@ export function describeChannels(list: readonly number[]): string {
     else runs.push([c]);
   }
   const text = runs.map((r) => (r.length === 1 ? String(r[0]) : `${String(r[0])}–${String(r.at(-1))}`));
-  const joined = text.length > 1 ? `${text.slice(0, -1).join(', ')} and ${String(text.at(-1))}` : (text[0] ?? '');
+  const joined = new Intl.ListFormat(LOCALE).format(text);
   return `${sorted.length === 1 ? 'channel' : 'channels'} ${joined}`;
 }

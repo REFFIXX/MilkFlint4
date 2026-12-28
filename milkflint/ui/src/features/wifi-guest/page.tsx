@@ -163,7 +163,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                   ? `All ${String(GUEST_IDS.length)} guest & IoT slots are in use. Remove one on ${isIot ? 'Guest Wi-Fi' : 'IoT Wi-Fi'} to add another.`
                   : isIot
                     ? 'Starts with 2.4 GHz, WPA2-only, devices allowed to talk to each other, and a 12-hour lease.'
-                    : 'Starts with WPA2/WPA3, client isolation, and a 1-hour lease. You can adjust every setting before saving.'
+                    : 'Starts with WPA2/WPA3, devices kept apart, and a 1-hour lease. You can change every setting before you save.'
               }
             />
             <CardContent>
@@ -213,12 +213,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               <div className="flex flex-col gap-4">
                 {setUp && <VlanCard key={current.id} id={current.id} />}
                 {setUp && <ConnectedNow guests={guests?.[current.id]} on={currentNet.form.enabled} />}
-                <WhatItGets
-                  form={current}
-                  access={currentNet.access}
-                  others={forms.filter((f) => f.id !== current.id)}
-                  scope={scope}
-                />
+                <WhatItGets form={current} access={currentNet.access} others={forms.filter((f) => f.id !== current.id)} />
               </div>
             </div>
           </>
@@ -259,8 +254,8 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
           <DialogHeader>
             <DialogTitle>Remove {confirmRemove === undefined ? 'this network' : labelOf(confirmRemove.form)}?</DialogTitle>
             <DialogDescription>
-              Its access points, its interface and address, its DHCP pool, its firewall zone and rules and its speed limit all go,
-              here. To only pause it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              This removes its access points, address, DHCP pool, firewall zone and rules, and speed limit. To only pause it, turn
+              it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
             </DialogDescription>
           </DialogHeader>
           {confirmRemove !== undefined && Object.keys(confirmRemove.aps).length > 0 && (

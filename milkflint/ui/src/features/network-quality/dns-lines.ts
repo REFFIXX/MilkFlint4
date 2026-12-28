@@ -46,13 +46,14 @@ export function dnsNotes(keys: readonly string[]): string[] {
   if (keys.length > 1)
     notes.push(
       encrypted
-        ? 'Each DNS server is asked over plain DNS at its address, the same server your encrypted lookups reach; the score uses the first.'
+        ? 'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. The score uses the first.'
         : 'The score uses the first.',
     );
   const caching = new Set(
     local.flatMap((l) => (l?.program !== undefined && programCaches(l.program) ? [programName(l.program)] : [])),
   );
-  for (const name of caching) notes.push(`${name} answers repeat lookups from its own cache, so its times are mostly near zero.`);
+  for (const name of caching)
+    notes.push(`${name} answers repeat lookups from its own cache, so most of its times are near zero.`);
   return notes;
 }
 

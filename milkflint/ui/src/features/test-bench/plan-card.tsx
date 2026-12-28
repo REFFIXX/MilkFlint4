@@ -281,7 +281,7 @@ function Settings({
         <div className="flex flex-col">
           <Label htmlFor="tb-dry">Rehearsal</Label>
           <span className="text-xs text-muted-foreground">
-            No traffic: every device only marks when each phase starts, a check of the timing.
+            No traffic. Every device only marks when each phase starts, to check the timing.
           </span>
         </div>
         <Switch id="tb-dry" checked={dry} onCheckedChange={onDry} />
@@ -363,7 +363,7 @@ function Settings({
           {!wan
             ? 'This plan sends nothing through your internet line.'
             : estimate === undefined
-              ? 'Loads fill the line for as long as each lasts; with Smart Queue off, how much they move depends on your line.'
+              ? 'Loads fill the line for as long as each lasts. With Smart Queue off, how much they move depends on your line.'
               : `At Smart Queue's speeds this plan moves up to about ${mb(estimate.down)} down and ${mb(estimate.up)} up. A device stops its loads at its data limit.`}{' '}
           {wan && options.endpoint === 'cloudflare' && "Downloads and uploads go to Cloudflare's speed test."}
         </p>

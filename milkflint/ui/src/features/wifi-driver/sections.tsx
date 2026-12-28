@@ -128,7 +128,7 @@ export function AirtimeSection({
                 key: 'airtime',
                 label: 'Smaller share for poor links',
                 ...explain(
-                  'Applies within a second, without restarting Wi-Fi. Devices with a poor link get a smaller share of the air, and the slowest are held back while a device with a good link is waiting. Off, every busy device gets an equal share, however slow its link.',
+                  'Devices with a poor link get a smaller share of the air, and the slowest wait while a device with a good link is waiting. Applies within a second, without restarting Wi-Fi. When off, every busy device gets an equal share, however slow its link.',
                   each(forms, (f) => `milkflint.wifi.airtime_${f.band}`),
                   <p>{AIRTIME_COST_NOTE}</p>,
                 ),
@@ -190,7 +190,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
     <Card>
       <CardHeading
         title="Target Wake Time"
-        description="A Wi-Fi 6 device can agree a schedule with the router and sleep between wake times, saving battery. Few devices ask yet, and most only when their battery matters."
+        description="Wi-Fi 6 devices can save battery by agreeing a schedule with the router and sleeping between wake times. Few devices ask for one yet."
       />
       <CardContent className="flex flex-col gap-4">
         <BandTable
@@ -202,7 +202,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               key: 'twt',
               label: 'Offer wake schedules',
               ...explain(
-                'Wi-Fi 6 devices that ask can agree a schedule and sleep between wake times. The device asks and chooses; the settings below say what the router agrees to. Turning it off or on restarts this band’s network.',
+                'Wi-Fi 6 devices that ask can agree a schedule and sleep between wake times. The settings below say what the router agrees to. Changing this restarts this band’s network.',
                 each(forms, (f) => `wireless.${f.radio}.he_twt_responder`),
               ),
               cell: (f, control) =>
@@ -220,7 +220,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               key: 'twtPreset',
               label: 'Sleep schedules',
               ...explain(
-                'How long devices may sleep at a time. The limits go to the driver at once, for new requests.',
+                'How long devices may sleep at a time. The limits apply at once, to new requests.',
                 driver('*'),
                 <Meanings
                   of={([...(Object.keys(TWT_PRESETS) as TwtPreset[]), 'custom'] as const).map((p) => [
@@ -247,7 +247,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               label: 'Longest sleep',
               sub: true,
               ...explain(
-                'A device asking for longer is offered this. Anything sent to a device waits up to this long, and one that sleeps for minutes can be dropped for not answering.',
+                'A device that asks for longer is offered this. Anything sent to a device waits up to this long, and one that sleeps for minutes can be dropped for not answering.',
                 driver('max_interval'),
               ),
               cell: (f, control) =>
@@ -267,10 +267,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               key: 'twtMin',
               label: 'Shortest sleep',
               sub: true,
-              ...explain(
-                'A device asking for less is offered this. Keeps very frequent wake-ups off the air.',
-                driver('min_interval'),
-              ),
+              ...explain('A device that asks for less is offered this. Prevents very frequent wake-ups.', driver('min_interval')),
               cell: (f, control) =>
                 custom(f) ? (
                   <Choice
@@ -289,7 +286,7 @@ export function TwtSection({ forms, options, set }: SectionProps): ReactElement 
               label: 'Least time awake',
               sub: true,
               ...explain(
-                'How long a device has to stay awake at each wake time. The radio can’t do less than the shortest here.',
+                'How long a device must stay awake at each wake time. The radio can’t do less than the shortest here.',
                 driver('min_wake'),
               ),
               cell: (f, control) =>
@@ -382,7 +379,7 @@ function InUse({ text }: { text: string }): ReactElement {
 }
 
 const SPR_WHAT =
-  'Sends while a neighbouring network is heard only weakly, instead of waiting for it. It can add speed in a crowded area, and cost retries if a device can’t hear past the neighbour.';
+  'Sends while a weak neighboring network is on the air, instead of waiting for it. This can add speed in a crowded area, but cost retries if a device can’t hear past the neighbor.';
 
 export function SharingSection({ forms, options, set }: SectionProps): ReactElement {
   const rows: BandRow<RadioForm>[] = [
@@ -429,10 +426,10 @@ export function SharingSection({ forms, options, set }: SectionProps): ReactElem
     },
     {
       key: 'sprThreshold',
-      label: 'Ignore neighbours weaker than',
+      label: 'Ignore neighbors weaker than',
       sub: true,
       ...explain(
-        'A neighbour heard below this doesn’t hold back sending. Higher reuses more of the air, with more risk of retries.',
+        'A neighbor weaker than this doesn’t hold back sending. Higher reuses more of the air, with more risk of retries.',
         each(forms, (f) => `wireless.${f.radio}.he_spr_non_srg_obss_pd_max_offset`),
       ),
       cell: (f, control) =>
@@ -464,7 +461,7 @@ export function SharingSection({ forms, options, set }: SectionProps): ReactElem
       key: 'holdBack',
       label: 'Hold-back after a scheduled turn',
       ...explain(
-        `${HOLD_BACK_WHAT} It is the MU EDCA timer the router announces, one per kind of traffic. Changing it restarts this band’s network.`,
+        `${HOLD_BACK_WHAT} This is the MU EDCA timer, one per kind of traffic. Changing it restarts this band’s network.`,
         each(forms, (f) => HOLD_BACK_OPTIONS.map((o) => `wireless.${f.radio}.${o}`)),
         <Meanings
           of={(['short', 'openwrt'] as const satisfies HoldBack[]).map((h) => [HOLD_BACK_LABELS[h], holdBackChoiceHint(h)])}
@@ -488,7 +485,7 @@ export function SharingSection({ forms, options, set }: SectionProps): ReactElem
     <Card>
       <CardHeading
         title="Sharing the channel"
-        description="When a band’s radio and its Wi-Fi 6 devices may send on a busy channel: past a weak neighbour, and after a turn the router scheduled."
+        description="When a band’s radio and its Wi-Fi 6 devices may send on a busy channel."
       />
       <CardContent>
         <BandTable topic="sharing" forms={forms} missing={(f) => (wifi6(f) ? undefined : <NeedsWifi6 />)} rows={rows} />
@@ -519,7 +516,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
     <Card>
       <CardHeading
         title="Multi-user (MU-MIMO & OFDMA)"
-        description="Lets each band talk to several devices at once. Changes apply live to the Wi-Fi driver, without restarting Wi-Fi."
+        description="Lets each band talk to several devices at once. Changes apply live, without restarting Wi-Fi."
       />
       <CardContent>
         <BandTable
@@ -530,7 +527,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               <>
                 Needs Wi-Fi 5 or newer: this band runs an older Wi-Fi mode.{' '}
                 <a href={href('wifi')} className="font-medium link">
-                  Change it on Networks &amp; radios
+                  Change it on Networks &amp; Radios
                 </a>
                 .
               </>
@@ -541,7 +538,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               key: 'muruOn',
               label: 'MU-MIMO & OFDMA',
               ...explain(
-                'Single switch for multi-user scheduling on a band. Turning it off switches off all download and upload MU-MIMO and OFDMA; turning it back on restores the defaults (download on, upload off).',
+                'Turns all MU-MIMO and OFDMA on a band on or off. Turning it back on restores the defaults (download on, upload off).',
                 each(forms, (f) => `milkflint.wifi.muru_${f.band}_*`),
               ),
               cell: (f, control) =>
@@ -560,7 +557,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               label: 'Downlink MU-MIMO',
               sub: true,
               ...explain(
-                'Sends to several devices at once on separate spatial streams. On by default. On Wi-Fi 5 it is the only one of these there is.',
+                'Sends to several devices at once on separate spatial streams. On by default. Wi-Fi 5 has only this one.',
                 opts('mimo_dl'),
               ),
               cell: (f, control) => {
@@ -581,7 +578,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
                     {shown}
                     {!muMimo(f) && (
                       <span className="text-xs text-muted-foreground">
-                        Needs beamforming and MU-MIMO on in Networks &amp; radios.
+                        Needs beamforming and MU-MIMO on in Networks &amp; Radios.
                       </span>
                     )}
                   </>
@@ -593,7 +590,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               label: 'Downlink OFDMA',
               sub: true,
               ...explain(
-                'Splits a channel into smaller sub-channels to send to several Wi-Fi 6 devices in one transmission. On by default.',
+                'Splits a channel to send to several Wi-Fi 6 devices in one transmission. On by default.',
                 opts('ofdma_dl'),
               ),
               cell: (f, control) => flag('ofdmaDl', f, control),
@@ -604,7 +601,7 @@ export function MuruSection({ forms, options, set }: SectionProps): ReactElement
               sub: true,
               notice: (
                 <Note tone="warning" icon={<TriangleAlertIcon />} className="pt-1 pl-4 text-xs">
-                  Uplink can cause periodic Wi-Fi pauses and latency spikes. Leave both off unless you are testing them.
+                  Uplink can cause periodic Wi-Fi pauses and latency spikes. Leave both off unless you are testing.
                 </Note>
               ),
               ...explain(
@@ -655,7 +652,7 @@ export function GroupSection({ forms, set }: Omit<SectionProps, 'options'>): Rea
               key: 'multicast',
               label: 'Send multicast to each device',
               ...explain(
-                'On: each device gets its own copy of group traffic (multicast), sent at that device’s speed. Off: one copy for all devices, sent at the slowest speed. On saves a lot of airtime for multicast video, such as IPTV. For the small announcements most homes have, on costs a little more airtime and wakes sleeping devices more often.',
+                'On: each device gets its own copy of group traffic (multicast), at its own speed. Off: one copy for all devices, at the slowest speed. On saves a lot of airtime for multicast video, such as IPTV. For the small announcements most homes have, it costs a little more airtime and wakes sleeping devices more often.',
                 each(forms, (f) => (f.iface === undefined ? [] : [`wireless.${f.iface}.multicast_to_unicast`])),
               ),
               cell: (f, control) =>

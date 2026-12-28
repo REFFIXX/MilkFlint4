@@ -28,7 +28,7 @@ import { explain } from '@/components/explain';
 import { MoreSettings } from '@/components/more-settings';
 
 const modes = {
-  native: { label: 'Native', hint: 'Your provider delegates a prefix; the router gives each device its own IPv6 address.' },
+  native: { label: 'Native', hint: 'Your provider delegates a prefix, and the router gives each device its own IPv6 address.' },
   relay: {
     label: 'Pass-through',
     hint: "Relays your provider's IPv6 straight to devices. For providers that don't delegate a prefix.",
@@ -46,7 +46,7 @@ type Addressing = keyof typeof addressing;
 
 const raDefaults = {
   '1': { label: 'Always with WAN route', hint: 'Keeps advertising the default gateway during short ISP prefix renewals.' },
-  '0': { label: 'Automatic', hint: 'OpenWrt default: requires both a valid public prefix and default route.' },
+  '0': { label: 'Automatic', hint: 'OpenWrt’s default. Needs a valid public prefix and a default route.' },
   '2': { label: 'Always (ignore route)', hint: 'Always advertises a default gateway, even with no upstream IPv6 route.' },
 } as const;
 type RaDefault = keyof typeof raDefaults;
@@ -247,7 +247,7 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
       >
         {lanPrefix === undefined ? (
           saved?.mode === 'relay' ? (
-            'None of its own: with pass-through, devices take addresses from your provider’s network.'
+            'None of its own. Devices take addresses from your provider’s network.'
           ) : off ? (
             'None while IPv6 is off.'
           ) : (
@@ -323,7 +323,7 @@ export function Ipv6Page(): ReactElement {
       : undefined;
   const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form);
   const modeWhy = explain(
-    'Native asks your provider for a prefix (DHCPv6-PD) and runs the router’s own IPv6 server for your devices. Pass-through relays your provider’s router adverts, DHCPv6 and neighbour discovery between the WAN and your network instead.',
+    'Native asks your provider for a prefix (DHCPv6-PD) and runs an IPv6 server for your devices. Pass-through relays router adverts, DHCPv6 and neighbor discovery between your provider and your network.',
     ['network.wan6.disabled', 'dhcp.lan.ra', 'dhcp.lan.dhcpv6', 'dhcp.lan.ndp', 'dhcp.wan6'],
   );
 
@@ -339,10 +339,7 @@ export function Ipv6Page(): ReactElement {
           <FormSkeleton />
         ) : (
           <Card>
-            <CardHeading
-              title="IPv6 settings"
-              description="What the router asks your provider for, and what it passes on to your devices."
-            />
+            <CardHeading title="IPv6 settings" />
             <CardContent className="flex flex-col">
               <div className="flex flex-col gap-3 pb-5">
                 <ChoiceCards
@@ -362,7 +359,7 @@ export function Ipv6Page(): ReactElement {
                     id="v6-addr"
                     label="Device addresses"
                     {...explain(
-                      `${addressing[form.addressing].hint} SLAAC: devices make addresses from the router’s adverts; DHCPv6: they ask the router for one.`,
+                      `${addressing[form.addressing].hint} With SLAAC, devices make their own addresses. With DHCPv6, they ask the router for one.`,
                       ['dhcp.lan.ra_slaac', 'dhcp.lan.dhcpv6', 'dhcp.lan.ra_flags'],
                     )}
                   >
@@ -427,7 +424,7 @@ export function Ipv6Page(): ReactElement {
                         id="v6-ra-interval"
                         label="Router advertisement interval"
                         {...explain(
-                          'Fast (20–60 s) prevents drops across short ~45-minute ISP prefix renewals. Standard (200–600 s) lowers multicast traffic for battery-powered Wi-Fi devices.',
+                          'Fast (20–60 s) prevents drops when a provider renews its prefix about every 45 minutes. Standard (200–600 s) sends less multicast to battery-powered Wi-Fi devices.',
                           ['dhcp.lan.ra_mininterval', 'dhcp.lan.ra_maxinterval'],
                           { recommended: 'Fast (20–60 s)' },
                         )}

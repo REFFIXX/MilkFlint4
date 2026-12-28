@@ -4,6 +4,7 @@
 // each card's state now and next, and its week as spans of time off.
 import type { FirewallConfig } from '../firewall/model';
 import type { Section } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import {
   type Clock,
   DAYS,
@@ -155,7 +156,7 @@ export function spansText(spans: readonly Span[]): string {
         ? `from ${spanTime(s.from)}`
         : `${spanTime(s.from)}–${spanTime(s.to)}`,
   );
-  return `off ${new Intl.ListFormat('en-GB').format(parts)}`;
+  return `off ${new Intl.ListFormat(LOCALE).format(parts)}`;
 }
 
 /** The week a form's times would make, before it's saved. */

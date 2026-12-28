@@ -467,7 +467,7 @@ async function router() {
   check('and MilkUI again', await until(() => sh('uci -q get uhttpd.main.index_page').startsWith('milkui.html')));
 
   await page.goto(`${base}#/upgrade`);
-  await page.getByText('firmware selector of OpenWrt').waitFor();
+  await page.getByText('OpenWrt firmware selector').waitFor();
   const links = await page.locator('main a[href^=http]').evaluateAll((all) => all.map((a) => a.href));
   check(
     'Upgrade links to OpenWrt only',

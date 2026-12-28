@@ -158,14 +158,14 @@ function liveChart(samples: readonly Sample[], interval: number, now: number): C
     start: now - 3600,
     end: now,
     spanLabel: '1 h',
-    description: `Measured every ${String(interval)} s; each point is one measurement`,
+    description: `Measured every ${String(interval)} s. Each point is one measurement.`,
     source: { samples },
   };
 }
 
 function historyChart(span: Span, history: History | undefined, loading: boolean, now: number, interval: number): ChartData {
   const step = (span.step ?? 60) / 60;
-  const description = `Measured every ${String(interval)} s. Each point covers ${String(step)} min: the line is the typical time, the shading reaches the slowest.`;
+  const description = `Measured every ${String(interval)} s. Each point covers ${String(step)} min. The line is the typical time, and the shading reaches the slowest.`;
   if (history === undefined) {
     return {
       start: now - span.seconds,
@@ -185,7 +185,7 @@ function historyChart(span: Span, history: History | undefined, loading: boolean
       history.days === 0
         ? 'History is off (milkflint.netquality.history_days).'
         : history.buckets.length === 0
-          ? `No history yet: a point is added every ${history.step % 900 === 0 ? '15 minutes' : 'minute'}.`
+          ? `No history yet. A point is added every ${history.step % 900 === 0 ? '15 minutes' : 'minute'}.`
           : undefined,
   };
 }
@@ -219,7 +219,7 @@ function Routes({
       <CardContent>
         <div className="pb-3 sm:hidden">{picker}</div>
         <p className="pb-3 text-xs text-muted-foreground">
-          If all three get slower together, it&apos;s your line; if only the far ones do, it&apos;s the route there.
+          If all three get slower together, the cause is your line. If only the far ones do, it’s the route there.
         </p>
         {chart.note !== undefined || chart.source === undefined ? (
           <ChartNote>{chart.note}</ChartNote>
@@ -362,7 +362,7 @@ export function NetworkQualityPage(): ReactElement {
   };
 
   const errors: Partial<Record<keyof QualityForm, string>> = {};
-  if (form?.pingTarget === 'custom' && !HOST.test(form.customTarget)) errors.customTarget = 'An IP address or host name.';
+  if (form?.pingTarget === 'custom' && !HOST.test(form.customTarget)) errors.customTarget = 'An IP address or hostname.';
   if (form !== undefined && !/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(form.dnsDomain))
     errors.dnsDomain = 'A domain name, e.g. openwrt.org.';
   if (form !== undefined && form.dnsServer !== '' && !DNS_SERVER.test(form.dnsServer))
@@ -430,7 +430,7 @@ export function NetworkQualityPage(): ReactElement {
                 id="nq-target"
                 label="Internet target"
                 {...explain(
-                  'Pinged every round. An IP address avoids timing a DNS lookup as well as the ping.',
+                  'Pinged every round. With an IP address, the time doesn’t include a DNS lookup.',
                   ['milkflint.netquality.ping_target'],
                   { recommended: '1.1.1.1 or 9.9.9.9' },
                 )}
@@ -470,11 +470,9 @@ export function NetworkQualityPage(): ReactElement {
               <Field
                 id="nq-dns"
                 label="DNS test domain"
-                {...explain(
-                  'Looked up at each DNS server your devices’ lookups go to. Works with MilkFlint’s DNS page, your ISP’s servers, or AdGuard Home / Unbound.',
-                  ['milkflint.netquality.dns_domain'],
-                  { recommended: 'Leave at default' },
-                )}
+                {...explain('Looked up at each DNS server your devices’ lookups go to.', ['milkflint.netquality.dns_domain'], {
+                  recommended: 'Leave at default',
+                })}
                 error={errors.dnsDomain}
               >
                 <Input
@@ -491,7 +489,7 @@ export function NetworkQualityPage(): ReactElement {
                 id="nq-dns-server"
                 label="DNS server to test"
                 {...explain(
-                  'Leave empty to test the servers your devices’ lookups go to. Use an IPv4 address (with #port when not 53, e.g. 127.0.0.1#5354) for custom local resolvers.',
+                  'Leave empty to test the servers your devices’ lookups go to. To test another one, enter its IPv4 address, with #port if it isn’t 53, e.g. 127.0.0.1#5354.',
                   ['milkflint.netquality.dns_server'],
                   { recommended: 'Leave empty (Automatic)' },
                 )}
@@ -512,7 +510,7 @@ export function NetworkQualityPage(): ReactElement {
                 id="nq-interval"
                 label="Measure every"
                 {...explain(
-                  'How often a round of measurements runs. Shorter intervals catch brief spikes; longer ones use slightly less CPU.',
+                  'How often a round of measurements runs. Shorter intervals catch brief spikes. Longer ones use slightly less CPU.',
                   ['milkflint.netquality.interval'],
                   { recommended: '5 or 10 seconds' },
                 )}
@@ -542,9 +540,9 @@ export function NetworkQualityPage(): ReactElement {
                 id="nq-routes"
                 label="Compare routes"
                 {...explain(
-                  'Once a minute, sends one ping each to test servers in London, Frankfurt, and New Jersey. They are not counted in your quality score.',
+                  'Pings test servers in London, Frankfurt, and New Jersey once a minute. They don’t count toward your quality score.',
                   ['milkflint.netquality.routes'],
-                  { recommended: 'On for spotting ISP peering shifts' },
+                  { recommended: 'On, to spot ISP peering changes' },
                 )}
               >
                 <Switch

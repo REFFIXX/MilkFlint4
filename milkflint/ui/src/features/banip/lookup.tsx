@@ -153,8 +153,8 @@ function AddressResult({
               run('unblock', async () => {
                 const x = await unblock(r.address);
                 return x.still !== undefined && x.still.length > 0
-                  ? `Out of your blocklist. Still on ${x.still.join(', ')}: Always allow overrides them.`
-                  : 'Out of your blocklist.';
+                  ? `Off your blocklist. It’s still on ${x.still.join(', ')}. Always allow overrides them.`
+                  : 'Off your blocklist.';
               });
             }}
           >
@@ -169,7 +169,7 @@ function AddressResult({
             onClick={() => {
               run('allow', async () => {
                 await allowAddress(r.address);
-                return 'Allowed: in your allowlist, ahead of every list.';
+                return 'Allowed. Your allowlist overrides every list.';
               });
             }}
           >
@@ -184,7 +184,7 @@ function AddressResult({
             onClick={() => {
               run('unallow', async () => {
                 for (const l of mineAllowed) await listEntry('allowlist', 'remove', l.value);
-                return 'Out of your allowlist.';
+                return 'Off your allowlist.';
               });
             }}
           >
@@ -199,7 +199,7 @@ function AddressResult({
             onClick={() => {
               run('block', async () => {
                 await listEntry('blocklist', 'add', r.address, 'blocked on the banIP page');
-                return 'Blocked: in your blocklist, both ways. Connections already open keep going until they end.';
+                return 'Blocked, both ways. Connections that are already open continue until they end.';
               });
             }}
           >
@@ -270,17 +270,17 @@ export function LookupResult({
           {result.query} is{' '}
           {results.length === 0
             ? 'not found in DNS.'
-            : `at ${results.map((r) => r.address).join(', ')}. banIP blocks addresses, so each is looked up:`}
+            : `at ${results.map((r) => r.address).join(', ')}. banIP blocks addresses, so each one is looked up:`}
         </p>
       )}
       {result.loaded === false && (
         <p className="text-sm text-muted-foreground">
-          No lists are loaded now (banIP is off or starting), so only your own lists were searched.
+          No lists are loaded now (banIP is off or starting). Only your own lists were searched.
         </p>
       )}
       {result.stale === true && (
         <p className="text-sm text-muted-foreground">
-          banIP’s lists changed in their last update and are being read again: look again in a moment to be sure.
+          banIP is reading its updated lists again. Look again in a moment to be sure.
         </p>
       )}
       {results.map((r) => (

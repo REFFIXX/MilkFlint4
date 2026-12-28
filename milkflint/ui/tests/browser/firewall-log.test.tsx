@@ -83,7 +83,7 @@ test('Firewall Log shows a dropped connection and saves the switch', async () =>
 
   await expect.element(screen.getByRole('heading', { name: 'Firewall Log' })).toBeVisible();
   await expect.element(screen.getByText('203.0.113.8').first()).toBeVisible();
-  await expect.element(screen.getByText(/downloads a new copy about once a month/)).toBeVisible();
+  await expect.element(screen.getByText(/The country database updates about once a month/)).toBeVisible();
 
   await screen.getByRole('switch', { name: 'Log dropped connections' }).click();
   await expect.element(screen.getByRole('button', { name: /Save & apply/ })).toBeVisible();

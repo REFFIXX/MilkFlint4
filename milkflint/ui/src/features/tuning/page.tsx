@@ -101,18 +101,18 @@ export function TuningPage(): ReactElement {
       if (next.blocked === true) msgs.push('Hardware flow offload stays off while Smart Queue is on.');
       if (next.warnings !== undefined && next.warnings.length > 0) msgs.push(...next.warnings);
       if (next.flowActive !== undefined && next.flowActive !== next.flow) {
-        msgs.push('Firewall flowtable state did not match the saved setting yet — reload or check Firewall logs.');
+        msgs.push('Flow offloading doesn’t match the saved setting yet. Reload, or check Firewall logs.');
       }
       if (msgs.length > 0) {
         setToast({
           phase: 'failed',
           tone: 'warning',
           title: 'Saved with warnings',
-          hint: 'Some live kernel states differed from what was saved.',
+          hint: 'Some live values differ from what was saved.',
           message: msgs.join(' '),
         });
       } else {
-        setToast({ phase: 'done', nothingChanged: false, note: 'Applied and verified against the running router.' });
+        setToast({ phase: 'done', nothingChanged: false, note: 'Applied and checked on the running router.' });
       }
     } catch (err) {
       setToast({
@@ -151,10 +151,7 @@ export function TuningPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Performance Tuning"
-        description="How the router moves packets and tunes kernel defaults. Live readbacks confirm what is actually running right now."
-      />
+      <PageHeader title="Performance Tuning" description="How the router moves packets, its kernel settings, and the fan." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && live === undefined ? (
@@ -168,7 +165,7 @@ export function TuningPage(): ReactElement {
                 id="tune-flow"
                 label="Software flow offloading"
                 {...explain(
-                  'Established connections take a shortcut through the router. Uses less CPU at high speed while keeping Smart Queue working.',
+                  'Established connections take a shortcut through the router. This uses less CPU at high speed, and Smart Queue still works.',
                   ['firewall.@defaults[0].flow_offloading'],
                   { recommended: 'On' },
                 )}
@@ -194,7 +191,7 @@ export function TuningPage(): ReactElement {
                 id="tune-hw"
                 label="Hardware flow offloading"
                 {...explain(
-                  'The Ethernet chip forwards established connections itself. Requires Software flow offloading and stays off while Smart Queue is on. Wireless Ethernet Dispatch is not used on this image.',
+                  'The Ethernet chip forwards established connections itself. Needs Software flow offloading. Wireless Ethernet Dispatch is not used on this image.',
                   ['firewall.@defaults[0].flow_offloading_hw'],
                   { recommended: 'Off (required for Smart Queue)' },
                 )}
@@ -213,8 +210,7 @@ export function TuningPage(): ReactElement {
                 <Alert>
                   <AlertTitle>Smart Queue is on</AlertTitle>
                   <AlertDescription>
-                    Hardware flow offload is held off so CAKE still sees the traffic. Turn Smart Queue off first if you want the
-                    chip to forward connections itself.
+                    Hardware flow offloading stays off, because CAKE must see the traffic. To use it, turn Smart Queue off first.
                   </AlertDescription>
                 </Alert>
               )}
@@ -222,7 +218,7 @@ export function TuningPage(): ReactElement {
                 id="tune-steer"
                 label="Packet steering"
                 {...explain(
-                  'OpenWrt spreads incoming packets across the four Cortex-A73 cores. This is OpenWrt’s own packet_steering setting.',
+                  'Spreads incoming packets across the four Cortex-A73 cores (OpenWrt’s packet_steering).',
                   ['network.@globals[0].packet_steering'],
                   { recommended: 'Standard' },
                 )}
@@ -247,11 +243,9 @@ export function TuningPage(): ReactElement {
               <Field
                 id="tune-gov"
                 label="CPU speed policy"
-                {...explain(
-                  'The kernel’s CPU governor. Saved and re-applied on every boot by milkflint-tuning. The fan is separate.',
-                  ['milkflint.tuning.governor'],
-                  { recommended: 'schedutil' },
-                )}
+                {...explain('The kernel’s CPU governor. The fan is separate.', ['milkflint.tuning.governor'], {
+                  recommended: 'schedutil',
+                })}
               >
                 <div className="flex flex-wrap items-center gap-3">
                   {live?.governor !== undefined && live.governor !== '' && (
@@ -284,7 +278,7 @@ export function TuningPage(): ReactElement {
                   id="tune-cc"
                   label="TCP congestion control"
                   {...explain(
-                    'Controls how router-originated TCP connections (downloads, VPN, proxies like Tachyon/sing-box) ramp speed. Saved and re-applied on every boot.',
+                    'How the router’s own TCP connections ramp up speed, such as downloads, VPN, and proxies like Tachyon/sing-box.',
                     ['net.ipv4.tcp_congestion_control'],
                     { recommended: 'cubic (or bbr for high-latency links)' },
                   )}
@@ -320,7 +314,7 @@ export function TuningPage(): ReactElement {
                 id="tune-conntrack"
                 label="Connection tracking limit"
                 {...explain(
-                  'Maximum simultaneous tracked connections (nf_conntrack_max). Raise only if heavy torrenting or homelab traffic approaches the cap. Saved and re-applied on every boot.',
+                  'Most connections tracked at once (nf_conntrack_max). Raise it only if heavy torrenting or homelab traffic comes close to the limit.',
                   ['net.netfilter.nf_conntrack_max'],
                   { recommended: 'Auto (kernel default)' },
                 )}
@@ -356,7 +350,7 @@ export function TuningPage(): ReactElement {
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <span className="text-xs text-muted-foreground">
-                  {dirty ? 'Unsaved changes — click Save & apply below.' : 'All values match the running router.'}
+                  {dirty ? 'Unsaved changes. Click Save & apply below.' : 'All values match the running router.'}
                 </span>
               </div>
             </CardContent>

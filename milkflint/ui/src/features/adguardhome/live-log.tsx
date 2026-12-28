@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { usePoll } from '@/hooks/use-poll';
 import { getHostHints } from '@/lib/api/network';
+import { LOCALE } from '@/lib/locale';
 import { cn, errorMessage } from '@/lib/utils';
 import { deviceLabel } from '../clients/model';
 import { getLookups, type Lookup } from './api';
@@ -28,7 +29,7 @@ const clock = (time: string): string => {
   const at = new Date(time);
   return Number.isNaN(at.getTime())
     ? '—'
-    : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    : at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 };
 
 export function LiveLogCard(): ReactElement {
@@ -49,7 +50,7 @@ export function LiveLogCard(): ReactElement {
     <Card>
       <CardHeading
         title="Live log"
-        description="Each name that a device looks up, as it comes in. It reads only while this page is open. The whole log is in AdGuard Home’s own web interface."
+        description="Each name a device looks up, as it comes in. The whole log is in AdGuard Home’s web interface."
         status={live ? (search === '' ? 'New lookups show within 3 seconds' : 'Searches again every 10 seconds') : 'Paused'}
         action={
           <Button
@@ -125,12 +126,12 @@ function Rows({ live, search, blocked }: { live: boolean; search: string; blocke
       trouble ?? (
         <p className="text-sm text-muted-foreground">
           {off
-            ? 'The query log is turned off in AdGuard Home. You turn it on in its own web interface, under Settings, General settings.'
+            ? 'The query log is off. Turn it on in AdGuard Home’s web interface, under Settings, General settings.'
             : search !== ''
               ? `Nothing in the log for “${search}”.`
               : blocked
                 ? 'Nothing blocked yet.'
-                : 'No lookups yet. Open a site on a device at home, and it shows here.'}
+                : 'No lookups yet. Open a site on a device at home and it shows here.'}
         </p>
       )
     );

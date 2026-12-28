@@ -5,6 +5,7 @@
 // cache).
 // No imports from the app, so the tests (ui/tests) load it as it is.
 
+import { LOCALE } from '@/lib/locale';
 import {
   type Block,
   blockLabels,
@@ -101,7 +102,7 @@ export function serverLabel(pick: ServerPick): string {
 function blockList(blocks: readonly Block[]): string {
   const names = blocks.map((b) => blockLabels[b]);
   const last = names.pop();
-  return last === undefined ? 'nothing' : names.length === 0 ? last : `${names.join(', ')} and ${last}`;
+  return last === undefined ? 'nothing' : names.length === 0 ? last : new Intl.ListFormat(LOCALE).format([...names, last]);
 }
 
 /**
@@ -115,8 +116,8 @@ export function filterWarning(main: ServerPick, backup: ServerPick, use: BackupU
   if (a === undefined || b === undefined) {
     if (use === 'fallback' && a?.length === 0) return undefined;
     return use === 'parallel'
-      ? 'Check that both servers block the same sites: with both asked at once, the first answer is used.'
-      : `Check that ${serverLabel(backup)} blocks what ${serverLabel(main)} blocks: its answers are used while the main server isn't answering.`;
+      ? 'Check that both servers block the same sites. With both asked at once, the first answer is used.'
+      : `Check that ${serverLabel(backup)} blocks what ${serverLabel(main)} blocks. Its answers are used while the main server isn't answering.`;
   }
   if (use === 'parallel') {
     if (sameBlocks(a, b)) return undefined;
@@ -189,7 +190,7 @@ export function describe(
   if (backup === undefined || pair === 'one') return `Lookups go ${how} to ${a}.`;
   const b = shortName(backup);
   return pair === 'parallel'
-    ? `Each lookup goes ${how} to ${a} and ${b} at once; the first answer is used.`
+    ? `Each lookup goes ${how} to ${a} and ${b} at once, and the first answer is used.`
     : `Lookups go ${how} to ${a}, and to ${b} only when ${a} ${mode === 'encrypted' ? 'fails or is slow' : 'doesn’t answer'}.`;
 }
 
@@ -216,15 +217,15 @@ export function serverHint(server: DnsServer): string {
 /** When the main server doesn't check DNSSEC (the router doesn't either): what that means. */
 export function dnssecWarning(main: ServerPick): string | undefined {
   if (main.provider === 'custom' || serverOf(main)?.dnssec !== false) return undefined;
-  return `${serverLabel(main)} doesn’t check DNSSEC, the signatures that prove an answer came from the site’s owner, so a forged answer wouldn’t be caught. The router doesn’t check them itself; every other provider here does.`;
+  return `${serverLabel(main)} doesn’t check DNSSEC, the signatures that prove an answer came from the site’s owner. The router doesn’t check them either, so a forged answer wouldn’t be caught. Every other provider here checks them.`;
 }
 
 /** When the backup doesn't check DNSSEC: when its answers are used unchecked. */
 export function backupDnssecWarning(backup: ServerPick, use: BackupUse): string | undefined {
   if (backup.provider === 'custom' || serverOf(backup)?.dnssec !== false) return undefined;
   return use === 'parallel'
-    ? `${serverLabel(backup)} doesn’t check DNSSEC: with both asked at once, a forged answer it passes on could be the one used.`
-    : `${serverLabel(backup)} doesn’t check DNSSEC: while the main server isn’t answering, a forged answer wouldn’t be caught.`;
+    ? `${serverLabel(backup)} doesn’t check DNSSEC. With both asked at once, a forged answer it passes on could be used.`
+    : `${serverLabel(backup)} doesn’t check DNSSEC. While the main server isn’t answering, a forged answer wouldn’t be caught.`;
 }
 
 /** How long an answer may still be given out after it expires, in hours: the choices, and dnsproxy's default. */

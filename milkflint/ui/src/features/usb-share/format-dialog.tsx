@@ -129,7 +129,7 @@ export function FormatDialog({
                 </span>
               </>
             }
-            text="Best for sharing at home and for backups. All your computers can use it over the network. If you connect the disk directly to a Windows PC or a Mac, that computer cannot read it."
+            text="Best for sharing at home and for backups. All your computers can use it over the network. A Windows PC or a Mac cannot read it when you connect it directly."
             checked={fs === 'ext4'}
             onChoose={() => {
               setFs('ext4');

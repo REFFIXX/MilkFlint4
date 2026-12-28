@@ -163,18 +163,18 @@ export const OPEN_URL = '/cgi-bin/milkflint-adguardhome';
 
 const errors: Record<string, string> = {
   not_installed: 'AdGuard Home isn’t in this firmware.',
-  theirs: 'An AdGuard Home with its own settings runs already. Stop that one first.',
-  not_configured: 'Turn it on first: that writes its settings.',
+  theirs: 'An AdGuard Home with its own settings is already running. Stop that one first.',
+  not_configured: 'Turn it on first. That writes its settings.',
   not_running: 'AdGuard Home isn’t running right now.',
   access_point: 'In access point mode the main router answers DNS.',
-  router_login_off: 'Router sign-in is off: sign in at AdGuard Home with its own password.',
+  router_login_off: 'Router sign-in is off. Sign in at AdGuard Home with its own password.',
   login: 'The router couldn’t sign in to AdGuard Home.',
-  user: 'The user name: letters, digits and . _ @ - (not “milkflint”, MilkFlint’s own).',
-  password: 'The password: 8 to 72 characters, on one line.',
-  hash: 'The router couldn’t make the password’s hash.',
+  user: 'The username can have letters, digits and . _ @ -, but can’t be “milkflint”.',
+  password: 'The password needs 8 to 72 characters, on one line.',
+  hash: 'The router couldn’t hash the password.',
   write: 'The router couldn’t write AdGuard Home’s settings.',
   version: 'That version isn’t in MilkFlint’s package feed.',
-  busy: 'An update is running already.',
+  busy: 'An update is already running.',
 };
 
 async function act(method: string, params: Record<string, unknown>): Promise<z.output<typeof resultSchema>> {

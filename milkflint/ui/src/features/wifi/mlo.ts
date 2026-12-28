@@ -1,11 +1,11 @@
-// The Multi-Link (MLO, Wi-Fi 7) network on Networks & radios: one network
+// The Multi-Link (MLO, Wi-Fi 7) network on Networks & Radios: one network
 // of its own across several bands (5 and 6 GHz by default), beside each
 // band's own network, which stays as it is for devices without Wi-Fi 7.
 // A band's own network can be turned off while the MLO network keeps that
 // band's radio on (see docs/DECISIONS.md, phase "MLO").
 //
 // CONTRACT: the types, names and signatures below are shared by the
-// Networks & radios page (page.tsx, load.ts, model.ts) and the MLO card
+// Networks & Radios page (page.tsx, load.ts, model.ts) and the MLO card
 // (mlo-card.tsx).
 import { bool, type Change, type Section, str } from '@/lib/api/uci';
 import { ifaceRadios, isMloIface } from '@/lib/wifi-iface';

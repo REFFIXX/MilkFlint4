@@ -288,7 +288,7 @@ export function HomeGrid({
       const n = order.current.length;
       if (cancel) {
         move(order.current.indexOf(d.key), d.from);
-        announce(`Move cancelled. ${position(d.title, d.from, n)}.`);
+        announce(`Move canceled. ${position(d.title, d.from, n)}.`);
       } else announce(`${position(d.title, order.current.indexOf(d.key), n)}.`);
       setDragging(undefined);
       settle(d.key);
@@ -466,7 +466,7 @@ export function HomeGrid({
           refocus.current = { key, control: 'handle' };
           move(i, lifted.from);
           setLifted(undefined);
-          announce(`Move cancelled. ${position(title, lifted.from, n)}.`);
+          announce(`Move canceled. ${position(title, lifted.from, n)}.`);
         }
       },
       onBlur: () => {

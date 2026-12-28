@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import type { Change, Section } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import type { FirewallConfig } from '../firewall/model';
@@ -321,7 +322,7 @@ export function PersonSheet({
       : !isMac(manual)
         ? 'A MAC address like a4:83:e7:12:34:56.'
         : takenBy.has(manual)
-          ? `It’s in ${takenBy.get(manual) ?? ''} already.`
+          ? `It’s already in ${takenBy.get(manual) ?? ''}.`
           : undefined;
 
   const windowErrors = f.when === 'times' ? f.windows.map(windowError) : [];
@@ -406,9 +407,9 @@ export function PersonSheet({
       <div className="flex flex-col gap-6 px-6 py-5">
         {taking && (
           <Note tone="info" icon={<InfoIcon />} title="Made on the Firewall page">
-            Saving moves it here: its rule is replaced by Device Control’s, with the times below.
+            Saving replaces this rule with one from Device Control, with the times below.
             {changedMeaning.length > 0 &&
-              ` Over midnight the days now mean the nights you picked (${changedMeaning.map(deviceRuleText).join('; ')} before).`}
+              ` Over midnight, the days now mean the nights you picked (before: ${changedMeaning.map(deviceRuleText).join('; ')}).`}
           </Note>
         )}
 
@@ -464,15 +465,15 @@ export function PersonSheet({
           {manualError !== undefined && <p className="text-xs font-medium text-destructive">{manualError}</p>}
           {privateOnes.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {new Intl.ListFormat('en-GB').format(privateOnes.map((m) => deviceName(m) ?? m))}{' '}
-              {privateOnes.length === 1 ? 'uses a private Wi-Fi address' : 'use private Wi-Fi addresses'}: kept on your network,
-              but new on Guest Wi-Fi, or every so often if set to rotate. In its Wi-Fi settings, set it to Fixed (iPhone, iPad) or
-              to use the device’s MAC (Android).
+              {new Intl.ListFormat(LOCALE).format(privateOnes.map((m) => deviceName(m) ?? m))}{' '}
+              {privateOnes.length === 1 ? 'uses a private Wi-Fi address' : 'use private Wi-Fi addresses'}. That address stays the
+              same on your network, but is new on Guest Wi-Fi, or every so often if set to rotate. In the device’s Wi-Fi settings,
+              set it to Fixed (iPhone, iPad) or to use the device’s MAC (Android).
             </p>
           )}
           {me !== undefined && f.devices.includes(me) && (
             <Note tone="warning" icon={<TriangleAlertIcon />}>
-              This is the device you’re using: its times would cut this page off too.
+              You’re using this device now. Its times would cut off this page too.
             </Note>
           )}
         </div>
@@ -568,7 +569,7 @@ export function PersonSheet({
             </>
           )}
           {f.when === 'never' && (
-            <p className="text-sm text-muted-foreground">No set times: their internet goes off only when you pause it.</p>
+            <p className="text-sm text-muted-foreground">No set times. Their internet goes off only when you pause it.</p>
           )}
           <div className="grid gap-2 rounded-lg bg-muted/50 p-3">
             <p className="text-sm font-medium">{scheduleSummary(personForm.windows, personForm.always)}</p>
@@ -631,9 +632,8 @@ export function PersonSheet({
             />
           </DialogField>
           <p className="text-xs text-muted-foreground">
-            Blank is no daily limit. One minute counts when their devices move at least 128 KiB in about a minute, shared across
-            those devices. Software flow offload can miss some traffic. There is no per-app limit, and mobile data is outside the
-            router. At the limit, their internet stays off until midnight.
+            A minute counts when their devices together move at least 128 KiB in it. At the limit, their internet stays off until
+            midnight. Software flow offload can miss some traffic. Mobile data doesn’t count, and there is no per-app limit.
           </p>
         </div>
 
@@ -645,7 +645,7 @@ export function PersonSheet({
               setF((x) => ({ ...x, guest }));
             }}
             title="Also stop Guest Wi-Fi at these times"
-            hint="A phone that joins Guest Wi-Fi gets a new private address and slips past these times. This turns Guest Wi-Fi’s internet off for everyone on it while they’re on."
+            hint="A phone that joins Guest Wi-Fi gets a new private address and gets around these times. This turns off the internet for everyone on Guest Wi-Fi at these times."
           />
         )}
 
@@ -659,13 +659,13 @@ export function PersonSheet({
             title="SafeSearch and YouTube’s Restricted Mode"
             hint={
               data.adguard === 'on'
-                ? `Google, Bing, DuckDuckGo and YouTube for ${single ? 'this device' : 'these devices'}, through AdGuard Home. Apps with their own encrypted DNS, or a VPN app, can get round it.`
-                : `Just for ${single ? 'this device' : 'these devices'}, it needs AdGuard Home on. It’s kept for when it is.`
+                ? `Google, Bing, DuckDuckGo and YouTube for ${single ? 'this device' : 'these devices'}, through AdGuard Home. Apps with their own encrypted DNS or a VPN can get around it.`
+                : `Works for ${single ? 'this device' : 'these devices'} once AdGuard Home is on. The setting is kept until then.`
             }
           />
           {f.safeSearch && data.adguard !== 'on' && (
             <p className="text-xs text-muted-foreground">
-              Without AdGuard Home, a family DNS server does it for every device instead:{' '}
+              Without AdGuard Home, a family DNS server can do this, but for every device:{' '}
               <a href={href('dns')} className="link underline-offset-4">
                 DNS
               </a>
@@ -683,7 +683,7 @@ export function PersonSheet({
           )}
           {f.safeSearch && !data.intercept && (
             <p className="text-xs text-muted-foreground">
-              DNS intercept is off, so a device set to its own DNS server skips it. Turn it on on the{' '}
+              DNS intercept is off, so a device with its own DNS server skips this. Turn it on on the{' '}
               <a href={href('dns')} className="link underline-offset-4">
                 DNS page
               </a>

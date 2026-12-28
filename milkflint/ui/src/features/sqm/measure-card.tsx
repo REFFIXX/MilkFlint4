@@ -59,7 +59,7 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
     <Card>
       <CardHeading
         title="Measure my line"
-        status="The router tests the line for about 25 seconds and suggests the limits. It uses a lot of data: up to 1 GB for each 1 Gbit/s."
+        status="The router tests the line for about 25 seconds and suggests the limits. The test uses a lot of data: up to 1 GB for each 1 Gbit/s."
         action={
           <Button
             size="sm"
@@ -78,7 +78,7 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
         {running && (
           <p className="text-sm">
             {now?.phase === 'up' ? 'Filling the upload…' : 'Filling the download…'}{' '}
-            <span className="text-muted-foreground">Smart Queue is off until it is done. The internet is slow meanwhile.</span>
+            <span className="text-muted-foreground">Smart Queue is off until the test ends. The internet is slow meanwhile.</span>
           </p>
         )}
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}

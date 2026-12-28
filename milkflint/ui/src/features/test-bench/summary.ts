@@ -1,6 +1,7 @@
 // The bench's state in words, for the answer on top of the page: who has
 // joined and whether they're ready, and where a run is. Each state comes
 // with the status badge it shows as (a word and a dot, never colour alone).
+import { LOCALE } from '@/lib/locale';
 import type { Member, Run } from './api';
 
 export type Tone = 'success' | 'warning' | 'destructive' | 'info' | 'outline';
@@ -60,5 +61,5 @@ export function runOn(run: Pick<Run, 'state'> | null | undefined): boolean {
 /** "Mac, iPhone and PC"; past `max` names, "Mac, iPhone, PC and 2 more". */
 export function namesText(names: readonly string[], max = 4): string {
   const shown = names.length > max ? [...names.slice(0, max - 1), `${String(names.length - max + 1)} more`] : [...names];
-  return new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' }).format(shown);
+  return new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' }).format(shown);
 }

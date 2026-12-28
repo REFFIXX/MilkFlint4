@@ -15,7 +15,7 @@ test('the settings in words', () => {
   assert.equal(configsText([]), '');
   assert.equal(configsText(['wireless']), 'Wi-Fi');
   assert.equal(configsText(['network', 'firewall']), 'Network and Firewall');
-  assert.equal(configsText(['network', 'firewall', 'dhcp', 'mine']), 'Network, Firewall and 2 more');
+  assert.equal(configsText(['network', 'firewall', 'dhcp', 'mine']), 'Network, Firewall, and 2 more');
 });
 
 test('steps by day, over midnight and a new year', () => {
@@ -27,7 +27,7 @@ test('steps by day, over midnight and a new year', () => {
     [
       ['Today', 1],
       ['Yesterday', 2],
-      ['Tuesday 29 December', 1],
+      ['Tuesday, December 29', 1],
     ],
   );
 });

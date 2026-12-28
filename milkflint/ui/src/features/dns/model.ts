@@ -151,7 +151,7 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
     if (f.pair !== 'one') {
       if (f.backup === 'custom' && !ok(f.backupCustom)) form.backupCustom = message;
       if (f.backup !== 'custom' && f.backup === f.provider) {
-        form.backup = 'Pick another provider: an outage usually takes all of one provider’s servers down together.';
+        form.backup = 'Pick another provider. An outage usually takes down all of one provider’s servers together.';
       }
     }
   }
@@ -164,7 +164,7 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
     form.cacheSize = `A whole number from 1 to ${String(MAX_CACHE_SIZE)}, or empty for ${DEFAULT_CACHE_SIZE}.`;
   }
   for (const r of f.records) {
-    if (!NAME.test(r.name)) records[r.key] = 'Enter a host name, e.g. nas or printer.home.';
+    if (!NAME.test(r.name)) records[r.key] = 'Enter a hostname, e.g. nas or printer.home.';
     else if (ipToInt(r.ip) === undefined) records[r.key] = 'Enter an IPv4 address.';
   }
   return { form, records };

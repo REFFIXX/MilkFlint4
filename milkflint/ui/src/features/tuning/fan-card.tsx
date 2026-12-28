@@ -49,7 +49,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
           id="fan-mode"
           label="Cooling"
           {...explain(
-            'The fan follows the temperature of the CPU. Cooler starts it earlier, so you hear it more often. It can’t start later than on a new router.',
+            'The fan follows the CPU temperature. Cooler starts it earlier, so you hear it more often. It can’t start later than on a new router.',
             ['milkflint.tuning.fan'],
             { recommended: 'Quiet' },
           )}

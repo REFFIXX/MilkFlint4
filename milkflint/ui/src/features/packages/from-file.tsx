@@ -67,7 +67,7 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
     <Card>
       <CardHeading
         title="Install from a file"
-        description="An .apk file for OpenWrt that you downloaded. The router keeps a copy, and installs it again after an upgrade."
+        description="An .apk file for OpenWrt that you downloaded. The router keeps a copy and installs it again after an upgrade."
         action={
           <Button
             variant="outline"
@@ -111,8 +111,8 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
           <DialogHeader>
             <DialogTitle>Install {file?.name}?</DialogTitle>
             <DialogDescription>
-              A package gets full control of the router, and nobody has checked this file. Install it only when you trust the
-              place it comes from.
+              A package gets full control of the router, and nobody has checked this file. Install it only if you trust its
+              source.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

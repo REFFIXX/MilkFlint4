@@ -135,10 +135,10 @@ export function LatencyReport({
         ))}
       </div>
       <p className="max-w-prose text-xs text-muted-foreground">
-        The grey bar is the idle median; the coloured one runs from the typical figure under load to its 95th percentile, and the
-        tick is the 99th, all on a scale to {formatNumber(scale)} ms. On the right, what load added: its 95th percentile less the
-        idle median. Under load means the phases that load the network (downloads, uploads, device to device, the busy household),
-        with their first seconds left out.
+        The gray bar is the idle median. The colored bar runs from the typical figure under load to the 95th percentile, and the
+        tick is the 99th. The scale goes to {formatNumber(scale)} ms. On the right is what load added, the 95th percentile under
+        load minus the idle median. Under load means the phases that load the network (downloads, uploads, device to device, the
+        busy household), without their first seconds.
       </p>
     </section>
   );

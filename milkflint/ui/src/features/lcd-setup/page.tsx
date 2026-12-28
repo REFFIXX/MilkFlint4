@@ -28,7 +28,7 @@ const IDLE_OPTIONS: readonly { value: 'on' | 'blank'; label: string; title: stri
 
 const POWER_OPTIONS: readonly { value: LcdPower; label: string; title: string }[] = [
   { value: 'on', label: 'On', title: 'Start the panel and wake the screen' },
-  { value: 'off', label: 'Off', title: 'Stop the panel until something turns it on' },
+  { value: 'off', label: 'Off', title: 'Stop the panel until you or a schedule turns it on' },
   { value: 'idle', label: 'Idle', title: 'Lock the panel now' },
 ];
 
@@ -63,10 +63,7 @@ export function LcdSetupPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="LCD Setup"
-        description="Configure the Flint 4 touchscreen and its GL.iNet panel controller from MilkFlint."
-      />
+      <PageHeader title="LCD Setup" description="Choose what the touchscreen shows and when it sleeps." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {reloadError !== undefined && (
@@ -87,7 +84,7 @@ export function LcdSetupPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>Panel status is unavailable</AlertTitle>
                 <AlertDescription>
-                  The controller may not be installed yet. Settings can still be edited and will take effect when the GL.iNet
+                  The controller may not be installed yet. You can still change the settings. They take effect when the GL.iNet
                   panel controller is available.
                 </AlertDescription>
               </Alert>
@@ -164,13 +161,13 @@ export function LcdSetupPage(): ReactElement {
               <CardContent className="flex flex-col gap-1 pt-5">
                 <CardHeading
                   title="Panel power"
-                  description="On shows the pages. Off stops the panel. Idle locks it now. A schedule can do the same three things."
+                  description="Turn the panel on or off, or lock it now. A schedule can do the same."
                 />
                 <Field
                   id="lcd-power"
                   label="Right now"
                   {...explain(
-                    'On starts the panel and wakes the screen. Off stops it until you turn it on, or a schedule does. Idle locks it now: the clock stays up, or the panel goes dark, following Idle display below. A PIN, if you set one, is still required to leave that lock.',
+                    'On starts the panel and wakes the screen. Off stops the panel until you or a schedule turns it on. Idle locks it now. The clock then stays up or the panel goes dark, depending on Idle display below. If you set a PIN, you still need it to unlock the panel.',
                     ['lcd-ctl on', 'lcd-ctl off', 'lcd-ctl idle'],
                   )}
                 >
@@ -213,11 +210,11 @@ export function LcdSetupPage(): ReactElement {
             <div className="grid gap-6 xl:grid-cols-2">
               <Card>
                 <CardContent className="flex flex-col gap-1 pt-5">
-                  <CardHeading title="Display behaviour" description="Brightness and what the panel does while idle." />
+                  <CardHeading title="Display behavior" description="Brightness and what the panel does while idle." />
                   <Field
                     id="lcd-brightness"
                     label="Brightness"
-                    {...explain('Panel brightness as a percentage. The upstream controller supports 10–100%.', [
+                    {...explain('Panel brightness in percent. The controller supports 10–100%.', [
                       'glinet_panel.panel.brightness',
                     ])}
                   >
@@ -242,10 +239,9 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-auto-lock"
                     label="Idle after"
-                    {...explain(
-                      'Minutes without a touchscreen tap before the panel enters its idle state. Range: 1–30 minutes.',
-                      ['glinet_panel.panel.auto_lock'],
-                    )}
+                    {...explain('Minutes without a tap before the panel goes idle (1–30 minutes).', [
+                      'glinet_panel.panel.auto_lock',
+                    ])}
                   >
                     <div className="flex items-center gap-2">
                       <Input
@@ -271,7 +267,7 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-idle-mode"
                     label="Idle display"
-                    {...explain('Choose whether the clock remains visible or the backlight turns off after the idle timer.', [
+                    {...explain('Whether the clock stays on or the panel goes dark after the idle timer.', [
                       'glinet_panel.panel.idle_mode',
                     ])}
                   >
@@ -288,7 +284,7 @@ export function LcdSetupPage(): ReactElement {
                     id="lcd-slideshow"
                     label="Slideshow"
                     {...explain(
-                      'Off unless you turn it on, including after an upgrade, so a panel that was sitting still stays still. On, the panel moves to the next enabled page after the pause below, and only while a page is already on screen. The idle clock, a dark panel, a PIN prompt, and an open detail stay where they are.',
+                      'The panel moves to the next page after the pause below, but only while a page is on screen. The idle clock, a dark panel, a PIN prompt and an open detail stay where they are. Off unless you turn it on, including after an upgrade.',
                       ['glinet_panel.panel.slideshow'],
                     )}
                   >
@@ -303,10 +299,9 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-dwell"
                     label="Slideshow pause"
-                    {...explain(
-                      'How long each page stays before the next one, from 3 to 60 seconds. Eight seconds is the usual pause.',
-                      ['glinet_panel.panel.dwell'],
-                    )}
+                    {...explain('How long each page stays, from 3 to 60 seconds. Eight seconds is usual.', [
+                      'glinet_panel.panel.dwell',
+                    ])}
                   >
                     <div className="flex items-center gap-2">
                       <Input
@@ -332,9 +327,7 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-background"
                     label="Background pattern"
-                    {...explain('Choose one of eight subtle background patterns, or use 0 for a plain black background.', [
-                      'glinet_panel.panel.background',
-                    ])}
+                    {...explain('Eight subtle patterns, or 0 for a plain black background.', ['glinet_panel.panel.background'])}
                   >
                     <Input
                       id="lcd-background"
@@ -358,7 +351,7 @@ export function LcdSetupPage(): ReactElement {
                     id="lcd-opacity"
                     label="List background opacity"
                     {...explain(
-                      'How much the panel background shows through behind lists. 100 is half opaque; remove the setting for a solid card.',
+                      'How much the background shows through behind lists. 100 is half opaque. Remove the setting for a solid card.',
                       ['glinet_panel.panel.list_opacity'],
                     )}
                   >
@@ -386,9 +379,7 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-scroll"
                     label="Smooth scrolling"
-                    {...explain('When enabled, lists follow a finger swipe. Turn this off for page-by-page scrolling.', [
-                      'glinet_panel.panel.scroll',
-                    ])}
+                    {...explain('Lists follow your finger. Turn this off to scroll page by page.', ['glinet_panel.panel.scroll'])}
                   >
                     <Switch
                       id="lcd-scroll"
@@ -401,10 +392,9 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-tests"
                     label="Developer pages"
-                    {...explain(
-                      'Adds touch, font, and colour test screens to the physical panel. Leave this off for everyday use.',
-                      ['glinet_panel.panel.test_pages'],
-                    )}
+                    {...explain('Adds touch, font and color test screens to the panel. Leave this off for everyday use.', [
+                      'glinet_panel.panel.test_pages',
+                    ])}
                   >
                     <Switch
                       id="lcd-tests"
@@ -424,7 +414,7 @@ export function LcdSetupPage(): ReactElement {
                     id="lcd-pages"
                     label="Pages"
                     {...explain(
-                      'Wi-Fi QR codes may reveal network credentials to someone near the router. Wi-Fi switches and reboot are physical controls.',
+                      'Anyone near the router can use the pages you turn on, such as Wi-Fi QR codes, Wi-Fi switches and reboot.',
                       ['glinet_panel.panel.pages'],
                     )}
                   >
@@ -488,7 +478,7 @@ export function LcdSetupPage(): ReactElement {
                   <Field
                     id="lcd-language"
                     label="Weather and date language"
-                    {...explain('The weather, the days and the date on the panel. The other pages of the panel are in English.', [
+                    {...explain('The language of the weather, the days and the date. The panel’s other pages are in English.', [
                       'glinet_panel.panel.language',
                     ])}
                   >
@@ -532,10 +522,9 @@ export function LcdSetupPage(): ReactElement {
                       <Field
                         id="lcd-longitude"
                         label="Weather longitude"
-                        {...explain(
-                          'Longitude from −180 to 180. These coordinates are sent to the weather provider by the panel app.',
-                          ['glinet_panel.panel.longitude'],
-                        )}
+                        {...explain('Longitude from −180 to 180. The panel sends these coordinates to the weather provider.', [
+                          'glinet_panel.panel.longitude',
+                        ])}
                       >
                         <Input
                           id="lcd-longitude"
@@ -554,14 +543,13 @@ export function LcdSetupPage(): ReactElement {
 
               <Card className="xl:col-span-2">
                 <CardContent className="flex flex-col gap-1 pt-5">
-                  <CardHeading title="Panel lock" description="Require a PIN when someone leaves the locked panel screen." />
+                  <CardHeading title="Panel lock" description="Require a PIN to leave the locked panel screen." />
                   <Field
                     id="lcd-pin-enabled"
                     label="Require a six-digit PIN"
-                    {...explain(
-                      'The PIN is stored on the router and never shown back in MilkFlint. Enter a new PIN to replace it.',
-                      ['glinet_panel.panel.pin'],
-                    )}
+                    {...explain('The PIN is stored on the router and never shown again. Enter a new PIN to replace it.', [
+                      'glinet_panel.panel.pin',
+                    ])}
                   >
                     <Switch
                       id="lcd-pin-enabled"

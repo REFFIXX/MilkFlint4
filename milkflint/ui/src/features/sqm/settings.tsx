@@ -70,14 +70,13 @@ function Speed({
       status={
         multiGig ? (
           <span className="mt-1 block text-warning">
-            Above ~1.5 Gbit/s, software CAKE can become CPU-bound on MT7988A — test latency and throughput under load.
+            Above about 1.5 Gbit/s, software CAKE can reach the limit of the CPU. Test latency and throughput under load.
           </span>
         ) : undefined
       }
       {...explain(
-        `About 85–95% of what a speed test shows with Smart Queue off. Too high and the modem’s buffer fills first (latency spikes); too low and you leave speed on the table. 0 leaves this direction unshaped: a download of 0 shapes only the upload, for a line whose provider already shapes the download. Sets sqm’s ${way} rate (kbit/s).`,
+        `About 85–95% of what a speed test shows with Smart Queue off. Too high, and the modem’s buffer fills first and latency spikes. Too low, and you lose speed. 0 leaves this direction unshaped, for example when your provider already shapes the download.`,
         [`sqm.@queue.${way}`],
-        { recommended: 'Measure once with SQM off, then enter ~90%' },
       )}
     >
       <div className="flex flex-col gap-1.5">
@@ -140,7 +139,7 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
     <Field
       id="link"
       label="Connection type"
-      hint="So shaping counts each packet’s overhead on your line. Not sure? Fibre / Ethernet."
+      hint="So shaping counts each packet’s overhead on your line. Not sure? Fiber / Ethernet."
       status={
         ((!ask && form.link === 'none') || near !== undefined) && (
           <>
@@ -158,10 +157,9 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
       }
       why={
         <>
-          Each kind of line adds bytes of its own to every packet (framing, ATM cells, a PPPoE header). Without them, CAKE counts
-          packets as smaller than the line carries them, small ones such as acknowledgements most of all, so the queue builds up
-          in your modem instead. Each choice sets sqm’s linklayer, overhead and tcMPU (and CAKE’s ptm for VDSL2); the Advanced
-          sheet’s Line tab has them one by one.
+          Each kind of line adds bytes to every packet (framing, ATM cells, a PPPoE header). Without them, CAKE counts packets as
+          smaller than they are on the line, and the queue builds up in your modem. Each choice sets sqm’s linklayer, overhead and
+          tcMPU (and CAKE’s ptm for VDSL2). The Line tab in Advanced has them one by one.
         </>
       }
     >
@@ -207,9 +205,9 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
         why={
           form.prioritise
             ? downloadsTinned
-              ? 'CAKE sorts traffic into tins by its DSCP marks, both ways (diffserv tins). sqm’s script: layer_cake.qos.'
-              : 'CAKE sorts uploads into tins by their DSCP marks (diffserv tins). Downloads arrive with your provider’s marks, which mean nothing here: they get tins with Keep devices’ priorities on downloads. sqm’s script: layer_cake.qos.'
-            : 'Every flow gets its fair share, with small ones such as calls and games going first anyway. sqm’s script: piece_of_cake.qos.'
+              ? 'CAKE sorts traffic into tins by its DSCP marks, in both directions. sqm’s script: layer_cake.qos.'
+              : 'CAKE sorts uploads into tins by their DSCP marks. Your provider’s marks on downloads mean nothing here. To sort downloads too, turn on Keep devices’ priorities on downloads. sqm’s script: layer_cake.qos.'
+            : 'Every flow gets its fair share, and small ones go first. sqm’s script: piece_of_cake.qos.'
         }
       >
         <Select
@@ -223,7 +221,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="simple">Simple (piece_of_cake)</SelectItem>
-            <SelectItem value="layer">Prioritise by traffic type (layer_cake)</SelectItem>
+            <SelectItem value="layer">Prioritize by traffic type (layer_cake)</SelectItem>
           </SelectContent>
         </Select>
       </Field>
@@ -231,7 +229,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
         id="latency"
         label="Latency target"
         hint="Calls, games and other small flows go first at any setting."
-        why="Low asks big downloads and uploads to slow down sooner, so their queues stay shorter, for a little less speed. CAKE’s rtt, in both directions’ options (iqdisc_opts, eqdisc_opts)."
+        why="Low asks big downloads and uploads to slow down sooner. Their queues stay shorter, for a little less speed. CAKE’s rtt, in both directions’ options (iqdisc_opts, eqdisc_opts)."
       >
         <Select
           value={form.latency}
@@ -273,15 +271,15 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
         status={form.enabled ? undefined : 'Needs Smart Queue on.'}
         why={
           <>
-            Devices mark what they send as calls, video or background transfers (DSCP), but the marks don’t survive the way back
-            from the internet. This puts each connection’s mark back on its downloads, so Wi-Fi sends a call’s ahead of other
-            traffic and a backup’s behind it
-            {form.prioritise ? ', and Prioritise by traffic type applies to downloads as well' : ''}. Sets
+            Devices mark calls, video and background transfers (DSCP), but the marks don’t survive the way back from the internet.
+            This puts each connection’s mark back on its downloads, so Wi-Fi sends calls ahead of other traffic and backups behind
+            it
+            {form.prioritise ? ', and Prioritize by traffic type applies to downloads as well' : ''}. Sets
             milkflint.cake.dscp_restore, with sqm’s squash_dscp and squash_ingress.
             {!form.restoreDscp && data.squash.squash_dscp === '0' && (
               <span className="mt-1 block">
-                Downloads keep your provider’s marks now (from the existing configuration). This needs CAKE to clear them, so
-                they’re cleared, and stay so if you turn it off again.
+                Downloads keep your provider’s marks now. This needs CAKE to clear them, and they stay cleared if you turn it off
+                again.
               </span>
             )}
           </>
@@ -307,7 +305,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
         why={
           data.pppoe === undefined
             ? 'sqm’s interface. The download is shaped on an ifb device sqm-scripts makes for it.'
-            : `There CAKE reads the packets inside the PPPoE session; on the port it sees only PPPoE frames. sqm’s interface.`
+            : 'There CAKE reads the packets inside the PPPoE session. On the port it sees only PPPoE frames. sqm’s interface.'
         }
       >
         <Select
@@ -349,10 +347,7 @@ export function SettingsCard({
   const suggestAck = form.enabled && form.ackFilter === 'off' && suggestsAckFilter(form.downloadMbit, form.uploadMbit);
   return (
     <Card>
-      <CardHeading
-        title="Your line"
-        description="Set these to about 90% of your line’s measured speeds, when tested with Smart Queue off."
-      />
+      <CardHeading title="Your line" />
       <CardContent>
         <div className="divide-y">
           <Speed id="downloadMbit" label="Download speed" value={form.downloadMbit} error={errors.downloadMbit} set={set} />
@@ -381,7 +376,7 @@ export function SettingsCard({
               className="py-3.5"
             >
               {ackChanged ? (
-                'It’s in Advanced (Upload) afterwards, with the rest of CAKE’s options.'
+                'It’s in Advanced (Upload) afterward, with the rest of CAKE’s options.'
               ) : (
                 <div className="flex flex-col items-start gap-2">
                   <span>

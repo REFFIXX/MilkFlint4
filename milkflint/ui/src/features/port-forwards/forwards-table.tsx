@@ -94,7 +94,7 @@ function Notes({ r, data }: { r: Redirect; data: FirewallData }): ReactElement |
         key="res"
         variant="warning"
         className="h-5 px-2 font-normal"
-        title="The device can get another address, and then the forward stops working: reserve it (edit, or the Clients page)."
+        title="The device can get another address, and then the forward stops working. Reserve it here or on the All Devices page."
       >
         address not reserved
       </Badge>,
@@ -106,7 +106,7 @@ function Notes({ r, data }: { r: Redirect; data: FirewallData }): ReactElement |
         key="loop"
         variant="outline"
         className="h-5 px-2 font-normal"
-        title="NAT loopback is off: it works from outside only"
+        title="NAT loopback is off, so it works from outside only"
       >
         no loopback
       </Badge>,
@@ -178,7 +178,7 @@ function RowAction({ r, actions }: { r: Redirect; actions: Actions }): ReactElem
           title: `Delete ${title}?`,
           body:
             managed === undefined
-              ? 'It’s gone for good; turning it off keeps it for later.'
+              ? 'This deletes it for good. Turn it off instead to keep it for later.'
               : `The ${managed.title} page made it, and adds it back when you next save there.`,
           action: 'Delete',
           changes: [{ op: 'delete', config: 'firewall', section: r.section }],
@@ -229,7 +229,7 @@ function UpnpHeader({ data, count, colSpan }: { data: FirewallData; count: numbe
 
 function upnpEmpty(data: FirewallData, mappings: readonly UpnpMapping[] | undefined): string | undefined {
   if (data.upnp !== true)
-    return 'UPnP is off: games and consoles can’t open the ports they need themselves, and may report a strict NAT type.';
+    return 'UPnP is off. Games and consoles can’t open the ports they need themselves, and may report a strict NAT type.';
   if (mappings === undefined) return 'Loading…';
   return mappings.length === 0 ? 'No device has opened a port right now.' : undefined;
 }
@@ -455,7 +455,7 @@ export function ForwardsTable({
         </div>
       </Card>
       <p className="max-w-prose text-xs text-muted-foreground">
-        To test a forward, connect from outside, e.g. a phone on mobile data: from home it only works with NAT loopback. Hits
+        To test a forward, connect from outside, e.g. a phone on mobile data. From home it only works with NAT loopback. Hits
         count connections since the firewall last started.
       </p>
     </div>

@@ -116,7 +116,7 @@ test('pause asks first, then offers Resume', async () => {
   await press(screen, 'Pause');
   await expect.element(screen.getByText('“Family” is paused.')).toBeVisible();
   expect(router.answer).toHaveBeenCalledExactlyOnceWith('share_pause', { section: 'mf_2', paused: true });
-  await expect.element(screen.getByText('Paused since 24 December. Settings and files are safe.')).toBeVisible();
+  await expect.element(screen.getByText('Paused since December 24. Settings and files are safe.')).toBeVisible();
   await expect.element(screen.getByText('Family', { exact: true })).toHaveFocus();
   await expect.element(screen.getByRole('button', { name: 'How to connect to Family' })).not.toBeInTheDocument();
 

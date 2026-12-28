@@ -20,7 +20,7 @@ export function linkUnasked(data: SqmData): boolean {
  */
 export function moreSummary(form: SqmForm, data: SqmData): string[] {
   const out: string[] = [];
-  if (form.prioritise) out.push('Prioritise by traffic type');
+  if (form.prioritise) out.push('Prioritize by traffic type');
   if (form.latency === 'low') out.push('Low latency target');
   else if (form.latency === 'custom') out.push('Custom latency target');
   if (form.perDevice) out.push('Fair share per device');

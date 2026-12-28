@@ -86,7 +86,7 @@ test('muruNow: summarises live flags only when running and supported', () => {
 
 test('muruNow: leaves out what the band cannot use', () => {
   const all = { running: true, supported: true, ofdma_dl: true, ofdma_ul: true, mimo_dl: true, mimo_ul: true };
-  // MU-MIMO off in Networks & radios: the driver sends no downlink MU-MIMO, whatever its flag says
+  // MU-MIMO off in Networks & Radios: the driver sends no downlink MU-MIMO, whatever its flag says
   assert.equal(muruNow(all, { wifi6: true, muMimo: false }), 'In use now: download OFDMA, upload MU-MIMO, upload OFDMA.');
   // Wi-Fi 5: no OFDMA and no uplink multi-user
   assert.equal(muruNow(all, { wifi6: false, muMimo: true }), 'In use now: download MU-MIMO.');

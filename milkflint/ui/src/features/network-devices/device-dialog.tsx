@@ -80,9 +80,7 @@ function DeviceDialogInner({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add network device' : `Configure ${d.name}`}</DialogTitle>
-        <DialogDescription>
-          Override MAC address, MTU, IPv6, or bridge/VLAN properties in network configuration.
-        </DialogDescription>
+        <DialogDescription>Set the MAC address, MTU, IPv6, and bridge or VLAN options of a device.</DialogDescription>
       </DialogHeader>
       <DeviceDialogBody
         draft={d}
@@ -126,7 +124,7 @@ function DeviceDialogBody({
       <div className="divide-y">
         {d.isNew && (
           <>
-            <Field id="dev-type" label="Device type" {...explain('Virtual device kind to create in UCI network.', [])}>
+            <Field id="dev-type" label="Device type" {...explain('What kind of device to create.', [])}>
               <Select
                 value={d.uciType}
                 onValueChange={(v) => {
@@ -148,7 +146,7 @@ function DeviceDialogBody({
             <Field
               id="dev-name"
               label="Device name"
-              {...explain('Kernel interface name (for example wan.100 or br-iot).', [])}
+              {...explain('Device name, for example wan.100 or br-iot.', [])}
               error={errors.name}
             >
               <Input
@@ -169,7 +167,7 @@ function DeviceDialogBody({
           <Field
             id="dev-base"
             label="Base device"
-            {...explain('Underlying physical or bridge device.', [`network.${sec}.ifname`])}
+            {...explain('The physical device or bridge under it.', [`network.${sec}.ifname`])}
             error={errors.ifname}
           >
             <Input
@@ -237,7 +235,7 @@ function DeviceDialogBody({
             <Field
               id="dev-ports"
               label="Bridge ports"
-              {...explain('Space-separated member interfaces included in this bridge.', [`network.${sec}.ports`])}
+              {...explain('Interfaces in this bridge, separated by spaces.', [`network.${sec}.ports`])}
             >
               <Input
                 id="dev-ports"
@@ -252,7 +250,7 @@ function DeviceDialogBody({
             <Field
               id="dev-stp"
               label="Spanning Tree Protocol (STP)"
-              {...explain('Prevent Layer 2 switching loops.', [`network.${sec}.stp`])}
+              {...explain('Prevents loops between switches.', [`network.${sec}.stp`])}
             >
               <Switch
                 id="dev-stp"
@@ -265,7 +263,7 @@ function DeviceDialogBody({
             <Field
               id="dev-igmp"
               label="IGMP snooping"
-              {...explain('Limit multicast flooding across bridge ports.', [`network.${sec}.igmp_snooping`])}
+              {...explain('Limits multicast flooding across bridge ports.', [`network.${sec}.igmp_snooping`])}
             >
               <Switch
                 id="dev-igmp"
@@ -278,7 +276,7 @@ function DeviceDialogBody({
             <Field
               id="dev-empty"
               label="Bring up empty bridge"
-              {...explain('Keep bridge interface up without member ports.', [`network.${sec}.bridge_empty`])}
+              {...explain('Keeps the bridge up without member ports.', [`network.${sec}.bridge_empty`])}
             >
               <Switch
                 id="dev-empty"

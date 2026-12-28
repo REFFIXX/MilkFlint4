@@ -1,5 +1,6 @@
 // The rules and texts of the cards. Kept pure, so that they can be tested without a router.
 
+import { LOCALE } from '@/lib/locale';
 import type { FormatStatus, SavedShare } from './schema';
 
 export type DiskCondition = 'blank' | 'broken' | 'ready' | 'unknown' | 'ejected' | 'absent';
@@ -128,11 +129,11 @@ export function shareState(
 /** 1 is a pause with no known time. */
 function sinceText(paused: number): string {
   if (paused === 1) return '';
-  return ` since ${new Date(paused * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+  return ` since ${new Date(paused * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`;
 }
 
 export function listed(names: readonly string[]): string {
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
+  return new Intl.ListFormat(LOCALE).format(names);
 }
 
 /** The shares that an account is for. */

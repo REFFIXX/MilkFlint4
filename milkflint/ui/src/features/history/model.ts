@@ -1,4 +1,5 @@
 // What the History page says about a step. Plain data, so the tests check it.
+import { LOCALE } from '@/lib/locale';
 import type { SectionChange, Step } from './api';
 
 /** The settings files that people know under another name. */
@@ -31,8 +32,8 @@ export function configName(config: string): string {
 /** "Network, Firewall and 2 more" */
 export function configsText(configs: readonly string[]): string {
   const names = configs.map(configName);
-  if (names.length > 3) return `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`;
-  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
+  if (names.length > 3) return new Intl.ListFormat(LOCALE).format([...names.slice(0, 2), `${String(names.length - 2)} more`]);
+  return new Intl.ListFormat(LOCALE).format(names);
 }
 
 /** Who made a step. `title` gives a page's title, or undefined when it is not one of ours. */
@@ -55,7 +56,7 @@ export function byDay<T extends Pick<Step, 'at'>>(steps: readonly T[], now: Date
         ? 'Today'
         : text === yesterday
           ? 'Yesterday'
-          : at.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+          : at.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
     const last = days.at(-1);
     if (last?.day === day) last.steps.push(step);
     else days.push({ day, steps: [step] });

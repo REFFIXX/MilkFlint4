@@ -159,11 +159,11 @@ export function noPathCauses(a: Side, b: Side): string[] {
   const da = a.diag;
   const db = b.diag;
   if (da === undefined && db === undefined) {
-    return ['Neither device reported on this pair: their pages were hidden, closed or out of reach when it was due.'];
+    return ['Neither device reported on this pair. Their pages were hidden, closed or out of reach when the report was due.'];
   }
   if (da === undefined || db === undefined) {
     const missing = da === undefined ? a : b;
-    out.push(`${missing.name} never reported on this pair: its page may have been hidden, closed or out of reach.`);
+    out.push(`${missing.name} never reported on this pair. Its page may have been hidden, closed or out of reach.`);
   }
   const offer = da?.offerer === true ? { side: a, d: da } : db?.offerer === true ? { side: b, d: db } : undefined;
   const answer = offer?.side === a ? { side: b, d: db } : offer?.side === b ? { side: a, d: da } : undefined;
@@ -172,7 +172,7 @@ export function noPathCauses(a: Side, b: Side): string[] {
     return out;
   }
   if (answer?.d !== undefined && !answer.d.got) {
-    out.push(`The offer didn't reach ${answer.side.name}: it wasn't polling the router in time.`);
+    out.push(`The offer didn't reach ${answer.side.name}, because it wasn't polling the router in time.`);
     return out;
   }
   if (offer !== undefined && !offer.d.got) {
@@ -186,7 +186,7 @@ export function noPathCauses(a: Side, b: Side): string[] {
   ] as const) {
     if (d !== undefined && total(d.local) === 0) {
       out.push(
-        `${s.name}'s browser offered no addresses at all: a privacy setting or extension (WebRTC leak protection) blocks it.`,
+        `${s.name}'s browser offered no addresses at all. A privacy setting or extension (WebRTC leak protection) blocks them.`,
       );
     }
   }
@@ -202,11 +202,11 @@ export function noPathCauses(a: Side, b: Side): string[] {
   const allMdns = views.length > 0 && views.every((d) => only(d.remote, (k) => kindOf(k) === 'mdns'));
   if (allMdns && sent === 0) {
     out.push(
-      "Each side had only the other's .local name, and neither got an address for it: mDNS (multicast) didn't get across between them. A peer-reflexive path needs just one side to resolve the other.",
+      "Each side had only the other's .local name, and neither got an address for it, because mDNS (multicast) didn't get across between them. It would be enough if one side resolved the other.",
     );
   } else if (sent > 0 && heard === 0) {
     out.push(
-      'Both sides sent connectivity checks, and none arrived: something between them, or on one of them, drops the packets.',
+      'Both sides sent connectivity checks, and none arrived. Something between them, or on one of them, drops the packets.',
     );
   } else if (sent > 0) {
     for (const [x, y, dx, dy] of [
@@ -219,7 +219,7 @@ export function noPathCauses(a: Side, b: Side): string[] {
     }
   }
   if (a.wifi === true && b.wifi === true)
-    out.push('Both are on Wi-Fi: client isolation on the access point (a guest network has it) keeps Wi-Fi devices apart.');
+    out.push('Both are on Wi-Fi. Client isolation on the access point (a guest network has it) keeps Wi-Fi devices apart.');
   for (const s of [a, b]) {
     if (s.os === 'Windows')
       out.push(
@@ -229,7 +229,7 @@ export function noPathCauses(a: Side, b: Side): string[] {
   for (const s of [a, b]) {
     if (s.browser === 'Chrome' || s.browser === 'Edge') {
       out.push(
-        `${s.name}'s ${s.browser} may have asked for permission to reach local devices; if that was dismissed, it blocks the connection.`,
+        `${s.name}'s ${s.browser} may have asked for permission to reach local devices. If someone dismissed that, it blocks the connection.`,
       );
     }
   }
@@ -242,8 +242,8 @@ export function pathNotes(path: LinkDiag['path']): string[] {
   if (path === null) return [];
   const out: string[] = [];
   if (protocolOf(path.local) === 'tcp')
-    out.push('Only ICE over TCP connected: TCP resends what is lost, so loss between these two can’t be measured.');
+    out.push('Only ICE over TCP connected. TCP resends what is lost, so loss between these two can’t be measured.');
   if (!pathIsLocal(path))
-    out.push('The path leaves the home network’s addresses (a VPN, or a public address): its figures aren’t the LAN’s.');
+    out.push('The path leaves the home network’s addresses (a VPN, or a public address), so its figures aren’t the LAN’s.');
   return out;
 }

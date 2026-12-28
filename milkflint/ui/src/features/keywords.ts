@@ -1,5 +1,5 @@
 // Other words people use for what each page does, so the menu's search finds
-// "QoS" on Smart Queue and "SSID" on Networks & radios. Lower case. Pages out
+// "QoS" on Smart Queue and "SSID" on Networks & Radios. Lower case. Pages out
 // of the menu aren't searched: their words go on the tab or card they became
 // (sections.ts).
 import type { FeatureId } from './ids';
@@ -16,7 +16,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'wifi-roaming': 'smooth roaming handoff access point fast transition 802.11r 802.11k 802.11v usteer mobility domain steering',
   'wifi-health': 'wifi health signal weak clients snr roaming steering disconnects link quality mesh radios',
   mesh: 'mesh 802.11s mesh11sd backhaul portal peer access point',
-  'wifi-scan': 'scan neighbours nearby interference channel survey radar dfs weather',
+  'wifi-scan': 'scan neighbors neighbours nearby interference channel survey radar dfs weather',
   clients:
     'devices dhcp leases reserve block rename hostname mac first seen speed vlan lan mesh node place import reservations icon',
   'device-control':
@@ -36,7 +36,7 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   notifications:
     'notifications ntfy alert phone public ip address change outage down attack firmware event interface down device joined webhook push',
   'burrow-vpn': 'burrow vpn wireguard mullvad proton nord rotation kill switch provider',
-  tailscale: 'tailscale tailnet vpn wireguard login remote mesh subnet',
+  tailscale: 'tailscale tailnet vpn wireguard login sign in remote mesh subnet',
   cloudflared: 'cloudflare tunnel cloudflared argo zero trust token remote access expose cgnat',
   'test-bench': 'test speed devices together benchmark',
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
@@ -54,13 +54,13 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   'port-forwards': 'port forward nat dmz open ports games console camera server',
   'dynamic-dns': 'dynamic dns dyndns ddns hostname domain cloudflare ddclient WAN changing address selfhosting',
   'wifi-driver':
-    'airtime fairness twt target wake time spatial reuse bss colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
+    'airtime fairness twt target wake time spatial reuse bss color colour mu edca mu-mimo mimo ofdma muru downlink uplink multicast dscp qos map beamforming driver',
   tuning:
     'zram swap compressed memory ram low flow offload packet steering rps cpu governor performance schedutil fan cooling temperature noise rpm',
   'usb-share': 'usb disk samba smb share mount storage dlna minidlna tizen tv media',
   'system-overview': 'hardware model firmware memory storage about',
   startup: 'init services init.d rc.local boot enable disable start stop restart reload daemon',
-  'admin-password': 'root login password ssh luci https certificate tls ssl router access',
+  'admin-password': 'root login sign in password ssh luci https certificate tls ssl router access',
   upgrade: 'firmware update sysupgrade flash image',
   time: 'hostname name time zone ntp clock',
   'lcd-setup': 'lcd panel display splash slideshow screen front idle clock schedule on off dwell weather language',

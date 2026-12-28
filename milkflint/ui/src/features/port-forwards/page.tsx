@@ -64,9 +64,9 @@ function Reachable({ s }: { s: ForwardsSummary }): ReactElement {
               badge: <Badge variant="warning">Not reachable</Badge>,
               text: (
                 <>
-                  The router’s internet address, <span className="font-mono">{address}</span>, is a private one: it’s behind
-                  another router, like your provider’s. Forward the same port on that router to this one, or put it in bridge
-                  (modem) mode.
+                  The router’s internet address, <span className="font-mono">{address}</span>, is a private one. Your router is
+                  behind another router, like your provider’s. Forward the same port on that router to this one, or put it in
+                  bridge (modem) mode.
                 </>
               ),
             };
@@ -120,9 +120,7 @@ function Answer({
             </Button>
           </div>
           {s.destinations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No port forward is on and no device has opened a port: start one with Open a port.
-            </p>
+            <p className="text-sm text-muted-foreground">No port forward is on and no device has opened a port.</p>
           ) : (
             <ul className="flex flex-col divide-y rounded-lg border">
               {s.destinations.map((d) => (

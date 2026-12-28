@@ -166,7 +166,7 @@ test('pause and resume do not touch the other shares', async () => {
     .toBeVisible();
   await expect.element(screen.getByText(/Other shares/)).not.toBeInTheDocument();
   await press(screen, 'Pause');
-  await expect.element(screen.getByText('Paused since 24 December. Settings and files are safe.')).toBeVisible();
+  await expect.element(screen.getByText('Paused since December 24. Settings and files are safe.')).toBeVisible();
   expect(sent('share_pause')).toEqual({ section: 'mf_media_1', paused: true });
   router.answer.mockClear();
   then({});

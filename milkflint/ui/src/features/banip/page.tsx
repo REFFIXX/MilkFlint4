@@ -78,7 +78,7 @@ export function BanipPage(): ReactElement {
   const header = (
     <PageHeader
       title="banIP"
-      description="Blocks connections from addresses known for attacks, and to the ones your devices should never reach, at the router."
+      description="Blocks connections from addresses known for attacks, and to addresses your devices should never reach."
       actions={
         c?.installed === true && c.mode !== 'ap' ? (
           <Button
@@ -127,10 +127,7 @@ export function BanipPage(): ReactElement {
             <PackageXIcon />
             <AlertTitle>Not in this firmware</AlertTitle>
             <AlertDescription>
-              <p>
-                banIP’s package isn’t installed on this router. MilkFlint’s images include it, off until you turn it on: install
-                the newest release to get it.
-              </p>
+              <p>banIP isn’t installed on this router. MilkFlint’s images include it, so install the newest release to get it.</p>
               <Button size="sm" variant="outline" className="mt-2" asChild>
                 <a href={href('upgrade')}>
                   <ArrowUpCircleIcon /> Upgrade
@@ -150,7 +147,7 @@ export function BanipPage(): ReactElement {
   const empty = plainFeeds(c.options ?? {}).length === 0 && (c.options?.['ban_feed'] ?? []).length === 0;
   const toggle = (on: boolean): void => {
     if (!on) {
-      run('toggle', () => enableBanip(false), 'banIP is off: nothing is blocked, and its rules are gone.');
+      run('toggle', () => enableBanip(false), 'banIP is off. Nothing is blocked.');
       return;
     }
     // a preset card picked under Protection and not saved yet wins; with nothing chosen at all, Recommended
@@ -171,8 +168,8 @@ export function BanipPage(): ReactElement {
         await enableBanip(true);
       },
       title !== undefined
-        ? `banIP is on, with the ${title} lists: it’s downloading and loading them now.`
-        : 'banIP is on: it’s loading the lists now.',
+        ? `banIP is on and is downloading and loading the ${title} lists.`
+        : 'banIP is on and is loading the lists.',
     );
   };
 
@@ -186,10 +183,7 @@ export function BanipPage(): ReactElement {
             <InfoIcon />
             <AlertTitle>Not used in access point mode</AlertTitle>
             <AlertDescription>
-              <p>
-                Another router faces the internet and filters what reaches your network, so banIP stays off here. Run it on that
-                router.
-              </p>
+              <p>The main router faces the internet and filters what reaches your network. Run banIP there.</p>
               <a href={href('mode')} className="mt-1 inline-flex w-fit items-center gap-0.5 font-medium link underline-offset-4">
                 Operating Mode
                 <ChevronRightIcon className="size-4" />
@@ -207,7 +201,7 @@ export function BanipPage(): ReactElement {
             run(
               'update',
               () => runAction('reload'),
-              'Updating: banIP downloads every list again, then loads the ones that changed.',
+              'Updating. banIP downloads every list again, then loads the ones that changed.',
             );
           }}
           onRestart={() => {
@@ -247,7 +241,7 @@ export function BanipPage(): ReactElement {
             run(
               'advanced',
               () => saveOptions(changes),
-              c.enabled === true ? 'Saved. banIP restarts with them, keeping the lists it has.' : 'Saved.',
+              c.enabled === true ? 'Saved. banIP restarts and keeps the lists it has.' : 'Saved.',
             );
           }}
         />

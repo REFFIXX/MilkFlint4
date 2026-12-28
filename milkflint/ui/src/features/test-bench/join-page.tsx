@@ -54,7 +54,7 @@ function JoinForm({
         <h1 className="text-xl font-semibold tracking-tight">Join a test bench</h1>
         <p className="text-sm text-muted-foreground">
           Someone on this network is testing it from several devices at once. Type the code their bench shows, or scan its QR code
-          with this device&apos;s camera.
+          with this device’s camera.
         </p>
       </div>
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs">
@@ -86,7 +86,7 @@ function JoinForm({
             id="bench-device-name"
             value={name}
             maxLength={32}
-            placeholder="Optional: the router names it otherwise"
+            placeholder="Optional. The router picks a name otherwise"
             onChange={(e) => {
               setName(e.target.value);
             }}
@@ -98,12 +98,12 @@ function JoinForm({
         </Button>
       </form>
       <ul className="mt-6 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
-        <li>Joining needs no admin password, and lets this device do nothing on the router but take part.</li>
+        <li>Joining needs no admin password. This device can do nothing on the router but take part.</li>
         <li>
-          In a run it measures latency and, as the plan says, downloads and uploads test data (up to a limit) or loads a few
-          sites&apos; icons.
+          In a run, this device measures latency. Depending on the plan, it also downloads and uploads test data (up to a limit)
+          or loads a few sites’ icons.
         </li>
-        <li>Nothing runs until the person coordinating presses Start, and every run stops by itself.</li>
+        <li>Nothing runs until the coordinator presses Start, and every run stops by itself.</li>
       </ul>
       <div className="mt-6 flex items-center justify-between gap-4 text-xs text-muted-foreground">
         <a href="#/" className="inline-block py-1 hover:text-foreground">
@@ -176,8 +176,7 @@ export function JoinPage(): ReactElement {
             <Alert variant="info">
               <SmartphoneIcon />
               <AlertDescription>
-                Keep this page open and in front while a run is on. A phone that locks or switches to another app stops its part
-                of the run.
+                Keep this page open and in front during a run. A phone that locks or switches to another app stops its part.
               </AlertDescription>
             </Alert>
             <BenchView member={member} state={state} />

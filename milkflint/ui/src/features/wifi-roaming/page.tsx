@@ -129,14 +129,14 @@ export function WifiRoamingPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Wi-Fi Roaming" description="Seamless handoff between this router and your access points." />
+      <PageHeader title="Wi-Fi Roaming" description="Fast handoff between this router and your access points." />
 
       {!data.compatible && (
         <Alert variant="destructive" className="mb-4">
           <AlertTitle>OpenWrt 25.x required</AlertTitle>
           <AlertDescription>
             <p>
-              Roaming packages target OpenWrt 25.x (or MilkFlint4 on main). This device reports{' '}
+              Roaming needs OpenWrt 25.x (or MilkFlint4 on main). This device reports{' '}
               <code className="font-mono">{data.versionLabel}</code>.
             </p>
           </AlertDescription>
@@ -154,7 +154,7 @@ export function WifiRoamingPage(): ReactElement {
               id={`${id}-smooth`}
               label="Smooth roaming"
               {...explain(
-                'One switch for everything that makes the change between access points quick. It turns on Fast Transition (802.11r), neighbour reports (802.11k), hints to change (802.11v), and steering (usteer) on all your networks. Guest and IoT networks have a switch of their own. If an old device can no longer join, turn off Fast Transition under More settings.',
+                'Turns on everything that makes the change between access points quick, on all your networks. That is Fast Transition (802.11r), neighbor reports (802.11k), hints to change (802.11v), and steering (usteer). Guest and IoT networks have a switch of their own. If an old device can no longer join, turn off Fast Transition under More settings.',
                 [
                   'wireless.@wifi-iface.ieee80211r',
                   'wireless.@wifi-iface.ieee80211k',
@@ -227,7 +227,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-guests-shared`}
                 label="One guest network on all routers"
                 {...explain(
-                  'Turn this on when a VLAN joins the guest and IoT networks of your routers, so a device keeps its address when it moves. It then gets Fast Transition (802.11r) too. With a separate guest network on each router, leave it off: a device then joins the next router anew and gets an address that works there.',
+                  'Turn this on when a VLAN joins the guest and IoT networks of your routers, so a device keeps its address when it moves. It also turns on Fast Transition (802.11r) for them. If each router has a separate guest network, leave it off, so a device gets an address that works on the next router.',
                   ['wireless.@wifi-iface.ieee80211r'],
                   { recommended: 'Off, unless a VLAN joins them' },
                 )}
@@ -243,13 +243,13 @@ export function WifiRoamingPage(): ReactElement {
             )}
             {status?.wpadFull === false && (
               <p className="text-sm text-warning">
-                Full wpad was not detected. 802.11k may be missing — this image should ship wpad-mbedtls.
+                Full wpad was not detected, so 802.11k may be missing. This image should include wpad-mbedtls.
               </p>
             )}
             {mloAps.length > 0 && (
               <Note tone="info" icon={<InfoIcon />} className="py-2">
-                {mloAps.map((ap) => ap.ssid).join(', ')} (Multi-Link) is left as it is: roaming settings are not written to it.
-                Its devices already move between its bands without reconnecting.
+                {mloAps.map((ap) => ap.ssid).join(', ')} (Multi-Link) is left as it is. Its devices already move between its bands
+                without reconnecting.
               </Note>
             )}
             <MoreSettings
@@ -261,7 +261,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-r`}
                 label="Fast Transition (802.11r)"
                 {...explain(
-                  'Lets phones and laptops re-authenticate in a flash when they move between APs, instead of a full login each time. Recommended: turn this On for every AP that shares this SSID, and leave the roaming ID empty everywhere.',
+                  'Devices move between access points without a full sign-in each time. Turn it on at every access point with this Wi-Fi name.',
                   ['wireless.@wifi-iface.ieee80211r', 'wireless.@wifi-iface.mobility_domain'],
                 )}
                 status={current.ieee80211r ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
@@ -279,7 +279,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-md`}
                 label="Roaming ID (mobility domain)"
                 {...explain(
-                  'Leave it empty: OpenWrt makes it from your Wi-Fi name, so it is the same on each access point with that name. Fill it in only when an access point needs one typed in: four hex digits, the same on every access point.',
+                  'Leave it empty, and OpenWrt makes it from your Wi-Fi name. It is then the same on each access point with that name. Fill it in only when an access point needs one typed in: four hex digits, the same on every access point.',
                   ['wireless.@wifi-iface.mobility_domain'],
                   { recommended: 'Empty' },
                 )}
@@ -303,7 +303,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-ft`}
                 label="FT over distribution system"
                 {...explain(
-                  'Sends the handshake for the change over the network between your access points instead of over the air. Off is what OpenWrt uses, and it works with the most devices.',
+                  'Sends the handshake over the network between your access points instead of over the air. Off is OpenWrt’s default, and works with the most devices.',
                   ['wireless.@wifi-iface.ft_over_ds'],
                   { recommended: 'Off' },
                 )}
@@ -320,9 +320,9 @@ export function WifiRoamingPage(): ReactElement {
 
               <Field
                 id={`${id}-k`}
-                label="Neighbour reports (802.11k)"
+                label="Neighbor reports (802.11k)"
                 {...explain(
-                  'Lets each AP tell clients about nearby APs so they scan less and switch sooner. Recommended: On. Needs full wpad and works best with usteer steering below.',
+                  'Tells devices about nearby access points, so they scan less and switch sooner. Needs full wpad, and works best with usteer steering below.',
                   ['wireless.@wifi-iface.ieee80211k'],
                 )}
                 status={current.ieee80211k ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
@@ -340,7 +340,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-v`}
                 label="BSS transition (802.11v)"
                 {...explain(
-                  'Lets the network suggest a better AP when signal or load is poor. Recommended: On when you also run usteer. Harmless if a phone ignores the hint.',
+                  'Suggests a better access point when signal or load is poor. Turn it on if you also run usteer. Phones can ignore the hint.',
                   ['wireless.@wifi-iface.bss_transition'],
                 )}
                 status={current.bssTransition ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
@@ -358,7 +358,7 @@ export function WifiRoamingPage(): ReactElement {
                 label="All AP networks"
                 error={selectionError}
                 {...explain(
-                  'Writes the same roaming settings to every AP interface on this router except the guest networks and the Multi-Link (MLO) network. Recommended: On for a single household SSID. Turn Off only when you want roaming on some SSIDs and not others.',
+                  'Uses the same roaming settings on every network of this router, except guest networks and the Multi-Link (MLO) network. Turn it off only when you want roaming on some networks and not others.',
                   ['wireless.@wifi-iface'],
                 )}
               >
@@ -372,7 +372,7 @@ export function WifiRoamingPage(): ReactElement {
               </Field>
               {!current.applyAll && (
                 <div className="flex flex-col gap-2 py-2">
-                  {aps.length === 0 && <p className="text-sm text-muted-foreground">No AP interfaces found yet.</p>}
+                  {aps.length === 0 && <p className="text-sm text-muted-foreground">No access point networks yet.</p>}
                   {aps.map((ap) => {
                     const checked = current.selected.includes(ap.name);
                     return (
@@ -401,7 +401,7 @@ export function WifiRoamingPage(): ReactElement {
                 id={`${id}-usteer`}
                 label="Steering (usteer)"
                 {...explain(
-                  'Asks a phone or laptop with a weak signal to move, once another access point hears it clearly better. It only asks, so nothing loses its connection. Recommended: On for homes with more than one access point. The others need the same Wi-Fi name and roaming settings, and should run usteer too. Do not also run dawn.',
+                  'Asks a device with a weak signal to move, once another access point hears it clearly better. It only asks, so nothing loses its connection. The other access points need the same Wi-Fi name and roaming settings, and should run usteer too. Do not also run dawn.',
                   ['usteer.@usteer[-1].enabled', 'usteer.@usteer[-1].roam_scan_snr', 'usteer.@usteer[-1].aggressiveness'],
                 )}
                 status={

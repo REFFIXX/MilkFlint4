@@ -101,7 +101,7 @@ test('ContentFilteringPage applies presets, checks hosts, edits profiles, and en
 
   // Select Family preset and save
   await screen.getByRole('button', { name: /^Family/ }).click();
-  await expect.element(screen.getByText('DNS filtering is on. Flow offload and Smart Queue stay as you set them.')).toBeVisible();
+  await expect.element(screen.getByText('DNS filtering is on.')).toBeVisible();
   await expect.element(screen.getByRole('button', { name: /Save & apply/ })).toBeVisible();
   await screen.getByRole('button', { name: /Save & apply/ }).click();
   await vi.waitFor(() => {

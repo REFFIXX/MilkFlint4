@@ -195,7 +195,7 @@ export function Mwan3Page(): ReactElement {
               <NeedsPackage
                 page="mwan3"
                 name="Multi-WAN"
-                what="With two or more lines to the internet, the router moves to the next one when one fails. It stays off until you turn it on, and you sign in again after the install."
+                what="With two or more internet lines, the router moves to the next one when one fails. It stays off until you turn it on. You sign in again after the install."
                 onDone={reload}
               />
             )}
@@ -228,10 +228,7 @@ export function Mwan3Page(): ReactElement {
             </Answer>
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/60 px-4 py-3 text-xs text-muted-foreground">
-              <span>
-                Each tracked WAN interface needs a unique gateway metric in network settings (e.g. wan = 10, wanb = 20) so mwan3
-                can maintain separate routing tables.
-              </span>
+              <span>Each tracked WAN interface needs its own gateway metric, e.g. wan = 10 and wanb = 20.</span>
               <GoLink href={href('network-devices')}>Set gateway metrics</GoLink>
             </div>
 
@@ -249,7 +246,7 @@ export function Mwan3Page(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="WAN link health"
-                  description="Live reachability and ping metrics reported by mwan3track."
+                  description="Reachability and ping results from mwan3track."
                   action={
                     <Button type="button" size="sm" variant="outline" onClick={reload}>
                       <RefreshCwIcon />
@@ -320,14 +317,14 @@ export function Mwan3Page(): ReactElement {
               <Card>
                 <CardHeading
                   title="Active policy traffic distribution"
-                  description="Effective WAN weighting currently programmed into the packet-marking table."
+                  description="How traffic is split between the WANs now."
                 />
                 <CardContent className="border-t pt-4">
                   {Object.keys(data.status?.policies.ipv4 ?? {}).length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {data.service.running
                         ? 'No active IPv4 policies reported yet.'
-                        : 'Enable Multi-WAN above to activate policy routing.'}
+                        : 'Turn on Multi-WAN above to route by policy.'}
                     </p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -355,7 +352,7 @@ export function Mwan3Page(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Tracked WAN interfaces"
-                  description="Each WAN interface monitored by mwan3 for failover and load balancing."
+                  description="Monitored for failover and load balancing."
                   action={
                     <Button
                       type="button"
@@ -443,7 +440,7 @@ export function Mwan3Page(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Policy members"
-                  description="Assigns a metric (failover priority) and weight (traffic ratio) to a WAN interface."
+                  description="Gives a WAN interface a metric (failover priority) and a weight (traffic ratio)."
                   action={
                     <Button
                       type="button"
@@ -472,7 +469,7 @@ export function Mwan3Page(): ReactElement {
                       {parsed.members.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                            No policy members yet. Click Add member to assign metric and weight to a WAN.
+                            No policy members yet. Click Add member.
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -521,7 +518,7 @@ export function Mwan3Page(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Routing policies"
-                  description="Combine members into failover chains or weighted load-balancing groups."
+                  description="Groups of members for failover or weighted load balancing."
                   action={
                     <Button
                       type="button"
@@ -599,7 +596,7 @@ export function Mwan3Page(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Traffic rules"
-                  description="Evaluated top-to-bottom. First matching rule selects the Multi-WAN policy."
+                  description="Checked from top to bottom. The first matching rule selects the policy."
                   action={
                     <Button
                       type="button"

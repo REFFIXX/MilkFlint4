@@ -143,13 +143,13 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
     warnings.push({
       severity: 'destructive',
       title: 'Exposes every port without source limits',
-      detail: `Allows ${fromInternet ? 'the internet' : 'guest devices'} to reach every port on ${destinationLabel}. Add destination ports or restrict source IP addresses.`,
+      detail: `Allows ${fromInternet ? 'the internet' : 'guest devices'} to reach every port on ${destinationLabel}. Add destination ports or limit the source addresses.`,
     });
   } else if (isAllowFromUntrusted && hitsSensitive) {
     warnings.push({
       severity: 'destructive',
       title: `Exposes sensitive ${sensitiveNames.length === 1 ? 'port' : 'ports'}: ${sensitiveNames.join(', ')}`,
-      detail: `Allowing ${fromInternet ? 'internet' : 'guest'} access to ${sensitiveNames.join(', ')} on ${destinationLabel} increases attack surface. Prefer VPN remote access or source IP limits.`,
+      detail: `${fromInternet ? 'The internet' : 'Guests'} can reach ${sensitiveNames.join(', ')} on ${destinationLabel}. Use a VPN for remote access, or limit the source addresses.`,
     });
   }
 
@@ -157,7 +157,7 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
     warnings.push({
       severity: 'warning',
       title: `Wide port range (${String(totalSpan)} ports)`,
-      detail: 'Exposing more than 100 ports from an untrusted network makes accidental service exposure more likely.',
+      detail: 'With more than 100 ports open to an untrusted network, you can easily expose a service by accident.',
     });
   }
 
@@ -213,7 +213,7 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
 
   const sentence = input.enabled
     ? `${verb.label} ${protocolLabel} traffic from ${sourceLabel}${srcFilterPhrase} to ${destinationLabel}${portPhrase}${schedPhrase}${limitPhrase}.`
-    : `Rule is off: it would ${verb.label.toLowerCase()} ${protocolLabel} traffic from ${sourceLabel} to ${destinationLabel}${portPhrase}, but does nothing while disabled.`;
+    : `This rule is off. When on, it ${verb.label.toLowerCase()} ${protocolLabel} traffic from ${sourceLabel} to ${destinationLabel}${portPhrase}.`;
 
   const headline = input.enabled
     ? `${verb.label} ${protocolLabel} → ${input.dest === '@router' ? 'Router' : input.dest}`
@@ -291,7 +291,7 @@ export function buildForwardPreview(input: ForwardPreviewInput, cfg: FirewallCon
     warnings.push({
       severity: 'destructive',
       title: 'Full DMZ exposure',
-      detail: `Every incoming port from ${srcLabel} not handled elsewhere will be sent to ${targetLabel}.`,
+      detail: `Every incoming port from ${srcLabel} that nothing else handles goes to ${targetLabel}.`,
     });
   } else if (portError(ext) === undefined) {
     const hit = SENSITIVE_PORTS.filter(
@@ -303,15 +303,15 @@ export function buildForwardPreview(input: ForwardPreviewInput, cfg: FirewallCon
         title: `Exposes ${hit.map((h) => h.label).join(', ')}`,
         detail:
           input.ip === '@router'
-            ? 'Forwards directly to a sensitive service on the router itself.'
-            : 'Make sure the target device enforces strong authentication and updates.',
+            ? 'Forwards to a sensitive service on the router itself.'
+            : 'Make sure the device has strong sign-in and current updates.',
       });
     }
     if (portSpan(ext) > 100) {
       warnings.push({
         severity: 'warning',
         title: `Wide port range (${String(portSpan(ext))} ports)`,
-        detail: 'Forwarding a large port range exposes many ports on the target device.',
+        detail: 'A large range exposes many ports on the device.',
       });
     }
   }
@@ -319,7 +319,7 @@ export function buildForwardPreview(input: ForwardPreviewInput, cfg: FirewallCon
   const high = warnings.some((w) => w.severity === 'destructive');
   return {
     headline: input.dmz ? `DMZ forward → ${targetLabel}` : `Forward ${protoLabel} ${ext} → ${targetLabel}`,
-    sentence: `Exposes ${protoLabel} ${portLabel} on ${targetLabel} to ${srcLabel}${whoLabel}.${input.reflection ? ' NAT loopback allows testing via your public IP from LAN.' : ''}`,
+    sentence: `Exposes ${protoLabel} ${portLabel} on ${targetLabel} to ${srcLabel}${whoLabel}.${input.reflection ? ' Your public address works from home too (NAT loopback).' : ''}`,
     exposure: high ? 'high' : 'scoped',
     exposureLabel: high ? 'High internet exposure' : 'Scoped port forward',
     warnings,

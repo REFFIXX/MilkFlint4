@@ -72,7 +72,7 @@ export function muruDriverOptions(band: string, s: MuruSetting): Record<string, 
 export interface MuruBand {
   /** Wi-Fi 6 or newer: OFDMA and uplink MU-MIMO exist only there */
   wifi6: boolean;
-  /** beamforming and MU-MIMO on in Networks & radios: without, the driver sends no downlink MU-MIMO */
+  /** beamforming and MU-MIMO on in Networks & Radios: without, the driver sends no downlink MU-MIMO */
   muMimo: boolean;
 }
 

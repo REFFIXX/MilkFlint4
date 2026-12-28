@@ -1,13 +1,14 @@
+import { LOCALE } from '@/lib/locale';
 import type { Week } from './api';
 
-/** "21 – 27 December". */
+/** "December 21 – 27". */
 export function weekLabel(w: Pick<Week, 'start'>): string {
-  const day = (t: number, opts: Intl.DateTimeFormatOptions): string => new Date(t * 1000).toLocaleDateString('en-GB', opts);
+  const day = (t: number, opts: Intl.DateTimeFormatOptions): string => new Date(t * 1000).toLocaleDateString(LOCALE, opts);
   // noon: a change to or from summer time in the week does not move the day
   const from = w.start + 12 * 3600;
   const to = from + 6 * 86400;
   const sameMonth = day(from, { month: 'numeric' }) === day(to, { month: 'numeric' });
-  return `${day(from, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'long' })} – ${day(to, { day: 'numeric', month: 'long' })}`;
+  return `${day(from, { day: 'numeric', month: 'long' })} – ${day(to, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'long' })}`;
 }
 
 /** The share of the counted time that the internet was there, 0 to 1. */

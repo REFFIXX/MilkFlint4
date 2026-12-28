@@ -39,7 +39,7 @@ test('new lookups come first, each once, and the list does not grow for ever', (
 test('what happened to a lookup, in a few words', () => {
   assert.equal(lookupOutcome(lookup()), 'Answered in 12 ms');
   assert.equal(lookupOutcome(lookup({ ms: 0.2 })), 'Answered in under 1 ms');
-  assert.equal(lookupOutcome(lookup({ cached: true })), 'Answered from memory');
+  assert.equal(lookupOutcome(lookup({ cached: true })), 'Answered from the cache');
   assert.equal(lookupOutcome(lookup({ status: 'NXDOMAIN' })), 'No such name');
   assert.equal(lookupOutcome(lookup({ status: 'SERVFAIL' })), 'Failed: SERVFAIL');
   assert.equal(lookupOutcome(lookup({ blocked: true, reason: 'FilteredBlackList' })), 'Blocked by a list');

@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useLoad } from '@/hooks/use-load';
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
 import { useWifi } from '@/lib/device';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { loadNames } from '../data-statistics/api';
@@ -26,7 +27,7 @@ async function load(): Promise<{ report: Awaited<ReturnType<typeof getWeeklyRepo
 }
 
 const when = (t: number): string =>
-  new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(t * 1000).toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function Empty({ children }: { children: string }): ReactElement {
   return <p className="text-sm text-muted-foreground">{children}</p>;

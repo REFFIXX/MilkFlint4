@@ -34,8 +34,8 @@ import { erasedText, type KeepChoice, keepChoice } from './keep';
 type Origin = 'file' | 'build' | 'release';
 const ORIGINS: Record<Origin, string> = {
   file: 'Compare the SHA-256 with the one on the download page before installing.',
-  build: 'OpenWrt’s build service made it with your packages, and its checksum is right.',
-  release: 'It is the newest release, and its checksum is the one on GitHub.',
+  build: 'OpenWrt’s build service made it with your packages. The checksum is right.',
+  release: 'This is the newest release. Its checksum matches the one on GitHub.',
 };
 type Stage =
   | { kind: 'idle' }
@@ -56,7 +56,7 @@ const RELEASES = 'https://github.com/REFFIXX/MilkFlint4/releases';
 
 const PHASES: Record<RestartPhase, string> = {
   starting: 'Starting the upgrade…',
-  offline: 'Installing and restarting; the router is offline',
+  offline: 'Installing and restarting. The router is offline',
   back: 'The router is back. Reloading…',
 };
 
@@ -83,7 +83,7 @@ function UpgradeCountdown({ since, phase }: { since: number; phase: RestartPhase
               ? 'Sign in again to see the new firmware.'
               : left > 0
                 ? 'Usually back in about 2 minutes.'
-                : 'Taking a little longer than usual; still checking.'}
+                : 'Taking a little longer than usual. Still checking.'}
           </span>
         </div>
         <span
@@ -140,7 +140,7 @@ function RunningNow({
             </Note>
           ) : (
             <Note tone="warning" icon={<TriangleAlertIcon />} title="The router didn’t restart">
-              So the new firmware wasn’t installed. Upload the image again to retry; the{' '}
+              The new firmware wasn’t installed. Upload the image again to retry. The{' '}
               <a href={href('logs')} className="font-medium link">
                 system log
               </a>{' '}
@@ -369,7 +369,7 @@ export function UpgradePage(): ReactElement {
             {stage.kind === 'upgrading' ? (
               <>
                 <Note tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Upgrading… don’t unplug the router">
-                  This takes about 2 minutes; the lights may flash. The page reloads when the router is back
+                  This takes about 2 minutes. The lights may flash. The page reloads when the router is back
                   {keep ? '' : ' (at http://192.168.1.1/, with factory settings)'}.
                 </Note>
                 <UpgradeCountdown since={stage.since} phase={stage.phase} />
@@ -421,12 +421,12 @@ export function UpgradePage(): ReactElement {
                     why={
                       <div className="flex flex-col gap-1.5">
                         <p>
-                          Kept, the router comes back with the same address, admin password and Wi-Fi. Erased:{' '}
-                          {erasedText(ready.choice.kind)}
+                          With this on, the router comes back with the same address, admin password and Wi-Fi. With this off,
+                          every setting is erased. {erasedText(ready.choice.kind)}
                         </p>
                         <p>
-                          Settings kept from another firmware or version may not suit it, which is why only a MilkFlint image
-                          keeps them to start with.
+                          Settings from another firmware or version may not suit the image, so only a MilkFlint image keeps them
+                          by default.
                         </p>
                         <p className="text-muted-foreground">
                           Erasing is <code className="font-mono text-foreground">sysupgrade -n</code>.
@@ -444,7 +444,7 @@ export function UpgradePage(): ReactElement {
                       id="up-force"
                       label="Install anyway"
                       {...explain(
-                        'Only if you know this image is right for GL-BE14000; flashing the wrong image can stop the router from starting.',
+                        'Only if you know this image is right for GL-BE14000, because the wrong one can stop the router from starting.',
                         [],
                         { recommended: 'Off' },
                       )}
@@ -486,14 +486,14 @@ export function UpgradePage(): ReactElement {
                     {dragging ? 'Drop it to upload' : 'Choose a firmware file, or drop it here'}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    It’s uploaded to the router and checked; nothing is installed yet.
+                    The router checks the file after the upload. Nothing is installed yet.
                   </span>
                   <input type="file" className="sr-only" accept=".bin,.img,.gz,.itb" onChange={choose} />
                 </label>
                 <p className="text-sm text-muted-foreground">
                   {ADDON ? 'Find the image for your model in the ' : 'MilkFlint’s images are on its '}
                   <a href={ADDON ? OPENWRT_IMAGES : RELEASES} target="_blank" rel="noreferrer" className="font-medium link">
-                    {ADDON ? 'firmware selector of OpenWrt' : 'releases page'}
+                    {ADDON ? 'OpenWrt firmware selector' : 'releases page'}
                   </a>
                   {ADDON ? ': take the one named sysupgrade.' : ': take the one ending in sysupgrade.bin.'}
                 </p>
@@ -524,8 +524,8 @@ export function UpgradePage(): ReactElement {
           <DialogHeader>
             <DialogTitle>{erasing ? 'Install and erase every setting?' : 'Install and keep your settings?'}</DialogTitle>
             <DialogDescription>
-              The router installs <span className="font-mono text-xs break-all text-foreground">{ready?.name}</span> and restarts:
-              it’s offline for about 2 minutes. Don’t unplug it while it upgrades.
+              The router installs <span className="font-mono text-xs break-all text-foreground">{ready?.name}</span> and restarts.
+              It’s offline for about 2 minutes. Don’t unplug it while it upgrades.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 text-sm">
@@ -544,7 +544,7 @@ export function UpgradePage(): ReactElement {
             )}
             {force && (
               <Note tone="warning" icon={<TriangleAlertIcon />} title="It failed the image checks">
-                It’s installed anyway, as you chose. A wrong image can stop the router from starting.
+                You chose to install it anyway. A wrong image can stop the router from starting.
               </Note>
             )}
             <BackupFirst />

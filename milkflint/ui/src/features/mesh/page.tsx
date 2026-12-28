@@ -83,9 +83,9 @@ function downloadText(filename: string, text: string): void {
 }
 
 const ROLE_HELP: Record<MeshRole, string> = {
-  'main-auto': 'Auto-detect from WAN. Connect WAN for Main, or leave unplugged for an AP peer.',
-  'main-fixed': 'Always act as Main router, even without a WAN link.',
-  peer: 'Access point peer. Leave WAN unplugged so it does not promote itself to Main.',
+  'main-auto': 'Main router when WAN is connected, access point when it isn’t.',
+  'main-fixed': 'Main router, even without a WAN link.',
+  peer: 'Access point around your main router. Leave its WAN port empty.',
 };
 
 export function MeshPage(): ReactElement {
@@ -175,7 +175,7 @@ export function MeshPage(): ReactElement {
         <Alert variant="destructive" className="mb-4">
           <AlertTitle>OpenWrt 25.x required</AlertTitle>
           <AlertDescription>
-            mesh11sd rapid deploy targets OpenWrt 25.12+ (or MilkFlint4 on main). This device reports{' '}
+            Mesh needs OpenWrt 25.12 or newer (or MilkFlint4 on main). This device reports{' '}
             <code className="font-mono">{data.versionLabel}</code>.
           </AlertDescription>
         </Alert>
@@ -183,12 +183,12 @@ export function MeshPage(): ReactElement {
 
       {current.autoConfig && (
         <Alert variant="warning" className="mb-4">
-          <AlertTitle>mesh11sd owns wireless and network</AlertTitle>
+          <AlertTitle>mesh11sd controls Wi-Fi and network</AlertTitle>
           <AlertDescription>
             <p>
-              It sets this router’s address (192.168.x.1), its name, and its Wi-Fi names and security, so changes on other pages
-              do not last. Turn Auto-config off and restart to get your own settings back. Pair with{' '}
-              <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> on the gate SSIDs so phones roam across APs.
+              It sets this router’s address (192.168.x.1), name, Wi-Fi names and security, so changes on other pages do not last.
+              To get your own settings back, turn Auto-config off and restart. Use{' '}
+              <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> on the gate SSIDs so phones can roam.
             </p>
           </AlertDescription>
         </Alert>
@@ -200,7 +200,7 @@ export function MeshPage(): ReactElement {
         <Card>
           <CardHeading
             title="Role"
-            description="One main router has the modem on its WAN port; the others are access points with nothing in theirs. Leave this router on Main · auto, then set up the others with the steps below."
+            description="The main router has the modem on its WAN port. The access points have nothing in theirs. Leave this router on Main · auto, then set up the others with the steps below."
           />
           <CardContent className="flex flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-3">
@@ -235,12 +235,7 @@ export function MeshPage(): ReactElement {
               <Alert variant="warning">
                 <AlertTitle>Keep WAN unplugged on this Access point</AlertTitle>
                 <AlertDescription>
-                  <p>
-                    MilkFlint stores “Access point” as <code className="font-mono">milkflint.mesh.role=peer</code> while mesh11sd
-                    still uses <code className="font-mono">portal_detect=1</code> (same as Main · auto). That is intentional: code{' '}
-                    <code className="font-mono">5</code> is a specialised TPE trunk peer, not a home AP. With WAN up, mesh11sd may
-                    promote this node to Main — leave WAN empty so it stays a Mesh Peer.
-                  </p>
+                  <p>With WAN up, mesh11sd may turn this access point into the main router.</p>
                 </AlertDescription>
               </Alert>
             )}
@@ -248,7 +243,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-auto`}
               label="Auto-config (mesh11sd)"
               {...explain(
-                'When on, mesh11sd takes over this router’s network: it gets another address, and its Wi-Fi gets the names and the security set on this page. Good for an access point that only does mesh. On a router you use every day, keep it off and connect your access points by cable. To undo it, turn it off and restart the router.',
+                'mesh11sd takes over this router’s network. The router gets another address, and its Wi-Fi gets the names and security set on this page. Turn this on for an access point that only does mesh. On a router you use every day, keep it off and connect your access points by cable.',
                 ['mesh11sd.setup.auto_config'],
               )}
               status={
@@ -272,10 +267,9 @@ export function MeshPage(): ReactElement {
             <Field
               id={`${id}-en`}
               label="mesh11sd daemon"
-              {...explain(
-                'Master power switch for the mesh11sd service that runs the 802.11s mesh. Recommended: On whenever you want this node in the mesh.',
-                ['mesh11sd.setup.enabled'],
-              )}
+              {...explain('Runs the 802.11s mesh on this router. Turn it on for every router in the mesh.', [
+                'mesh11sd.setup.enabled',
+              ])}
             >
               <Switch
                 id={`${id}-en`}
@@ -291,14 +285,14 @@ export function MeshPage(): ReactElement {
         <Card>
           <CardHeading
             title="Shared identity"
-            description="Every node must agree on these values — copy them onto each AP or use the deploy script."
+            description="These must be the same on every router. Copy them, or use the deploy script."
           />
           <CardContent className="flex flex-col gap-1">
             <Field
               id={`${id}-mid`}
               label="Mesh ID"
               {...explain(
-                'A shared name that becomes the 802.11s mesh ID after hashing. Recommended: one memorable lab name (for example MilkFlintLab) used on every node. Different IDs will not form one mesh.',
+                'A shared name for the mesh, for example MilkFlintLab. Routers with different IDs don’t form one mesh.',
                 ['mesh11sd.setup.auto_mesh_id'],
               )}
             >
@@ -315,7 +309,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-mkey`}
               label="Mesh key (optional)"
               {...explain(
-                'Optional extra secret mixed into the mesh SAE key. Recommended: leave blank for a simple home mesh, or set the same strong phrase on every node if you want a private backhaul password.',
+                'An extra password for the link between your routers. Leave it blank for a simple home mesh, or set the same strong phrase on every router.',
                 ['mesh11sd.setup.auto_mesh_key'],
               )}
             >
@@ -334,7 +328,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-band`}
               label="Mesh band"
               {...explain(
-                'Which radio carries the AP-to-AP backhaul (not the band phones use for everyday Wi-Fi). Recommended: 5 GHz when the APs are close and you want speed; 2.4 GHz when walls are thick and you need range. Match this on every node.',
+                'The radio that links the access points, not the band your phones use. Use 5 GHz for speed if the access points are close. Use 2.4 GHz for range through thick walls.',
                 ['mesh11sd.setup.auto_mesh_band'],
               )}
             >
@@ -358,7 +352,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-ssid`}
               label="Gate SSID base"
               {...explain(
-                'The Wi-Fi name guests and phones see on the mesh gate APs. Recommended: your household name (for example MilkFlint). Keep it under 22 characters if the MAC suffix is On; spaces are stripped.',
+                'The Wi-Fi name your phones see on the access points. At most 22 characters if the MAC suffix is on. Spaces are removed.',
                 ['mesh11sd.setup.mesh_gate_base_ssid'],
               )}
             >
@@ -376,7 +370,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-suffix`}
               label="SSID MAC suffix"
               {...explain(
-                'Appends the last four hex digits of each AP’s mesh MAC to the gate SSID so nodes stay unique while testing. Recommended: On while you bring APs online; Off later if you want one clean SSID everywhere and rely on roaming instead.',
+                'Adds the last four hex digits of each access point’s mesh MAC to the Wi-Fi name. Turn it on during setup to tell them apart. Turn it off later if you want one name everywhere, for roaming.',
                 ['mesh11sd.setup.ssid_suffix_enable'],
               )}
             >
@@ -392,7 +386,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-enc`}
               label="Gate encryption"
               {...explain(
-                'How phones authenticate to the gate Wi-Fi. Recommended: OWE (Opportunistic Wireless Encryption) for open-looking but encrypted guest-style gates — mesh11sd’s default. Choose WPA2/WPA3 when you want a normal passworded SSID.',
+                'How devices join the gate Wi-Fi. OWE, the default of mesh11sd, encrypts without a password. Choose WPA2/WPA3 for a network with a password.',
                 ['mesh11sd.setup.mesh_gate_encryption'],
               )}
             >
@@ -419,7 +413,7 @@ export function MeshPage(): ReactElement {
                 id={`${id}-gkey`}
                 label="Gate key"
                 {...explain(
-                  'The Wi-Fi password phones type for the gate SSID. Recommended: 8+ characters, same on every node that shares this encryption mode.',
+                  'The password for the gate Wi-Fi. At least 8 characters, and the same on every router with this security.',
                   ['mesh11sd.setup.mesh_gate_key'],
                 )}
               >
@@ -441,7 +435,7 @@ export function MeshPage(): ReactElement {
         <Card>
           <CardHeading
             title="Deploy other APs"
-            description="Step-by-step: build an OpenWrt 25.12+ image for another AP and drop this first-boot script in."
+            description="Build an OpenWrt 25.12+ image for another access point, with this first-boot script in it."
           />
           <CardContent>
             <MoreSettings title="Show the steps and the script">
@@ -463,17 +457,17 @@ export function MeshPage(): ReactElement {
                     Customize packages: remove basic wpad and add{' '}
                     <code className="font-mono text-foreground">-wpad-basic-mbedtls wpad-mbedtls mesh11sd ip-full vxlan</code>.
                   </li>
-                  <li>Paste the script below into the first-boot / custom script box, request the build, then flash the AP.</li>
+                  <li>Paste the script below into the first-boot script box, request the build, then flash the access point.</li>
                   <li>
-                    Plug the new AP in with <strong className="text-foreground">WAN unplugged</strong> (peer). Only the Main keeps
-                    WAN → modem. Match Mesh ID and band with this page.
+                    Plug the new access point in with <strong className="text-foreground">WAN unplugged</strong> (peer). Only the
+                    main router has the modem on WAN. Use the Mesh ID and band from this page.
                   </li>
                   <li>
-                    On the new AP, turn on auto-config or add a mesh-mode wireless interface, then start the daemon. The commands
-                    are in the script’s comments; until then it stays stopped.
+                    On the access point, turn on auto-config or add a mesh-mode wireless interface, then start the daemon. The
+                    commands are in the script’s comments. Until then it stays stopped.
                   </li>
                   <li>
-                    Then open <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> and enable the same Fast Transition
+                    Then open <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> and turn on the same Fast Transition
                     options on every gate SSID.
                   </li>
                 </ol>
@@ -543,10 +537,10 @@ export function MeshPage(): ReactElement {
             <DialogDescription asChild>
               <div className="grid gap-2">
                 <p>
-                  Within a minute, this router gets another address (192.168.x.1) and its Wi-Fi gets the names and the security
-                  from this page. This page stops answering, and your devices have to join again.
+                  Within a minute, this router gets another address (192.168.x.1), and its Wi-Fi gets the names and security from
+                  this page. This page stops answering, and your devices have to join again.
                 </p>
-                <p>To undo it: turn Auto-config off, then restart the router. Your own settings come back.</p>
+                <p>To undo this, turn Auto-config off and restart the router. Your own settings come back.</p>
               </div>
             </DialogDescription>
           </DialogHeader>

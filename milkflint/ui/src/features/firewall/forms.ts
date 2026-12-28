@@ -2,6 +2,7 @@
 // device labels, lists typed into a field, and the actions the tabs call.
 import type { MouseEvent } from 'react';
 import type { Change } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import type { Device } from './api';
 import { normalizeDay, type NatRule, type Redirect, type Rule, type Schedule, type Values, WEEKDAYS } from './model';
 
@@ -81,7 +82,7 @@ export interface Actions {
 
 export const deleteChange = (section: string): Change[] => [{ op: 'delete', config: 'firewall', section }];
 
-const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
 
 /** A counter for a table cell: 3.4k, 222.9k. */
 export function hitsText(n: number | undefined): string {

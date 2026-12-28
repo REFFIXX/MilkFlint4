@@ -55,7 +55,7 @@ export function holdBackChoices(now: HoldBack): HoldBack[] {
 
 /** What the period is, for the setting's "Why?" */
 export const HOLD_BACK_WHAT =
-  'After the router has scheduled a Wi-Fi 6 device’s turn to send, the device may not try to send on its own again for this long.';
+  'After a turn the router scheduled, a Wi-Fi 6 device may not try to send on its own again for this long.';
 
 /** What a choice does, in a sentence */
 export function holdBackChoiceHint(choice: HoldBack): string {
@@ -63,9 +63,9 @@ export function holdBackChoiceHint(choice: HoldBack): string {
     case 'short':
       return 'The shortest keeps a device’s sending from getting stuck while the router is busy.';
     case 'openwrt':
-      return 'With this long a period, a busy router can leave a device’s sending stuck for a moment at a time.';
+      return 'With a long period, a busy router can leave a device’s sending stuck for a moment at a time.';
     case 'custom':
-      return 'The periods set on this radio aren’t one of the two choices; they are kept until you pick one.';
+      return 'The periods set on this radio aren’t one of the two choices. They are kept until you pick one.';
   }
 }
 

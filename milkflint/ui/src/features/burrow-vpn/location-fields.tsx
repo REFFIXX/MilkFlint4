@@ -152,11 +152,7 @@ export function CountryCityFields({
   );
   return (
     <>
-      <Field
-        id={`burrow-country-${instance}`}
-        label="Country"
-        hint="Optional country used by provider location selection. Leave empty to let Burrow pick."
-      >
+      <Field id={`burrow-country-${instance}`} label="Country" hint="Country of the server. Leave empty to let Burrow pick.">
         {countryOpts.length > 1 ? (
           <SearchSelect
             id={`burrow-country-${instance}`}
@@ -179,7 +175,7 @@ export function CountryCityFields({
           />
         )}
       </Field>
-      <Field id={`burrow-city-${instance}`} label="City" hint="Optional city in the chosen country.">
+      <Field id={`burrow-city-${instance}`} label="City" hint="City in the chosen country, if you want one.">
         {cities.length > 0 ? (
           <SearchSelect
             id={`burrow-city-${instance}`}

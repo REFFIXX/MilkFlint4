@@ -1,6 +1,7 @@
 // The Network Quality charts' data: lines of timed points from the probe's
 // samples or history, and what the chart, its table and the CSV read from
 // them. Pure functions, so they are easy to check (ui/tests).
+import { LOCALE } from '@/lib/locale';
 import type { Bucket, History, Sample, Stat } from './api';
 
 export interface LinePoint {
@@ -226,8 +227,8 @@ export function timeTicks(start: number, end: number): { t: number; label: strin
     out.push({
       t: at,
       label: days
-        ? date.toLocaleDateString(undefined, { weekday: 'short' })
-        : date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+        ? date.toLocaleDateString(LOCALE, { weekday: 'short' })
+        : date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
     });
   }
   return out;
@@ -347,8 +348,8 @@ export function lossSliceAt(
 export function formatSliceTime(from: number, to: number, spanSeconds: number): string {
   const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   if (to - from < 60) opts.second = '2-digit';
-  const time = (t: number): string => new Date(t * 1000).toLocaleTimeString(undefined, opts);
-  const day = spanSeconds > 36 * 3600 ? `${new Date(from * 1000).toLocaleDateString(undefined, { weekday: 'short' })} ` : '';
+  const time = (t: number): string => new Date(t * 1000).toLocaleTimeString(LOCALE, opts);
+  const day = spanSeconds > 36 * 3600 ? `${new Date(from * 1000).toLocaleDateString(LOCALE, { weekday: 'short' })} ` : '';
   return `${day}${time(from)}–${time(to)}`;
 }
 

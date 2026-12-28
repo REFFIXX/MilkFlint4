@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePoll } from '@/hooks/use-poll';
 import { formatBytes } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn, errorMessage } from '@/lib/utils';
 import { deleteRun, getRuns, memberRuns, type RunSummary } from './api';
 import { parseExport } from './export';
@@ -15,7 +16,7 @@ import { type RunData, type RunReader, useRunData } from './run-data';
 import { RunReport } from './run-report';
 
 const when = (epoch: number): string =>
-  new Date(epoch * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(epoch * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 
 function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => void }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -40,8 +41,8 @@ function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => vo
           <DialogHeader>
             <DialogTitle>Delete this run?</DialogTitle>
             <DialogDescription>
-              {run.plan ?? 'The run'} of {when(run.created_wall)} goes from the router, for every device. A file you downloaded of
-              it stays as it is.
+              {run.plan ?? 'The run'} of {when(run.created_wall)} is deleted from the router for every device. Files you
+              downloaded stay.
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
@@ -119,7 +120,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
     <Card>
       <CardHeading
         title="Past runs"
-        description="The router keeps the last few until it restarts: download a run’s report to keep it"
+        description="The router keeps the last few runs until it restarts. Download a report to keep it."
         action={
           <>
             <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
@@ -223,7 +224,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
             </div>
             <RunReport
               data={file.data}
-              note={`From a file saved ${new Date(file.exported).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}; the checks use this browser’s thresholds.`}
+              note={`From a file saved ${new Date(file.exported).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}. The checks use this browser’s thresholds.`}
             />
           </div>
         )}

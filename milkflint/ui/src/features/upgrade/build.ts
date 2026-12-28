@@ -158,10 +158,10 @@ async function read<T>(url: string, schema: z.ZodType<T>): Promise<T> {
   try {
     answer = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
   } catch {
-    throw new Error('The build service of OpenWrt does not answer. Is this device online?');
+    throw new Error('OpenWrt’s build service does not answer. Is this device online?');
   }
   if (answer.status === 404) throw new NotThere(url);
-  if (!answer.ok) throw new Error(`The build service of OpenWrt answered ${String(answer.status)}. Try again later.`);
+  if (!answer.ok) throw new Error(`OpenWrt’s build service answered ${String(answer.status)}. Try again later.`);
   return schema.parse(await answer.json());
 }
 class NotThere extends Error {}
@@ -212,7 +212,7 @@ export async function checkForNew(info: BuildInfo, board: Board): Promise<Check>
     });
     const lost = essentialsMissing(plan, defaultsNow, allSet);
     if (lost.length > 0)
-      throw new Error(`OpenWrt ${version} has no ${lost.join(', ')} for this router. Use the firmware selector of OpenWrt.`);
+      throw new Error(`OpenWrt ${version} has no ${lost.join(', ')} for this router. Use the OpenWrt firmware selector.`);
     return { kind: 'offer', offer: { version, revision, profile, target, plan } };
   } catch (err) {
     if (err instanceof NotThere) return { kind: 'unknown', version };
@@ -297,7 +297,7 @@ export async function buildImage(
     } catch (err) {
       if (signal.aborted) throw err;
       // the service goes on without this page: a short break in the line is no failure
-      if (++silent > 12) throw new Error('The build service of OpenWrt does not answer any more. Try again.', { cause: err });
+      if (++silent > 12) throw new Error('OpenWrt’s build service stopped answering. Try again.', { cause: err });
       await pause(pollMs, signal);
       continue;
     }
@@ -311,7 +311,7 @@ export async function buildImage(
     try {
       said = buildSchema.parse(JSON.parse(text));
     } catch {
-      if (answer.ok) throw new Error('The build service of OpenWrt gave an answer that is not known here.');
+      if (answer.ok) throw new Error('OpenWrt’s build service gave an unknown answer.');
     }
     if (answer.status === 202) {
       hash = said.request_hash ?? hash;
@@ -326,8 +326,7 @@ export async function buildImage(
           : `The build service answered ${String(answer.status)}.`,
       );
     const image = pickImage(said.images ?? [], { target: offer.target, filesystem, efi: info.efi });
-    if (image === undefined || said.bin_dir === undefined)
-      throw new Error('There is no image in the answer that fits this router.');
+    if (image === undefined || said.bin_dir === undefined) throw new Error('The answer has no image for this router.');
     return { url: `${info.server}/store/${said.bin_dir}/${image.name}`, name: image.name, sha256: image.sha256 };
   }
 }

@@ -132,7 +132,7 @@ function failureOf(error: FormatStatus['error'], connected: boolean): [title: st
     return [connected ? 'The format did not finish' : removed, 'It is not ready to use. Its files are probably gone.'];
   if (error === 'mount')
     return connected
-      ? ['The router cannot open the disk', 'The format is complete, but the router could not connect the disk after it.']
+      ? ['The router cannot open the disk', 'The format is complete, but the router could not connect the disk afterward.']
       : [removed, 'The work stopped before sharing started.'];
   if (!connected) return [removed, <>{NOTHING_ERASED} The disk was disconnected before the work started.</>];
   return error === 'busy'

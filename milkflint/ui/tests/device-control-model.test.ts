@@ -467,7 +467,7 @@ test('times in words', () => {
   assert.equal(daysText(bedtime), 'every night');
   assert.equal(daysText({ ...schoolHours, days: ['Sat', 'Sun'] }), 'at weekends');
   assert.equal(daysText({ ...bedtime, days: ['Fri', 'Sat'] }), 'on Friday and Saturday nights');
-  assert.equal(daysText({ ...schoolHours, days: ['Mon', 'Wed', 'Fri'] }), 'on Mon, Wed and Fri');
+  assert.equal(daysText({ ...schoolHours, days: ['Mon', 'Wed', 'Fri'] }), 'on Mon, Wed, and Fri');
   assert.equal(daysText({ ...schoolHours, days: ['Mon', 'Tue', 'Wed', 'Thu'] }), 'on Mon–Thu');
   assert.equal(daysText({ ...bedtime, days: ['Sun'] }), 'on Sunday nights');
   assert.equal(scheduleSummary([schoolNights], false), 'Off 21:00–07:00 on school nights');

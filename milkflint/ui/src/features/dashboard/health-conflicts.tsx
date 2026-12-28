@@ -50,7 +50,7 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       tone: 'warning',
       icon: TriangleAlertIcon,
       title: 'Hardware offload bypasses Smart Queue',
-      detail: 'Re-save Performance Tuning to turn hardware offload off so CAKE applies.',
+      detail: 'Save Performance Tuning again to turn off hardware offload.',
       actionLabel: 'Performance Tuning',
       actionHref: href('tuning'),
     });
@@ -61,7 +61,7 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       tone: 'info',
       icon: GaugeIcon,
       title: 'Smart Queue set above 1.5 Gbit/s',
-      detail: 'Software CAKE above ~1.5 Gbit/s can max out CPU. Check latency under load.',
+      detail: 'CAKE can max out the CPU at this speed. Check latency under load.',
       actionLabel: 'Smart Queue',
       actionHref: href('sqm'),
     });

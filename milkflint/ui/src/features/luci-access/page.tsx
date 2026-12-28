@@ -118,9 +118,9 @@ export function LuciAccessPage(): ReactElement {
           setNotice(
             enable
               ? minutes === 0
-                ? 'LuCI Access enabled (always on).'
-                : `LuCI Access enabled (auto-off in ${minutes === 1440 ? '24 hours' : '1 hour'}).`
-              : 'LuCI Access disabled.',
+                ? 'LuCI Access is on, with no auto-off.'
+                : `LuCI Access is on (auto-off in ${minutes === 1440 ? '24 hours' : '1 hour'}).`
+              : 'LuCI Access is off.',
           );
         }
         return true;
@@ -183,7 +183,7 @@ export function LuciAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="LuCI Access" description="Native LuCI and third-party LuCI app launcher." />
+      <PageHeader title="LuCI Access" description="Open LuCI and third-party LuCI apps." />
       <div className="flex flex-col gap-4">
         {failed !== undefined ? (
           <ApplyStatus state={{ phase: 'failed', message: failed }} />
@@ -198,7 +198,7 @@ export function LuciAccessPage(): ReactElement {
             <AlertTitle>LuCI Access turned off automatically</AlertTitle>
             <AlertDescription>
               <p>
-                Your maintenance timer ended, so <code className="font-mono">/cgi-bin/luci/</code> redirects back to MilkFlint4.
+                The timer ended, so <code className="font-mono">/cgi-bin/luci/</code> opens MilkFlint4 again.
               </p>
             </AlertDescription>
           </Alert>
@@ -217,7 +217,7 @@ export function LuciAccessPage(): ReactElement {
                       id="luci-start"
                       label="Start page"
                       {...explain(
-                        'What opens at the router’s address. With LuCI there, both are open all the time, and MilkFlint4 is at /milkflint/. The web server restarts. LuCI stays installed either way.',
+                        'What opens at the router’s address. If you choose LuCI, both stay open all the time and MilkFlint4 is at /milkflint/. The web server restarts. LuCI stays installed either way.',
                         ['milkflint.luci.start', 'uhttpd.main.index_page'],
                       )}
                     >
@@ -238,7 +238,7 @@ export function LuciAccessPage(): ReactElement {
                         id="luci-access"
                         label="LuCI Access"
                         {...explain(
-                          'While this is off, /cgi-bin/luci/ comes back to MilkFlint4. Turn it on only for third-party LuCI apps such as Adblock Lean Plus, QoS-Ex and Darkmoon. The web server restarts. Keep core router and Wi-Fi settings in MilkFlint4 so the two interfaces do not overwrite each other.',
+                          'While this is off, /cgi-bin/luci/ opens MilkFlint4. The web server restarts when you change this.',
                           ['milkflint.luci.access', 'uhttpd.main.ucode_prefix'],
                           { recommended: 'Off unless running a third-party LuCI app' },
                         )}
@@ -255,11 +255,9 @@ export function LuciAccessPage(): ReactElement {
                       <Field
                         id="luci-timer"
                         label="Auto-off timer"
-                        {...explain(
-                          'Automatically turns LuCI Access back off after a maintenance window so it is not left exposed longer than needed.',
-                          ['milkflint.luci.until'],
-                          { recommended: '1 hour' },
-                        )}
+                        {...explain('Turns LuCI Access off again after the time you choose.', ['milkflint.luci.until'], {
+                          recommended: '1 hour',
+                        })}
                       >
                         <Select
                           value={duration}
@@ -310,8 +308,8 @@ export function LuciAccessPage(): ReactElement {
                   apps.length === 0
                     ? 'No third-party LuCI apps installed.'
                     : on || beside
-                      ? 'Jump straight to a third-party app without hunting through LuCI menus.'
-                      : 'Press one to open it. LuCI Access goes on for an hour, and then off again by itself.'
+                      ? 'Open a third-party app directly.'
+                      : 'Press an app to open it. LuCI Access turns on for an hour, then off again by itself.'
                 }
                 action={
                   apps.length > 0 ? (
@@ -361,8 +359,8 @@ export function LuciAccessPage(): ReactElement {
             <Alert>
               <AlertTitle>Use LuCI for extra packages, not the core router</AlertTitle>
               <AlertDescription>
-                LuCI is for third-party apps such as Adblock Lean Plus, QoS-Ex and Darkmoon. Keep core router and Wi-Fi settings
-                in MilkFlint4 so the two interfaces do not overwrite each other.
+                Examples are Adblock Lean Plus, QoS-Ex and Darkmoon. Keep core router and Wi-Fi settings in MilkFlint4, so the two
+                interfaces do not overwrite each other.
               </AlertDescription>
             </Alert>
           </>

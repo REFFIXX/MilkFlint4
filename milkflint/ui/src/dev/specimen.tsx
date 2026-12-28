@@ -154,7 +154,7 @@ export function SpecimenPage(): ReactElement {
         </div>
       </Section>
 
-      <Section title="Colour tokens">
+      <Section title="Color tokens">
         <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
           {COLOR_TOKENS.map((t) => (
             <div key={t} className="flex items-center gap-3 text-sm">
@@ -363,7 +363,7 @@ export function SpecimenPage(): ReactElement {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Erase everything and restart?</DialogTitle>
-                <DialogDescription>Wi-Fi will be off afterwards: you&apos;ll need a cable to sign in again.</DialogDescription>
+                <DialogDescription>Wi-Fi will be off afterward: you&apos;ll need a cable to sign in again.</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline">Cancel</Button>

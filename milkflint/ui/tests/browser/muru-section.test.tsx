@@ -136,7 +136,7 @@ test('the last flag switched off turns the master off too', async () => {
   await expect.element(screen.getByRole('switch', { name: 'Uplink MU-MIMO' })).not.toBeInTheDocument();
 });
 
-test('MU-MIMO off in Networks & radios: the switch says so and "In use now" leaves it out', async () => {
+test('MU-MIMO off in Networks & Radios: the switch says so and "In use now" leaves it out', async () => {
   const screen = await render(<Harness band={{ muMimo: false }} />);
   await expect.element(screen.getByText(/Needs beamforming and MU-MIMO on/)).toBeVisible();
   await expect.element(screen.getByText('Download OFDMA', { exact: true })).toBeVisible();
@@ -164,10 +164,10 @@ test('a Wi-Fi 5 band has one switch, downlink MU-MIMO', async () => {
     .toHaveTextContent(JSON.stringify({ mimoDl: true, ofdmaDl: true, mimoUl: false, ofdmaUl: false }));
 });
 
-test('an older Wi-Fi mode gets a pointer to Networks & radios, no switches', async () => {
+test('an older Wi-Fi mode gets a pointer to Networks & Radios, no switches', async () => {
   const screen = await render(<Harness band={{ modePrefix: 'HT', width: '40' }} />);
   await expect.element(screen.getByText(/Needs Wi-Fi 5 or newer/)).toBeVisible();
-  await expect.element(screen.getByRole('link', { name: 'Change it on Networks & radios' })).toBeVisible();
+  await expect.element(screen.getByRole('link', { name: 'Change it on Networks & Radios' })).toBeVisible();
   await expect.element(screen.getByRole('switch', { name: 'Downlink MU-MIMO' })).not.toBeInTheDocument();
 });
 

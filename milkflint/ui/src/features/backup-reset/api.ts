@@ -62,7 +62,7 @@ export function uploadBackup(file: File): Promise<void> {
       reject(new Error('Upload timed out before the router finished receiving the backup.'));
     };
     request.onabort = () => {
-      reject(new Error('Upload was cancelled.'));
+      reject(new Error('Upload was canceled.'));
     };
     request.send(form);
   });
@@ -96,9 +96,9 @@ export async function listOwnFiles(): Promise<OwnFile[]> {
 }
 
 const OWN_FILE_ERRORS: Record<string, string> = {
-  absolute: 'Write the whole path, such as /root/scripts.',
-  letters: 'OpenWrt can’t keep a path with a space or a special character. Rename it, or keep the folder it is in.',
-  here: 'This folder is not part of the router’s own storage, or it is empty after each start.',
+  absolute: 'Enter the full path, such as /root/scripts.',
+  letters: 'OpenWrt can’t keep a path with spaces or special characters. Rename it, or keep its parent folder.',
+  here: 'This folder is not on the router’s own storage, or it is emptied at each restart.',
   input: 'The router refused this list.',
   write: 'The router could not save the list. Its storage may be full.',
 };

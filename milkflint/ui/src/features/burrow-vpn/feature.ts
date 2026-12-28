@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'burrow-vpn',
   title: 'Burrow VPN',
-  description: 'Provider-based WireGuard tunnels, routing, and kill switch.',
+  description: 'WireGuard tunnels to VPN providers, with routing and a kill switch.',
   icon: WaypointsIcon,
   group: 'vpn',
   order: 30,

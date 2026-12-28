@@ -107,7 +107,10 @@ export function useApply(onApplied?: () => void): {
         armed = plan !== undefined && (await armUndo(plan));
         if (trial && !armed) {
           await revertAll(plan?.configs ?? []);
-          setState({ phase: 'failed', message: 'The router could not keep a copy of the settings, so nothing was tried.' });
+          setState({
+            phase: 'failed',
+            message: 'The router could not keep a copy of the settings, so it did not try the change.',
+          });
           return false;
         }
         const applied = checkFirewall ? await applyWithRollback(FIREWALL_ROLLBACK_SECONDS) : await applyUnchecked();
@@ -134,7 +137,7 @@ export function useApply(onApplied?: () => void): {
             setState({
               phase: 'failed',
               title: 'Saved, but service didn’t update',
-              hint: 'Your UCI settings were saved — check Logs or retry toggling the service.',
+              hint: 'Your settings were saved. Check Logs, or turn the service off and on again.',
               tone: 'warning',
               message: errorMessage(err),
             });

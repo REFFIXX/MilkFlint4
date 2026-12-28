@@ -37,7 +37,7 @@ export type Renew =
 /** Why this firmware can't serve HTTPS. */
 export function cantServeText(s: HttpsStatus): string {
   return s.tls
-    ? 'This firmware has no certificate and nothing to make one with: px5g, from the luci-ssl package, isn’t installed.'
+    ? 'This firmware has no certificate and can’t make one, because px5g (from the luci-ssl package) isn’t installed.'
     : 'This firmware lacks uhttpd’s TLS library (libustream-mbedtls, from the luci-ssl package).';
 }
 
@@ -144,7 +144,7 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
   if (config === undefined) {
     return {
       badge: <Badge variant="warning">No settings</Badge>,
-      text: 'uhttpd, the router’s web server, has no settings: its main section is missing from /etc/config/uhttpd. Put it back by hand, or restore a backup.',
+      text: 'The router’s web server, uhttpd, has no settings. Its main section is missing from /etc/config/uhttpd. Put it back by hand, or restore a backup.',
       next: (
         <a href={href('backup-reset')} className={link}>
           Backup &amp; reset
@@ -169,7 +169,7 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
   if (status.https.length === 0) {
     return {
       badge: <Badge variant="warning">Not answering yet</Badge>,
-      text: 'The web server makes its certificate as it starts, so a restart of the router (or of uhttpd) brings HTTPS up.',
+      text: 'The web server makes its certificate when it starts. Restart the router (or uhttpd) to bring HTTPS up.',
       next: (
         <a href={href('backup-reset')} className={link}>
           Restart the router

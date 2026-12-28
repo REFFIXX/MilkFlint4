@@ -75,15 +75,15 @@ function opensEverything(f: SheetForm, cfg: FirewallConfig): { from: string; to:
   if (f.proto.length > 0 && !f.proto.some((p) => p === 'all' || PORT_PROTOS.includes(p))) return undefined;
   if ((['dest_port', 'src_ip', 'src_mac'] as const).some((k) => (f.conds[k]?.include.length ?? 0) > 0)) return undefined;
   return {
-    from: f.src === ANY ? 'every network, the internet included' : zonePhrase(f.src, 'src', cfg),
-    to: f.dest === ROUTER ? 'the router, its login included' : `the devices on ${zonePhrase(f.dest, 'dest', cfg)}`,
+    from: f.src === ANY ? 'every network, including the internet' : zonePhrase(f.src, 'src', cfg),
+    to: f.dest === ROUTER ? 'the router, including its sign-in page' : `the devices on ${zonePhrase(f.dest, 'dest', cfg)}`,
   };
 }
 
 function validate(f: SheetForm, cfg: FirewallConfig): Errors {
   const e: Errors = {};
   if (!isShortName(f.name)) e.name = 'A short name, e.g. Allow-WireGuard.';
-  if (f.src === ROUTER && f.dest === ROUTER) e.path = 'From the router to the router isn’t something a rule can match.';
+  if (f.src === ROUTER && f.dest === ROUTER) e.path = 'A rule can’t match traffic from the router to itself.';
   if (f.proto.some((p) => !/^[a-z0-9-]+$/.test(p))) e.proto = 'Protocol names or numbers, e.g. tcp, udp, icmp, all.';
   for (const c of conditions) {
     const v = f.conds[c.key];
@@ -99,10 +99,11 @@ function validate(f: SheetForm, cfg: FirewallConfig): Errors {
       (c.key === 'src_ip' || c.key === 'dest_ip') &&
       all.some((a) => a.includes(':') !== (f.family === 'ipv6'))
     ) {
-      e[c.key] = `Only ${f.family === 'ipv4' ? 'IPv4' : 'IPv6'} addresses: the rule is for that only.`;
+      e[c.key] = `The rule covers only ${f.family === 'ipv4' ? 'IPv4' : 'IPv6'} addresses.`;
     }
   }
-  if (!f.openAll && opensEverything(f, cfg) !== undefined) e.open = 'Add the ports it needs, or tick to open every port.';
+  if (!f.openAll && opensEverything(f, cfg) !== undefined)
+    e.open = 'Add the ports it needs, or check the box to open every port.';
   if (f.limit.trim() !== '' && !/^\d+\/(s|sec|second|m|min|minute|h|hour|d|day)$/i.test(f.limit.trim()))
     e.limit = 'A rate like 10/second or 100/minute.';
   else if (f.limitBurst.trim() !== '' && !/^\d+$/.test(f.limitBurst.trim())) e.limit = 'The burst is a number of packets.';
@@ -350,7 +351,7 @@ export function RuleSheet({
           <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
             {rule !== undefined && isBuiltIn(rule)
               ? builtInRules[rule.name ?? '']
-              : 'A traffic rule: the first in its chain that matches decides.'}
+              : 'The first matching rule in a chain decides.'}
           </SheetDescription>
           <div role="tablist" aria-label="Rule" className="mt-3 flex gap-5">
             {tabs.map((t) => (
@@ -487,7 +488,7 @@ export function RuleSheet({
                   <div>
                     <h3 className="text-sm font-semibold">Conditions</h3>
                     <p className="text-xs text-muted-foreground">
-                      Several values in one condition are alternatives; every condition must hold.
+                      Every condition must match. Several values in one condition are alternatives.
                     </p>
                   </div>
                   {conditions
@@ -595,8 +596,8 @@ export function RuleSheet({
                     {/* nothing is open yet: say what saving would do, and ask for a second thought */}
                     <AlertTitle>Saving this opens every port</AlertTitle>
                     <AlertDescription>
-                      If you save this rule, {open.from} can reach every port on {open.to}. Please reconsider: add the ports it
-                      needs as a condition (or the addresses it comes from).
+                      If you save this rule, {open.from} can reach every port on {open.to}. Add the ports it needs as a condition,
+                      or the addresses it comes from.
                       <label className="mt-1 flex items-center gap-2 text-foreground">
                         <input
                           type="checkbox"
@@ -631,14 +632,14 @@ export function RuleSheet({
                           label: 'reject',
                           icon: BanIcon,
                           tone: 'block',
-                          hint: 'Block it with a reply: the sender knows at once.',
+                          hint: 'Block it with a reply, so the sender knows at once.',
                         },
                         {
                           value: 'DROP',
                           label: 'drop',
                           icon: EarOffIcon,
                           tone: 'block',
-                          hint: 'Block it silently: the sender waits, then gives up.',
+                          hint: 'Block it silently. The sender waits, then gives up.',
                         },
                       ]}
                     />
@@ -675,7 +676,7 @@ export function RuleSheet({
                     />
                   </div>
                   <p className={cn('text-xs', errors.limit === undefined ? 'text-muted-foreground' : 'text-destructive')}>
-                    {errors.limit ?? 'Matches only this often, e.g. 10/second; the rest go on to the next rule.'}
+                    {errors.limit ?? 'Matches only this often, e.g. 10/second. The rest go on to the next rule.'}
                   </p>
                 </div>
                 <div className="grid gap-1.5">
@@ -691,7 +692,7 @@ export function RuleSheet({
                     }}
                   />
                   <p className={cn('text-xs', errors.log === undefined ? 'text-muted-foreground' : 'text-destructive')}>
-                    {errors.log ?? 'Logs what it matches to the kernel log (Logs page), each line starting with this.'}
+                    {errors.log ?? 'Logs matches to the kernel log (Logs page). Each line starts with this text.'}
                   </p>
                 </div>
                 <SwitchRow
@@ -705,7 +706,7 @@ export function RuleSheet({
                       Rule on <Opt>enabled</Opt>
                     </span>
                   }
-                  hint="Off keeps it here without it doing anything."
+                  hint="Off keeps the rule here, but it does nothing."
                 />
               </>
             )}

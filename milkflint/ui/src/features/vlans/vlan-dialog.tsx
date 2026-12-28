@@ -147,8 +147,8 @@ export function VlanDialog({
           <DialogTitle>{draft.isNew ? 'Add VLAN network' : `Edit ${current?.label ?? draft.label}`}</DialogTitle>
           <DialogDescription>
             {isMain
-              ? 'Update the Main Network (VLAN 1) gateway, DHCP pool, physical ports, and Wi-Fi SSIDs.'
-              : 'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Bound untagged ports move off their previous network automatically.'}
+              ? 'Gateway, DHCP pool, ports, and Wi-Fi of the Main Network (VLAN 1).'
+              : 'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Untagged ports you pick leave their previous network.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -171,7 +171,7 @@ export function VlanDialog({
               {...explain(
                 isMain
                   ? 'Main Network uses untagged VLAN 1 on br-lan.'
-                  : '802.1Q VLAN tag (2–4094). Used for the interface name (vlan<ID>) and optional tagged trunk ports.',
+                  : '802.1Q VLAN tag (2–4094). It names the interface (vlan<ID>) and tags trunk ports.',
                 [`milkflint.${draft.id}.vid`],
                 isMain ? undefined : { recommended: 'Match your managed switch VLAN ID' },
               )}
@@ -221,7 +221,7 @@ export function VlanDialog({
           </div>
           {mainNotStatic && (
             <p className="-mt-3 text-xs text-muted-foreground">
-              Main Network uses {current.proto} addressing (Access Point mode). Edit addressing on the Operating Mode page.
+              Main Network uses {current.proto} addressing (Access Point mode). Change it on the Operating Mode page.
             </p>
           )}
 
@@ -249,7 +249,7 @@ export function VlanDialog({
                       p.isWan
                         ? 'In use for an internet connection. Move that to another port first.'
                         : owner !== undefined
-                          ? `Currently on ${owner.label} — click to move here`
+                          ? `Currently on ${owner.label}. Click to move it here.`
                           : p.label
                     }
                     onClick={() => {
@@ -295,7 +295,7 @@ export function VlanDialog({
             {errors.taggedPorts !== undefined && <p className="text-xs text-destructive">{errors.taggedPorts}</p>}
             {mainLockout && (
               <p role="alert" className="text-xs text-destructive">
-                Main Network must keep at least one physical port or Wi-Fi network so you don’t lose access to MilkFlint.
+                Keep at least one port or Wi-Fi network on Main Network, or you lose access to MilkFlint.
               </p>
             )}
           </div>
@@ -410,8 +410,8 @@ export function VlanDialog({
                   label={isMain ? 'DNS servers for this network' : 'DNS servers for this VLAN'}
                   hint={
                     isMain
-                      ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. A server on another VLAN works too: the firewall then opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
-                      : 'Optional IPv4 DNS addresses, separated by commas. Devices on this VLAN will use these instead of the router. A server on another network of this router works too: the firewall then lets this VLAN reach only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
+                      ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another VLAN, the firewall opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
+                      : 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another network of this router, the firewall opens only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
                   }
                   error={errors.dnsServers}
                 >
@@ -453,7 +453,7 @@ export function VlanDialog({
                   id="vlan-block-admin"
                   label="Block router admin access"
                   {...explain(
-                    'Blocks SSH and the MilkFlint web UI from this VLAN while keeping DHCP (UDP 67–68) and DNS (TCP/UDP 53) open.',
+                    'Blocks SSH and the web interface from this VLAN. DHCP (UDP 67–68) and DNS (TCP/UDP 53) stay open.',
                     [],
                     { recommended: 'On for untrusted VLANs' },
                   )}
@@ -470,7 +470,7 @@ export function VlanDialog({
                   id="vlan-block-wan-subnet"
                   label="Block WAN subnet"
                   {...explain(
-                    'Blocks traffic from this VLAN to private RFC1918 addresses upstream of the WAN port (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) — ideal when MilkFlint sits behind an ISP modem/router.',
+                    'Blocks this VLAN from private addresses beyond the WAN port (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16).',
                     [],
                     { recommended: 'On when double-NATed behind another router' },
                   )}

@@ -4,6 +4,7 @@
 // time and count; the whole is also said in words, for screen readers.
 import { type PointerEvent, type ReactElement, useState } from 'react';
 import { formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 
 const SLOTS = 288;
@@ -101,7 +102,9 @@ export function DropRibbon({
               )}
               style={{ left: `${String((at / SLOTS) * 100)}%` }}
             >
-              <span className="tabular">{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              <span className="tabular">
+                {time.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+              </span>
               <span className="text-muted-foreground">, </span>
               <span className="font-medium tabular">{formatNumber(count ?? 0)}</span>
               <span className="text-muted-foreground"> {count === 1 ? 'drop' : 'drops'}</span>

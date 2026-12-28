@@ -4,6 +4,7 @@
 // is a job that's switched off: LuCI's Scheduled Tasks and the Scheduled
 // tasks page both show it so. Then each job's times: when it next runs, and
 // in words. Plain data, so the tests check it.
+import { LOCALE } from '@/lib/locale';
 
 export type Fields = readonly [string, string, string, string, string];
 
@@ -79,9 +80,9 @@ const JOB = /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S.*)$/;
 
 /** A job's text: its fields and command, or why cron won't read it. */
 function parseJob(text: string): { job: Omit<Job, 'enabled'> } | { error: string } {
-  if (text.startsWith('@')) return { error: 'this router’s cron doesn’t take @ words (like @daily): write the five times' };
+  if (text.startsWith('@')) return { error: 'this router’s cron doesn’t accept @ words (like @daily). Write the five times' };
   const m = JOB.exec(text);
-  if (m === null) return { error: 'a job is five times (minute, hour, day, month, weekday) then the command' };
+  if (m === null) return { error: 'a job is five times (minute, hour, day, month, weekday), then the command' };
   const fields = [m[1], m[2], m[3], m[4], m[5]].map((f) => f ?? '') as unknown as Fields;
   for (const [i, f] of fields.entries()) {
     const spec = SPECS[i];
@@ -253,8 +254,8 @@ export function describeTimes(fields: Fields): string {
   if (hourStep !== undefined) return `every ${String(hourStep)} hours at :${pad(m)}${daily}`;
   if (t.hours.length <= 4) {
     const times = t.hours.map((h) => clock(h, m));
-    const list = times.length === 1 ? times[0] : `${times.slice(0, -1).join(', ')} and ${times.at(-1) ?? ''}`;
-    return `at ${list ?? ''} ${days}`;
+    const list = new Intl.ListFormat(LOCALE).format(times);
+    return `at ${list} ${days}`;
   }
   return raw;
 }

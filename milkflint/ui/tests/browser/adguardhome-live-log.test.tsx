@@ -109,7 +109,7 @@ test('a log that is turned off, and a router that does not answer', async () => 
   router.items = [];
   router.off = true;
   const screen = await draw();
-  await expect.element(screen.getByText(/turned off in AdGuard Home/)).toBeVisible();
+  await expect.element(screen.getByText(/The query log is off/)).toBeVisible();
   await cleanup();
   router.fails = 'AdGuard Home didn’t give its log. It may still be starting.';
   const again = await draw();

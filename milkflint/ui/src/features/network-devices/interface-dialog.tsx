@@ -87,7 +87,7 @@ function InterfaceDialogBody({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add network interface' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>Configure protocol, attached device, routing, and boot behaviour.</DialogDescription>
+        <DialogDescription>Set the protocol, device, routing, and start at boot.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (
@@ -107,7 +107,7 @@ function InterfaceDialogBody({
         <Field
           id="iface-proto"
           label="Protocol"
-          {...explain('Address assignment method for this interface.', [`network.${d.name !== '' ? d.name : 'iface'}.proto`])}
+          {...explain('How this interface gets its address.', [`network.${d.name !== '' ? d.name : 'iface'}.proto`])}
         >
           <Select
             value={PROTOS.some((p) => p.value === d.proto) ? d.proto : 'custom'}
@@ -173,10 +173,9 @@ function InterfaceDialogBody({
             <Field
               id="iface-local-gre"
               label="Local endpoint"
-              {...explain(
-                'Optional local source IP for the outer GRE packets. Leave blank to auto-detect from the bound interface.',
-                [`network.${d.name !== '' ? d.name : 'gre0'}.${isGre6Proto(d.proto) ? 'ip6addr' : 'ipaddr'}`],
-              )}
+              {...explain('Source address of the outer packets. Leave blank to detect it from the bound interface.', [
+                `network.${d.name !== '' ? d.name : 'gre0'}.${isGre6Proto(d.proto) ? 'ip6addr' : 'ipaddr'}`,
+              ])}
               error={isGre6Proto(d.proto) ? errors.ip6addr : errors.ipaddr}
             >
               <Input
@@ -193,10 +192,9 @@ function InterfaceDialogBody({
             <Field
               id="iface-tunlink"
               label="Bound interface (tunlink)"
-              {...explain(
-                'Optional OpenWrt logical interface (for example wan) whose routes and address carry the outer tunnel.',
-                [`network.${d.name !== '' ? d.name : 'gre0'}.tunlink`],
-              )}
+              {...explain('The interface that carries the outer tunnel, for example wan (optional).', [
+                `network.${d.name !== '' ? d.name : 'gre0'}.tunlink`,
+              ])}
             >
               <Input
                 id="iface-tunlink"
@@ -211,7 +209,7 @@ function InterfaceDialogBody({
             <Field
               id="iface-ikey"
               label="Input key"
-              {...explain('Optional 32-bit GRE key required on incoming packets.', [
+              {...explain('Optional 32-bit key that incoming packets must have.', [
                 `network.${d.name !== '' ? d.name : 'gre0'}.ikey`,
               ])}
               error={errors.ikey}
@@ -230,9 +228,7 @@ function InterfaceDialogBody({
             <Field
               id="iface-okey"
               label="Output key"
-              {...explain('Optional 32-bit GRE key stamped on outgoing packets.', [
-                `network.${d.name !== '' ? d.name : 'gre0'}.okey`,
-              ])}
+              {...explain('Optional 32-bit key on outgoing packets.', [`network.${d.name !== '' ? d.name : 'gre0'}.okey`])}
               error={errors.okey}
             >
               <Input
@@ -249,7 +245,7 @@ function InterfaceDialogBody({
             <Field
               id="iface-ttl"
               label="TTL"
-              {...explain('Outer packet Time-To-Live (1–255). Leave blank for kernel default.', [
+              {...explain('TTL of the outer packets (1–255). Leave blank for the default.', [
                 `network.${d.name !== '' ? d.name : 'gre0'}.ttl`,
               ])}
               error={errors.ttl}
@@ -270,10 +266,9 @@ function InterfaceDialogBody({
               <Field
                 id="iface-df"
                 label="Don't Fragment (DF)"
-                {...explain(
-                  'Sets the IPv4 Don’t Fragment bit on outer GRE packets. Disable if PMTU discovery is blocked upstream.',
-                  [`network.${d.name !== '' ? d.name : 'gre0'}.df`],
-                )}
+                {...explain('Sets Don’t Fragment on the outer packets. Turn it off if path MTU discovery is blocked upstream.', [
+                  `network.${d.name !== '' ? d.name : 'gre0'}.df`,
+                ])}
               >
                 <Switch
                   id="iface-df"
@@ -393,7 +388,7 @@ function InterfaceDialogBody({
           <Field
             id="iface-mac"
             label="Legacy MAC override"
-            {...explain('Prefer setting MAC overrides on Devices rather than on the logical interface.', [])}
+            {...explain('Set the MAC address on Devices instead if you can.', [])}
             error={errors.macaddr}
           >
             <div className="flex flex-wrap gap-2">

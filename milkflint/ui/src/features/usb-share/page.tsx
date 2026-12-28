@@ -589,7 +589,7 @@ export function UsbSharePage(): ReactElement {
                 </CardContent>
               </Card>
             )}
-            <p className="text-sm text-muted-foreground">Only USB disks show here. The router’s own storage is never offered.</p>
+            <p className="text-sm text-muted-foreground">Only USB disks show here, never the router’s own storage.</p>
             {message !== undefined && (
               <div
                 role="status"

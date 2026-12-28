@@ -83,9 +83,7 @@ function InterfaceDialogBody({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add tracked WAN interface' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>
-          Health-check parameters used by mwan3track to decide whether this interface is online or down.
-        </DialogDescription>
+        <DialogDescription>How mwan3track decides whether this interface is online or down.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (
@@ -141,7 +139,7 @@ function InterfaceDialogBody({
         <Field
           id="mwan-if-track"
           label="Tracking hosts"
-          {...explain('Reliable external IP addresses pinged through this WAN interface to verify internet reachability.', [
+          {...explain('Reliable external IP addresses to ping through this interface.', [
             `mwan3.${d.name !== '' ? d.name : 'wan'}.track_ip`,
           ])}
           error={errors.trackIpsText}
@@ -160,7 +158,7 @@ function InterfaceDialogBody({
         <Field
           id="mwan-if-reliability"
           label="Tracking reliability"
-          {...explain('Minimum number of tracking hosts that must reply for the link to count as up.', [
+          {...explain('How many hosts must reply for the link to count as up.', [
             `mwan3.${d.name !== '' ? d.name : 'wan'}.reliability`,
           ])}
           error={errors.reliability}
@@ -215,7 +213,7 @@ function InterfaceDialogBody({
         <Field
           id="mwan-if-down"
           label="Failover after (failures)"
-          {...explain('Consecutive failed checks before marking this interface offline.', [
+          {...explain('Failed checks in a row before the interface counts as offline.', [
             `mwan3.${d.name !== '' ? d.name : 'wan'}.down`,
           ])}
           error={errors.down}
@@ -234,7 +232,7 @@ function InterfaceDialogBody({
         <Field
           id="mwan-if-up"
           label="Recover after (successes)"
-          {...explain('Consecutive successful checks before marking a down interface online again.', [
+          {...explain('Successful checks in a row before it counts as online again.', [
             `mwan3.${d.name !== '' ? d.name : 'wan'}.up`,
           ])}
           error={errors.up}
@@ -345,9 +343,7 @@ function MemberDialogBody({
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add policy member' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>
-          Pairs a WAN interface with a priority metric (lower wins) and load-balancing weight.
-        </DialogDescription>
+        <DialogDescription>Gives a WAN interface a priority metric and a load-balancing weight.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (
@@ -386,7 +382,7 @@ function MemberDialogBody({
         <Field
           id="mwan-mem-metric"
           label="Metric"
-          {...explain('Lower metrics are preferred first. Equal metrics load-balance according to weight.', [
+          {...explain('The lowest metric goes first. Equal metrics share the traffic by weight.', [
             `mwan3.${d.name !== '' ? d.name : 'member'}.metric`,
           ])}
           error={errors.metric}
@@ -405,7 +401,7 @@ function MemberDialogBody({
         <Field
           id="mwan-mem-weight"
           label="Weight"
-          {...explain('Relative traffic share when multiple members share the same lowest online metric.', [
+          {...explain('Share of the traffic among members with the same lowest online metric.', [
             `mwan3.${d.name !== '' ? d.name : 'member'}.weight`,
           ])}
           error={errors.weight}
@@ -505,7 +501,7 @@ function PolicyDialogBody({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add routing policy' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>Choose which members belong to this policy and what happens if all are down.</DialogDescription>
+        <DialogDescription>Choose which members belong to this policy.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (
@@ -546,9 +542,7 @@ function PolicyDialogBody({
         <Field
           id="mwan-pol-resort"
           label="Last resort"
-          {...explain('Action taken when every member in this policy is offline.', [
-            `mwan3.${d.name !== '' ? d.name : 'policy'}.last_resort`,
-          ])}
+          {...explain('What happens when every member is offline.', [`mwan3.${d.name !== '' ? d.name : 'policy'}.last_resort`])}
         >
           <Select
             value={d.lastResort}
@@ -645,7 +639,7 @@ function RuleDialogBody({
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>{d.isNew ? 'Add traffic rule' : `Edit ${d.name}`}</DialogTitle>
-        <DialogDescription>Match outgoing connections and assign them to a Multi-WAN policy.</DialogDescription>
+        <DialogDescription>Send matching outgoing connections through a Multi-WAN policy.</DialogDescription>
       </DialogHeader>
       <div className="divide-y">
         {d.isNew && (
@@ -766,7 +760,7 @@ function RuleDialogBody({
           id="mwan-rule-sticky"
           label="Sticky session"
           {...explain(
-            'Keeps traffic from the same client to the same destination on one WAN (important for HTTPS banking and logins).',
+            'Keeps a device’s traffic to the same destination on one WAN. Banking sites and sign-ins often need this.',
             [`mwan3.${d.name !== '' ? d.name : 'rule'}.sticky`],
           )}
         >

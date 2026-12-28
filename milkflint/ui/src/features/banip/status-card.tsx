@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 import type { BanipStatus } from './api';
 import { LookupBox } from './lookup';
@@ -30,12 +31,12 @@ function when(t: number | null | undefined, now: number): string {
   const d = new Date(t * 1000);
   const today = new Date(now * 1000).toDateString() === d.toDateString();
   const tomorrow = new Date((now + 86400) * 1000).toDateString() === d.toDateString();
-  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const hm = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return today
     ? `today ${hm}`
     : tomorrow
       ? `tomorrow ${hm}`
-      : d.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      : d.toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 function lastUpdate(s: BanipStatus): string {
@@ -204,8 +205,8 @@ export function StatusCard({
       >
         <span>
           {on && !ap
-            ? `Blocked connections per five minutes, over the last day${drops?.source === 'log' ? ': the ones logged (turn on counting for all of them, in Advanced)' : ''}.`
-            : 'Blocked connections, per five minutes, show here while banIP is on.'}
+            ? `Blocked connections per five minutes, over the last day${drops?.source === 'log' ? '. Only logged ones are shown. To see all, turn on counting in Advanced' : ''}.`
+            : 'Blocked connections per five minutes show here while banIP is on.'}
         </span>
         {/* as apk, LuCI's Software page and banIP's own status give it: the -rN is banIP's update number */}
         {s.version !== null && s.version !== undefined && <span>banIP {s.version}</span>}

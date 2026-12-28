@@ -243,9 +243,9 @@ export function ScheduleFields({
         {error ??
           (nights
             ? value.stop !== '00:00' && value.stop < value.start
-              ? 'By the router’s clock. Over midnight, the days are the nights it starts on: Sun is Sunday night into Monday morning.'
+              ? 'By the router’s clock. Over midnight, a day means the night it starts on. Sun is Sunday night into Monday morning.'
               : 'By the router’s clock.'
-            : 'By the router’s clock. Over midnight (22:00 until 07:00) it covers both ends of each day ticked: its early morning and its evening.')}
+            : 'By the router’s clock. Over midnight (22:00 until 07:00), it covers the early morning and the evening of each selected day.')}
       </p>
     </div>
   );

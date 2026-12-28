@@ -11,7 +11,7 @@ export function phaseText(state: TailscaleState): string {
     case 'starting':
       return 'Starting';
     case 'login':
-      return 'Waiting for login';
+      return 'Waiting for sign-in';
     case 'connected':
       return 'Connected';
     case 'stopped':

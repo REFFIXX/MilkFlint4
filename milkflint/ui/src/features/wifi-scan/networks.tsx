@@ -227,10 +227,10 @@ export function NearbyNetworks(): ReactElement {
           <AlertDescription>
             <p>
               {radios.some((r) => r.staOnly === true)
-                ? 'A band scans from an access point interface, not a client (STA)-only link. Enable an AP on '
+                ? 'This radio has no access point to scan from. Turn one on in '
                 : 'A band scans from its own network, so turn one on in '}
               <a href={href('wifi')} className="font-medium text-primary underline underline-offset-4">
-                Networks &amp; radios
+                Networks &amp; Radios
               </a>{' '}
               first.
             </p>
@@ -291,8 +291,8 @@ export function NearbyNetworks(): ReactElement {
               <Legend swatch="h-2.5 w-4 rounded-sm border-t-2 border-primary bg-primary/10">Your channels</Legend>
             </div>
             <p className="mx-auto max-w-md text-center text-xs text-balance text-muted-foreground">
-              The nearer the middle, the stronger a network is here (the rings are dBm). Its place on the rim is its channel, and
-              its arc the channels it covers.
+              The nearer the middle, the stronger a network is here (the rings are dBm). Its place on the rim is its channel. Its
+              arc is the channels it covers.
             </p>
           </CardContent>
         </Card>

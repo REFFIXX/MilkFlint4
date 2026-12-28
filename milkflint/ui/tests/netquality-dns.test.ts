@@ -26,7 +26,7 @@ test('a DNS program on the router (set up outside MilkFlint) is named after the 
 
 test('notes under the DNS rows: encrypted servers asked over plain DNS, a program’s own cache', () => {
   const plain =
-    'Each DNS server is asked over plain DNS at its address, the same server your encrypted lookups reach; the score uses the first.';
+    'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. The score uses the first.';
   assert.deepEqual(dnsNotes(['one.one.one.one', 'dns.google']), [plain]);
   assert.deepEqual(dnsNotes(['one.one.one.one']), []);
   assert.deepEqual(dnsNotes(['192.0.2.53']), []);
@@ -34,11 +34,11 @@ test('notes under the DNS rows: encrypted servers asked over plain DNS, a progra
   // ctrld keeps no cache unless set to
   assert.deepEqual(dnsNotes(['local:ctrld:5354']), []);
   assert.deepEqual(dnsNotes(['local:AdGuardHome:53']), [
-    'AdGuard Home answers repeat lookups from its own cache, so its times are mostly near zero.',
+    'AdGuard Home answers repeat lookups from its own cache, so most of its times are near zero.',
   ]);
   assert.deepEqual(dnsNotes(['freedns.controld.com', 'local:unbound:5335']), [
     plain,
-    'Unbound answers repeat lookups from its own cache, so its times are mostly near zero.',
+    'Unbound answers repeat lookups from its own cache, so most of its times are near zero.',
   ]);
 });
 

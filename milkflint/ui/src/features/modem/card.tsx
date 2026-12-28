@@ -289,8 +289,8 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
           <DialogHeader>
             <DialogTitle>Remove the backup connection?</DialogTitle>
             <DialogDescription>
-              The router stops using the USB modem and forgets its settings, SIM PIN included. Multi-WAN stays as it is for your
-              other connections. If you have none, you can turn it off on the Multi-WAN page.
+              The router stops using the USB modem and forgets its settings, including the SIM PIN. Multi-WAN stays as it is. If
+              you have no other backup connection, you can turn it off on the Multi-WAN page.
             </DialogDescription>
           </DialogHeader>
           {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -446,7 +446,7 @@ function ModemDialogBody({
               id="modem-pin"
               label="SIM PIN"
               {...explain(
-                'Leave blank if the SIM has none. A SIM locks after three wrong PINs. The PIN is saved on the router and is part of its backups.',
+                'Leave blank if the SIM has none. A SIM locks after three wrong PINs. The PIN is saved on the router and in its backups.',
                 ['network.modem.pincode'],
               )}
               error={errors.pin}
@@ -488,7 +488,7 @@ function ModemDialogBody({
           id="modem-failover"
           label="Switch over by itself"
           {...explain(
-            'Multi-WAN tests both connections, and moves traffic to the modem when the main one stops answering. The tests use up to about 30 MB of mobile data a month. Without this, the modem takes over only when the WAN port loses its link or address. IPv6 is not backed up. A download or call that started on the modem can stay on it after the main connection is back.',
+            'Multi-WAN tests both connections, and moves traffic to the modem when the main one stops answering. The tests use up to about 30 MB of mobile data a month. Without this, the modem takes over only when the WAN port loses its link or address. IPv6 is not backed up. A download or call that started on the modem can stay there after the main connection is back.',
             ['mwan3.modem', 'network.modem.metric'],
             { recommended: 'on' },
           )}
@@ -503,12 +503,12 @@ function ModemDialogBody({
         </Field>
         {isDialled(d.proto) && (
           <MoreSettings
-            summary={d.auth === 'none' ? undefined : `Login ${d.auth.toUpperCase()}`}
+            summary={d.auth === 'none' ? undefined : `Sign-in ${d.auth.toUpperCase()}`}
             forceOpen={errors.username !== undefined}
           >
             <Field
               id="modem-auth"
-              label="Login"
+              label="Sign-in"
               {...explain('Only when your provider gives a username and password with the APN.', ['network.modem.auth'])}
             >
               <Select

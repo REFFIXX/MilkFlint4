@@ -3,6 +3,7 @@
 // whether a scan of the chosen ones and length may start. Pure, so it's
 // tested (tests/radar-scan-model.test.ts).
 import type { Radar } from '@/lib/api/wireless';
+import { LOCALE } from '@/lib/locale';
 import { describeChannels } from '../wifi/channels';
 import type { BlockRequest } from './api';
 
@@ -104,7 +105,7 @@ export function radarSummary(radar: Radar | undefined, options: readonly BlockOp
   ].filter((p) => p !== undefined);
   if (parts.length === 0) return 'This radio has no radar channels in this country.';
   const blocks = `${String(options.length)} block${options.length === 1 ? '' : 's'}`;
-  return `${blocks}: ${new Intl.ListFormat('en-GB').format(parts)}.`;
+  return `${blocks}: ${new Intl.ListFormat(LOCALE).format(parts)}.`;
 }
 
 /** Whether a scan of `blocks`, `seconds` each, may start, and if not why; if so, what it costs. */
@@ -113,6 +114,6 @@ export function scanPlan(blocks: number, seconds: number): { ok: boolean; text: 
   const total = blocks * (valid ? seconds : 0);
   if (blocks === 0) return { ok: false, text: 'Pick at least one block.', total };
   if (!valid) return { ok: false, text: `Choose between ${String(MIN_S)} and ${String(MAX_S)} seconds.`, total };
-  if (total > MAX_TOTAL_S) return { ok: false, text: 'At most two hours in all: pick fewer blocks or a shorter time.', total };
+  if (total > MAX_TOTAL_S) return { ok: false, text: 'At most two hours in all. Pick fewer blocks or a shorter time.', total };
   return { ok: true, text: `The 5 GHz network will be off for about ${minutes(total)}.`, total };
 }

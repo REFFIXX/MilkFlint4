@@ -59,12 +59,7 @@ export function LanLeases(): ReactElement {
     <div className="flex flex-col gap-4">
       <LeaseAnswer leases={data} />
       <Note tone="info" icon={<InfoIcon />} title="IPv4 and IPv6">
-        Devices that only use SLAAC may show an IPv6 address here without an IPv4 lease. Names come from the lease or the router’s
-        host hints. For renaming and reservations, use{' '}
-        <a href={href('clients')} className="font-medium link">
-          All Devices
-        </a>
-        .
+        Devices that only use SLAAC may show an IPv6 address here without an IPv4 lease.
       </Note>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 className="text-base font-semibold">

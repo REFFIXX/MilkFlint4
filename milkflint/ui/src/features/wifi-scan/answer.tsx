@@ -49,9 +49,9 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
     return (
       <p className="text-sm text-muted-foreground">
         {radio.staOnly === true
-          ? 'This radio is in client (STA) mode only and has no access point to scan from. '
+          ? 'This radio only joins other networks (client mode), so it can’t scan. '
           : 'Not on air now, so it has no channel to share. '}
-        <Link>Networks &amp; radios</Link>
+        <Link>Networks &amp; Radios</Link>
       </p>
     );
   if (a.state === 'unscanned') return <p className="text-sm text-muted-foreground">Scan it to see who shares {yours}.</p>;
@@ -78,8 +78,8 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
           {a.move.dfs ? RADAR_NOTE : ''}. <Link>Change it</Link>
           {a.move.dfs && radio.acsExcludeDfs === true && (
             <span className="block text-xs text-muted-foreground">
-              Auto channel currently excludes radar channels (acs_exclude_dfs=1); pick this block manually or allow radar channels
-              on Networks &amp; radios.
+              Auto leaves out radar channels now (acs_exclude_dfs=1). Pick this block yourself, or allow radar channels on
+              Networks &amp; Radios.
             </span>
           )}
         </p>
@@ -93,14 +93,12 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
       )}
       {a.sharing > 0 && a.ranking.length > 1 && (
         <p className="text-sm text-muted-foreground">
-          The neighbours together, quietest first:{' '}
+          The neighbors together, quietest first:{' '}
           {a.ranking.map((r) => `${blockLabel(r.channels)} ${together(r.dbm)}`).join(' · ')}. Yours {together(a.nowDbm)}.
         </p>
       )}
       {a.heard > 0 && a.best === undefined && (
-        <p className="text-sm text-muted-foreground">
-          No channel block at {radio.width} MHz is permitted under this country’s regulatory rules.
-        </p>
+        <p className="text-sm text-muted-foreground">No channel block at {radio.width} MHz is allowed in this country.</p>
       )}
       {a.free !== undefined && (
         <Note tone="info" icon={<InfoIcon />} className="text-muted-foreground">
@@ -249,13 +247,11 @@ export function ScanAnswer({
         </div>
         {stale !== undefined && (
           <Note tone="warning" icon={<ClockIcon />}>
-            It’s been {howLong(stale)} since that scan. Networks come and go, and change channel, so scan again for what’s there
-            now.
+            It’s been {howLong(stale)} since that scan. Networks come and go, so scan again for what’s there now.
           </Note>
         )}
         <p className="text-xs text-muted-foreground">
-          Bands scan one after another. While a band scans, its devices can’t send or receive: a second or a few, as it listens on
-          every channel.
+          Bands scan one after another. While a band scans, its devices can’t send or receive for up to a few seconds.
         </p>
       </div>
     </Card>

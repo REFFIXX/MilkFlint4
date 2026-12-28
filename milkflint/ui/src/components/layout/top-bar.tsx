@@ -181,7 +181,7 @@ function ToolPanel({
 
 function LogOut(): ReactElement {
   return (
-    <button type="button" onClick={() => void logout()} className={cn(barItem, 'px-2.5')} aria-label="Log out">
+    <button type="button" onClick={() => void logout()} className={cn(barItem, 'px-2.5')} aria-label="Sign out">
       <LogOutIcon className="size-4" />
     </button>
   );

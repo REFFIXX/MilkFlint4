@@ -88,7 +88,7 @@ export function WifiHealthPage(): ReactElement {
     <>
       <PageHeader
         title="Wi-Fi Health"
-        description="Plain-language view of client link quality, roaming, steering, mesh, and disconnects."
+        description="How well each device is connected, and what roaming, steering and mesh are doing."
       />
       <div className="flex flex-col gap-4">
         {error !== undefined && data === undefined ? (
@@ -127,10 +127,10 @@ export function WifiHealthPage(): ReactElement {
                   action={<GoLink href={href('clients')}>All Devices</GoLink>}
                 >
                   {data.clients.length === 0
-                    ? 'No Wi-Fi clients connected right now.'
+                    ? 'No Wi-Fi devices connected right now.'
                     : summary.weakCount === 0
-                      ? `All ${String(data.clients.length)} connected ${data.clients.length === 1 ? 'client has' : 'clients have'} strong or good signal.`
-                      : `Out of ${String(data.clients.length)} connected Wi-Fi ${data.clients.length === 1 ? 'client' : 'clients'}.`}
+                      ? `All ${String(data.clients.length)} connected ${data.clients.length === 1 ? 'device has' : 'devices have'} strong or good signal.`
+                      : `Out of ${String(data.clients.length)} connected Wi-Fi ${data.clients.length === 1 ? 'device' : 'devices'}.`}
                 </AnswerCell>
 
                 <AnswerCell
@@ -171,12 +171,12 @@ export function WifiHealthPage(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Client link quality"
-                  description="Connected devices sorted from weakest to strongest so sticky or distant clients stand out first."
-                  action={<GoLink href={href('wifi')}>Networks &amp; radios</GoLink>}
+                  description="Connected devices, weakest signal first."
+                  action={<GoLink href={href('wifi')}>Networks &amp; Radios</GoLink>}
                 />
                 {data.clients.length === 0 ? (
                   <CardContent className="border-t py-6">
-                    <p className="text-sm text-muted-foreground">No Wi-Fi clients are connected right now.</p>
+                    <p className="text-sm text-muted-foreground">No Wi-Fi devices are connected right now.</p>
                   </CardContent>
                 ) : (
                   <>
@@ -260,7 +260,7 @@ export function WifiHealthPage(): ReactElement {
                 <Card>
                   <CardHeading
                     title="Roaming, steering, and mesh status"
-                    description="Live 802.11r/k/v configuration, usteer neighbors, and mesh11sd peers."
+                    description="The state of 802.11r/k/v, usteer and mesh11sd."
                     action={<GoLink href={href('wifi-roaming')}>Configure roaming</GoLink>}
                   />
                   <CardContent className="flex flex-col divide-y border-t">
@@ -268,7 +268,7 @@ export function WifiHealthPage(): ReactElement {
                       id="wh-wpad"
                       label="802.11k/r/v daemon (wpad)"
                       {...explain(
-                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbour reports (802.11k), and BSS transition (802.11v) for seamless roaming.',
+                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbor reports (802.11k), and BSS transition (802.11v).',
                         [],
                       )}
                       status={
@@ -305,7 +305,7 @@ export function WifiHealthPage(): ReactElement {
                       id="wh-usteer"
                       label="Client steering (usteer)"
                       {...explain(
-                        'usteer exchanges 802.11k/v neighbour data with peer APs and suggests better APs when a client signal drops.',
+                        'Suggests a better access point when a device’s signal drops. Access points share 802.11k/v data for this.',
                         ['usteer.@usteer.enabled'],
                       )}
                       status={
@@ -318,7 +318,7 @@ export function WifiHealthPage(): ReactElement {
                     >
                       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {data.backend.neighbors.length === 0 ? (
-                          <span>No usteer neighbour APs seen right now (normal on a single router).</span>
+                          <span>No other access points with usteer seen. That is normal on a single router.</span>
                         ) : (
                           data.backend.neighbors.map((n) => (
                             <span key={n.bssid} className="font-mono text-foreground">
@@ -333,10 +333,9 @@ export function WifiHealthPage(): ReactElement {
                     <Field
                       id="wh-mesh"
                       label="802.11s mesh (mesh11sd)"
-                      {...explain(
-                        'mesh11sd manages the 802.11s wireless backhaul between your Main router and access-point peers.',
-                        ['mesh11sd.setup.auto_config'],
-                      )}
+                      {...explain('Runs the 802.11s wireless link between your main router and the access points.', [
+                        'mesh11sd.setup.auto_config',
+                      ])}
                       status={
                         data.backend.mesh.running ? (
                           <Badge variant="success">Running</Badge>
@@ -405,7 +404,7 @@ export function WifiHealthPage(): ReactElement {
               <Card>
                 <CardHeading
                   title="Recent roaming, steering, and disconnect activity"
-                  description="Plain-language explanations of recent hostapd, usteer, mesh, and DFS events."
+                  description="What hostapd, usteer, the mesh and the radar checks logged."
                   action={<GoLink href={`${href('logs')}/wifi`}>Full Wi-Fi log</GoLink>}
                 />
                 <CardContent className="flex flex-col gap-3 border-t pt-4">
@@ -436,7 +435,7 @@ export function WifiHealthPage(): ReactElement {
                     <div className="grid min-h-32 place-items-center rounded-lg border border-dashed text-center text-sm text-muted-foreground">
                       <div className="px-4">
                         <WifiIcon className="mx-auto mb-1.5 size-5 text-primary/70" />
-                        No matching roaming, steering, or disconnect events recorded yet.
+                        No matching roaming, steering, or disconnect events yet.
                       </div>
                     </div>
                   ) : (

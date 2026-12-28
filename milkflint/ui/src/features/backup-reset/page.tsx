@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ApplyState } from '@/hooks/use-apply';
 import { reboot } from '@/lib/api/system';
+import { LOCALE } from '@/lib/locale';
 import { errorMessage } from '@/lib/utils';
 import {
   type ConfigSnapshot,
@@ -45,7 +46,7 @@ type Busy = 'restarting' | 'resetting' | 'restoring' | undefined;
 
 /** What a factory reset leaves the router as. */
 const AFTER_RESET =
-  'The router comes back as new, at http://192.168.1.1/, with no admin password and Wi-Fi off: only a device on a cable can sign in.';
+  'The router comes back at http://192.168.1.1/ with no admin password and Wi-Fi off. Only a device on a cable can sign in.';
 
 /** One of the page's actions: what it does on the left, its button on the right (below on a phone). */
 function Action({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }): ReactElement {
@@ -259,7 +260,7 @@ export function BackupResetPage(): ReactElement {
                 ? 'This usually takes about a minute. The page reloads when the router is back.'
                 : busy === 'restoring'
                   ? 'The router is applying the backup and restarting. The page reloads when it is back.'
-                  : `${AFTER_RESET} Plug a cable in to set it up again.`}
+                  : `${AFTER_RESET} Plug in a cable to set it up again.`}
             </AlertDescription>
           </Alert>
         )}
@@ -295,13 +296,12 @@ export function BackupResetPage(): ReactElement {
             }
           >
             <p>All your settings in one file, passwords included. Keep a copy before big changes.</p>
-            <p className="mt-1">Restore an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
+            <p className="mt-1">Restores an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
           </Action>
           <Action title="Your own files" action={null}>
             <p>
-              An upgrade keeps your settings, and nothing else that you put on the router: scripts in{' '}
-              <code className="font-mono">/root</code>, for example, are gone. Name the files and folders that backups and
-              upgrades keep too.
+              Upgrades keep your settings but delete everything else you put on the router, such as scripts in{' '}
+              <code className="font-mono">/root</code>. Add the files and folders that backups and upgrades should keep.
             </p>
             <OwnFiles disabled={busy !== undefined} />
           </Action>
@@ -333,8 +333,8 @@ export function BackupResetPage(): ReactElement {
             }
           >
             <p>
-              Keep up to 5 compact checkpoints of <code className="font-mono">/etc/config</code> right on the router (kept across
-              upgrades) for instant rollback before risky changes. A snapshot holds the settings only, not your own files.
+              Keeps up to 5 snapshots of <code className="font-mono">/etc/config</code> on the router, also across upgrades, so
+              you can go back after a risky change. A snapshot holds only the settings, not your own files.
               {snapshots.length >= 5 && ' Saving a new snapshot replaces the oldest one.'}
             </p>
             {snapLoadError !== undefined ? (
@@ -355,7 +355,12 @@ export function BackupResetPage(): ReactElement {
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground">{s.label}</p>
                       <p className="text-muted-foreground tabular">
-                        {new Date(s.created * 1000).toLocaleString()} · {Math.max(1, Math.round(s.size / 1024))} KB
+                        {new Date(s.created * 1000).toLocaleString(LOCALE, {
+                          dateStyle: 'medium',
+                          timeStyle: 'medium',
+                          hourCycle: 'h23',
+                        })}{' '}
+                        · {Math.max(1, Math.round(s.size / 1024))} KB
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -436,9 +441,7 @@ export function BackupResetPage(): ReactElement {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete snapshot “{snapDelete?.label}”?</DialogTitle>
-            <DialogDescription>
-              Removes this saved checkpoint from the router. Your current running settings are not affected.
-            </DialogDescription>
+            <DialogDescription>Removes this snapshot from the router. Your current settings don’t change.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -471,8 +474,15 @@ export function BackupResetPage(): ReactElement {
           <DialogHeader>
             <DialogTitle>Restore snapshot “{snapRestore?.label}”?</DialogTitle>
             <DialogDescription>
-              Replaces <code className="font-mono">/etc/config</code> with this saved checkpoint from{' '}
-              {snapRestore !== undefined ? new Date(snapRestore.created * 1000).toLocaleString() : ''} and restarts the router.
+              Replaces <code className="font-mono">/etc/config</code> with this snapshot from{' '}
+              {snapRestore !== undefined
+                ? new Date(snapRestore.created * 1000).toLocaleString(LOCALE, {
+                    dateStyle: 'medium',
+                    timeStyle: 'medium',
+                    hourCycle: 'h23',
+                  })
+                : ''}{' '}
+              and restarts the router.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -512,7 +522,7 @@ export function BackupResetPage(): ReactElement {
                   <span className="font-mono font-semibold text-foreground">reset</span> to confirm.
                 </DialogDescription>
               </DialogHeader>
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="Afterwards Wi-Fi is off">
+              <Note tone="warning" icon={<TriangleAlertIcon />} title="Afterward Wi-Fi is off">
                 {AFTER_RESET}
               </Note>
               <BackupFirst />
@@ -555,8 +565,7 @@ export function BackupResetPage(): ReactElement {
                 </DialogDescription>
               </DialogHeader>
               <Note tone="warning" icon={<TriangleAlertIcon />} title="Check the backup before restoring">
-                Use a backup from this router or a compatible MilkFlint/OpenWrt build. Your current settings will be replaced, and
-                the router will restart.
+                Use a backup from this router or a compatible MilkFlint/OpenWrt build. The router restarts afterward.
               </Note>
               <DialogFooter>
                 <Button

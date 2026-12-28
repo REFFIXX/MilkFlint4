@@ -67,7 +67,7 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
         )}
         {data.enabled && data.added.some((p) => p.file && !p.copy) && (
           <p className="text-sm text-muted-foreground">
-            One that does not come back was installed from a file outside this page. Install it from its file under{' '}
+            A package that does not come back was installed from a file outside this page. Install it from its file under{' '}
             <strong className="font-medium text-foreground">Install New</strong>, and the router keeps a copy for the next
             upgrade.
           </p>
@@ -76,7 +76,7 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
           id="pkg-restore"
           label="Put my packages back"
           {...explain(
-            'A firmware upgrade replaces the whole system, so packages you added are gone after it. With this on, the router installs them again once it is online, from the same package sources, or from the file that you installed them from. It needs Keep settings.',
+            'A firmware upgrade removes the packages you added. With this on, the router installs them again once it is online, from the same package source or file. It needs Keep settings.',
             ['milkflint.packages.restore'],
             { recommended: 'On' },
           )}

@@ -60,7 +60,7 @@ test('in words', () => {
   assert.equal(describeChannels([44]), 'channel 44');
   assert.equal(describeChannels([64, 36, 40, 44, 48, 52, 56, 60]), 'channels 36–64');
   assert.equal(describeChannels([52, 56, 60, 64, 100, 104, 108, 112]), 'channels 52–64 and 100–112');
-  assert.equal(describeChannels([36, 44, 44, 52]), 'channels 36, 44 and 52');
+  assert.equal(describeChannels([36, 44, 44, 52]), 'channels 36, 44, and 52');
 });
 
 const net = (band: ScannedNetwork['band'], center: number, width: number, signal: number | null = -60): ScannedNetwork => ({

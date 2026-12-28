@@ -67,7 +67,7 @@ export function IperfCard(): ReactElement {
               {`iperf3 -c ${host}        # to the router\niperf3 -c ${host} -R     # from the router`}
             </pre>
             <p className="text-muted-foreground">
-              On a very fast connection, this can show the limit of the router’s processor and not of your cable or Wi-Fi.
+              On a very fast connection, the limit can be the router’s processor, not your cable or Wi-Fi.
             </p>
           </div>
         )}
@@ -89,7 +89,7 @@ export function IperfCard(): ReactElement {
             <p className="text-sm text-muted-foreground">
               {data.installed
                 ? 'It is off after a restart. The internet and your guests cannot reach it.'
-                : 'Needs the internet. A firmware upgrade removes it, so install it again after one.'}
+                : 'Needs the internet. Install it again after a firmware upgrade.'}
             </p>
           </div>
         )}

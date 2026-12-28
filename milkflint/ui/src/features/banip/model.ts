@@ -19,19 +19,19 @@ const STAGES: Record<string, string> = {
 };
 
 const ERRORS: Record<string, string> = {
-  table_missing: 'Its rules aren’t loaded: something removed them.',
-  'no wan interfaces': 'It didn’t find the internet connection. Is the internet up?',
-  'no wan devices': 'It didn’t find the internet port. Is the internet up?',
+  table_missing: 'Something removed banIP’s rules.',
+  'no wan interfaces': 'banIP didn’t find the internet connection. Is the internet up?',
+  'no wan devices': 'banIP didn’t find the internet port. Is the internet up?',
 };
 
 /** banIP's error line in words (they're its own log lines) */
 export function errorWords(reason: string | null | undefined): string {
-  if (reason === null || reason === undefined || reason === '') return 'It stopped with an error.';
+  if (reason === null || reason === undefined || reason === '') return 'banIP stopped with an error.';
   const known = ERRORS[reason] ?? Object.entries(ERRORS).find(([k]) => reason.includes(k))?.[1];
   if (known !== undefined) return known;
-  if (reason.includes('download utility')) return 'It found nothing to download with.';
-  if (reason.includes('terminated unexpectedly')) return 'Its service stopped unexpectedly.';
-  return `It stopped: “${reason}”.`;
+  if (reason.includes('download utility')) return 'banIP found no download tool.';
+  if (reason.includes('terminated unexpectedly')) return 'banIP stopped unexpectedly.';
+  return `banIP stopped: “${reason}”.`;
 }
 
 export interface StateWords {
@@ -63,7 +63,7 @@ export function describeState(s: BanipStatus): StateWords {
       return {
         tone: 'success',
         label: 'Protecting',
-        text: 'Connections from the listed addresses, and to them where a list says so, are blocked.',
+        text: 'Blocks connections from the listed addresses, and to them where a list says so.',
       };
     case 'error':
       return { tone: 'destructive', label: 'Error', text: errorWords(s.reason) };
@@ -71,7 +71,7 @@ export function describeState(s: BanipStatus): StateWords {
       return {
         tone: 'warning',
         label: 'Stopped',
-        text: 'It’s on, but its service isn’t running: nothing is blocked until it starts.',
+        text: 'banIP is on, but its service isn’t running. Nothing is blocked until it starts.',
       };
   }
 }
@@ -82,8 +82,8 @@ export function describeState(s: BanipStatus): StateWords {
  */
 export function turnOnText(nothingChosen: boolean): string {
   return nothingChosen
-    ? 'Turning it on loads the Recommended lists into the firewall. They use some memory and update early each morning.'
-    : 'Turning it on loads the lists chosen under Protection into the firewall. They use some memory and update on the schedule under Updates.';
+    ? 'Turning it on loads the Recommended lists. They use some memory and update early each morning.'
+    : 'Turning it on loads the lists chosen under Protection. They use some memory and update on the schedule under Updates.';
 }
 
 // ---- a feed's direction and port limit ---------------------------------------------------
@@ -360,9 +360,10 @@ export function parseEntry(raw: string): Entry {
 }
 
 export const ENTRY_PROBLEMS: Record<string, string> = {
-  indent: 'Starts with a space: banIP reads the entry from the first column.',
+  indent: 'Starts with a space. banIP reads entries from the first column.',
   extra: 'More than one entry on the line (a comment starts with #).',
-  address: 'Not an address banIP takes (no leading zeros, /32 or /128 at most; not loopback, link-local or 0.0.0.0).',
+  address:
+    'banIP doesn’t accept this address. Not allowed: leading zeros, prefixes over /32 or /128, loopback, link-local, 0.0.0.0.',
   unknown: 'Not an address, network, MAC address or domain name.',
 };
 
@@ -584,7 +585,7 @@ export const RESULTS: Record<string, string> = {
   empty: 'was empty',
   load: 'couldn’t be loaded into the firewall',
   incomplete: 'has no address or rule',
-  unknown: 'isn’t in the catalogue any more',
+  unknown: 'isn’t in the catalog anymore',
   skipped: 'not needed in allowlist-only mode',
   nokey: 'was skipped: it needs an Auth-Key',
 };

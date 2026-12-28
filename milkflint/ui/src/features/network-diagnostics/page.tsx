@@ -32,6 +32,7 @@ import { useLoad } from '@/hooks/use-load';
 import { ADDON } from '@/lib/product';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
+import { LOCALE } from '@/lib/locale';
 import { IperfCard } from './iperf-card';
 import {
   type DiagnosticRunResult,
@@ -55,19 +56,19 @@ import {
 } from './model';
 
 const TOOLS: readonly { id: DiagnosticTool; title: string; icon: typeof ActivityIcon; help: string }[] = [
-  { id: 'ping', title: 'Ping', icon: ActivityIcon, help: 'Send 4 echo probes to measure round-trip latency and packet loss.' },
-  { id: 'trace', title: 'Traceroute', icon: RouteIcon, help: 'Trace up to 15 hops along the path packets take to the host.' },
+  { id: 'ping', title: 'Ping', icon: ActivityIcon, help: 'Sends 4 pings to measure latency and packet loss.' },
+  { id: 'trace', title: 'Traceroute', icon: RouteIcon, help: 'Traces up to 15 hops on the way to the host.' },
   {
     id: 'dns',
     title: 'DNS lookup',
     icon: SearchIcon,
-    help: 'Query the router’s resolver for A, AAAA, CNAME, MX, TXT, and NS records.',
+    help: 'Asks the router’s resolver for A, AAAA, CNAME, MX, TXT, and NS records.',
   },
   {
     id: 'route',
     title: 'Route lookup',
     icon: ArrowRightLeftIcon,
-    help: 'Show which gateway and interface the kernel picks to reach this host.',
+    help: 'Shows which gateway and interface the router uses to reach this host.',
   },
 ];
 
@@ -77,7 +78,7 @@ const TABS: readonly { id: DiagTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
   { id: 'phy', label: ADDON ? 'Ports & PHY' : '10G WAN & PHY' },
   { id: 'iperf', label: 'iPerf3' },
-  { id: 'neighbors', label: 'Neighbour Table' },
+  { id: 'neighbors', label: 'Neighbor Table' },
   { id: 'routes', label: 'Routing Table' },
 ];
 
@@ -388,8 +389,8 @@ function NeighborsTab({
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Neighbour table"
-        description="ARP (IPv4) and NDP (IPv6) entries the router’s kernel currently knows."
+        title="Neighbor table"
+        description="ARP (IPv4) and NDP (IPv6) entries the router knows now."
         action={
           <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
             <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
@@ -405,7 +406,7 @@ function NeighborsTab({
             }}
             placeholder="Filter by name, IP, MAC, interface, or state…"
             className="max-w-sm"
-            aria-label="Filter neighbours"
+            aria-label="Filter neighbors"
           />
           <Select
             value={family}
@@ -425,7 +426,7 @@ function NeighborsTab({
         </div>
 
         {filtered.length === 0 ? (
-          <p className="pb-5 text-sm text-muted-foreground">No matching neighbours in the kernel table.</p>
+          <p className="pb-5 text-sm text-muted-foreground">No matching neighbors in the kernel table.</p>
         ) : (
           <>
             <div className="-mx-6 hidden overflow-x-auto border-t lg:block">
@@ -570,7 +571,7 @@ function PhyTab({
       if (r.ok) {
         setNotice({
           ok: true,
-          text: `Restarted link on ${name}. Wait a few seconds and refresh. ${ADDON ? 'If the link stays down,' : 'If a 10G RTL8261C link stays wedged,'} a full power cycle may be needed.`,
+          text: `Restarted link on ${name}. Wait a few seconds and refresh. ${ADDON ? 'If the link stays down,' : 'If a 10G RTL8261C link stays down,'} a full power cycle may be needed.`,
         });
         if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(onRefresh, 3000);
@@ -592,7 +593,7 @@ function PhyTab({
       <Card className="pb-0">
         <CardHeading
           title={ADDON ? 'Port & PHY health' : 'Ethernet & 10G WAN PHY health'}
-          description={`Live link speed, duplex, carrier flaps, hardware error counters, and gentle link bounce${ADDON ? '' : ' (RTL8261C 10G WAN)'}.`}
+          description={`Live link speed, duplex, carrier flaps, hardware errors, and link bounce${ADDON ? '' : ' (RTL8261C 10G WAN)'}.`}
           action={
             <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
               <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
@@ -708,14 +709,14 @@ function PhyTab({
         <Card className="mt-4 pb-0">
           <CardHeading
             title="WAN link & error history"
-            description="Persisted across reboots and upgrades (sampled at most every 5 min, up to 72 checkpoints)."
+            description="Kept across restarts and upgrades. Up to 72 samples, at least 5 min apart."
           />
           <div className="flex flex-col gap-3 border-t px-6 py-4">
             <div className="flex flex-wrap items-end gap-1" aria-label="WAN link state timeline">
               {(history ?? []).map((h, i) => {
                 const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
                 const speedText = h.link ? (h.speed_mbps !== null && h.speed_mbps > 0 ? speedLabel(h.speed_mbps) : 'Up') : 'Down';
-                const title = `${new Date(h.t * 1000).toLocaleString()} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                const title = `${new Date(h.t * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
                 return (
                   <span
                     key={`${String(h.t)}-${h.port}-${String(i)}`}
@@ -754,8 +755,8 @@ function PhyTab({
           <DialogHeader>
             <DialogTitle>Bounce link on {confirmPort}?</DialogTitle>
             <DialogDescription>
-              This briefly drops and re-enables <code className="font-mono">{confirmPort}</code> (about 1–2 seconds). If you are
-              connected through this port, your session will reconnect automatically.
+              The link goes down for about 1–2 seconds on <code className="font-mono">{confirmPort}</code> . If you are connected
+              through this port, your session reconnects by itself.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -894,7 +895,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
     <>
       <PageHeader
         title="Network Diagnostics"
-        description={`Test reachability, latency, DNS resolution, ${ADDON ? 'port' : '10G WAN PHY'} counters, routes, and nearby neighbours.`}
+        description={`Test reachability, latency, DNS resolution, ${ADDON ? 'port' : '10G WAN PHY'} counters, routes, and nearby neighbors.`}
         actions={
           <Button
             variant="outline"
@@ -942,7 +943,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
         <TabPanel prefix="diag" id="tools" value={tab}>
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
             <Card>
-              <CardHeading title="Run a test" description="Bounded execution with automatic timeouts and capped output." />
+              <CardHeading title="Run a test" description="Each test stops at a time limit." />
               <CardContent>
                 <form className="flex flex-col gap-4" onSubmit={onSubmit}>
                   <div className="grid grid-cols-2 gap-2">
@@ -969,10 +970,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
                   <Field
                     id="diagnostics-target"
                     label="Host or IP address"
-                    {...explain(
-                      `${activeTool?.help ?? ''} Input is validated before running and limited to 253 characters with safe host/IP syntax.`,
-                      [],
-                    )}
+                    {...explain(`${activeTool?.help ?? ''} Enter up to 253 characters.`, [])}
                     error={target.trim() !== '' ? targetError : undefined}
                   >
                     <Input
@@ -1013,7 +1011,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
                     id="diagnostics-family"
                     label="IP version"
                     {...explain(
-                      'Auto picks IPv6 for IPv6 addresses and IPv4 otherwise. Force IPv4 or IPv6 to test dual-stack hosts separately.',
+                      'Auto uses IPv6 for IPv6 addresses and IPv4 otherwise. Force IPv4 or IPv6 to test dual-stack hosts separately.',
                       [],
                     )}
                   >
@@ -1073,9 +1071,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
                   <Alert variant="warning">
                     <TriangleAlertIcon />
                     <AlertTitle>Test stopped at timeout</AlertTitle>
-                    <AlertDescription>
-                      The router stopped this command at its execution limit so it could not hang. Partial output is shown below.
-                    </AlertDescription>
+                    <AlertDescription>The command reached its time limit. The output up to then is below.</AlertDescription>
                   </Alert>
                 )}
 

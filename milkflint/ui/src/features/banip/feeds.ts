@@ -10,12 +10,12 @@ export const CATEGORIES: readonly { id: Category; title: string; text: string }[
   {
     id: 'attackers',
     title: 'Attackers and scanners',
-    text: 'Addresses seen probing for open services and guessing passwords. Blocked as they come in.',
+    text: 'Addresses seen probing for open services and guessing passwords. Blocked when they connect.',
   },
   {
     id: 'networks',
     title: 'Hijacked and unused networks',
-    text: 'Address ranges run by criminals, or not given to anyone, where nothing legitimate lives.',
+    text: 'Address ranges run by criminals or not given to anyone. Nothing legitimate is there.',
   },
   {
     id: 'compilations',
@@ -25,20 +25,20 @@ export const CATEGORIES: readonly { id: Category; title: string; text: string }[
   {
     id: 'malware',
     title: 'Malware and scams',
-    text: 'Servers that spread malware or control infected devices: blocked when your devices try to reach them.',
+    text: 'Servers that spread malware or control infected devices. Blocked when your devices try to reach them.',
   },
   {
     id: 'dns',
     title: 'Other DNS servers',
-    text: 'Public DNS servers, blocked for your devices so they use the router’s DNS (and its filtering) instead.',
+    text: 'Public DNS servers. Blocked for your devices so they use the router’s DNS and its filtering.',
   },
   {
     id: 'anonymizers',
-    title: 'Tor, proxies, VPNs and data centres',
-    text: 'Addresses people hide behind. Useful for a server at home; outbound, they block a lot that’s legitimate.',
+    title: 'Tor, proxies, VPNs and data centers',
+    text: 'Addresses people hide behind. Useful for a server at home. Outbound, these lists block a lot that’s legitimate.',
   },
-  { id: 'spam', title: 'Spam senders', text: 'For a mail server at home: addresses and networks that send spam.' },
-  { id: 'own', title: 'Your own feeds', text: 'Lists you added: any web address with one address or network a line.' },
+  { id: 'spam', title: 'Spam senders', text: 'Addresses and networks that send spam. For a mail server at home.' },
+  { id: 'own', title: 'Your own feeds', text: 'Lists you added. Any web address with one address or network a line works.' },
 ];
 
 export type Risk = 'low' | 'some' | 'high';
@@ -67,7 +67,7 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   abuseipdb: {
     category: 'attackers',
-    text: 'The addresses reported most to AbuseIPDB in the last 7 days. A big list: about 130 000 addresses.',
+    text: 'The addresses reported most to AbuseIPDB in the last 7 days, about 130 000 of them.',
     risk: 'low',
   },
   turris: { category: 'attackers', text: 'Addresses Turris routers’ Sentinel network saw attacking.', risk: 'low' },
@@ -116,7 +116,7 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   spamhaus: {
     category: 'networks',
-    text: 'Spamhaus DROP: networks hijacked or run by criminals. Nothing legitimate is there.',
+    text: 'Spamhaus DROP. Networks hijacked or run by criminals.',
     risk: 'low',
   },
   threat: {
@@ -126,9 +126,9 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   bogon: {
     category: 'networks',
-    text: 'Address space no one has been given yet, so no real traffic comes from it.',
+    text: 'Address space not given to anyone yet, so no real traffic comes from it.',
     risk: 'some',
-    riskText: 'Newly given-out space is blocked until the list catches up; its IPv6 part is large.',
+    riskText: 'Newly assigned space is blocked until the list catches up. The IPv6 part is large.',
   },
   firehol1: {
     category: 'compilations',
@@ -180,13 +180,13 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
     category: 'dns',
     text: 'Public encrypted-DNS servers (DNS over HTTPS), on web ports.',
     risk: 'some',
-    riskText: 'Apps that insist on their own DNS stop working until they give up and use the router’s.',
+    riskText: 'Apps that insist on their own DNS stop working until they fall back to the router’s.',
   },
   dns: {
     category: 'dns',
     text: 'Public DNS servers, plain and over TLS.',
     risk: 'high',
-    riskText: 'Devices that have a DNS server written in them (some TVs and speakers) lose their names.',
+    riskText: 'Devices with a fixed DNS server (some TVs and speakers) can no longer look up names.',
   },
   tor: {
     category: 'anonymizers',
@@ -208,9 +208,9 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   vpndc: {
     category: 'anonymizers',
-    text: 'Data centre and cloud ranges, both ways.',
+    text: 'Data center and cloud ranges, both ways.',
     risk: 'high',
-    riskText: 'Much of the internet’s legitimate services run in data centres: outbound, many sites and apps stop working.',
+    riskText: 'Many legitimate services run in data centers. Outbound, many sites and apps stop working.',
   },
   uceprotect1: {
     category: 'spam',
@@ -222,13 +222,13 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
     category: 'spam',
     text: 'Whole networks with too much spam (UCEPROTECT level 2).',
     risk: 'high',
-    riskText: 'Blocks whole networks, people included.',
+    riskText: 'Also blocks everyone else on those networks.',
   },
   uceprotect3: {
     category: 'spam',
     text: 'Whole providers with too much spam (UCEPROTECT level 3).',
     risk: 'high',
-    riskText: 'Blocks entire providers and their customers.',
+    riskText: 'Also blocks all customers of those providers.',
   },
   backscatterer: {
     category: 'spam',
@@ -263,7 +263,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'strict',
     title: 'Strict',
-    text: 'More lists, and malware’s servers blocked for your devices too. A little more chance that something legitimate is blocked.',
+    text: 'More lists, and your devices can’t reach malware servers. Slightly more likely to block something legitimate.',
     feeds: [
       ...RECOMMENDED,
       'firehol1',

@@ -72,7 +72,7 @@ test('a router not on MilkFlint, or one not known yet, starts afresh', () => {
 });
 
 test('erasing says Wi-Fi is off and a cable is needed, except on GL.iNet’s firmware', () => {
-  assert.match(erasedText('milkflint'), /Wi-Fi off: only a device on a cable/);
+  assert.match(erasedText('milkflint'), /Wi-Fi off\. Only a device on a cable/);
   assert.match(erasedText('unknown'), /192\.168\.1\.1/);
   assert.doesNotMatch(erasedText('glinet'), /192\.168\.1\.1/);
 });

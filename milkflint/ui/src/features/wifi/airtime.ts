@@ -53,7 +53,7 @@ export function airtimeMeasuring(forms: readonly { airtime: boolean }[]): boolea
 
 /** What having it on costs, said under the switches */
 export const AIRTIME_COST_NOTE =
-  'While it’s on for any band, the router measures every Wi-Fi device once a second, which uses some CPU. It’s off unless you turn it on.';
+  'While it’s on for any band, the router measures every Wi-Fi device once a second, which uses some CPU. Off by default.';
 
 /**
  * What the policy does on a band: applied; switched off, so only watched; or
@@ -286,9 +286,9 @@ export function airtimeClassHint(cls: AirtimeClass, pacing = false): string {
     case 'slow':
       return `A reduced share of the air, smaller the slower the link.${pacing ? ' The slowest are also held back while a device with a good link is waiting.' : ''}`;
     case 'weak':
-      return `A small share of the air, and only a frame or two of its traffic queued in the radio at a time.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
+      return `A small share of the air, with only a frame or two queued in the radio at a time.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
     case 'lost':
-      return `Frames to it keep failing while it’s awake: the smallest share, one frame at a time, until one is answered.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
+      return `Frames to it keep failing while it’s awake. It gets the smallest share, one frame at a time, until one is answered.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
   }
 }
 
@@ -310,7 +310,7 @@ function waitingWords(competing: number | undefined): string {
  */
 export function airtimeTrimWords(pace: number, aim: number): string | undefined {
   if (aim <= 0 || pace <= 0 || Math.abs(pace - aim) < 10) return undefined;
-  return `Paced at ${airtimePacePercent(pace)} of the time by the driver’s estimate, which leaves out frames sent again: measured, that comes to its share.`;
+  return `Paced at ${airtimePacePercent(pace)} of the time by the driver’s estimate, which leaves out frames sent again. Measured, that comes to its share.`;
 }
 
 /** A pacing share (thousandths of the time) as a whole percent: 238 is "24%" */

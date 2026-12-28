@@ -99,7 +99,7 @@ export function validateRoute(d: RouteDraft): Partial<Record<keyof RouteDraft, s
   if (d.family === 'ipv4') {
     if (!validIpv4CidrOrIp(target)) e.target = 'Enter an IPv4 network or host, e.g. 10.20.0.0/16 or 192.168.50.0.';
     if (d.netmask.trim() !== '') {
-      if (target.includes('/')) e.netmask = 'Clear Netmask when Target already includes a /prefix.';
+      if (target.includes('/')) e.netmask = 'Clear Netmask, because Target already includes a /prefix.';
       else if (ipToInt(d.netmask.trim()) === undefined) e.netmask = 'Enter a netmask like 255.255.255.0 or use CIDR in Target.';
     }
     if (d.gateway.trim() !== '' && ipToInt(d.gateway.trim()) === undefined) e.gateway = 'Enter a valid IPv4 gateway.';

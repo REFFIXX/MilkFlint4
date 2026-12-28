@@ -1,6 +1,7 @@
 // The DNS page's opening answer, in plain words from the saved settings: who
 // your devices ask, where the router sends their lookups, and what the cache
 // and protection do. Plain functions, so ui/tests can run them.
+import { LOCALE } from '@/lib/locale';
 import { keepLabel } from './cache-stages';
 import { splitAddresses } from './device-dns';
 import { backupPick, DEFAULT_CACHE_SIZE, type DnsForm, type Mode, mainPick } from './model';
@@ -29,13 +30,13 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
       ? {
           who: 'outside',
           value: outsideName(outside),
-          text: 'On the router: it answers on port 53 in place of dnsmasq. It was set up outside MilkFlint.',
+          text: 'On the router. It answers on port 53 in place of dnsmasq and was set up outside MilkFlint.',
         }
       : adguard
         ? {
             who: 'adguard',
             value: 'AdGuard Home',
-            text: 'On the router: it filters each lookup first, and what it doesn’t block goes on as below.',
+            text: 'On the router. It filters each lookup first, and the rest go on as below.',
           }
         : {
             who: 'router',
@@ -71,7 +72,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
   const size = f.cacheSize === '' ? DEFAULT_CACHE_SIZE : f.cacheSize;
   const cache = !f.cacheOn
     ? 'Every lookup goes out to the DNS server.'
-    : `Keeps up to ${Number(size).toLocaleString('en-GB')} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
+    : `Keeps up to ${Number(size).toLocaleString(LOCALE)} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
   const caught = f.devices.own
     ? undefined
     : f.intercept
@@ -99,7 +100,7 @@ export function outsideNote(o: OutsideDns, mode: Mode): { title: string; text: s
   if (o.how === 'front')
     return {
       title: `${name} answers your devices’ lookups`,
-      text: `It was set up outside MilkFlint and answers on port 53 in place of dnsmasq, so these settings only reach lookups it passes on to dnsmasq. Change where lookups go in ${name} itself.`,
+      text: `It was set up outside MilkFlint and answers on port 53 in place of dnsmasq. These settings only apply to lookups it passes on to dnsmasq. Change where lookups go in ${name} itself.`,
     };
   return {
     title: `${name} handles DNS on this router`,
@@ -107,8 +108,8 @@ export function outsideNote(o: OutsideDns, mode: Mode): { title: string; text: s
     text:
       `It was set up outside MilkFlint, and dnsmasq sends lookups to it. ` +
       (mode === 'auto'
-        ? 'Choosing servers here would add them next to it, and dnsmasq would split lookups between both. '
-        : 'The servers chosen here get lookups too: dnsmasq splits them between both. ') +
+        ? 'If you choose servers here, dnsmasq splits lookups between both. '
+        : 'dnsmasq splits lookups between it and the servers chosen here. ') +
       `Change where lookups go in ${name} itself, or remove it first.`,
   };
 }

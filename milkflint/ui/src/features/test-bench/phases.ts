@@ -54,7 +54,7 @@ export function phaseRoles(p: Phase, names: ReadonlyMap<string, string>): string
       const role = p.kind === 'wan_down' ? 'down' : p.kind === 'wan_up' ? 'up' : 'both';
       const who = by(role);
       const verb = p.kind === 'wan_down' ? 'download' : p.kind === 'wan_up' ? 'upload' : 'download and upload';
-      return who.length === 0 ? '' : `${list(who)} ${who.length === 1 ? `${verb}s` : verb}; everyone measures latency`;
+      return who.length === 0 ? '' : `${list(who)} ${who.length === 1 ? `${verb}s` : verb}, and everyone measures latency`;
     }
     case 'd2d': {
       const [a, b] = p.pair ?? [];
@@ -74,6 +74,6 @@ export function phaseRoles(p: Phase, names: ReadonlyMap<string, string>): string
     case 'idle':
       return 'Every device measures latency with nothing else going on';
     case 'cooldown':
-      return 'Nothing runs while the queues drain; the router keeps recording';
+      return 'Nothing runs while the queues drain, and the router keeps recording';
   }
 }

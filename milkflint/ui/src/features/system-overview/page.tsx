@@ -28,6 +28,7 @@ import {
   type SystemInfo,
 } from '@/lib/api/system';
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { href, useSubPath } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
 import { sensorBand } from '../dashboard/sensors';
@@ -41,8 +42,7 @@ interface Overview {
 }
 
 const TITLE = 'About This Router';
-const DESCRIPTION =
-  'Everything the router reports about itself, read every 3 s: hardware, firmware, memory, storage, addresses and temperatures.';
+const DESCRIPTION = 'Hardware, firmware, memory, storage, addresses and temperatures, read every 3 s.';
 
 /** A label and its value on one line; a long value (`wrap`) wraps rather than running out of the card, a short one keeps together. */
 function Row({ label, children, wrap = false }: { label: string; children: ReactNode; wrap?: boolean }): ReactElement {
@@ -281,7 +281,7 @@ export function SystemOverviewPage(): ReactElement {
             <Cell label="Firmware">{firmwareName(board.release) ?? '—'}</Cell>
             <Cell label="Up for">{formatDuration(info.uptime)}</Cell>
             <Cell label="Router time">
-              {time.toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' })}
+              {time.toLocaleString(LOCALE, { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}
             </Cell>
           </dl>
         </Card>

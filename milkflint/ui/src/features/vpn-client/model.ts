@@ -14,6 +14,7 @@ import { type Owned, reconcile, type Wanted } from '@/lib/api/owned';
 import { list, type Section } from '@/lib/api/uci';
 import { type Disguise, DISGUISE_FIELDS, disguiseError, isDisguised } from '@/lib/api/amneziawg';
 import { isKey, joinEndpoint, type WgConf } from '@/lib/api/wireguard';
+import { LOCALE } from '@/lib/locale';
 import { isMac } from '../firewall/model';
 import type { GuestId } from '../wifi-guest/guest';
 import { overlaps } from '../wifi-guest/model';
@@ -291,7 +292,7 @@ export function validate(f: ClientForm, d: ClientData): Errors {
   } else if (f.useVpnDns && (f.enabled || !blank)) {
     if (dns.length === 0) e['dns'] = 'Enter the VPN’s DNS server ([Interface] DNS), or turn off “Use VPN’s DNS”.';
     else if (!hasIpv6(f) && !dns.some((a) => ipToInt(a) !== undefined))
-      e['dns'] = 'Add an IPv4 DNS server: this tunnel has no IPv6 address.';
+      e['dns'] = 'This tunnel has no IPv6 address, so add an IPv4 DNS server.';
   }
   if ((f.who === 'only' || f.who === 'except') && f.macs.length === 0) e['macs'] = 'Add at least one device.';
   if (f.macs.some((m) => !isMac(m))) e['macs'] = 'One of these isn’t a MAC address.';
@@ -652,7 +653,7 @@ function whoText(f: ClientForm, d: ClientData): string {
   const guests = f.guests.map((g) => `everything on ${d.guestZones.find((z) => z.id === g)?.label ?? g}`);
   const vlans = (f.vlans ?? []).map((v) => `everything on ${d.vlanZones?.find((z) => z.id === v)?.label ?? v}`);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
-  return parts.length <= 1 ? (parts[0] ?? 'nothing') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
+  return parts.length === 0 ? 'nothing' : new Intl.ListFormat(LOCALE).format(parts);
 }
 
 /** Who uses it, in a few words for the page's answer: "Every home device", "Only 2 devices and Guest Wi-Fi". */
@@ -664,7 +665,7 @@ export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones' | 'vl
   const vlans = (f.vlans ?? []).map((v) => d.vlanZones?.find((z) => z.id === v)?.label ?? v);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   if (parts.length === 0) return 'No one';
-  const text = parts.length === 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
+  const text = new Intl.ListFormat(LOCALE).format(parts);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -676,7 +677,10 @@ function dnsLine(f: ClientForm, d: ClientData): Line {
   if (f.useVpnDns) {
     const servers = activeDnsOf(f);
     if (servers.length === 0)
-      return { ok: false, text: 'Their DNS lookups: “Use VPN’s DNS” is on, but no usable VPN DNS server is entered yet.' };
+      return {
+        ok: false,
+        text: 'Their DNS lookups have no server yet: “Use VPN’s DNS” is on, but no usable VPN DNS server is entered.',
+      };
     const list = servers.join(', ');
     if (d.adguard !== undefined) {
       return {
@@ -698,18 +702,18 @@ function dnsLine(f: ClientForm, d: ClientData): Line {
   if (d.adguard === 'automatic') {
     return {
       ok: false,
-      text: 'Their DNS lookups don’t go through the VPN: the DNS page uses your internet provider’s servers, which don’t answer through a VPN. Turn on “Use VPN’s DNS”, or choose servers on the DNS page.',
+      text: 'Their DNS lookups don’t go through the VPN. The DNS page uses your internet provider’s servers, which don’t answer through a VPN. Turn on “Use VPN’s DNS”, or choose servers on the DNS page.',
     };
   }
   return {
     ok: false,
-    text: 'Their DNS lookups don’t go through the VPN: the router answers them with the DNS page’s servers, which see your home address (your provider doesn’t, with encrypted DNS).',
+    text: 'Their DNS lookups don’t go through the VPN. The DNS page’s servers answer them and see your home address. With encrypted DNS, your provider can’t see the lookups.',
   };
 }
 
 /** What the settings set up, one line per part, for "What this sets up". */
 export function describe(f: ClientForm, d: ClientData): Line[] {
-  if (!f.enabled) return [{ ok: false, text: 'Off: every device goes out to the internet directly.' }];
+  if (!f.enabled) return [{ ok: false, text: 'Off. Every device goes out to the internet directly.' }];
   const lines: Line[] = [
     { ok: true, text: `Connects to ${serverText(f)} and sends ${whoText(f, d)} through it.` },
     {
@@ -719,12 +723,12 @@ export function describe(f: ClientForm, d: ClientData): Line[] {
     f.killSwitch
       ? {
           ok: true,
-          text: 'Kill switch: if the tunnel drops, those devices get no internet rather than going out unprotected. Nothing of theirs leaves by the internet port, so they don’t reach its own network directly either (an upstream router’s page, say).',
+          text: 'Kill switch: if the tunnel drops, those devices get no internet instead of going out unprotected. They also can’t directly reach the internet port’s own network, such as an upstream router’s page.',
         }
       : { ok: false, text: 'No kill switch: if the tunnel drops, those devices go out directly until it’s back.' },
     hasIpv6(f)
       ? { ok: true, text: 'Their IPv6 goes through the tunnel too.' }
-      : { ok: true, text: 'The VPN has no IPv6, so their IPv6 is blocked rather than going out directly: their apps use IPv4.' },
+      : { ok: true, text: 'The VPN has no IPv6, so their IPv6 is blocked and their apps use IPv4.' },
     dnsLine(f, d),
   ];
   if (d.sqm) {
@@ -736,7 +740,7 @@ export function describe(f: ClientForm, d: ClientData): Line[] {
           }
         : {
             ok: false,
-            text: 'No Smart Queue inside the tunnel: the internet port’s queue sees it as one connection, so one big download slows everything in it.',
+            text: 'No Smart Queue inside the tunnel. The internet port’s queue sees the tunnel as one connection, so one big download slows everything in it.',
           },
     );
   }
@@ -744,7 +748,7 @@ export function describe(f: ClientForm, d: ClientData): Line[] {
   if (bypass.length > 0) {
     lines.push({
       ok: true,
-      text: `Sites that go direct (${bypass.join(', ')}): their addresses skip the tunnel for its devices. CDN and DoH limits apply — see the tip on that list.`,
+      text: `Sites that go direct (${bypass.join(', ')}) skip the tunnel for its devices. Some of their traffic can still go through the VPN.`,
     });
   }
   return lines;
@@ -755,7 +759,7 @@ export function summary(before: ClientForm | undefined, after: ClientForm, d: Cl
   const out: string[] = [];
   if (after.enabled && before?.enabled !== true)
     out.push(`Turned the VPN on: ${serverText(after)} now carries ${whoText(after, d)}.`);
-  else if (!after.enabled && before?.enabled === true) out.push('Turned the VPN off: every device goes out directly again.');
+  else if (!after.enabled && before?.enabled === true) out.push('Turned the VPN off. Every device goes out directly again.');
   else if (after.enabled && before !== undefined) {
     if (whoText(before, d) !== whoText(after, d) || JSON.stringify(before.macs) !== JSON.stringify(after.macs))
       out.push(`It now carries ${whoText(after, d)}.`);

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { LOCALE } from '@/lib/locale';
 import type { ScannedNetwork } from './api';
 import type { Blip } from './radar';
 import { bandLabel, type BandId, channelRange, securityOf, standardLabel } from './spectrum';
@@ -146,7 +147,7 @@ export function NetworkList({
       if (sort.key === 'name') {
         // hidden ones last either way
         if ((x.ssid === null) !== (y.ssid === null)) return x.ssid === null ? 1 : -1;
-        return dir * (x.ssid ?? '').localeCompare(y.ssid ?? '', 'en-GB', { sensitivity: 'base' });
+        return dir * (x.ssid ?? '').localeCompare(y.ssid ?? '', LOCALE, { sensitivity: 'base' });
       }
       if (sort.key === 'channel') return x.mhz !== y.mhz ? dir * (x.mhz - y.mhz) : (y.signal ?? -200) - (x.signal ?? -200);
       return dir * ((x.signal ?? -200) - (y.signal ?? -200));

@@ -94,13 +94,13 @@ export function ThemesPage(): ReactElement {
     <>
       <PageHeader
         title="Themes"
-        description="How the interface looks on every device that opens it. Light or dark is each device’s own choice."
+        description="How the interface looks on every device. Light or dark is each device’s own choice."
         actions={<SchemePicker />}
       />
       <div className="flex flex-col gap-8">
         {path !== '' && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
-            That theme isn’t on this router any more, so here are the ones that are.
+            That theme isn’t on this router anymore. These are the ones that are.
           </Note>
         )}
         <section aria-labelledby="themes-built-in" className="flex flex-col gap-3">
@@ -125,9 +125,7 @@ export function ThemesPage(): ReactElement {
             Your themes
           </h2>
           {view.custom.length === 0 ? (
-            <p className="max-w-prose text-sm text-muted-foreground">
-              None yet. Customise a theme above to change its colours and keep it as your own.
-            </p>
+            <p className="max-w-prose text-sm text-muted-foreground">None yet. Customize a theme above to make your own.</p>
           ) : (
             <ThemeGrid
               themes={view.custom.map((c) => c.theme)}
