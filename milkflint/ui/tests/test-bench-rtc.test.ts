@@ -223,7 +223,7 @@ test('checks that went out and none arrived point at something dropping them; Wi
     sideOf('iPhone', diag({ requestsSent: 9, remote: { 'host/udp/lan': 1 } }), { wifi: true }),
   );
   assert.match(c[0] ?? '', /none arrived/);
-  assert.match(c.join(' '), /client isolation/);
+  assert.match(c.join(' '), /Client isolation/);
   assert.match(c.join(' '), /Windows Defender Firewall/);
   assert.match(c.join(' '), /PC's Chrome may have asked/);
   assert.match(c[c.length - 1] ?? '', /VPN/);

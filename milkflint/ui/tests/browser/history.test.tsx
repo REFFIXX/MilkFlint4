@@ -79,7 +79,7 @@ test('going back asks first, and says how much goes with it', async () => {
   router.back = { ok: true, configs: ['firewall'], seconds: 60 };
   await draw();
   await page.getByRole('button', { name: /Go back to before Firewall/ }).click();
-  await expect.element(page.getByText(/the newer change above it too/)).toBeVisible();
+  await expect.element(page.getByText(/This undoes the change and the newer change above it/)).toBeVisible();
   expect(router.calls.some((c) => c.startsWith('go_back'))).toBe(false);
   await page.getByRole('button', { name: 'Go back', exact: true }).last().click();
   await expect.element(page.getByText(/back as they were/)).toBeVisible();

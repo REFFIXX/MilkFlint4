@@ -40,7 +40,7 @@ export function LanguageField(): ReactElement {
       id="luci-language"
       label="LuCI language"
       {...explain(
-        'The language of LuCI and its apps. The router downloads it from OpenWrt, so it has to be online. It comes back after a firmware upgrade when Put my packages back is on, under Software & Packages. MilkFlint4 itself stays in English.',
+        'The language of LuCI and its apps. The router downloads it from OpenWrt, so it has to be online. After a firmware upgrade, the language comes back if Put my packages back is on under Software & Packages. MilkFlint4 itself stays in English.',
         ['luci.main.lang'],
       )}
       error={failed !== '' ? failed : undefined}

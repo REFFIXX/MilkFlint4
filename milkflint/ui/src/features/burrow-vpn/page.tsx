@@ -129,27 +129,27 @@ function loginField(
         return {
           key: 'token',
           label: 'API key',
-          help: 'Paste your AirVPN API key (16 to 128 letters or digits). Burrow stores it in its protected account store.',
+          help: 'Paste your AirVPN API key (16 to 128 letters or digits).',
           url: 'https://airvpn.org/apisettings/',
         };
       }
       return {
         key: 'token',
         label: 'Access token',
-        help: 'Paste the provider token. MilkFlint sends it to Burrow, which stores it in its protected account store.',
+        help: 'Paste the token from your provider.',
       };
     case 'account_number':
       if (provider.id === 'ivpn') {
         return {
           key: 'account_number',
           label: 'Account ID',
-          help: 'Enter your IVPN Account ID (e.g. i-XXXX-XXXX-XXXX). Burrow stores it in its protected account store.',
+          help: 'Enter your IVPN Account ID (e.g. i-XXXX-XXXX-XXXX).',
         };
       }
       return {
         key: 'account_number',
         label: 'Account number',
-        help: 'Enter the provider account number. Burrow stores it in its protected account store.',
+        help: 'Enter your provider account number.',
       };
     case 'browser_srp':
     case 'none':
@@ -184,11 +184,11 @@ const STATE_LOOK: Record<string, { badge: 'success' | 'warning' | 'info'; edge: 
 };
 
 const CHECKS = [
-  ['rotation_enabled', 'Enable scheduled rotation', 'Automatically rotate this tunnel using the selected schedule.'],
-  ['watchdog', 'Restart if tunnel health fails', 'Let Burrow recover a tunnel that stops passing health checks.'],
-  ['auto_routing', 'Automatic routing', 'Let Burrow maintain provider routing for the selected networks.'],
-  ['killswitch', 'Kill switch', 'Block routed network traffic from falling back to the WAN when the tunnel is down.'],
-  ['require_ipv6', 'Require IPv6 tunnel support', 'Refuse a connection when the provider endpoint cannot carry IPv6.'],
+  ['rotation_enabled', 'Enable scheduled rotation', 'Rotates this tunnel on the schedule you choose.'],
+  ['watchdog', 'Restart if tunnel health fails', 'Burrow restarts a tunnel that stops passing health checks.'],
+  ['auto_routing', 'Automatic routing', 'Burrow maintains the routing for the networks you choose.'],
+  ['killswitch', 'Kill switch', 'Keeps traffic from routed networks off the WAN while the tunnel is down.'],
+  ['require_ipv6', 'Require IPv6 tunnel support', 'Refuses to connect if the provider’s server can’t carry IPv6.'],
 ] as const;
 
 /** What is unusual under More settings, so that nothing hides there. */
@@ -352,17 +352,10 @@ export function BurrowVpnPage(): ReactElement {
   const hasTunnels = (data?.instances.length ?? 0) > 0;
   const accountsCard = (
     <Card>
-      <CardHeading
-        title="VPN accounts"
-        description="Add provider accounts and manage their sign-in state. Credentials are stored by Burrow, not returned to MilkFlint."
-      />
+      <CardHeading title="VPN accounts" description="Add provider accounts and manage their sign-in." />
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <Field
-            id="burrow-new-provider"
-            label="Provider"
-            hint="Choose an installed Burrow provider. Provider capabilities determine the available connection options."
-          >
+          <Field id="burrow-new-provider" label="Provider" hint="The provider determines which connection options you get.">
             <select
               id="burrow-new-provider"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
@@ -384,7 +377,7 @@ export function BurrowVpnPage(): ReactElement {
           <Field
             id="burrow-account-label"
             label="Account label"
-            hint="A local label to help tell accounts apart. It is not sent to your provider."
+            hint="A name to tell accounts apart. It is not sent to your provider."
           >
             <Input
               id="burrow-account-label"
@@ -443,7 +436,7 @@ export function BurrowVpnPage(): ReactElement {
                   <Field
                     id={`burrow-label-${account.id}`}
                     label="Account label"
-                    hint="Change the local name shown for this account. The provider does not receive this label."
+                    hint="The name shown for this account. The provider does not receive it."
                   >
                     <Input
                       id={`burrow-label-${account.id}`}
@@ -570,7 +563,7 @@ export function BurrowVpnPage(): ReactElement {
                       <Field
                         id={`burrow-proton-code-${account.id}`}
                         label="Two-factor code"
-                        hint="Enter the current 6 to 8 digit Proton authenticator code. A rejected code can be retried without entering your password again."
+                        hint="Enter the current 6 to 8 digit Proton authenticator code. If it is rejected, you can try again without your password."
                       >
                         <Input
                           id={`burrow-proton-code-${account.id}`}
@@ -606,7 +599,7 @@ export function BurrowVpnPage(): ReactElement {
                       <Field
                         id={`burrow-proton-user-${account.id}`}
                         label="Proton username"
-                        hint="Use your main Proton account login (not OpenVPN/IKEv2 service credentials). The password is processed in this browser to create Proton’s SRP proof and is never sent to the router."
+                        hint="Use your main Proton login, not the OpenVPN/IKEv2 credentials. Your password stays in this browser and is never sent to the router."
                       >
                         <Input
                           id={`burrow-proton-user-${account.id}`}
@@ -709,7 +702,7 @@ export function BurrowVpnPage(): ReactElement {
       />
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <Field id="burrow-instance-name" label="Instance name" hint="Use a short name to identify this tunnel.">
+          <Field id="burrow-instance-name" label="Instance name" hint="A short name for this tunnel.">
             <Input
               id="burrow-instance-name"
               value={newInstanceName}
@@ -719,11 +712,7 @@ export function BurrowVpnPage(): ReactElement {
               placeholder="home"
             />
           </Field>
-          <Field
-            id="burrow-instance-account"
-            label="Provider account"
-            hint="The account whose session and provider devices this tunnel will use."
-          >
+          <Field id="burrow-instance-account" label="Provider account" hint="The provider account this tunnel uses.">
             <select
               id="burrow-instance-account"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
@@ -822,7 +811,7 @@ export function BurrowVpnPage(): ReactElement {
               </div>
               {tunnel.state === 'not_configured' && (
                 <p className="text-sm text-muted-foreground">
-                  This tunnel has no key yet. Sign in on the account, then connect. Connecting registers the key with the
+                  This tunnel has no key yet. Sign in to the account, then connect. Connecting registers the key with the
                   provider.
                 </p>
               )}
@@ -966,9 +955,9 @@ export function BurrowVpnPage(): ReactElement {
                             id={`burrow-networks-${tunnel.instance}`}
                             label="Routed networks"
                             {...explain(
-                              'Comma-separated OpenWrt network names sent through this tunnel. Leave empty to use Burrow’s defaults.',
+                              'OpenWrt networks that use this tunnel, separated by commas. Leave empty for Burrow’s defaults.',
                               ['burrow.instance.source_networks'],
-                              { recommended: 'Leave empty unless split-tunneling specific VLANs' },
+                              { recommended: 'Leave empty unless only some VLANs use the tunnel' },
                             )}
                           >
                             <Input
@@ -997,9 +986,9 @@ export function BurrowVpnPage(): ReactElement {
                                 id={`burrow-airvpn-device-${tunnel.instance}`}
                                 label="AirVPN device"
                                 {...explain(
-                                  'Each AirVPN tunnel requires its own device from your account. Devices already bound to another tunnel are disabled.',
+                                  'Each AirVPN tunnel needs its own device from your account. You can’t choose a device that another tunnel uses.',
                                   ['burrow.instance.airvpn_device'],
-                                  { recommended: 'Pick one dedicated device per tunnel' },
+                                  { recommended: 'One device per tunnel' },
                                 )}
                               >
                                 <select
@@ -1075,7 +1064,7 @@ export function BurrowVpnPage(): ReactElement {
                                 id={`burrow-airvpn-port-${tunnel.instance}`}
                                 label="AirVPN port"
                                 {...explain(
-                                  'UDP port used to reach AirVPN WireGuard servers. Port 51820 is only available on Entry 3.',
+                                  'UDP port used to reach AirVPN’s WireGuard servers.',
                                   ['burrow.instance.airvpn_port'],
                                   { recommended: '1637' },
                                 )}
@@ -1104,7 +1093,7 @@ export function BurrowVpnPage(): ReactElement {
                           <Field
                             id={`burrow-exit-mode-${tunnel.instance}`}
                             label="Exit selection"
-                            hint="Choose a permitted location or a specific server in Burrow’s provider configuration."
+                            hint="Let Burrow pick from the locations you allow, or choose one server."
                           >
                             <select
                               id={`burrow-exit-mode-${tunnel.instance}`}
@@ -1123,7 +1112,7 @@ export function BurrowVpnPage(): ReactElement {
                             id={`burrow-locations-${tunnel.instance}`}
                             label="Exit locations"
                             {...explain(
-                              'Country or city for the VPN exit server. Leave empty to let Burrow pick any location.',
+                              'Country or city of the VPN exit server. Leave empty to let Burrow pick.',
                               ['burrow.instance.locations'],
                               { recommended: 'Pick a nearby country for lowest latency' },
                             )}
@@ -1151,7 +1140,7 @@ export function BurrowVpnPage(): ReactElement {
                             <ServerField
                               id={`burrow-fixed-server-${tunnel.instance}`}
                               label="Fixed exit server ID"
-                              hint="A server from this provider’s list, such as DE#1. Burrow checks the selected server when it applies the tunnel."
+                              hint="A server from this provider’s list, such as DE#1. Burrow checks the server when it applies the tunnel."
                               account={tunnel.account ?? settings.account}
                               locations={settings.locations}
                               countries={countries}
@@ -1188,7 +1177,7 @@ export function BurrowVpnPage(): ReactElement {
                           <Field
                             id={`burrow-ipv6-${tunnel.instance}`}
                             label="IPv6 handling"
-                            hint="Block IPv6 on routed networks, use it when the tunnel supports it, or leave IPv6 untouched."
+                            hint="What happens to IPv6 on the routed networks."
                           >
                             <select
                               id={`burrow-ipv6-${tunnel.instance}`}
@@ -1207,7 +1196,7 @@ export function BurrowVpnPage(): ReactElement {
                           <Field
                             id={`burrow-dns-${tunnel.instance}`}
                             label="VPN DNS"
-                            hint="Provider DNS mode identifier, or off to keep the router’s current resolver."
+                            hint="The provider’s DNS mode, or off to keep the router’s current resolver."
                           >
                             <Input
                               id={`burrow-dns-${tunnel.instance}`}
@@ -1227,7 +1216,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-rotation-mode-${tunnel.instance}`}
                               label="Rotation schedule"
-                              hint="Rotate by elapsed interval or at a daily local time."
+                              hint="Rotate after an interval or daily at a set time."
                             >
                               <select
                                 id={`burrow-rotation-mode-${tunnel.instance}`}
@@ -1246,7 +1235,7 @@ export function BurrowVpnPage(): ReactElement {
                               <Field
                                 id={`burrow-rotation-time-${tunnel.instance}`}
                                 label="Daily rotation time"
-                                hint="Local router time in 24-hour HH:MM format. Used for daily scheduling."
+                                hint="The router’s local time, as 24-hour HH:MM."
                               >
                                 <Input
                                   id={`burrow-rotation-time-${tunnel.instance}`}
@@ -1265,7 +1254,7 @@ export function BurrowVpnPage(): ReactElement {
                               <Field
                                 id={`burrow-rotation-interval-${tunnel.instance}`}
                                 label="Rotation interval (minutes)"
-                                hint="Allowed range: 5 minutes to 31 days. Used for interval scheduling."
+                                hint="From 5 minutes to 31 days."
                               >
                                 <Input
                                   id={`burrow-rotation-interval-${tunnel.instance}`}
@@ -1296,7 +1285,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-hop-${tunnel.instance}`}
                               label="Hop mode"
-                              hint="Provider-specific mode identifier. The installed provider validates supported modes when applying the tunnel."
+                              hint="The provider’s identifier for the mode. The provider checks it when Burrow applies the tunnel."
                             >
                               <Input
                                 id={`burrow-hop-${tunnel.instance}`}
@@ -1310,7 +1299,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-entry-mode-${tunnel.instance}`}
                               label="Entry selection"
-                              hint="Applies to providers that support multi-hop entry servers."
+                              hint="For providers with multi-hop entry servers."
                             >
                               <select
                                 id={`burrow-entry-mode-${tunnel.instance}`}
@@ -1329,7 +1318,7 @@ export function BurrowVpnPage(): ReactElement {
                             <LocationListField
                               id={`burrow-entry-locations-${tunnel.instance}`}
                               label="Entry locations"
-                              hint="For multi-hop providers, restrict the entry server locations. Leave empty for automatic selection."
+                              hint="Limits where the multi-hop entry server can be. Leave empty for automatic selection."
                               value={settings.entry_locations}
                               draft={listDrafts[tunnel.instance]?.entry_locations}
                               countries={countries}
@@ -1354,7 +1343,7 @@ export function BurrowVpnPage(): ReactElement {
                               <ServerField
                                 id={`burrow-entry-fixed-server-${tunnel.instance}`}
                                 label="Fixed entry server ID"
-                                hint="For multi-hop providers, a server from this provider’s list."
+                                hint="For multi-hop providers, a server from the provider’s list."
                                 account={tunnel.account ?? settings.account}
                                 locations={settings.entry_locations}
                                 countries={countries}
@@ -1371,7 +1360,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-mtu-${tunnel.instance}`}
                               label="MTU"
-                              hint="Tunnel MTU from 1280 to 1500 bytes. Set 0 for automatic provider defaults."
+                              hint="Tunnel MTU from 1280 to 1500 bytes. 0 uses the provider’s default."
                             >
                               <Input
                                 id={`burrow-mtu-${tunnel.instance}`}
@@ -1390,7 +1379,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-table-${tunnel.instance}`}
                               label="Routing table"
-                              hint="Optional numeric table identifier. Leave empty for Burrow’s default table."
+                              hint="The number of a routing table. Leave empty for Burrow’s default table."
                             >
                               <Input
                                 id={`burrow-table-${tunnel.instance}`}
@@ -1408,7 +1397,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-verify-timeout-${tunnel.instance}`}
                               label="Handshake timeout (seconds)"
-                              hint="How long Burrow waits for a verified tunnel handshake (2–30 seconds)."
+                              hint="How long Burrow waits for a tunnel handshake (2–30 seconds)."
                             >
                               <Input
                                 id={`burrow-verify-timeout-${tunnel.instance}`}
@@ -1428,7 +1417,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-retries-${tunnel.instance}`}
                               label="Connection retries"
-                              hint="Maximum provider endpoint attempts when establishing a tunnel (1–50)."
+                              hint="How many times Burrow tries to reach a provider server when it connects (1–50)."
                             >
                               <Input
                                 id={`burrow-retries-${tunnel.instance}`}
@@ -1548,10 +1537,10 @@ export function BurrowVpnPage(): ReactElement {
         </>
       )}
       <Note tone="warning" icon={<ShieldCheckIcon />} title="Routing changes can interrupt traffic">
-        A kill switch can leave selected networks offline when a tunnel is down. Check the routed networks and connection state
-        before changing VPN settings. Keep a working local connection while managing the router.
+        A kill switch can leave the routed networks offline while a tunnel is down. Check the routed networks and the connection
+        before you change VPN settings, and keep a local connection to the router.
       </Note>
-      <p className="text-xs text-muted-foreground">Credentials remain encrypted in Burrow’s account store.</p>
+      <p className="text-xs text-muted-foreground">Burrow keeps your credentials encrypted in its account store.</p>
       <Dialog
         open={removeTarget !== undefined}
         onOpenChange={(open) => {
@@ -1564,7 +1553,7 @@ export function BurrowVpnPage(): ReactElement {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{removeTarget !== undefined ? `Remove ${removeTarget.kind}?` : 'Remove item?'}</DialogTitle>
-            <DialogDescription>This operation is handled by Burrow and cannot be undone.</DialogDescription>
+            <DialogDescription>This cannot be undone.</DialogDescription>
           </DialogHeader>
           {removeErr !== undefined && <p className="text-sm text-destructive">{removeErr}</p>}
           <DialogFooter>

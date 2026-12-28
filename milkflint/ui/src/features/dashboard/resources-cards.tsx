@@ -137,7 +137,7 @@ export function MemoryCard({ d }: { d: Dashboard }): ReactElement {
             </div>
           </dl>
           <p data-fit className="text-xs text-muted-foreground">
-            Buffers and cache aren’t counted as in use: Linux frees them whenever they’re needed.
+            Buffers and cache aren’t counted as in use. Linux frees them when they’re needed.
           </p>
         </div>
       </div>

@@ -259,7 +259,7 @@ export function Timelines({ data }: { data: RunData }): ReactElement | null {
       {view !== undefined && (
         <Chart
           title="Latency"
-          hint="The worst probe in each second; a tick along the foot is one that got no answer"
+          hint="The worst probe in each second. A tick along the foot is a probe without an answer"
           action={
             built.latencyViews.length > 1 && (
               <Picker
@@ -282,7 +282,7 @@ export function Timelines({ data }: { data: RunData }): ReactElement | null {
       )}
 
       {built.speed.length > 0 && (
-        <Chart title="Speed" hint="The internet line as the router’s WAN port counted it; each device’s own loads dashed">
+        <Chart title="Speed" hint="The internet line as the router’s WAN port counted it, with each device’s own loads dashed">
           <TimelineChart {...common} series={built.speed} format={mbit} minMax={1} label="Speed" />
         </Chart>
       )}
@@ -291,7 +291,7 @@ export function Timelines({ data }: { data: RunData }): ReactElement | null {
         <>
           <Chart
             title="Smart Queue delay"
-            hint="Each queue’s, weighted by what it sent that second; none where too few packets went to tell"
+            hint="Weighted by what each queue sent that second, and empty where too few packets went to tell"
           >
             <TimelineChart
               {...common}
@@ -326,10 +326,7 @@ export function Timelines({ data }: { data: RunData }): ReactElement | null {
       )}
 
       {built.cpu.spans.length > 0 && (
-        <Chart
-          title="Router CPU, per core"
-          hint="Busy share each second, the deeper the busier; the hover adds its softirq share"
-        >
+        <Chart title="Router CPU, per core" hint="Busy share each second, the deeper the busier. Hover to see the softirq share">
           <HeatStrip
             {...common}
             rows={built.cpu.busy.map((values, i) => ({

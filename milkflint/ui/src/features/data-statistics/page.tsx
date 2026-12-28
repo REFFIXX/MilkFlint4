@@ -242,7 +242,7 @@ function HistoryCard({
     <Card className="gap-0 pb-0">
       <CardHeading
         title="Last 24 hours"
-        description="5-minute per-device samples, preserved across reboots. Disabling clears history."
+        description="What each device used, in 5-minute steps."
         action={
           <Segmented<WindowKey>
             label="Window"
@@ -261,7 +261,7 @@ function HistoryCard({
           <FormSkeleton />
         ) : data.samples.length < 2 && rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Waiting for samples (every 5 minutes). The chart fills in after the second snapshot.
+            The router takes a sample every 5 minutes. The chart appears after the second one.
           </p>
         ) : (
           <>
@@ -441,7 +441,7 @@ export function DataStatisticsPage(): ReactElement {
         ) : off ? (
           <Card className="px-5 py-5">
             <Note tone="info" icon={<ChartColumnIcon />} title="Data Usage is off">
-              <p>Nothing is counted while it’s off; the counts from before are kept.</p>
+              <p>Nothing is counted while it’s off. Earlier counts are kept.</p>
               {form !== undefined && saved?.toggle === true && !form.enabled && (
                 <Button
                   size="sm"
@@ -473,7 +473,7 @@ export function DataStatisticsPage(): ReactElement {
             <Card className="gap-0 pb-0">
               <CardHeading
                 title={view === 'devices' ? 'By device' : 'By application'}
-                description="Busiest first. Counted from the router’s connection tracking, every 30 s."
+                description="Busiest first, counted every 30 seconds."
                 action={
                   <Segmented<View>
                     label="Group by"
@@ -519,9 +519,9 @@ export function DataStatisticsPage(): ReactElement {
                   id="ds-on"
                   label="Count data usage"
                   {...explain(
-                    'Counts what each device downloads and uploads. While it’s off nothing is counted; the counts from before are kept.',
+                    'Counts what each device downloads and uploads. Turning it off keeps the earlier counts.',
                     ['milkflint.datastats.enabled'],
-                    <p>The counting is nlbwmon reading the router’s connection tracking.</p>,
+                    <p>The numbers come from nlbwmon, which reads the router’s connection tracking.</p>,
                   )}
                 >
                   <Switch
@@ -541,7 +541,7 @@ export function DataStatisticsPage(): ReactElement {
                   id="ds-history"
                   label="Last 24 hours"
                   {...explain(
-                    'Keeps 5-minute per-device samples for 1–24 h views, preserved across reboots and upgrades. Turning this off clears saved history.',
+                    'Keeps 5-minute samples per device, also through restarts and upgrades. Turning this off deletes the saved history.',
                     ['milkflint.datastats.history'],
                   )}
                 >
@@ -559,7 +559,7 @@ export function DataStatisticsPage(): ReactElement {
                 <Field
                   id="ds-day"
                   label="Start counting again on"
-                  {...explain('The day of the month your plan’s allowance resets. Changing it starts a fresh count.', [
+                  {...explain('The day your plan’s allowance resets. Changing it starts a fresh count.', [
                     `nlbwmon.${saved.section}.database_interval`,
                   ])}
                 >

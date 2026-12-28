@@ -295,7 +295,7 @@ export function ThemeEditor({
     <>
       <PageHeader
         title={editing ? `Edit ${source.name}` : `Customise ${base.name}`}
-        description="Change its colours for light and dark; the preview shows them as you go."
+        description="Change its colours for light and dark. The preview shows them as you go."
         actions={
           <Button variant="outline" asChild>
             <a href="#/themes">
@@ -368,14 +368,14 @@ export function ThemeEditor({
             />
             <TabPanel prefix="theme-colors" id="main" value={tab} className="flex flex-col gap-4">
               <p className="text-xs text-muted-foreground">
-                Each also sets the colours that go with it: a new accent brings its hover, tints and focus rings.
+                Each also sets the colours that go with it. A new accent changes its hover, tints and focus rings.
               </p>
               {mainRows(MAIN_COLORS)}
               <h3 className="pt-2 text-sm font-semibold">States</h3>
               {mainRows(STATUS_COLORS)}
             </TabPanel>
             <TabPanel prefix="theme-colors" id="all" value={tab} className="flex flex-col gap-4">
-              <p className="text-xs text-muted-foreground">One colour at a time, nothing else moves with it.</p>
+              <p className="text-xs text-muted-foreground">Each colour changes on its own.</p>
               {TOKEN_GROUPS.map((g) => (
                 <section key={g.title} aria-label={g.title} className="flex flex-col">
                   <h3 className="text-sm font-semibold">{g.title}</h3>

@@ -69,7 +69,7 @@ export function RunReport({ data, note }: { data: RunData; note?: string | undef
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <span className="max-w-prose min-w-0 flex-1 text-xs text-muted-foreground">
           {note ??
-            'Everything below is worked out in this browser from what the devices and the router recorded; the file has all of it.'}
+            'This browser works out everything below from what the devices and the router recorded. The file has all of it.'}
         </span>
         <ExportButton data={data} checks={checks} thresholds={thresholds} />
       </div>

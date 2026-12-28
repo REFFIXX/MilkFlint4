@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { Feature } from '@/features/types';
 
 function reason({ needs }: Feature): string {
-  if (needs?.wifi === true) return 'It has no Wi-Fi radio. If you add one, this page comes into the menu.';
+  if (needs?.wifi === true) return 'It has no Wi-Fi radio. This page appears in the menu if you add one.';
   if (needs?.display === true) return 'It has no display.';
   return `It needs the package ${needs?.package ?? ''}, which is not on this router.`;
 }

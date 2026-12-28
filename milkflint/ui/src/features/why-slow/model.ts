@@ -99,7 +99,7 @@ function internetCheck(m: Measured): Check {
     };
   if (m.measures === undefined) return { ...base, state: 'unknown', text: 'Asking the router…' };
   if (m.line === undefined)
-    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so nobody measures the line.', go: quality };
+    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so the line isn’t measured.', go: quality };
   const { recent, hour, state } = m.line;
   if (recent.answered === 0 && recent.loss === 0)
     return { ...base, state: 'unknown', text: 'Still measuring. This takes a few minutes.' };
@@ -119,7 +119,7 @@ function internetCheck(m: Measured): Check {
       text: `The line loses data: ${String(Math.max(1, Math.round(recent.loss * 100)))}% of the pings got no answer in the last five minutes.`,
       advice: isBusy(m)
         ? 'The line is busy too, and a full line can lose data. Look again when it is quiet.'
-        : 'Nobody here fills the line, so it is on the way to your provider. Check the cable, then show them this page.',
+        : 'No device here fills the line, so the problem is on the way to your provider. Check the cable, then show them this page.',
       go: quality,
     };
   if (state.label === 'Slower than usual' && !isBusy(m))
@@ -127,7 +127,8 @@ function internetCheck(m: Measured): Check {
       ...base,
       state: 'warning',
       text: `The line answers slower than usual: ${ms(recent.typical ?? 0)}, and ${ms(hour.typical ?? 0)} in the last hour.`,
-      advice: 'Nobody here fills the line, so it is outside your home. It often goes away by itself, as in the evening.',
+      advice:
+        'No device here fills the line, so the cause is outside your home. It often goes away by itself, as in the evening.',
       go: quality,
     };
   return { ...base, state: 'ok', text: `Answers in ${ms(recent.typical ?? 0)}, as usual, and loses nothing.` };
@@ -185,7 +186,7 @@ function deviceCheck(d: SlowDevice): Check {
       ...base,
       state: 'warning',
       text: `It has a speed limit: ${parts.join(' and ')}.`,
-      advice: 'Someone set this on the page of the device. Take it off there if it is too low.',
+      advice: 'Someone set this on the device’s page. Remove it there if it is too low.',
       go: { page: 'clients', label: 'All Devices' },
     };
   }
@@ -204,8 +205,8 @@ function deviceCheck(d: SlowDevice): Check {
     state: grade === 'poor' ? 'bad' : 'warning',
     text: near ? `It is close, but its link is slow (${seen}).` : `It hardly hears the router (${seen}).`,
     advice: near
-      ? 'An idle device does this to save power: start a download and look again. If it stays slow, it is an old device, or a neighbour uses the same channel.'
-      : 'Move it closer, or the router to the middle of the home. For a room far away, an access point on a cable helps the most.',
+      ? 'An idle device does this to save power. Start a download and look again. If it stays slow, it is an old device, or a neighbor uses the same channel.'
+      : 'Move it closer, or move the router to the middle of the home. For a room far away, an access point on a cable helps the most.',
     go: { page: 'wifi-health', label: 'Wi-Fi Health' },
   };
 }
@@ -214,7 +215,7 @@ function dnsCheck(m: Measured): Check {
   const base = { id: 'dns', title: 'Finding websites (DNS)' } as const;
   const d = m.dns;
   if (m.measures === false)
-    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so nobody measures this.', go: quality };
+    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so this isn’t measured.', go: quality };
   if (d === undefined || (d.answered === 0 && d.loss === 0)) return { ...base, state: 'unknown', text: 'Not measured yet.' };
   const go = { page: 'dns', label: 'DNS' } as const;
   const advice = 'Every new website waits for this first. Try another DNS server.';
@@ -249,7 +250,7 @@ function routerCheck(m: Measured): Check {
   return {
     ...base,
     state: 'ok',
-    text: `Has time left: its busiest core is at ${String(Math.round((looks.at(-1) ?? 0) * 100))}%.`,
+    text: `Not busy. Its busiest core is at ${String(Math.round((looks.at(-1) ?? 0) * 100))}%.`,
   };
 }
 

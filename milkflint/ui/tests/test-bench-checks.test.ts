@@ -157,7 +157,7 @@ test('the router CPU: the busiest core’s 95th percentile under load, and a cor
   assert.deepEqual(two.notes, []);
   const three = checks({ pegged: [13, 14, 15] }).get('cpu');
   assert.equal(three?.status, 'fail');
-  assert.deepEqual(three.notes, ['A core stayed at 95% or more for 3 s running.']);
+  assert.deepEqual(three.notes, ['A core stayed at 95% or more for 3 s in a row.']);
 });
 
 test('one softnet drop fails', () => {

@@ -41,8 +41,7 @@ interface Overview {
 }
 
 const TITLE = 'About This Router';
-const DESCRIPTION =
-  'Everything the router reports about itself, read every 3 s: hardware, firmware, memory, storage, addresses and temperatures.';
+const DESCRIPTION = 'Hardware, firmware, memory, storage, addresses and temperatures, read every 3 s.';
 
 /** A label and its value on one line; a long value (`wrap`) wraps rather than running out of the card, a short one keeps together. */
 function Row({ label, children, wrap = false }: { label: string; children: ReactNode; wrap?: boolean }): ReactElement {

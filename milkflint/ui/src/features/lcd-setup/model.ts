@@ -21,19 +21,19 @@ export const PANEL_PAGES: readonly { id: PanelPageId; label: string; help: strin
   { id: 'traffic', label: 'Traffic', help: 'Live upload and download activity.' },
   { id: 'weather', label: 'Weather', help: 'Current conditions and forecast for the coordinates below.' },
   { id: 'wifi', label: 'Wi-Fi networks', help: 'Wireless network names and their status.' },
-  { id: 'wifitoggles', label: 'Wi-Fi switches', help: 'Lets someone at the router turn wireless networks on or off.' },
+  { id: 'wifitoggles', label: 'Wi-Fi switches', help: 'Lets anyone at the router turn wireless networks on or off.' },
   { id: 'radio', label: 'Radios', help: 'Radio band and channel information.' },
-  { id: 'qrcodes', label: 'Wi-Fi QR codes', help: 'Displays QR codes that can reveal wireless credentials to nearby people.' },
+  { id: 'qrcodes', label: 'Wi-Fi QR codes', help: 'Shows QR codes that can reveal Wi-Fi passwords to people nearby.' },
   {
     id: 'clients',
     label: 'Connected devices',
-    help: 'Wi-Fi devices currently connected, with names from DHCP. The panel shows this page while the DHCP snoop service is running.',
+    help: 'Connected Wi-Fi devices, with names from DHCP. The panel shows this page only while the DHCP snoop service runs.',
   },
   { id: 'interfaces', label: 'Interfaces', help: 'Network interface addresses and link state.' },
   { id: 'ports', label: 'Ethernet ports', help: 'Wired port link status and negotiated speed.' },
   { id: 'system', label: 'System', help: 'Router load, memory, uptime, and temperature.' },
   { id: 'brightness', label: 'Brightness', help: 'A touchscreen brightness control.' },
-  { id: 'reboot', label: 'Reboot', help: 'Allows a physical reboot from the touchscreen.' },
+  { id: 'reboot', label: 'Reboot', help: 'Lets anyone at the router restart it.' },
 ];
 
 /** The languages of /usr/share/milkflint/lcd/languages.json on the router. */
@@ -178,7 +178,7 @@ function coordinate(value: string, min: number, max: number): boolean {
 }
 
 export function validateLcd(form: LcdForm): string | undefined {
-  if (form.pages.length === 0) return 'Keep at least one touchscreen page enabled.';
+  if (form.pages.length === 0) return 'Keep at least one touchscreen page turned on.';
   if (!Number.isInteger(form.brightness) || form.brightness < 10 || form.brightness > 100) {
     return 'Brightness must be a whole number from 10 to 100%.';
   }
@@ -186,7 +186,7 @@ export function validateLcd(form: LcdForm): string | undefined {
     return 'Idle timer must be a whole number from 1 to 30 minutes.';
   }
   if (!Number.isInteger(form.dwell) || form.dwell < 3 || form.dwell > 60) {
-    return 'Slideshow pause is 3 to 60 seconds.';
+    return 'Slideshow pause must be 3 to 60 seconds.';
   }
   if (!Number.isInteger(form.background) || form.background < 0 || form.background > 8) {
     return 'Background pattern must be a whole number from 0 to 8.';
@@ -206,7 +206,7 @@ export function validateLcd(form: LcdForm): string | undefined {
     }
   }
   if (form.pinEnabled && !form.pinIsSet && !/^\d{6}$/.test(form.pinValue)) {
-    return 'Enter a six-digit PIN to enable the panel lock.';
+    return 'Enter a six-digit PIN to turn on the panel lock.';
   }
   if (form.pinValue !== '' && !/^\d{6}$/.test(form.pinValue)) return 'Use exactly six digits for the panel PIN.';
   return undefined;

@@ -51,11 +51,11 @@ export function BuildCard({
     };
     try {
       const image = await buildImage(found.info, found.check.offer, board.rootfs_type ?? 'squashfs', say, control.signal);
-      say('The router gets the image…');
+      say('The router is downloading the image…');
       await fetchImage(
         image,
         (bytes) => {
-          say(`The router gets the image: ${formatBytes(bytes)}…`);
+          say(`The router is downloading the image: ${formatBytes(bytes)}…`);
         },
         control.signal,
       );
@@ -73,7 +73,7 @@ export function BuildCard({
     <Card>
       <CardHeading
         title="New OpenWrt, with your packages"
-        description="OpenWrt’s own build service makes an image for this router with the packages you have now. Your settings stay, and MilkFlint4 comes back by itself."
+        description="OpenWrt’s build service makes an image for this router with the packages you have now. Your settings stay, and MilkFlint4 comes back by itself."
       />
       <CardContent className="flex flex-col gap-4">
         {offer !== undefined && (
@@ -100,8 +100,8 @@ export function BuildCard({
             </details>
             {offer.plan.missing.length > 0 && (
               <Note tone="warning" icon={<TriangleAlertIcon />} title="OpenWrt does not have these packages">
-                <span className="font-mono">{offer.plan.missing.join(', ')}</span>. They are not in the image. The page tells you
-                before the install which of them the router can’t put back by itself.
+                <span className="font-mono">{offer.plan.missing.join(', ')}</span>. They are not in the image. Before the install,
+                this page shows which of them the router can’t put back by itself.
               </Note>
             )}
           </>
@@ -113,7 +113,7 @@ export function BuildCard({
         )}
         {result?.kind === 'other' && (
           <Note tone="info" icon={<TriangleAlertIcon />} title="Not a finished release of OpenWrt">
-            This works from one release of OpenWrt to the next. This router runs{' '}
+            This works only from one OpenWrt release to the next. This router runs{' '}
             {result.version === '' ? 'something else' : result.version}, so upload an image below.
           </Note>
         )}
@@ -125,7 +125,7 @@ export function BuildCard({
           >
             Look for your model in the{' '}
             <a href={OPENWRT_IMAGES} target="_blank" rel="noreferrer" className="font-medium link">
-              firmware selector of OpenWrt
+              OpenWrt firmware selector
             </a>
             .
           </Note>
@@ -163,8 +163,8 @@ export function BuildCard({
           )}
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             {offer !== undefined
-              ? 'Nothing is installed yet: you see the image and confirm first.'
-              : 'It asks sysupgrade.openwrt.org only when you press this. To build, it sends your model and the names of your packages.'}
+              ? 'You see the image and confirm before anything is installed.'
+              : 'This asks sysupgrade.openwrt.org only when you press the button. A build sends your model and the names of your packages.'}
           </p>
         </div>
       </CardContent>

@@ -77,9 +77,7 @@ export function AddonCard({
         return;
       }
       if ((s !== undefined && !s.busy && s.error !== '') || Date.now() > end) {
-        setError(
-          s?.error === undefined || s.error === '' ? 'The update did not finish. Look at the log of the router.' : s.error,
-        );
+        setError(s?.error === undefined || s.error === '' ? 'The update did not finish. Check the router’s log.' : s.error);
         setBusy(undefined);
         return;
       }
@@ -92,7 +90,7 @@ export function AddonCard({
     <Card>
       <CardHeading
         title="MilkFlint4"
-        description="This interface. It comes from its own signed source, and your settings stay with an update."
+        description="This interface comes from its own signed source. Updates keep your settings."
       />
       <CardContent className="flex flex-col gap-4">
         {status?.newer === true && status.available !== null && (
@@ -120,7 +118,7 @@ export function AddonCard({
           {status?.newer === true ? (
             <Button disabled={busy !== undefined} onClick={() => void update()}>
               {busy === 'update' && <LoaderCircleIcon className="animate-spin" />}
-              {busy === 'update' ? 'Updating… the page opens again by itself' : 'Update'}
+              {busy === 'update' ? 'Updating… The page reloads by itself' : 'Update'}
             </Button>
           ) : (
             <Button variant="outline" disabled={busy !== undefined} onClick={() => void check()}>

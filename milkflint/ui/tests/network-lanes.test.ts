@@ -72,6 +72,6 @@ test('the RPS layout: one ring, handed on by flow; with a sub-queue per CPU (PPP
   );
   assert.equal(
     pathSentence(live({ queues: [queue(1, 0), queue(2, 1), queue(3, 2), queue(4, 3)] })),
-    'What the Ethernet receives arrives on one ring, and packet steering (RPS) hands it on to CPUs 1–3 by flow; each CPU then feeds its own Smart Queue queue.',
+    'What the Ethernet receives arrives on one ring, and packet steering (RPS) hands it on to CPUs 1–3 by flow. Each CPU then feeds its own Smart Queue queue.',
   );
 });

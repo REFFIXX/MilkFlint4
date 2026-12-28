@@ -224,7 +224,7 @@ export function DnsReport({
       {ids.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
-            Each device: its page loads, first and then again, and its lookups of names nothing has cached
+            Page loads of each device, first and then again, and its lookups of names nothing has cached
           </span>
           <div className="hidden overflow-x-auto lg:block">
             <Table>
@@ -279,25 +279,24 @@ export function DnsReport({
 
       <ul className="flex max-w-prose list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
         <li>
-          Page loads are each one fetch of the site&apos;s small icon, with no cookies. These sites don&apos;t let a page see
-          finer timing, so each figure is lookup, connection, encryption, request and answer together. The first is the run&apos;s
-          first from that device, normally a new connection, unless one was still open from a run a few minutes earlier; the
-          second reuses it.
+          A page load is one fetch of the site’s small icon, without cookies. Each figure covers lookup, connection, encryption,
+          request and answer together, because these sites don’t let a page see finer timing. The first load normally opens a new
+          connection, unless one was still open from an earlier run. The second reuses it.
         </li>
         <li>
-          A device&apos;s lookup is the time until fetching a made-up name under the site fails, so it includes the browser&apos;s
-          own error handling. Its system can cache the real names, which is why the router looks them up itself too. Sites that
-          answer any name can&apos;t be timed this way.
+          A device’s lookup is the time until fetching a made-up name under the site fails, including the browser’s own error
+          handling. The device can cache real names, so the router looks them up too. Sites that answer any name can’t be timed
+          this way.
         </li>
         <li>
-          A device that uses its own DNS (a VPN, iCloud Private Relay, the browser&apos;s secure DNS) doesn&apos;t ask the router
-          at all; the bench can&apos;t see that.
+          The bench can’t see the lookups of a device that uses its own DNS (a VPN, iCloud Private Relay, the browser’s secure
+          DNS).
         </li>
         <li>
-          The router&apos;s lookups, each round: a made-up name through dnsmasq, which passes it on
-          {upstream === 'dnsproxy' ? ' to encrypted DNS' : ''}, then another straight there; the site itself twice, the second
-          normally from dnsmasq&apos;s cache. A lookup counts as from the cache when dnsmasq passed nothing on meanwhile, so
-          another device&apos;s lookup at that moment can count a cached one as passed on.
+          In each round, the router looks up a made-up name through dnsmasq, which passes it on
+          {upstream === 'dnsproxy' ? ' to encrypted DNS' : ''}, then another straight there. It then looks up the site itself
+          twice, the second time normally from dnsmasq’s cache. A lookup counts as cached when dnsmasq passed nothing on
+          meanwhile, so another device’s lookup at that moment can make a cached one count as passed on.
         </li>
         {ended && <li>The run ended early, so some sites have fewer figures.</li>}
       </ul>

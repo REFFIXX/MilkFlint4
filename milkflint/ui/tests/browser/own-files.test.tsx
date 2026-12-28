@@ -22,7 +22,7 @@ afterEach(async () => {
 test('a folder comes on the list, and another goes', async () => {
   const screen = await render(<OwnFiles disabled={false} />);
   await expect.element(screen.getByText('12 KB')).toBeVisible();
-  await expect.element(screen.getByText('not there now')).toBeVisible();
+  await expect.element(screen.getByText('not found')).toBeVisible();
   await screen.getByLabelText('File or folder to keep').fill('/etc/ssh/');
   await screen.getByRole('button', { name: 'Keep this' }).click();
   expect(api.saveOwnFiles).toHaveBeenLastCalledWith(['/root/scripts', '/root/old', '/etc/ssh/']);
@@ -35,8 +35,8 @@ test('a path that OpenWrt would not keep is refused, with the reason', async () 
   const screen = await render(<OwnFiles disabled={false} />);
   const field = screen.getByLabelText('File or folder to keep');
   for (const [path, why] of [
-    ['scripts', /whole path/],
-    ['/root/my scripts', /with a space/],
+    ['scripts', /full path/],
+    ['/root/my scripts', /with spaces/],
     ['/tmp/x', /own storage/],
     ['/root/scripts', /on the list/],
   ] as const) {

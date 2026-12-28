@@ -221,7 +221,7 @@ function Details({
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
           <Detail label="Command" wide>
             {p.kernel ? (
-              <span className="text-muted-foreground">None: a kernel thread runs inside the kernel itself.</span>
+              <span className="text-muted-foreground">None. A kernel thread runs inside the kernel.</span>
             ) : (
               <span className="font-mono text-xs break-all whitespace-pre-wrap">{p.cmd === '' ? p.name : p.cmd}</span>
             )}
@@ -476,7 +476,7 @@ function Body(): ReactElement {
         </div>
         {error !== undefined && snap !== undefined && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
-            Couldn’t read the list again ({errorMessage(error)}); showing the last one and trying again.
+            Couldn’t read the list again ({errorMessage(error)}). Showing the last one and trying again.
           </Note>
         )}
       </div>
@@ -547,7 +547,7 @@ function Body(): ReactElement {
           {snap.cores > 1
             ? `CPU is a share of all ${formatNumber(snap.cores)} cores, so one core fully busy shows as ${formatShare(1 / snap.cores)}. `
             : ''}
-          Memory is what a process holds in RAM; a kernel thread has none of its own.
+          Memory is what a process holds in RAM. Kernel threads have none of their own.
         </p>
       )}
     </>

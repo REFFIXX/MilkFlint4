@@ -82,7 +82,7 @@ function LossStrip({ lines, start, end }: { lines: readonly ChartLine[]; start: 
       aria-label={
         bins.length === 0
           ? 'No probes lost'
-          : `Probes lost at ${String(bins.length)} points in this span; the table has each line's share`
+          : `Probes lost at ${String(bins.length)} points in this span. The table has each line’s share`
       }
     >
       <span className="absolute top-1/2 right-full -translate-y-1/2 pr-2 text-xs text-muted-foreground">lost</span>
@@ -124,7 +124,7 @@ function LossStrip({ lines, start, end }: { lines: readonly ChartLine[]; start: 
               ))
             )}
             <span className="border-t pt-1 text-xs text-muted-foreground">
-              Red marks are probes that got no answer; a darker mark means a bigger share of them. A mark can be a single lost
+              Red marks are probes without an answer. A darker mark means a bigger share was lost. A mark can be a single lost
               probe, not an outage.
             </span>
           </div>
@@ -268,7 +268,7 @@ function Plot({
           <ChevronUpIcon aria-hidden="true" strokeWidth={3} className="mt-0.5 size-3 shrink-0" />
           <span>
             The scale stops at {format(max)}: {above.count === 1 ? 'one point is' : `${formatNumber(above.count)} points are`}{' '}
-            above it, drawn at the top; the highest was {hoverFormat(above.highest)}.
+            above it, drawn at the top. The highest was {hoverFormat(above.highest)}.
           </span>
         </p>
       )}
@@ -489,8 +489,8 @@ export function LatencyChart({
       </table>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
-          The scale fits the lines shown, so it may not start at 0. Select a name to hide its line and the scale fits the rest.
-          Hover over or tap the “lost” strip to see what was lost when; grey is time with nothing recorded.
+          The scale fits the lines shown, so it may not start at 0. Select a name to hide its line. Hover over or tap the “lost”
+          strip to see what was lost when. Gray means nothing was recorded.
         </p>
         <DownloadButton csv={csv} />
       </div>

@@ -34,8 +34,8 @@ export function UndoNotice(): ReactElement | null {
       {undo.phase === 'undone' ? (
         <Toast tone="warning" icon={<Undo2Icon />} title="Your last change was undone" onClose={dismissUndone}>
           {undo.trial
-            ? 'You tried it and did not keep it, so everything is as it was before.'
-            : `Nobody could reach the router after it, so the router put the ${undoneText(undo.configs)} settings back.`}
+            ? 'You did not keep it, so everything is as it was before.'
+            : `After the change, nobody could reach the router, so it put the ${undoneText(undo.configs)} settings back.`}
         </Toast>
       ) : undo.phase === 'trial' && !undo.ending && left > 0 ? (
         <Toast tone="info" icon={<FlaskConicalIcon />} title="You are trying your change">
@@ -66,8 +66,8 @@ export function UndoNotice(): ReactElement | null {
       ) : undo.phase === 'lost' && left > 0 ? (
         <Toast tone="warning" icon={<LoaderCircleIcon className="animate-spin" />} title="The router doesn’t answer">
           {undo.wifi
-            ? 'If this device was on the Wi-Fi that you changed, join it again now. If you can’t, the router undoes the change by itself in'
-            : 'If it stays that way, the router undoes the change by itself in'}{' '}
+            ? 'If this device was on the Wi-Fi you changed, join it again now. If you can’t, the router undoes the change in'
+            : 'If it stays that way, the router undoes the change in'}{' '}
           <span className="font-medium tabular">{timeLeft(left)}</span>.
         </Toast>
       ) : (
