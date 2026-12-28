@@ -84,7 +84,7 @@ function plainName(n: string | undefined): string {
 
 /** Clock trouble, in words: not set from the internet, not set yet, or far from this device's clock. */
 function clockTrouble(s: DcStatus, fetched: number): string | undefined {
-  if (!s.clock.ntp) return 'The router doesn’t set its clock from the internet, so these times follow whatever its clock says.';
+  if (!s.clock.ntp) return 'The router doesn’t set its clock from the internet, so these times may be off.';
   if (s.clock.synced === false) return 'The router hasn’t set its clock from the internet yet, so these times may be off.';
   const drift = Math.abs(s.now - fetched / 1000);
   if (drift > 300)
@@ -198,7 +198,7 @@ export function DeviceControlPage(): ReactElement {
     <>
       <PageHeader
         title="Device Control"
-        description="When your devices may use the internet, one at a time or in groups: bedtimes, school hours, and a pause when it’s time for dinner."
+        description="When your devices may use the internet, one at a time or in groups."
         actions={<GoLink href={href('content-filtering')}>Content Filtering</GoLink>}
       />
       <div className="flex flex-col gap-4">
@@ -324,8 +324,7 @@ export function DeviceControlPage(): ReactElement {
           }}
         >
           <span>
-            Their times go, from the Firewall page too, and their devices can use the internet. Their devices stay on your
-            network.
+            The times are removed, on the Firewall page too, and these devices can use the internet. They stay on your network.
           </span>
         </ConfirmDialog>
       )}
@@ -421,9 +420,8 @@ function Body({
           </span>
           <h2 className="text-lg font-semibold">Choose when devices can use the internet</h2>
           <p className="max-w-prose text-sm text-muted-foreground">
-            Put devices in a group (Sam’s iPad, phone and Switch, or the games consoles) so one set of times covers them all, or
-            give a single device times of its own: a bedtime, school hours, or off until you say. You can pause them, or give
-            extra time, from here or from Home.
+            Put devices in a group (Sam’s iPad, phone and Switch, or the games consoles) to give them all the same times, or set
+            times for a single device. You can also pause them or give extra time, here or on Home.
           </p>
           <div className="mt-1 flex flex-wrap gap-2">
             <Button
@@ -505,7 +503,7 @@ function Body({
           <ClockAlertIcon />
           <AlertTitle>Pause and extra time aren’t ready</AlertTitle>
           <AlertDescription>
-            The firewall hasn’t loaded Device Control’s sets. Save a group or a device once, or restart the firewall.
+            The firewall hasn’t loaded Device Control’s rules. Save a group or a device once, or restart the firewall.
           </AlertDescription>
         </Alert>
       )}
@@ -515,8 +513,8 @@ function Body({
           <AlertTitle>{d.name ?? d.mac} joined Guest Wi-Fi with a new address</AlertTitle>
           <AlertDescription>
             <span>
-              It has the same name as a device in {owner.title}, so it may be the same one with a new private address, and the
-              times for {owner.title} don’t cover it yet.
+              It has the same name as a device in {owner.title}, so it may be the same one with a new private address. The times
+              for {owner.title} don’t cover it yet.
             </span>
             <Button
               variant="outline"
@@ -635,9 +633,9 @@ function ClockAlert({ text }: { text: string }): ReactElement {
 function OutOfScope(): ReactElement {
   return (
     <p className="max-w-prose text-xs text-muted-foreground">
-      Device Control works on this router’s networks only. Mobile data is outside the router. A daily minute budget counts traffic
-      the router sees, and software flow offload can miss some of it. There is no per-app limit. Devices stay on your network
-      while their internet is off.
+      Device Control works on this router’s networks only, so it can’t limit mobile data. There is no per-app limit. The daily
+      minute budget can miss some traffic when software flow offload is on. Devices stay on your network while their internet is
+      off.
     </p>
   );
 }

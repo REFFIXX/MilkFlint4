@@ -90,7 +90,7 @@ function Recording({ c, s, onSaved }: { c: BanipConfig; s: BanipStatus | undefin
       <CardHeading
         icon={ActivityIcon}
         title="What’s recorded"
-        description="Each blocked connection can be listed here. banIP counts them all either way, while counting is on."
+        description="banIP counts blocked connections while counting is on. Here you can also list each one."
       />
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-start gap-3">
@@ -106,7 +106,7 @@ function Recording({ c, s, onSaved }: { c: BanipConfig; s: BanipStatus | undefin
           <span className="flex flex-col gap-0.5">
             <span className="text-sm font-medium">Blocked connections from your devices</span>
             <span className="text-xs text-muted-foreground">
-              Rare, and the ones to look at: a list may have blocked something a device needs.
+              These are rare and worth a look. A list may have blocked something a device needs.
             </span>
           </span>
         </div>
@@ -123,7 +123,7 @@ function Recording({ c, s, onSaved }: { c: BanipConfig; s: BanipStatus | undefin
           <span className="flex flex-col gap-0.5">
             <span className="text-sm font-medium">Blocked attempts from the internet</span>
             <span className="text-xs text-muted-foreground">
-              Many: scanners knock all day. They’re kept out of the saved system log, but fill its part in memory faster.
+              There are many, because scanners try all day. They aren’t in the saved system log, but fill its memory faster.
             </span>
           </span>
         </div>
@@ -199,7 +199,7 @@ function LookupDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="font-mono">{query}</DialogTitle>
-          <DialogDescription>Where it is in banIP’s lists, and what can be done about it.</DialogDescription>
+          <DialogDescription>See which lists have the address and what you can do about it.</DialogDescription>
         </DialogHeader>
         {failed !== undefined ? (
           <p className="text-sm text-destructive">{failed}</p>
@@ -303,7 +303,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
       <CardHeading
         icon={ListIcon}
         title="Blocked connections"
-        description="Newest first. Kept in memory: a restart starts afresh."
+        description="Newest first. A restart clears the list."
         status={data?.first !== null && data?.first !== undefined ? `Since ${timeText(data.first)}` : undefined}
         action={
           <Button size="icon" variant="ghost" aria-label="Refresh" onClick={refresh}>
@@ -385,7 +385,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
                   <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                     {Object.keys(filter).length > 0
                       ? 'Nothing matches.'
-                      : 'Nothing blocked and recorded yet. Turn on what’s recorded above to see each one here.'}
+                      : 'Nothing recorded yet. Turn on recording above to see each blocked connection here.'}
                   </TableCell>
                 </TableRow>
               )}
@@ -420,7 +420,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
             <li className="py-6 text-center text-sm text-muted-foreground">
               {Object.keys(filter).length > 0
                 ? 'Nothing matches.'
-                : 'Nothing blocked and recorded yet. Turn on what’s recorded above to see each one here.'}
+                : 'Nothing recorded yet. Turn on recording above to see each blocked connection here.'}
             </li>
           )}
         </ul>
@@ -460,7 +460,7 @@ function DropLog({ c, onChanged }: { c: BanipConfig; onChanged: () => void }): R
           <div className="flex flex-col gap-2 border-t pt-4">
             <h3 className="text-sm font-medium">Blocked by the log monitor</h3>
             <p className="text-xs text-muted-foreground">
-              Addresses that failed to sign in to MilkFlint, SSH, or other services and were added to the blocklist.
+              Addresses that failed to sign in to MilkFlint, SSH or other services, now on the blocklist.
             </p>
             <ul className="flex flex-col gap-1 text-xs">
               {data?.events.slice(0, 10).map((e, i) => (
@@ -665,9 +665,9 @@ function ReportCard({ c, onLook }: { c: BanipConfig; onLook: (v: string) => void
         title="Each list"
         status={
           report?.counting === false
-            ? 'Counting is off (Advanced, Logging): the hits read 0.'
+            ? 'Counting is off (Advanced, Logging), so hits show 0.'
             : report?.generated !== null && report?.generated !== undefined
-              ? `Entries as of ${timeText(report.generated)}; hits since each list was last loaded.`
+              ? `Entries as of ${timeText(report.generated)}. Hits since each list was last loaded.`
               : 'Hits since each list was last loaded.'
         }
         action={
@@ -730,7 +730,7 @@ function ReportCard({ c, onLook }: { c: BanipConfig; onLook: (v: string) => void
               {sets.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
-                    No report yet: it’s made after each update.
+                    No report yet. banIP makes one after each update.
                   </TableCell>
                 </TableRow>
               )}
@@ -762,7 +762,7 @@ function ReportCard({ c, onLook }: { c: BanipConfig; onLook: (v: string) => void
             </li>
           ))}
           {sets.length === 0 && (
-            <li className="py-6 text-center text-sm text-muted-foreground">No report yet: it’s made after each update.</li>
+            <li className="py-6 text-center text-sm text-muted-foreground">No report yet. banIP makes one after each update.</li>
           )}
         </ul>
         {sets.length > 0 && (
@@ -781,7 +781,7 @@ function ReportCard({ c, onLook }: { c: BanipConfig; onLook: (v: string) => void
         {report?.flood !== null && report?.flood !== undefined && (
           <div className="flex flex-col gap-2 border-t pt-4">
             <h3 className="text-sm font-medium">Before the lists</h3>
-            <p className="text-xs text-muted-foreground">What banIP drops from the internet before looking anything up.</p>
+            <p className="text-xs text-muted-foreground">What banIP drops from the internet before it checks the lists.</p>
             <div className="flex flex-wrap gap-2">
               {Object.entries(FLOOD).map(([k, label]) => (
                 <Badge key={k} variant={(report.flood?.[k] ?? 0) > 0 ? 'warning' : 'secondary'} className="font-normal">
@@ -827,7 +827,7 @@ function ProcessingLog(): ReactElement {
       <CardHeading
         icon={FileTextIcon}
         title="banIP’s log"
-        description="What banIP says about each update, newest first. All of it is on the Logs page too."
+        description="banIP’s messages about each update, newest first. The Logs page has all of them."
         action={
           <Button
             size="sm"

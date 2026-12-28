@@ -127,7 +127,7 @@ export function matches(
 /** A name a device can have: it becomes its local name on the network, and the DNS server takes _ too. */
 export function nameError(name: string): string | undefined {
   return name !== '' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/.test(name)
-    ? 'Letters, digits, - and _ only, and first a letter or digit (it becomes the device’s local name).'
+    ? 'Only letters, digits, - and _, starting with a letter or digit. This becomes the device’s local name.'
     : undefined;
 }
 

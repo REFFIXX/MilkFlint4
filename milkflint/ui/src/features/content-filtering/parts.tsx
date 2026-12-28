@@ -336,7 +336,7 @@ export function AllowScheduleEditor({
         }}
         title="Timed app break (allow window)"
         {...explain(
-          `${formatAllowSchedule(schedule)}. Turn this on to allow blocked categories and apps during a chosen daily window, while keeping them blocked at all other times.`,
+          `${formatAllowSchedule(schedule)}. Turn this on to allow blocked categories and apps during a daily window. They stay blocked at all other times.`,
           ['milkflint.contentfilter.schedule_enabled'],
         )}
       />

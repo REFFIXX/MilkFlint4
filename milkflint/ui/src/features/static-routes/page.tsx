@@ -175,10 +175,7 @@ export function StaticRoutesPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Static Routes"
-        description="Configure persistent IPv4 and IPv6 routes for downstream routers, VLANs, and custom gateways."
-      />
+      <PageHeader title="Static Routes" description="IPv4 and IPv6 routes to other routers, VLANs, and custom gateways." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -250,7 +247,7 @@ export function StaticRoutesPage(): ReactElement {
               <DialogTitle>
                 {draft.section === undefined ? 'Add' : 'Edit'} {draft.family === 'ipv6' ? 'IPv6' : 'IPv4'} static route
               </DialogTitle>
-              <DialogDescription>Specify target destination, gateway, and outbound interface.</DialogDescription>
+              <DialogDescription>Set the destination, the gateway and the outbound interface.</DialogDescription>
             </DialogHeader>
             <div className="divide-y">
               <Field id="route-iface" label="Interface" error={errors.interface}>

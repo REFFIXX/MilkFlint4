@@ -134,7 +134,7 @@ function MemoryMeter({ c, opts }: { c: BanipConfig; opts: Options }): ReactEleme
           : `About ${formatNumber(Math.round(est.entries / 100) * 100)} addresses: ${mb(est.keptKb)} kept, and ${mb(est.loadKb)} more while banIP loads them. `}
         {check.ok
           ? `${mb(check.leftKb)} of the router’s ${mb(total)} stays free while it loads; each update downloads about ${mb(est.downloadKb)}.`
-          : `That would leave the router short: only ${mb(check.leftKb)} free while loading, under the ${mb(check.reserveKb)} it keeps for everything else. Choose fewer lists, or a split size (Advanced, Firewall).`}
+          : `Only ${mb(check.leftKb)} would stay free while loading, under the ${mb(check.reserveKb)} the router keeps for everything else. Choose fewer lists, or a split size (Advanced, Firewall).`}
       </p>
     </div>
   );
@@ -271,14 +271,14 @@ function FeedRow({
                   </a>
                 </>
               )}
-              : banIP skips it until one is set.
+              . banIP skips it until one is set.
             </span>
           )}
         </p>
         <p className="text-xs text-muted-foreground tabular">
           {entries !== undefined && entries > 0
             ? `${known ? '' : 'about '}${formatNumber(entries)} addresses`
-            : 'size unknown until it’s loaded'}
+            : 'size unknown until loaded'}
           {limit !== null && !reset ? `, on ${limitText(limit)} only` : ''}
           {on && loaded && result === undefined ? ', loaded' : ''}
           {result !== undefined && <span className="text-warning">, last update: {RESULTS[result] ?? result}</span>}
@@ -377,7 +377,7 @@ function Catalogue({
       <CardHeading
         icon={ListIcon}
         title="Lists"
-        description="Each list is a set of addresses banIP downloads and keeps up to date. In blocks what they send you; Out blocks your devices reaching them."
+        description="banIP downloads each list and keeps it up to date. In blocks connections from its addresses. Out blocks your devices from reaching them."
         action={
           <Button
             size="sm"
@@ -498,8 +498,8 @@ function Catalogue({
         )}
         {c.custom?.state === 'edited' && (
           <p className="flex items-start gap-2 text-sm text-warning">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" /> banIP’s custom feed file was changed outside this page, so
-            lists can’t be added here until it’s taken over or reset (Advanced, Downloads).
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" /> banIP’s custom feed file was changed outside this page. To
+            add lists here, take it over or reset it (Advanced, Downloads).
           </p>
         )}
       </CardContent>
@@ -589,8 +589,8 @@ function Countries({
         title="Countries"
         description={
           mode === 'allow'
-            ? 'Allow only these keeps new connections from the internet when the address is in a country you pick. The LAN stays open, and so does traffic your devices start.'
-            : 'Coming in covers the router and port forwards, including WireGuard, unless you let that port through. Out stops your devices reaching those addresses when the lists are ipdeny’s.'
+            ? 'New connections from the internet get in only from the countries you pick. The LAN and traffic your devices start are not limited.'
+            : 'Coming in covers the router and port forwards. Out stops your devices reaching those addresses, and works with the ipdeny lists only.'
         }
         action={
           <Segmented
@@ -622,7 +622,7 @@ function Countries({
             id="banip-wg-through"
             label="Let WireGuard through country blocks"
             {...explain(
-              'Controls whether WireGuard’s UDP port stays reachable when blocking countries. Off means a phone traveling in a blocked country cannot open the tunnel; on accepts WireGuard’s port from every country (Allow only these mode never opens it).',
+              'Accepts WireGuard’s UDP port from every country. Off, a phone traveling in a blocked country cannot open the tunnel.',
               ['milkflint.banip.wg_through'],
               { recommended: 'On if you travel abroad with WireGuard' },
             )}
@@ -643,17 +643,16 @@ function Countries({
         )}
         {mode === 'allow' && (
           <Note tone="info" icon={<InfoIcon />} title="Inbound only">
-            An empty list installs nothing, so you are not locked out. A WireGuard phone in a country that is not on the list will
-            not connect. This mode does not leave WireGuard’s port open for the whole internet.
+            With an empty list nothing is blocked, so you are not locked out. A WireGuard phone in a country that is not on the
+            list cannot connect.
           </Note>
         )}
         {mode === 'block' && blocked.size > 0 && (
-          <Note tone="info" icon={<InfoIcon />} title="A blocked country includes WireGuard">
+          <Note tone="info" icon={<InfoIcon />} title={through ? undefined : 'A blocked country includes WireGuard'}>
             {through
-              ? 'WireGuard’s UDP port is still accepted from every country, including the ones blocked here.'
-              : 'A phone in a blocked country cannot open the WireGuard tunnel. Turn the switch above on if it should.'}{' '}
-            A commercial VPN’s exit address is whatever the registry says, which is often a different country from the one the app
-            shows.
+              ? ''
+              : 'A phone in a blocked country cannot open the WireGuard tunnel. Turn on the switch above if it should. '}
+            The exit address of a commercial VPN is often registered in a different country from the one the app shows.
           </Note>
         )}
         {blocked.size > 0 && (
@@ -710,14 +709,14 @@ function Countries({
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
             {home === ''
               ? 'This router has no Wi-Fi country saved, so this page cannot check that your own country is allowed.'
-              : `${byCode.get(home)?.name ?? home} is where this router is (its Wi-Fi country) and it is not on the allow list. New connections from that country are dropped.`}
+              : `This router is in ${byCode.get(home)?.name ?? home} (its Wi-Fi country), which is not on the allow list. New connections from there are dropped.`}
           </p>
         )}
         {warn.length > 0 && (
           <p className="flex items-start gap-2 text-sm text-warning">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-            {byCode.get(warn[0] ?? '')?.name ?? warn[0]} is where this router is (its Wi-Fi country): blocking it blocks your own
-            provider’s other customers, and, outbound, most local sites.
+            {byCode.get(warn[0] ?? '')?.name ?? warn[0]} is this router’s Wi-Fi country. Blocking it also blocks your own
+            provider’s other customers and, outbound, most local sites.
           </p>
         )}
         <Input
@@ -847,7 +846,7 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
       <CardHeading
         icon={BuildingIcon}
         title="Networks by number (ASN)"
-        description="Every address of a provider or company, by its autonomous system number (ipinfo.app’s lists). Find one with Who is it? in a lookup."
+        description="Every address of a provider or company, by its autonomous system number (ipinfo.app’s lists). Who is it? in a lookup shows the number."
         action={
           asnFeed !== undefined && (
             <Segmented
@@ -938,7 +937,7 @@ function Updates({ m, setM }: { m: Record<string, string>; setM: (m: Record<stri
       <CardHeading
         icon={CalendarClockIcon}
         title="Updates"
-        description="The lists change by the hour. banIP downloads them again on this schedule; a failed download keeps the last copy."
+        description="The lists change by the hour. If a download fails, banIP keeps the last copy."
       />
       <CardContent className="divide-y">
         <Field id="banip-schedule" label="Update the lists">
@@ -964,8 +963,8 @@ function Updates({ m, setM }: { m: Record<string, string>; setM: (m: Record<stri
           <Field
             id="banip-time"
             label={schedule === '6h' || schedule === '12h' ? 'Starting at' : 'At'}
-            hint="The router’s time. Early morning keeps it out of the way."
-            error={timeOk ? undefined : 'A time as 04:30.'}
+            hint="In the router’s time. Early morning is a quiet time for it."
+            error={timeOk ? undefined : 'A time such as 04:30.'}
           >
             <Input
               id="banip-time"
@@ -1093,13 +1092,13 @@ export function ProtectionTab({
           phase: 'done',
           nothingChanged: false,
           note: turnOn
-            ? 'banIP is on: it’s downloading and loading the lists now.'
+            ? 'banIP is on and is downloading and loading the lists.'
             : turnOff
-              ? 'banIP is off: nothing is blocked.'
+              ? 'banIP is off. Nothing is blocked.'
               : enabled && Object.keys(changes).length > 0
-                ? 'banIP is loading the lists again: the ones it has stay as they are, new ones are downloaded.'
+                ? 'banIP is loading the lists again. It downloads only the new ones.'
                 : !enabled && Object.keys(changes).length > 0
-                  ? 'Saved. banIP is off: choose a preset or turn it on at the top to start blocking.'
+                  ? 'Saved. banIP is off. Choose a preset or turn it on at the top to start blocking.'
                   : undefined,
         });
         setPicked(undefined);
@@ -1114,17 +1113,13 @@ export function ProtectionTab({
     <div className="flex flex-col gap-4">
       <ApplyStatus state={state} />
       <Card>
-        <CardHeading
-          icon={GaugeIcon}
-          title="How much to block"
-          description="A starting point: the lists stay yours to change below."
-        />
+        <CardHeading icon={GaugeIcon} title="How much to block" description="A starting point. You can change the lists below." />
         <CardContent className="flex flex-col gap-4">
           <PresetPicker value={ap ? 'off' : preset} onChange={choosePreset} c={c} />
           {!ap && preset !== 'off' && <MemoryMeter c={c} opts={draft.options} />}
           {ap && (
             <p className="text-sm text-muted-foreground">
-              In access point mode banIP stays off: the main router faces the internet.
+              In access point mode the main router faces the internet, so banIP stays off.
             </p>
           )}
         </CardContent>

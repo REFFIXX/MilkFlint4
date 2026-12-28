@@ -94,17 +94,17 @@ const DNSMASQ = 'dhcp.@dnsmasq[0]';
 const modes: Record<Mode, { label: string; hint: string; icon: LucideIcon }> = {
   auto: {
     label: 'Automatic',
-    hint: 'Your internet provider’s DNS servers. Nothing to set up, but your provider sees every lookup.',
+    hint: 'Your internet provider’s DNS servers. Your provider sees every lookup.',
     icon: WandSparklesIcon,
   },
   static: {
     label: 'Plain DNS',
-    hint: 'Servers you choose, unencrypted: your internet provider can still see and change lookups.',
+    hint: 'Servers you choose, unencrypted. Your internet provider can still see and change lookups.',
     icon: LockOpenIcon,
   },
   encrypted: {
     label: 'Encrypted DNS',
-    hint: 'Servers you choose, encrypted: your internet provider can’t see or change lookups.',
+    hint: 'Servers you choose, encrypted. Your internet provider can’t see or change lookups.',
     icon: LockIcon,
   },
 };
@@ -122,8 +122,8 @@ const pairs: Record<Pair, { label: string; hint: (mode: Mode) => string }> = {
     label: 'Main + backup',
     hint: (mode) =>
       mode === 'encrypted'
-        ? `Lookups go to the main server, and to the backup only when the main one fails or is slow. Slow means no answer in ${String(TIMEOUT_S)} seconds. The backup sees few lookups, but during an outage each one waits those seconds first.`
-        : 'Lookups go to the main server, and to the backup only when the main one doesn’t answer. The backup sees few lookups, but during an outage each one waits first.',
+        ? `Lookups go to the backup only when the main server fails or gives no answer in ${String(TIMEOUT_S)} seconds. The backup sees few lookups, but during an outage each one waits those seconds first.`
+        : 'Lookups go to the backup only when the main server doesn’t answer. The backup sees few lookups, but during an outage each one waits first.',
   },
 };
 
@@ -428,7 +428,7 @@ export function DnsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="DNS" description="How your devices look up names, protection, and names on your network." />
+      <PageHeader title="DNS" description="How your devices look up names on the internet and on your network." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -517,8 +517,8 @@ export function DnsPage(): ReactElement {
                         <a href={href('adguardhome')} className="font-medium link underline-offset-4">
                           AdGuard Home
                         </a>{' '}
-                        filters your devices’ lookups first; what it doesn’t block comes here. These servers, the cache and the
-                        protection below are set here, not in AdGuard Home.
+                        filters your devices’ lookups first and passes on the rest. Set the servers, the cache and the protection
+                        here, not in AdGuard Home.
                       </Note>
                     )}
                     <section aria-labelledby="dns-how" className="flex flex-col gap-3">
@@ -552,7 +552,7 @@ export function DnsPage(): ReactElement {
                         <NeedsPackage
                           page="dns"
                           name="Encrypted DNS"
-                          what="Your internet provider can then no longer read which names you look up. It needs a small program (dnsproxy), about 14 MB."
+                          what="Your internet provider can no longer read which names you look up. This needs a small program (dnsproxy), about 14 MB."
                           onDone={reload}
                         />
                       )}
@@ -632,8 +632,8 @@ export function DnsPage(): ReactElement {
                               label="Encryption"
                               {...explain(
                                 backup === undefined
-                                  ? 'All three keep lookups private; DNS over HTTPS is the hardest for a network to block.'
-                                  : 'Used for both servers. All three keep lookups private; DNS over HTTPS is the hardest for a network to block.',
+                                  ? 'All three keep lookups private. DNS over HTTPS is the hardest for a network to block.'
+                                  : 'Used for both servers. All three keep lookups private. DNS over HTTPS is the hardest for a network to block.',
                                 ['milkflint.dns.proto'],
                               )}
                             >
@@ -700,13 +700,13 @@ export function DnsPage(): ReactElement {
                         {
                           value: 'router',
                           label: 'This router',
-                          hint: 'Devices ask the router, which uses the DNS servers above and answers names on your network.',
+                          hint: 'The router uses the DNS servers above and answers names on your network.',
                           icon: RouterIcon,
                         },
                         {
                           value: 'own',
                           label: 'Another server on your network',
-                          hint: 'Such as a Pi-hole or AdGuard Home: devices ask it directly, so it sees and filters each device’s lookups.',
+                          hint: 'Such as a Pi-hole or AdGuard Home. Devices ask it directly, so it sees and filters each device’s lookups.',
                           icon: ServerCogIcon,
                         },
                       ]}
@@ -721,7 +721,7 @@ export function DnsPage(): ReactElement {
                             id="dns-own-ipv4"
                             label="IPv4 address"
                             {...explain(
-                              'Give the server an address that doesn’t change (a reservation). Two addresses for two servers.',
+                              'Give the server an address that doesn’t change (a reservation). Enter two for two servers.',
                               [`dhcp.${lan}.dhcp_option (6,…)`],
                             )}
                             error={errors.form.ownIpv4}
@@ -744,7 +744,7 @@ export function DnsPage(): ReactElement {
                             id="dns-own-ipv6"
                             label="IPv6 address (optional)"
                             {...explain(
-                              'If it has one that doesn’t change. Without one, the router stops offering itself for DNS over IPv6, so devices can’t skip your server that way.',
+                              'If the server has one that doesn’t change. Without one, the router stops offering itself for DNS over IPv6, so devices can’t skip your server.',
                               [`dhcp.${lan}.dns`, `dhcp.${lan}.dns_service`],
                             )}
                             error={errors.form.ownIpv6}
@@ -767,22 +767,22 @@ export function DnsPage(): ReactElement {
                         <ul className="flex max-w-3xl list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
                           <li>
                             For its own lookups, your server can use the router (
-                            <span className="font-mono text-foreground">{data.routerIp}</span>): it then gets the DNS servers
-                            above, and names on your network (name.{form.domain}).
+                            <span className="font-mono text-foreground">{data.routerIp}</span>). It then gets the DNS servers
+                            above and names on your network (name.{form.domain}).
                           </li>
-                          <li>Devices switch when they next renew their address; reconnecting one switches it at once.</li>
+                          <li>Devices switch when they next renew their address, or when you reconnect them.</li>
                           <li>Guest networks keep using the router.</li>
                         </ul>
                         {aghOn && (
                           <Note tone="warning" icon={warn}>
-                            AdGuard Home on the router doesn’t filter your home network’s devices then: they ask your server
-                            directly. Only the guest networks’ and WireGuard’s lookups go through it.
+                            Devices on your home network then ask your server directly. AdGuard Home on the router filters only
+                            the lookups from guest networks and WireGuard.
                           </Note>
                         )}
                         {form.mode === 'static' && loops(form.devices, planned.dnsmasq) && (
                           <Note tone="warning" icon={warn} title="Lookups could go round in circles">
                             The router sends its own lookups to your server. If your server sends its lookups to the router too,
-                            none get answered: give one of them a server on the internet.
+                            none get answered. Give one of them a server on the internet.
                           </Note>
                         )}
                       </>
@@ -792,7 +792,7 @@ export function DnsPage(): ReactElement {
                         id="dns-intercept"
                         label="Catch devices with their own DNS"
                         {...explain(
-                          `The router answers devices set to use another DNS server. That covers your home and guest networks${aghOn ? ', through AdGuard Home' : ''}. Apps that encrypt DNS themselves get past it. It’s one firewall redirect per network.`,
+                          `The router answers devices set to use another DNS server. That covers your home and guest networks${aghOn ? ', through AdGuard Home' : ''}. Apps that encrypt DNS themselves get past it.`,
                           [`firewall.${INTERCEPT}`, `firewall.${INTERCEPT}_<zone>`],
                         )}
                       >
@@ -806,18 +806,18 @@ export function DnsPage(): ReactElement {
                         />
                         {form.devices.own && (
                           <p className="text-xs text-muted-foreground">
-                            Off while devices use another DNS server: it would catch that server’s own lookups too.
+                            Off while devices use another DNS server, because it would catch that server’s lookups too.
                           </p>
                         )}
                         {uncovered && (
-                          <p className="text-xs text-muted-foreground">Not on every network yet: save to add it there.</p>
+                          <p className="text-xs text-muted-foreground">Not on every network yet. Save to add it there.</p>
                         )}
                       </Field>
                       <Field
                         id="dns-rebind"
                         label="Rebinding protection"
                         {...explain(
-                          'Stops websites pointing names at addresses inside your network. That’s what DNS rebinding attacks do.',
+                          'Blocks answers that point internet names at addresses inside your network, as DNS rebinding attacks do.',
                           [`${DNSMASQ}.rebind_protection`],
                         )}
                       >

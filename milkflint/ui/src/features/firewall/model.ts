@@ -398,14 +398,14 @@ export function zonePhrase(name: string | undefined, end: 'src' | 'dest', cfg: F
 /** OpenWrt's own rules, what each is for. */
 export const builtInRules: Record<string, string> = {
   'Allow-DHCP-Renew': 'Lets your internet provider give the router its IPv4 address (DHCP).',
-  'Allow-Ping': 'Answers pings from the internet (IPv4). MilkFlint turns it off, so the router stays quiet.',
+  'Allow-Ping': 'Answers pings from the internet (IPv4). MilkFlint turns it off so the router stays silent.',
   'Allow-IGMP': 'Lets the router join multicast streams on the internet side, which some providers use for TV.',
   'Allow-DHCPv6': 'Lets your provider give the router its IPv6 address and your network’s IPv6 prefix (DHCPv6).',
   'Allow-MLD': 'IPv6 multicast listening on the internet side (MLD), from the provider’s link only.',
   'Allow-ICMPv6-Input':
-    'The control messages IPv6 needs to work (neighbour discovery, “packet too big”, errors), rate-limited. Pings only with echo-request listed: MilkFlint takes it out.',
+    'The control messages IPv6 needs to work (neighbour discovery, “packet too big”, errors), rate-limited. Covers pings only if echo-request is listed. MilkFlint removes it.',
   'Allow-ICMPv6-Forward':
-    'The same IPv6 control messages on to your devices, rate-limited. Pings only with echo-request listed: MilkFlint takes it out.',
+    'The same IPv6 control messages on to your devices, rate-limited. Covers pings only if echo-request is listed. MilkFlint removes it.',
   'Allow-IPSec-ESP': 'Lets IPsec VPN traffic from the internet reach a VPN server on your home network.',
   'Allow-ISAKMP': 'Lets IPsec VPNs from the internet set up their connection to your home network (UDP 500).',
 };
@@ -751,8 +751,8 @@ export function logPrefixError(log: string, name: string): string | undefined {
       : v;
   if (prefix.includes('$'))
     return prefix === v
-      ? 'No “$”: nftables can’t log with one.'
-      : 'The name has a “$”, which nftables can’t log with: type a prefix instead.';
+      ? 'Leave out “$”. nftables can’t log with it.'
+      : 'The name has a “$”, which nftables can’t log with. Type a prefix instead.';
   if (/\p{Cc}/u.test(prefix) || bytes(prefix) > 127) return 'Up to 127 characters (accents and symbols count as two or more).';
   return undefined;
 }

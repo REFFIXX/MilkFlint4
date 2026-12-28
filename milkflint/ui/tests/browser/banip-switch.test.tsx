@@ -90,7 +90,7 @@ test('Strict picked while off, then the switch: banIP starts with the Strict lis
   expect(savedFeeds()).toEqual([...feedsOf('strict')].sort());
   expect(router.milkflint['preset']).toBe('strict');
   await expect.element(screen.getByRole('radio', { name: /^Strict/ })).toHaveAttribute('aria-checked', 'true');
-  await expect.element(screen.getByText(/with the Strict lists/)).toBeVisible();
+  await expect.element(screen.getByText(/loading the Strict lists/)).toBeVisible();
 });
 
 test('nothing picked, nothing chosen yet: the switch still starts Recommended', async () => {

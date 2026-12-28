@@ -79,9 +79,9 @@ const JOB = /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S.*)$/;
 
 /** A job's text: its fields and command, or why cron won't read it. */
 function parseJob(text: string): { job: Omit<Job, 'enabled'> } | { error: string } {
-  if (text.startsWith('@')) return { error: 'this router’s cron doesn’t take @ words (like @daily): write the five times' };
+  if (text.startsWith('@')) return { error: 'this router’s cron doesn’t accept @ words (like @daily). Write the five times' };
   const m = JOB.exec(text);
-  if (m === null) return { error: 'a job is five times (minute, hour, day, month, weekday) then the command' };
+  if (m === null) return { error: 'a job is five times (minute, hour, day, month, weekday), then the command' };
   const fields = [m[1], m[2], m[3], m[4], m[5]].map((f) => f ?? '') as unknown as Fields;
   for (const [i, f] of fields.entries()) {
     const spec = SPECS[i];

@@ -49,7 +49,7 @@ const policies = [
 const policyHints: Record<Policy, string> = {
   ACCEPT: 'Let it through.',
   REJECT: 'Block it with a reply, so the other end knows at once.',
-  DROP: 'Block it silently: the other end hears nothing.',
+  DROP: 'Block it silently, so the other end hears nothing.',
 };
 
 /** A policy as three choices, with what the chosen one does under it. */
@@ -301,7 +301,7 @@ function ZoneSheet({
                   ? nameError
                   : zone === undefined
                     ? 'Rules and forwards refer to zones by name.'
-                    : 'Rules and forwards refer to it by name, so it stays.'}
+                    : 'Fixed, because rules and forwards refer to it by name.'}
               </p>
             </div>
             <div className="grid gap-1.5">
@@ -340,14 +340,14 @@ function ZoneSheet({
                   ? `${f.networks
                       .filter((n) => elsewhere.has(n))
                       .map((n) => `${n} is also in ${elsewhere.get(n) ?? ''}`)
-                      .join('; ')}: a network belongs in one zone only.`
+                      .join('; ')}. A network belongs in one zone only.`
                   : 'The interfaces it covers. A green dot means the interface is up.'}
               </p>
             </div>
             <PolicyField
               label="Input"
               opt="input"
-              hint="Connections from this zone to the router itself: its web page, DNS, DHCP."
+              hint="Connections from this zone to the router itself (web page, DNS, DHCP)."
               value={f.input}
               onChange={(p) => {
                 set('input', p);
@@ -368,7 +368,7 @@ function ZoneSheet({
             <PolicyField
               label="Output"
               opt="output"
-              hint="Connections from the router into this zone. Usually accept."
+              hint="Connections from the router into this zone. Usually Accept."
               value={f.output}
               onChange={(p) => {
                 set('output', p);
@@ -377,7 +377,7 @@ function ZoneSheet({
             <PolicyField
               label="Forward"
               opt="forward"
-              hint="Between the zone’s own networks; only matters when it covers more than one. Other zones: forwarding, below."
+              hint="Between the zone’s own networks, if it covers more than one. For other zones, use forwarding below."
               value={f.forward}
               onChange={(p) => {
                 set('forward', p);
@@ -394,7 +394,7 @@ function ZoneSheet({
                   Masquerading <Opt>masq</Opt>
                 </span>
               }
-              hint="Traffic leaving through this zone takes the router’s address (NAT): how your devices share one internet address. On for the internet zone."
+              hint="Traffic leaving through this zone takes the router’s address (NAT), so your devices share one internet address. On for the internet zone."
             />
             <SwitchRow
               id={`${id}-mtu`}
@@ -415,7 +415,7 @@ function ZoneSheet({
                   Forwarding <Opt>forwarding</Opt>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Between zones, one way each: replies always come back. Anything else falls to the defaults.
+                  Between zones, one way each. Replies always come back. Anything else follows the defaults.
                 </p>
               </div>
               <div className="grid gap-1.5">
@@ -564,7 +564,7 @@ function DefaultsSheet({
         <div className="border-b px-6 py-4">
           <SheetTitle className="pr-8">Defaults</SheetTitle>
           <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
-            For whatever no zone, forwarding or rule decides, and settings for the whole firewall.
+            For traffic that no zone, forwarding or rule decides, and settings for the whole firewall.
           </SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -572,7 +572,7 @@ function DefaultsSheet({
             <PolicyField
               label="Forward"
               opt="forward"
-              hint="Between zones when no forwarding allows it, the internet to your devices’ IPv6 addresses included. MilkFlint’s default, drop, keeps them silent."
+              hint="Between zones when no forwarding allows it, including from the internet to your devices’ IPv6 addresses. MilkFlint’s default, drop, keeps them silent."
               value={f.forward}
               onChange={(p) => {
                 set('forward', p);
@@ -580,7 +580,7 @@ function DefaultsSheet({
             />
             {f.forward === 'ACCEPT' && (
               <Alert variant="destructive">
-                <AlertDescription>Every zone could reach every other, the internet included.</AlertDescription>
+                <AlertDescription>Every zone could reach every other, including from the internet.</AlertDescription>
               </Alert>
             )}
             <PolicyField
@@ -605,7 +605,7 @@ function DefaultsSheet({
               'synFlood',
               'SYN flood protection',
               d.synFloodOption,
-              'Limits how fast new connections may be opened to the router itself. fw4 counts them together. Connections through the router to the internet aren’t counted.',
+              'Limits how fast new connections may be opened to the router itself. Connections through the router to the internet aren’t counted.',
             )}
             <div className="grid gap-1.5">
               <FieldLabel htmlFor={`${id}-synrate`} label="New connections a second" opt="synflood_rate" />
@@ -623,24 +623,23 @@ function DefaultsSheet({
               />
               <p className={cn('text-xs', rateError === undefined ? 'text-muted-foreground' : 'text-destructive')}>
                 {rateError ??
-                  `The router accepts this many new connections a second to itself (its pages, SSH, DNS over TCP), and twice as many at once (synflood_burst). fw4 counts them together. Empty is OpenWrt’s ${String(SYN_RATE_FW4)}; MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
+                  `New connections a second to the router’s pages, SSH and DNS over TCP, all counted together. Twice as many may come at once (synflood_burst). Empty is OpenWrt’s ${String(SYN_RATE_FW4)}. MilkFlint sets ${String(SYN_RATE_MILKFLINT)}.`}
               </p>
             </div>
             {toggle(
               'dropInvalid',
               'Drop invalid packets',
               'drop_invalid',
-              'Packets that belong to no known connection. Off is OpenWrt’s default.',
+              'Drops packets that belong to no known connection. Off is OpenWrt’s default.',
             )}
             {toggle(
               'offload',
               'Software flow offloading',
               'flow_offloading',
-              'Established connections take a shortcut through the router: less CPU at high speeds. Smart Queue still shapes them. MilkFlint turns it on.',
+              'Established connections take a shortcut through the router, which saves CPU at high speeds. Smart Queue still shapes them. MilkFlint turns it on.',
               false,
               <>
-                Once a connection is allowed, later packets skip most firewall and routing work. Recommended: On for home routers.
-                Turn Off only while troubleshooting. Hardware offloading needs this on too. UCI option:{' '}
+                Turn this off only while troubleshooting. Hardware offloading needs it. UCI option:{' '}
                 <code className="font-mono">firewall.@defaults[0].flow_offloading</code>.
               </>,
             )}
@@ -648,11 +647,10 @@ function DefaultsSheet({
               'offloadHw',
               'Hardware flow offloading',
               'flow_offloading_hw',
-              'The Ethernet chip forwards established connections by itself: no CPU at all, but Smart Queue can’t shape them. Needs software offloading.',
+              'The Ethernet chip forwards established connections without the CPU, but Smart Queue can’t shape them. Needs software offloading.',
               !f.offload && !f.offloadHw,
               <>
-                The SoC’s flow engine forwards established flows without the CPU. Recommended: leave Off. Hardware-forwarded
-                packets bypass Smart Queue, so latency under load comes back. Needs software offloading. UCI option:{' '}
+                Leave this off. Without Smart Queue, latency under load comes back. UCI option:{' '}
                 <code className="font-mono">firewall.@defaults[0].flow_offloading_hw</code>.
               </>,
             )}
@@ -660,7 +658,7 @@ function DefaultsSheet({
               <Alert variant="warning">
                 <AlertDescription>
                   <p>
-                    Smart Queue can’t shape what bypasses the CPU: latency under load comes back (
+                    Smart Queue can’t shape what bypasses the CPU, so latency under load comes back (
                     <a href={href('sqm')} className="underline">
                       Smart Queue
                     </a>
@@ -751,9 +749,7 @@ export function ZonesTab({
     const users = zoneUsers(cfg, z.name);
     actions.confirm({
       title: `Delete zone ${z.name}?`,
-      body: `Its networks are left in no zone, so only the defaults apply to them, and its forwardings go too.${
-        users.length === 0 ? '' : ` These still name it, and the firewall skips them until you change them: ${users.join(', ')}.`
-      }`,
+      body: `Its networks are left in no zone, so only the defaults apply to them. Its forwardings go too.${users.length === 0 ? '' : ` These still name it, and the firewall skips them until you change them: ${users.join(', ')}.`}`,
       action: 'Delete zone',
       changes: [
         { op: 'delete', config: 'firewall', section: z.section },
@@ -982,7 +978,7 @@ export function ZonesTab({
         </Card>
         <p className="text-xs text-muted-foreground lg:text-right">
           Input: connections to the router · Output: from the router · Forward: between a zone’s own networks · Forwards to: zones
-          it may start connections to, one way; replies always come back.
+          it may connect to, one way
         </p>
       </div>
       <NatTable data={data} counters={counters} actions={actions} />
@@ -990,8 +986,8 @@ export function ZonesTab({
         <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
           Your firewall also has {cfg.ipsets > 0 && `${String(cfg.ipsets)} IP set${cfg.ipsets === 1 ? '' : 's'}`}
           {cfg.ipsets > 0 && cfg.includes > 0 && ' and '}
-          {cfg.includes > 0 && `${String(cfg.includes)} custom include${cfg.includes === 1 ? '' : 's'}`}; they keep working, but
-          are preserved, but are not editable in this version of MilkFlint.
+          {cfg.includes > 0 && `${String(cfg.includes)} custom include${cfg.includes === 1 ? '' : 's'}`}. They keep working, but
+          you can’t edit them in this version of MilkFlint.
         </p>
       )}
       {open?.kind === 'zone' && <ZoneSheet zone={open.zone} data={data} onClose={close} onSave={save} />}

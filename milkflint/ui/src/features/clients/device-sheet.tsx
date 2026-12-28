@@ -109,7 +109,7 @@ export function DeviceSheet({
         <DialogField
           id="dev-name"
           label="Name"
-          hint="Shown on these pages; your other devices can reach it by this name too."
+          hint="Shown on these pages. Your other devices can reach it by this name too."
           error={badName}
         >
           <Input
@@ -155,8 +155,8 @@ export function DeviceSheet({
           why={
             <>
               A DHCP reservation: a host section in <code className="font-mono">/etc/config/dhcp</code> with its MAC address and{' '}
-              <code className="font-mono">ip</code>. The device moves to it when it next renews its address; reconnecting it moves
-              it at once.
+              <code className="font-mono">ip</code>. The device switches when it next renews its address, or when you reconnect
+              it.
             </>
           }
         />

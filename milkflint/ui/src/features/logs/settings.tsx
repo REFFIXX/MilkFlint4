@@ -26,25 +26,25 @@ const wifiParts: { key: 'channel' | 'mu' | 'rrm' | 'net'; option: string; title:
     key: 'channel',
     option: 'wifi_channel',
     title: 'Channel use',
-    hint: 'How busy each channel was, and with what: our traffic, our devices, other networks, interference. Asks the Wi-Fi chip each sample.',
+    hint: 'How busy each channel was, and with what: our traffic, our devices, other networks, interference.',
   },
   {
     key: 'mu',
     option: 'wifi_mu',
     title: 'MU/OFDMA counters',
-    hint: 'Once a minute, how much went out to several devices at once (OFDMA, MU-MIMO) and beamformed. Turns on the driver’s statistics for it, which ask the Wi-Fi chip twice a second.',
+    hint: 'Once a minute, how much went out to several devices at once (OFDMA, MU-MIMO) and beamformed. The router then asks the Wi-Fi chip twice a second.',
   },
   {
     key: 'rrm',
     option: 'wifi_rrm',
     title: 'Ask devices how they hear the router',
-    hint: 'A device having a hard time is asked how it hears the router (802.11k), at most once a minute, others every 10 minutes: one small frame each.',
+    hint: 'Asks a device with a poor connection how it hears the router (802.11k), at most once a minute, and others every 10 minutes. Each request is one small frame.',
   },
   {
     key: 'net',
     option: 'wifi_net',
     title: 'Network Quality',
-    hint: 'The Network Quality probe’s response times (gateway, internet, DNS) each sample, beside the Wi-Fi lines of the same moment.',
+    hint: 'The Network Quality probe’s response times (gateway, internet, DNS) at each sample, beside the Wi-Fi lines of the same moment.',
   },
 ];
 
@@ -75,7 +75,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
     <>
       <ApplyStatus state={state} />
       <Card>
-        <CardHeading title="What gets logged" description="Where the logs are kept, and what each one records." />
+        <CardHeading title="What gets logged" description="What each log records, and where it’s kept." />
         <CardContent>
           <div className="grid gap-x-10 xl:grid-cols-2">
             <section aria-labelledby="logs-which" className="flex min-w-0 flex-col">
@@ -87,7 +87,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-wifi"
                   label="Wi-Fi log"
                   {...explain(
-                    'Wi-Fi events from the system log, and a line for each connected device: signal, packets, retries, failures, speeds and queued airtime. NO TX marks a device that sent to the router but got nothing back.',
+                    'Wi-Fi events, and a line for each connected device with signal, packets, retries, failures, speeds and queued airtime. NO TX marks a device that sent to the router but got nothing back.',
                     [uci('wifi')],
                   )}
                 >
@@ -103,7 +103,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-radar"
                   label="Radar log"
                   {...explain(
-                    'The 5 GHz radar checks, radar heard and the moves after it, always on the router’s storage (/root/milkflint-wifi, 64 KB). Networks & Radios shows them too.',
+                    '5 GHz radar checks, detected radar and the channel moves after it. Always kept on the router’s storage (/root/milkflint-wifi, 64 KB). Networks & Radios shows them too.',
                     [uci('radar')],
                   )}
                 >
@@ -119,7 +119,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-dns"
                   label="DNS log"
                   {...explain(
-                    'For chasing slow pages or apps: each lookup that takes over 500 ms, fails or gets no answer, with the site and the device, a summary every minute, and the DNS services’ errors. To time them, the router notes every lookup in memory for a moment and keeps only the slow ones. Turning it on or off restarts the DNS service: a second without lookups.',
+                    'Each lookup that takes over 500 ms, fails or gets no answer, with the site and the device, plus a summary every minute and the DNS services’ errors. The router notes every lookup in memory for a moment and keeps only the slow ones. Turning it on or off restarts the DNS service, so lookups stop for a second.',
                     [uci('dns'), 'dhcp.@dnsmasq[0].logqueries'],
                   )}
                 >
@@ -135,7 +135,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-counters"
                   label="Debug counters"
                   {...explain(
-                    'Load and packets at each hop, written to the debug log every sample. Leave off unless you are chasing a dropout.',
+                    'Load and packets at each hop, in the debug log at every sample. Leave this off unless you are chasing a dropout.',
                     [uci('debug_counters')],
                   )}
                 >
@@ -151,7 +151,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-snapshot"
                   label="Snapshot when something stops"
                   {...explain(
-                    'One snapshot of the router’s state in the debug log when the internet or a device stops answering. Leave off unless you are chasing a dropout.',
+                    'Saves the router’s state to the debug log once when the internet or a device stops answering. Leave this off unless you are chasing a dropout.',
                     [uci('debug_snapshot')],
                   )}
                 >
@@ -167,7 +167,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-kfence"
                   label="Memory error checker"
                   {...explain(
-                    'KFENCE. The kernel reports memory it misuses on the Crashes tab, with the code that did it. Leave off unless you are chasing a crash. The log service applies it.',
+                    'Reports memory the kernel misuses on the Crashes tab, with the code that did it (KFENCE). Leave this off unless you are chasing a crash.',
                     [uci('kfence')],
                   )}
                 >
@@ -190,7 +190,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                   id="logs-persist"
                   label="Keep after a restart"
                   {...explain(
-                    'Saves the system log, the kernel’s lines included, the Wi-Fi, debug and DNS logs on the router’s storage (/root/milkflint-logs). Otherwise they’re only in memory, and a restart or crash clears them.',
+                    'Saves the system, kernel, Wi-Fi, debug and DNS logs on the router’s storage (/root/milkflint-logs). When off, they’re only in memory, and a restart or crash clears them.',
                     [uci('persist')],
                   )}
                 >
@@ -229,7 +229,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                 <Field
                   id="logs-interval"
                   label="Sample every"
-                  {...explain('The Wi-Fi log’s devices (idle ones once a minute) and the debug counters.', [
+                  {...explain('For the Wi-Fi log’s devices (idle ones once a minute) and the debug counters.', [
                     uci('wifi_interval'),
                   ])}
                 >
@@ -264,7 +264,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
             <p className="py-3 text-sm text-muted-foreground">
               {form.wifi
                 ? 'What the Wi-Fi log adds to each device’s line.'
-                : 'What the Wi-Fi log adds to each device’s line, once the Wi-Fi log is on.'}
+                : 'What the Wi-Fi log adds to each device’s line once it’s on.'}
             </p>
             <div className="grid gap-x-10 divide-y xl:grid-cols-2 xl:divide-y-0">
               {wifiParts.map((p) => (

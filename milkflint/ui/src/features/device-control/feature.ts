@@ -5,8 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'device-control',
   title: 'Device Control',
-  description:
-    'When each person’s devices may use the internet: bedtimes, school hours, a daily minute budget, a pause for dinner.',
+  description: 'When each person’s devices may use the internet, with bedtimes, school hours, a daily minute budget, and pauses.',
   icon: ShieldUserIcon,
   group: 'devices',
   order: 15,

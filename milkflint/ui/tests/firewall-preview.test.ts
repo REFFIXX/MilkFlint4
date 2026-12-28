@@ -59,7 +59,7 @@ test('buildRulePreview explains block rules and disabled rules clearly', () => {
 
   const off = buildRulePreview({ ...baseRule, enabled: false, destPort: ['51820'] }, cfg);
   assert.equal(off.exposure, 'none');
-  assert.match(off.sentence, /Rule is off/);
+  assert.match(off.sentence, /This rule is off/);
 });
 
 test('buildForwardPreview warns on DMZ and sensitive router forwards', () => {

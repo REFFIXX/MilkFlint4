@@ -54,7 +54,7 @@ export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: numbe
 
   const routerText =
     router.reach === 'open'
-      ? 'The internet zone accepts every connection to the router (its input policy), its login included.'
+      ? 'The internet zone accepts every connection to the router (its input policy), including its login.'
       : router.reach === 'some'
         ? `Open through ${new Intl.ListFormat('en-GB').format(
             [
@@ -117,7 +117,7 @@ export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: numbe
             ? `${extra.join(' · ')}.`
             : rules.own === 0
               ? 'Add one below, or block a device from the internet.'
-              : 'Each chain checks its rules in order; the first that matches decides.'}
+              : 'Each chain checks its rules in order. The first match decides.'}
         </Cell>
       </div>
     </Card>

@@ -118,8 +118,8 @@ function Devices({
         title="Devices"
         description={
           rows.length === 0
-            ? 'Each phone or laptop that connects, with keys of its own.'
-            : 'Each with keys of its own. Open one for its QR code and config file.'
+            ? 'Each phone or laptop that connects has its own keys.'
+            : 'Each device has its own keys. Open one for its QR code and config file.'
         }
         action={add}
       />
@@ -245,16 +245,16 @@ function DeviceConfig({ peer, form, data }: { peer: PeerForm; form: ServerForm; 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        In the WireGuard app (App Store, Google Play, wireguard.com for computers): add a tunnel, then scan this code or import
-        the file. It holds the device’s own key, so keep it to that device.
+        In the WireGuard app (App Store, Google Play, wireguard.com for computers), add a tunnel, then scan this code or import
+        the file. It holds the device’s own key, so use it on that device only.
       </p>
       <Field
         id="conf-everything"
         label="Send all its traffic through home"
         hint={
           everything
-            ? 'Safe on any Wi-Fi: everything goes through your connection.'
-            : 'Only your home network goes through; the rest goes out where the device is.'
+            ? 'Everything goes through your connection, so any Wi-Fi is safe.'
+            : 'Only home network traffic goes through. The rest leaves where the device is.'
         }
       >
         <Switch id="conf-everything" checked={everything} onCheckedChange={setEverything} />
@@ -262,8 +262,8 @@ function DeviceConfig({ peer, form, data }: { peer: PeerForm; form: ServerForm; 
       {conf === undefined ? (
         <Note tone="warning" icon={<TriangleAlertIcon />}>
           {peer.privateKey === ''
-            ? 'It was set up elsewhere with only its public key, so its config can’t be made here: its own device has it.'
-            : 'There’s no address for devices to connect to yet: the internet port has none. Set one under “Address devices connect to”.'}
+            ? 'It was set up elsewhere with only its public key, so this page can’t make its config. The device itself has it.'
+            : 'Devices have no address to connect to yet, because the internet port has none. Set one under “Address devices connect to”.'}
         </Note>
       ) : (
         <>
@@ -324,7 +324,7 @@ function DeviceSheet({
         <Note tone="info" icon={<QrCodeIcon />}>
           {!saved.enabled && saved.peers.some((p) => p.section === peer.section)
             ? 'Its QR code and config file show here while WireGuard is on.'
-            : 'Save first: its QR code and config file show here once the settings are saved.'}
+            : 'Save the settings to see its QR code and config file here.'}
         </Note>
       )}
     </section>
@@ -363,7 +363,7 @@ function DeviceSheet({
       <div className="flex flex-col gap-6 px-6 py-4">
         {canShow && connect}
         <div className={cn('divide-y', canShow && 'border-t')}>
-          <Field id={`${at}-name`} label="Name" hint="What this page calls it." error={errors[`${at}-name`]}>
+          <Field id={`${at}-name`} label="Name" hint="The name on this page." error={errors[`${at}-name`]}>
             <Input
               id={`${at}-name`}
               value={peer.name}
@@ -375,7 +375,11 @@ function DeviceSheet({
               }}
             />
           </Field>
-          <Field id={`${at}-enabled`} label="May connect" hint="Off pauses it: its key stops working until you turn it back on.">
+          <Field
+            id={`${at}-enabled`}
+            label="May connect"
+            hint="Off pauses the device. Its key stops working until you turn it back on."
+          >
             <Switch
               id={`${at}-enabled`}
               checked={peer.enabled}
@@ -414,7 +418,7 @@ function DeviceSheet({
           <Field
             id={`${at}-psk`}
             label="Pre-shared key"
-            hint="Optional. Leave it empty for no pre-shared key. The QR code and config file use whatever is here, including a key you paste in."
+            hint="Optional. Leave it empty for no pre-shared key. The QR code and config file use the key entered here."
             error={errors[`${at}-psk`]}
           >
             <Input
@@ -459,7 +463,7 @@ function AddSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (name: strin
   return (
     <EditorSheet
       title="Add a device"
-      description="Each phone or laptop gets keys of its own, made on the router, so one can be paused or removed without touching the others. After saving, its QR code shows."
+      description="Each phone or laptop gets its own keys, so you can pause or remove one without touching the others. Its QR code shows after you save."
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -474,7 +478,7 @@ function AddSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (name: strin
       onClose={onClose}
     >
       <div className="px-6 py-2">
-        <Field id="new-peer-name" label="Name" hint="What this page calls it, e.g. Sam’s phone." error={error}>
+        <Field id="new-peer-name" label="Name" hint="The name on this page, e.g. Sam’s phone." error={error}>
           <Input
             id="new-peer-name"
             value={name}
@@ -516,7 +520,7 @@ function reachText(form: ServerForm, data: ServerData): { badge: ReactElement; t
     case 'shared':
       return {
         badge: <Badge variant="warning">Not reachable</Badge>,
-        text: `Your provider shares one public address between customers (CGNAT: the internet port has ${data.wan.ipv4 ?? 'a shared address'}), so nothing outside can start a connection to this router. Ask your provider for a public IPv4 address${data.wan.ipv6 === undefined ? '' : `, or set the address devices connect to to this router’s IPv6 address (${data.wan.ipv6}) for devices that have IPv6`}.`,
+        text: `Your provider shares one public address between customers (CGNAT: the internet port has ${data.wan.ipv4 ?? 'a shared address'}), so nothing outside can connect to this router. Ask your provider for a public IPv4 address${data.wan.ipv6 === undefined ? '' : `. For devices with IPv6, you can also enter this router’s IPv6 address (${data.wan.ipv6}) as the address devices connect to`}.`,
       };
     case 'none':
       return { badge: <Badge variant="warning">No address</Badge>, text: 'The internet port has no IPv4 address right now.' };
@@ -596,7 +600,7 @@ function Answer({
           {on
             ? `WireGuard answers at UDP port ${saved.port}${running === undefined ? ', once its interface is up' : ''}.`
             : data.exists
-              ? 'No device can connect. Turn it on to open its port again; the devices keep their keys.'
+              ? 'No device can connect. Turn it on to open its port again. The devices keep their keys.'
               : 'Turn it on, add a phone or a laptop, save, then scan its QR code in the WireGuard app.'}
         </p>
       </div>
@@ -615,7 +619,7 @@ function Answer({
           >
             <p>
               {allowed.length === 0
-                ? 'Nothing else: each switch under Settings is off.'
+                ? 'Nothing else. Each switch under Settings is off.'
                 : `${allowed.join(', ').replace(/^./, (c) => c.toUpperCase())}.`}
             </p>
           </Cell>
@@ -736,7 +740,7 @@ export function RemoteAccessPage(): ReactElement {
     <>
       <PageHeader
         title="WireGuard"
-        description="A WireGuard server on this router. Phones and laptops connect with the WireGuard app. This is not OpenVPN."
+        description="Phones and laptops connect to this router with the WireGuard app. This is not OpenVPN."
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
@@ -783,16 +787,16 @@ export function RemoteAccessPage(): ReactElement {
                 <TriangleAlertIcon />
                 <AlertTitle>Changed outside this page</AlertTitle>
                 <AlertDescription>
-                  Some of its parts were changed outside this page or on the Firewall page (
-                  {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}). Saving here puts them back
-                  as this page sets them.
+                  Some parts were changed outside this page or on the Firewall page (
+                  {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}). Saving here restores this
+                  page’s settings.
                   <Button
                     variant="outline"
                     size="sm"
                     className="mt-2"
                     disabled={state.phase === 'applying'}
                     onClick={() => {
-                      void apply(fix, { note: 'Put its parts back as this page sets them.' });
+                      void apply(fix, { note: 'Restore this page’s settings.' });
                     }}
                   >
                     <Undo2Icon />
@@ -811,21 +815,14 @@ export function RemoteAccessPage(): ReactElement {
                   }}
                 />
                 <Card>
-                  <CardHeading
-                    title="Settings"
-                    description="Where devices find the router, and what they may reach once connected."
-                  />
+                  <CardHeading title="Settings" description="Where devices find the router, and what they may reach." />
                   <CardContent className="flex flex-col">
                     <div className="divide-y border-t">
                       <Field
                         id="endpoint"
                         label="Address devices connect to"
                         {...explain(
-                          `Empty: this router’s internet address${data.wan.ipv4 === undefined ? '' : ` (${data.wan.ipv4})`}. It goes into each device’s config (its file or QR code), so it’s the address devices dial. ${
-                            fixedAddress
-                              ? 'Your provider gives this router a fixed address, so devices can rely on it.'
-                              : 'Your provider hands this address out and can change it, and devices then stop connecting until they get a new config: until MilkFlint has dynamic DNS (below), remote access is dependable with a static IP from your provider, or a hostname you keep up to date yourself.'
-                          } OpenWrt has no option for this, so MilkFlint saves it in its own settings.`,
+                          `Each device’s config (its file or QR code) uses this address to find the router. Leave it empty for this router’s internet address${data.wan.ipv4 === undefined ? '' : ` (${data.wan.ipv4})`}. ${fixedAddress ? 'Your provider gives this router a fixed address, so devices can rely on it.' : 'Your provider can change that address, and devices then can’t connect until they get a new config. To avoid this, use a static IP from your provider, or a hostname that is kept up to date (Dynamic DNS, below).'}`,
                           ['milkflint.remote_access.endpoint'],
                         )}
                         error={errors['endpoint']}
@@ -848,8 +845,8 @@ export function RemoteAccessPage(): ReactElement {
                               'Your internet address is fixed, so you don’t need Dynamic DNS.'
                             ) : (
                               <>
-                                Keep a hostname pointing at your internet address so devices still find home when your provider
-                                changes it. Configure it on the{' '}
+                                Keep a hostname pointing at your internet address, so devices still find home when your provider
+                                changes it. Set it up on the{' '}
                                 <a href={href('dynamic-dns')} className="font-medium link underline-offset-4">
                                   Dynamic DNS page
                                 </a>
@@ -864,7 +861,7 @@ export function RemoteAccessPage(): ReactElement {
                           [
                             'internet',
                             'Internet through home',
-                            'For devices whose config sends all their traffic home: safe browsing on any Wi-Fi.',
+                            'For devices whose config sends all their traffic home.',
                             `the forwarding ${SERVER}_wan`,
                           ],
                           [
@@ -876,13 +873,13 @@ export function RemoteAccessPage(): ReactElement {
                           [
                             'admin',
                             'This router’s settings',
-                            'MilkFlint and SSH, from anywhere. Off, devices still get DNS from it.',
+                            'MilkFlint and SSH, from anywhere. When off, devices still get DNS from it.',
                             `zone ${SERVER}’s input policy`,
                           ],
                           [
                             'between',
                             'Each other',
-                            'Devices connected this way reach one another.',
+                            'Devices connected this way can reach each other.',
                             `zone ${SERVER}’s forward policy`,
                           ],
                         ] as const
@@ -908,12 +905,12 @@ export function RemoteAccessPage(): ReactElement {
                       <Field
                         id="port"
                         label="Port"
-                        hint="UDP. Devices’ configs carry it."
+                        hint="The UDP port in every device’s config."
                         why={
                           <>
-                            Changing it means giving each device its config again. It’s{' '}
+                            If you change it, each device needs its config again. It’s{' '}
                             <span className="font-mono">listen_port</span> on interface {SERVER}, and the rule{' '}
-                            <span className="font-mono">{SERVER}_port</span> that opens it.
+                            <span className="font-mono">{SERVER}_port</span> opens it.
                           </>
                         }
                         error={errors['port']}
@@ -932,10 +929,10 @@ export function RemoteAccessPage(): ReactElement {
                       <Field
                         id="address"
                         label="Tunnel address"
-                        hint={`The router’s address inside the tunnel; devices get others in ${subnetOf(form.address, form.prefix) === '' ? 'its network' : subnetOf(form.address, form.prefix)}.`}
+                        hint={`The router’s address inside the tunnel. Devices get others in ${subnetOf(form.address, form.prefix) === '' ? 'its network' : subnetOf(form.address, form.prefix)}.`}
                         why={
                           <>
-                            Changing it renumbers the devices, and each needs its config again. It’s{' '}
+                            If you change it, all devices are renumbered and need their config again. It’s{' '}
                             <span className="font-mono">addresses</span> on interface {SERVER}.
                           </>
                         }
@@ -973,7 +970,7 @@ export function RemoteAccessPage(): ReactElement {
                       <a href={`${href('firewall')}/zones`} className="font-medium link underline-offset-4">
                         Firewall page
                       </a>{' '}
-                      it’s zone {SERVER}; DNS follows the{' '}
+                      it’s zone {SERVER}. DNS follows the{' '}
                       <a href={href('dns')} className="font-medium link underline-offset-4">
                         DNS page
                       </a>
@@ -1051,9 +1048,9 @@ export function RemoteAccessPage(): ReactElement {
           <DialogHeader>
             <DialogTitle>Remove remote access?</DialogTitle>
             <DialogDescription>
-              The WireGuard interface, every device’s keys, its firewall zone and rules are removed, and every device’s config
-              stops working. To only pause it, turn it off instead.
-              {dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              This removes the WireGuard interface, every device’s keys, its firewall zone and rules. Every device’s config stops
+              working. To pause remote access instead, turn it off.
+              {dirty ? ' You also lose changes you haven’t saved.' : ''}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

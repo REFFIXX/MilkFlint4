@@ -42,8 +42,8 @@ test('expired answers share the size only when dnsmasq keeps them', () => {
   assert.equal(shares({ mode: 'static', quick: false }), false);
   // dnsproxy has memory of its own
   assert.equal(shares({ mode: 'encrypted', quick: true }), false);
-  assert.ok(sizeHint({ mode: 'encrypted', quick: true }).includes('kept separately'));
-  assert.ok(!sizeHint({ mode: 'encrypted', quick: false }).includes('kept separately'));
+  assert.ok(sizeHint({ mode: 'encrypted', quick: true }).includes('don’t use this room'));
+  assert.ok(!sizeHint({ mode: 'encrypted', quick: false }).includes('don’t use this room'));
 });
 
 test('the HTTPS records switch only stops mattering while dnsproxy keeps everything', () => {

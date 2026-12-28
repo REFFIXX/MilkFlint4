@@ -70,7 +70,7 @@ function validate(
   else if (f.ip !== ROUTER && (!isIpv4(f.ip) || zoneForIp(data, f.ip) === undefined))
     e.ip = 'An IPv4 address on one of your networks, e.g. 192.168.1.20.';
   else if (f.ip === data.routerIp || data.networks.some((n) => n.ipv4?.address === f.ip))
-    e.ip = 'That’s the router: choose “This router” instead.';
+    e.ip = 'That’s the router. Choose “This router” instead.';
   // every port to the router: its login, DNS and the rest, accepted from wherever the forward comes from
   if (f.dmz && f.ip === ROUTER) e.dmz = 'The router can’t be the DMZ.';
   if (servicesReached(f).length > 0 && !f.routerConfirmed) e.routerConfirmed = 'Tick to confirm.';
@@ -96,7 +96,7 @@ function validate(
     e.dmzConfirmed = 'Tick to confirm.';
   }
   const from = splitList(f.srcIp);
-  if (from.length > 1) e.srcIp = 'One address or network (for several, add a rule instead).';
+  if (from.length > 1) e.srcIp = 'One address or network. For several, add a firewall rule.';
   else if (from[0] !== undefined && !isAddress(from[0]))
     e.srcIp = `“${from[0]}” isn’t an address or network like 203.0.113.7 or 203.0.113.0/24.`;
   return e;
@@ -177,8 +177,8 @@ export function ForwardSheet({
       title={forward === undefined ? 'Open a port' : (forward.name ?? 'Edit port forward')}
       description={
         fromInternet
-          ? 'Connections from the internet to your router on this port go on to the device you choose.'
-          : `Connections from ${zonePhrase(f.src, 'src', data.cfg)} to the router on this port go on to the device you choose.`
+          ? 'Connections from the internet to this port go on to the device you choose.'
+          : `Connections from ${zonePhrase(f.src, 'src', data.cfg)} to this port go on to the device you choose.`
       }
       onClose={onClose}
       status={
@@ -287,8 +287,8 @@ export function ForwardSheet({
               set('reserve', v);
             }}
             title={`Keep ${f.ip} for ${device.name ?? 'this device'}`}
-            hint="So the device gets the same address every time and the forward keeps working."
-            why="Reserves the address as the Clients page does: a host entry in /etc/config/dhcp with the device’s MAC address. Without it, the device can get another address and the forward then goes nowhere."
+            hint="The device gets the same address every time, so the forward keeps working."
+            why="Reserves the address as the Clients page does, with a host entry in /etc/config/dhcp. Without it, the device can get another address and the forward then goes nowhere."
           />
         )}
         <DialogField id={`${id}-name`} label="Name" error={shown('name')}>
@@ -353,10 +353,10 @@ export function ForwardSheet({
               </DialogField>
             </div>
             <p className="text-xs text-muted-foreground">
-              The app’s or game’s help lists them. A range like 27015-27030 works too.
+              The app’s or game’s help lists them. Ranges like 27015-27030 work too.
             </p>
             <p className="text-xs text-muted-foreground">
-              Open only what it needs: anyone on the internet can reach each open port.
+              Open only what you need. Anyone on the internet can reach each open port.
             </p>
           </div>
         )}
@@ -398,8 +398,8 @@ export function ForwardSheet({
             <DialogField
               id={`${id}-src-ip`}
               label="Only from"
-              hint="The one address or network allowed to connect, e.g. a friend’s. Empty: anyone."
-              why="Writes src_ip. fw4 takes one address or network here; for several, add a traffic rule on the Firewall page instead."
+              hint="The one address or network allowed to connect, e.g. a friend’s. Empty means anyone."
+              why="Writes src_ip. For several addresses, add a traffic rule on the Firewall page instead."
               error={shown('srcIp')}
             >
               <Input
@@ -420,14 +420,14 @@ export function ForwardSheet({
                 set('reflection', v);
               }}
               title="Works from home too (NAT loopback)"
-              hint="Devices at home can use your internet address and this port, as friends outside do."
-              why="Off, it works from outside only. Writes reflection '0' when off; on is fw4’s default, so the option is left unset."
+              hint="Devices at home can use your internet address and this port, as devices outside do."
+              why="When off, it works from outside only and writes reflection '0'. On is fw4’s default, so the option stays unset."
             />
             <DialogField
               id={`${id}-src`}
               label="Comes from"
-              hint="The zone the connections arrive from: the internet, usually."
-              why="Writes src, the firewall zone; the internet zone is OpenWrt’s wan."
+              hint="The zone the connections arrive from, usually the internet."
+              why="Writes src, the firewall zone. The internet zone is OpenWrt’s wan."
             >
               <Select
                 value={f.src}
@@ -455,14 +455,14 @@ export function ForwardSheet({
               }}
               title="Every port (DMZ)"
               hint="Forwards all traffic the router doesn’t handle itself to this device."
-              why="Writes proto 'all' with no ports: every connection from the internet that isn’t a reply or another forward goes to the device."
+              why="Writes proto 'all' with no ports. Every connection from the internet that isn’t a reply or another forward goes to the device."
             />
             {f.dmz && f.ip === ROUTER && (
               <Alert variant="destructive">
                 <TriangleAlertIcon />
                 <AlertTitle>The router can’t be the DMZ</AlertTitle>
                 <AlertDescription>
-                  That would open its login and every service on it to {from}. Choose a device, or forward just the ports a
+                  That would open its login and every service on it to {from}. Choose a device, or forward only the ports a
                   service on the router needs.
                 </AlertDescription>
               </Alert>
@@ -472,8 +472,7 @@ export function ForwardSheet({
                 <TriangleAlertIcon />
                 <AlertTitle>The whole device is open to {from}</AlertTitle>
                 <AlertDescription>
-                  Every service on it can be reached and attacked by anyone there. Forward just the ports it needs instead if you
-                  can.
+                  Anyone there can reach and attack every service on it. If you can, forward only the ports it needs.
                   <Understood
                     checked={f.dmzConfirmed}
                     onChange={(v) => {
@@ -487,7 +486,7 @@ export function ForwardSheet({
         </div>
         {fromInternet && (
           <p className="text-xs text-muted-foreground">
-            To test it, connect from outside, e.g. a phone on mobile data: from home it only works with NAT loopback.
+            To test it, connect from outside, e.g. a phone on mobile data. From home it only works with NAT loopback.
           </p>
         )}
       </div>

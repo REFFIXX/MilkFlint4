@@ -86,15 +86,14 @@ export function FeedSheet({
         <div className="border-b px-6 py-4">
           <SheetTitle className="pr-8">{feed === undefined ? 'Add a list' : `Change ${feed.name}`}</SheetTitle>
           <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
-            Any web page with addresses on it, downloaded at each update. It’s kept in banIP’s custom feed file, with banIP’s own
-            lists.
+            A web page with addresses on it, downloaded at each update. banIP keeps it in its custom feed file.
           </SheetDescription>
         </div>
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
           {field(
             'name',
             'Name',
-            'Small letters and digits; it names the list’s sets (name.v4, name.v6).',
+            'Lowercase letters and digits. The firewall sets use it (name.v4, name.v6).',
             <Input
               id={`${id}-name`}
               value={f.name}
@@ -108,7 +107,7 @@ export function FeedSheet({
           {field(
             'descr',
             'Description',
-            'A few words, shown with it.',
+            'A few words shown with the list.',
             <Input
               id={`${id}-descr`}
               value={f.descr}
@@ -135,7 +134,7 @@ export function FeedSheet({
           {field(
             'url_6',
             'Address of the IPv6 list',
-            'The same address for a list with both, read once.',
+            'For a list with both, use the same address. banIP reads it once.',
             <Input
               id={`${id}-url_6`}
               value={f.url_6}
@@ -178,7 +177,7 @@ export function FeedSheet({
             />
             {show('rule') !== undefined && <p className="text-xs text-destructive">{show('rule')}</p>}
             <p className="text-xs text-muted-foreground">
-              banIP’s rule: feed or suricata, then optionally a text a line must start with, the column of the address, and a
+              banIP’s rule is feed or suricata, then optionally a text a line must start with, the column of the address, and a
               separator.
             </p>
           </div>
@@ -251,7 +250,7 @@ export function FeedSheet({
                   <span className="block font-mono text-xs text-muted-foreground">{(test.sample ?? []).join(', ')}</span>
                 )}
                 {(test.v4 ?? 0) + (test.v6 ?? 0) === 0 && (
-                  <span className="block text-xs text-warning">Nothing found: check how to read a line.</span>
+                  <span className="block text-xs text-warning">Nothing found. Check how to read a line.</span>
                 )}
               </p>
             ) : (
