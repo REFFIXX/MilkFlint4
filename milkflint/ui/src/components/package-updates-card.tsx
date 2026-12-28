@@ -42,16 +42,7 @@ export function PackageUpdatesCard({
         <Field
           id={`pkg-updates-${apkName}`}
           label="Installed"
-          {...explain(
-            `The version of ${apkName} on this router, as apk recorded it.`,
-            [],
-            <>
-              <p>
-                Read from the local apk database. Newer {packageLabel} builds ship inside MilkFlint4 firmware images rather than
-                OpenWrt’s generic feeds.
-              </p>
-            </>,
-          )}
+          {...explain(`The version of ${apkName} on this router, as apk recorded it.`, [])}
         >
           <p className="text-sm font-medium tabular">{known ? label : 'unknown'}</p>
         </Field>
@@ -63,7 +54,7 @@ export function PackageUpdatesCard({
         </div>
         {!ADDON && (
           <p className="max-w-prose text-sm text-muted-foreground">
-            Keep settings when you flash a newer build so {packageLabel} stays configured. The{' '}
+            Use Keep settings when you flash a newer build so {packageLabel} stays configured. The{' '}
             <a href={href('upgrade')} className={link}>
               Upgrade
             </a>{' '}

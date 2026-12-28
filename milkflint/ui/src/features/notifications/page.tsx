@@ -47,25 +47,25 @@ const EVENTS: readonly { alert: Alert; label: string; why: string; recommended: 
   {
     alert: 'new_device',
     label: 'A new device connects',
-    why: 'Only the first time that the router sees a device, with its name, address and MAC. The router learns your devices during its first day, and tells you about new ones after that. A phone with a private Wi-Fi address can count as new when it changes that address.',
+    why: 'You get a message the first time the router sees a device, with its name, address and MAC. The router learns your devices during its first day and reports new ones after that. A phone with a private Wi-Fi address can count as new when the address changes.',
     recommended: 'On',
   },
   {
     alert: 'internet_down',
     label: 'The internet goes down',
-    why: 'While the line is down, a message can’t reach your phone. When it is back, you get one with how long it was away. With a second line or your own server at home, you also get one when it goes down.',
+    why: 'When the line is back, you get a message with how long it was down. With a second line or your own server at home, you also get one when it goes down.',
     recommended: 'On',
   },
   {
     alert: 'public_address',
     label: 'The public address changes',
-    why: 'When your provider gives a line of the router another IPv4 address, also after an outage or a restart. You get the new one and the one before. Useful with a VPN or a server at home. If the router is behind another router, or your provider shares one address among many homes, it has no public address of its own to watch.',
+    why: 'When your provider gives a line another IPv4 address, also after an outage or a restart. The message has the new address and the old one. Useful with a VPN or a server at home. This does not work if the router is behind another router, or if your provider shares one address among many homes.',
     recommended: 'On, if you reach your home from outside',
   },
   {
     alert: 'attack',
     label: 'An attack is blocked',
-    why: 'When banIP blocks an address that tried again and again to sign in or break in. It checks every half hour, and sends one message for all of them. Addresses on the blocklists are only counted in the Weekly Report.',
+    why: 'When banIP blocks an address that repeatedly tried to sign in or break in. The router checks every half hour and sends one message for all of them. Addresses on the blocklists are only counted in the Weekly Report.',
     recommended: 'On, with banIP on',
   },
   {
@@ -192,7 +192,7 @@ export function NotificationsPage(): ReactElement {
             id="notifications-enabled"
             label="Send event notifications"
             {...explain(
-              'Sends router alerts to your ntfy topic when enabled. When off, no event messages are sent, though Send test still works.',
+              'Sends alerts to your ntfy topic. Send test also works while this is off.',
               ['milkflint.notifications.enabled'],
               { recommended: 'Off until Send test succeeds' },
             )}
@@ -208,11 +208,9 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-server"
             label="ntfy server URL"
-            {...explain(
-              'Base URL of your ntfy server, without the topic path. Use https://ntfy.sh or your own self-hosted HTTPS server.',
-              ['milkflint.notifications.server'],
-              { recommended: 'https://ntfy.sh or your self-hosted HTTPS URL' },
-            )}
+            {...explain('The address of your ntfy server, without the topic.', ['milkflint.notifications.server'], {
+              recommended: 'https://ntfy.sh or your self-hosted HTTPS URL',
+            })}
             error={form.enabled && !serverOk ? 'Enter an address that starts with https:// or http://.' : undefined}
           >
             <Input
@@ -229,7 +227,7 @@ export function NotificationsPage(): ReactElement {
             id="notifications-topic"
             label="Topic"
             {...explain(
-              'Choose a private, hard-to-guess topic name. Anyone who knows a public ntfy topic name can subscribe to its messages.',
+              'Choose a name that is hard to guess. Anyone who knows the name of a public ntfy topic can subscribe to its messages.',
               ['milkflint.notifications.topic'],
               { recommended: 'Random 16+ character string' },
             )}
@@ -252,7 +250,7 @@ export function NotificationsPage(): ReactElement {
             hint={
               form.token_set
                 ? 'A token is saved. Leave this blank to keep it, or enter a new token to replace it.'
-                : 'Optional for public topics; required by many private servers.'
+                : 'Not needed for public topics. Many private servers require one.'
             }
           >
             <Input
@@ -276,7 +274,7 @@ export function NotificationsPage(): ReactElement {
             <Field
               id="notifications-clear-token"
               label="Remove the saved token"
-              hint="Use this if you changed to a public topic or revoked the token."
+              hint="For a topic that is now public, or a token you revoked."
             >
               <Switch
                 id="notifications-clear-token"
@@ -310,7 +308,7 @@ export function NotificationsPage(): ReactElement {
             </Field>
           ))}
           <Note tone="info" icon={<BellRingIcon />}>
-            Test delivery before enabling events. Keep the token private and use HTTPS whenever the server supports it.
+            Send a test before you turn on events. Keep the token private, and use HTTPS whenever the server supports it.
           </Note>
           {result !== undefined &&
             (result.ok ? (

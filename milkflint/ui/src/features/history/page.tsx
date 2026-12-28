@@ -145,8 +145,8 @@ export function HistoryPage(): ReactElement {
               <HistoryIcon className="size-8 text-muted-foreground" />
               <p className="font-medium">Nothing changed yet</p>
               <p className="max-w-prose text-sm text-muted-foreground">
-                From now on, each change shows here: from these pages, from LuCI, and from a terminal. The router keeps the last
-                60.
+                Each change from now on appears here, whether you make it on these pages, in LuCI or in a terminal. The router
+                keeps the last 60.
               </p>
             </CardContent>
           </Card>
@@ -173,8 +173,8 @@ export function HistoryPage(): ReactElement {
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-prose text-sm text-muted-foreground">
-                The last 60 changes stay on the router. What a program keeps for itself, such as the lists of AdGuard Home, is not
-                in here.
+                The router keeps the last 60 changes. Data that programs keep for themselves, such as AdGuard Home’s lists, is not
+                included.
               </p>
               <Button
                 variant="ghost"
@@ -201,11 +201,11 @@ export function HistoryPage(): ReactElement {
             <DialogTitle>{ask === 'clear' ? 'Clear the history?' : 'Go back to before this change?'}</DialogTitle>
             <DialogDescription>
               {ask === 'clear'
-                ? 'You can’t go back to these steps after that. Your settings stay as they are.'
+                ? 'You can’t go back to these steps afterwards. Your settings stay as they are.'
                 : newer > 0
-                  ? `This undoes it, and the ${newer === 1 ? 'newer change' : `${String(newer)} newer changes`} above it too. Your internet or Wi-Fi can drop for a moment.`
+                  ? `This undoes the change and the ${newer === 1 ? 'newer change' : `${String(newer)} newer changes`} above it. Your internet or Wi-Fi can drop for a moment.`
                   : 'Your internet or Wi-Fi can drop for a moment.'}
-              {ask !== 'clear' && ' If this page can’t reach the router after that, the router takes it back by itself.'}
+              {ask !== 'clear' && ' If this page can’t reach the router after that, the router returns to the current settings.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

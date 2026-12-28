@@ -267,9 +267,8 @@ export function PairMatrix({
         })}
       </ul>
       <p className="max-w-prose text-xs text-muted-foreground">
-        Over browsers&apos; data channels: throughput is bounded by each browser&apos;s SCTP stack and CPU, so it can be below
-        what the link carries. RTT and loss come from ten numbered probes a second each way, on a connection of their own that
-        nothing resends.
+        The devices send through their browsers’ data channels. Browser and CPU limit the throughput, so it can be below what the
+        link carries. RTT and loss come from ten numbered probes a second each way, on a separate connection that resends nothing.
       </p>
       <Dialog
         open={why !== undefined}
@@ -283,8 +282,7 @@ export function PairMatrix({
               No direct path: {whyA?.name ?? ''} and {whyB?.name ?? ''}
             </DialogTitle>
             <DialogDescription>
-              The two browsers looked for a path between them on the home network, with no server in between, and found none.
-              Nothing was relayed through the router.
+              The two browsers found no direct path between them on the home network. Nothing was relayed through the router.
             </DialogDescription>
           </DialogHeader>
           {whyA !== undefined && whyB !== undefined && (
@@ -302,8 +300,8 @@ export function PairMatrix({
                 <DiagColumn s={whyB} />
               </div>
               <p className="text-xs text-muted-foreground">
-                Candidates are listed by type, protocol and the kind of address (an mDNS name is a browser hiding the
-                device&apos;s address); the addresses themselves aren&apos;t kept.
+                Candidates are listed by type, protocol and kind of address. An mDNS name means the browser hides the device’s
+                address. The addresses themselves aren’t kept.
               </p>
             </div>
           )}

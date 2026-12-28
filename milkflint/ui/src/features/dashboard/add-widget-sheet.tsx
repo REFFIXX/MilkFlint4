@@ -40,8 +40,8 @@ export function AddWidgetSheet({
           <SheetTitle>Add a widget</SheetTitle>
           <SheetDescription>
             {full
-              ? `Home holds ${String(MAX_WIDGETS)} widgets at most: remove one to add another.`
-              : 'It goes at the end of Home; drag it, or use its arrows, to move it.'}
+              ? `Home holds ${String(MAX_WIDGETS)} widgets at most. Remove one to add another.`
+              : 'New widgets go to the end of Home. Drag them or use their arrows to move them.'}
           </SheetDescription>
         </div>
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 py-4">

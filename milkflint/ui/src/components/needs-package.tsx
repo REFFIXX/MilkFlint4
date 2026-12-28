@@ -90,7 +90,7 @@ export function NeedsPackage({
       <PackageIcon />
       <AlertTitle>{name} is not on your router yet</AlertTitle>
       <AlertDescription>
-        <p>{what} It comes from OpenWrt’s own packages, and nothing else of your router changes.</p>
+        <p>{what} It comes from OpenWrt’s packages. Nothing else on your router changes.</p>
         {error !== '' && (
           <pre role="alert" className="mt-2 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap text-destructive">
             {error}

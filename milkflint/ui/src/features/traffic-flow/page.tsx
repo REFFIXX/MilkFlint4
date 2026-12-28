@@ -461,7 +461,7 @@ export function TrafficFlowPage(): ReactElement {
                 {data.asns.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {data.geoSource === 'none'
-                      ? 'The names of the networks come with the country list, when the router has room for them.'
+                      ? 'The network names come with the country list, if the router has room for them.'
                       : 'No ASN data resolved yet.'}
                   </p>
                 ) : (
@@ -616,7 +616,7 @@ export function TrafficFlowPage(): ReactElement {
               <CardContent className="flex flex-col gap-2 pt-3">
                 {probes.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    None yet. They show here and on the map while Firewall Log is on.
+                    None yet. They appear here and on the map while Firewall Log is on.
                   </p>
                 ) : (
                   probes.slice(0, 10).map((p, i) => (

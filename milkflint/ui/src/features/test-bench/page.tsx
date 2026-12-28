@@ -50,22 +50,19 @@ function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): Reac
   };
   return (
     <Card>
-      <CardHeading
-        title="No bench is open"
-        description="Open one, and several of your devices test the network together while the router records what it does"
-      />
+      <CardHeading title="No bench is open" description="Open one, and several of your devices can test the network together" />
       <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
         <ol className="flex flex-col gap-4">
           <Step n={1} title="Open a bench here">
-            This device joins it and coordinates: it picks the plan and starts runs.
+            This device joins and coordinates. It picks the plan and starts runs.
           </Step>
           <Step n={2} title="Add your other devices">
-            Each scans the bench&apos;s QR code, or types its code on the router&apos;s sign-in page. They don&apos;t need the
-            admin password, and can do nothing on the router but take part.
+            Each scans the bench’s QR code, or types its code on the router’s sign-in page. They don’t need the admin password,
+            and can do nothing on the router but take part.
           </Step>
           <Step n={3} title="Run a plan">
-            Every device runs its part at the same moment, by the router&apos;s clock, and any of them can stop it. Nothing runs
-            until you press Start, and every run stops by itself.
+            Every device runs its part at the same moment. Nothing runs until you press Start. Any device can stop a run, and
+            every run stops by itself.
           </Step>
         </ol>
         <form
@@ -119,8 +116,8 @@ function CloseButton({ onClose }: { onClose: () => Promise<void> }): ReactElemen
           <DialogHeader>
             <DialogTitle>Close the bench?</DialogTitle>
             <DialogDescription>
-              Every device leaves it, and its code and QR code stop working. A run that&apos;s on stops. Finished runs stay on the
-              router.
+              Every device leaves the bench, and its code and QR code stop working. A run in progress stops. Finished runs stay on
+              the router.
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}

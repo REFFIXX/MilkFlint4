@@ -183,7 +183,7 @@ export function BenchView({
           <WifiOffIcon />
           <AlertTitle>Can&apos;t reach the router</AlertTitle>
           <AlertDescription>
-            {state.pollError}. Trying again every second; a run this device is in stops its part after a few seconds.
+            {state.pollError}. Trying again every second. If this device is in a run, its part stops after a few seconds.
           </AlertDescription>
         </Alert>
       )}
@@ -201,7 +201,7 @@ export function BenchView({
             {members.length === 0 ? (
               <p className="border-t px-5 py-4 text-sm text-muted-foreground">
                 No devices yet
-                {inviting ? ': scan the QR code with another device, or type the code on the router’s sign-in page.' : '.'}
+                {inviting ? '. Scan the QR code with another device, or type the code on the router’s sign-in page.' : '.'}
               </p>
             ) : (
               <MemberList entries={entries} />

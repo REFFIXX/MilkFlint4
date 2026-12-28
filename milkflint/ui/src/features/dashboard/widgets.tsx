@@ -91,7 +91,7 @@ const size = (w: Width, h: Height): Size => ({ w, h });
 export const widgets = {
   responsiveness: {
     title: 'Responsiveness',
-    description: 'How quickly the internet answers, at rest and under load, with the hour’s pings.',
+    description: 'Ping over the last hour, at rest and under load.',
     icon: ActivityIcon,
     group: 'Internet',
     sizes: [size(2, 2), size(3, 2), size(4, 2), size(1, 1)],
@@ -99,7 +99,7 @@ export const widgets = {
   },
   internet: {
     title: 'Internet',
-    description: 'Online or not, the speed now, and the addresses your provider gave.',
+    description: 'Whether you are online, the speed now, and the addresses from your provider.',
     icon: GlobeIcon,
     group: 'Internet',
     sizes: [size(1, 1), size(2, 1)],
@@ -107,7 +107,7 @@ export const widgets = {
   },
   throughput: {
     title: 'Throughput',
-    description: 'Download and upload over the last two minutes, on the internet or the Wi-Fi.',
+    description: 'Download and upload over the last two minutes, for the internet or Wi-Fi.',
     icon: ArrowDownUpIcon,
     group: 'Internet',
     sizes: [size(4, 1), size(2, 1), size(3, 1), size(2, 2)],
@@ -115,7 +115,7 @@ export const widgets = {
   },
   'internet-details': {
     title: 'Internet connection',
-    description: 'How the router connects: its protocol, addresses, gateway and DNS servers.',
+    description: 'The connection’s protocol, addresses, gateway and DNS servers.',
     icon: EthernetPortIcon,
     group: 'Internet',
     sizes: [size(1, 2), size(2, 1)],
@@ -123,7 +123,7 @@ export const widgets = {
   },
   'smart-queue': {
     title: 'Smart Queue',
-    description: 'CAKE’s own figures: the limits it shapes to, its delay and what it dropped or marked.',
+    description: 'Smart Queue’s limits, its delay, and the packets it dropped or marked.',
     icon: GaugeIcon,
     group: 'Internet',
     sizes: [size(2, 1), size(1, 2), size(1, 1), size(2, 2)],
@@ -131,7 +131,7 @@ export const widgets = {
   },
   path: {
     title: 'Path',
-    description: 'The way from the internet to your devices, and what the router measures at each step.',
+    description: 'The path from the internet to your devices, with measurements at each step.',
     icon: WaypointsIcon,
     group: 'Internet',
     sizes: [size(4, 1), size(2, 2), size(4, 2)],
@@ -169,7 +169,7 @@ export const widgets = {
   },
   devices: {
     title: 'Devices',
-    description: 'How many devices are online, on the Wi-Fi and wired.',
+    description: 'How many devices are online, on Wi-Fi and wired.',
     icon: MonitorSmartphoneIcon,
     group: 'Devices',
     sizes: [size(1, 1), size(2, 1)],
@@ -177,8 +177,7 @@ export const widgets = {
   },
   'device-control': {
     title: 'Device Control',
-    description:
-      'The internet now for each group of devices and single device (off until 07:00, paused, on), with Pause beside them.',
+    description: 'The internet access of each group and device now, with a Pause button.',
     icon: ShieldUserIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(1, 1), size(1, 2), size(2, 2)],
@@ -187,7 +186,7 @@ export const widgets = {
   },
   usage: {
     title: 'Data Usage',
-    description: 'What was downloaded and uploaded this period, and by which devices.',
+    description: 'Downloads and uploads in this period, and the busiest devices.',
     icon: ChartColumnIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(1, 1)],
@@ -195,7 +194,7 @@ export const widgets = {
   },
   ports: {
     title: 'Ethernet ports',
-    description: 'Which of the router’s ports have a cable in, at what speed, and their traffic now.',
+    description: 'Which ports have a cable in, their link speed and their traffic now.',
     icon: CableIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(4, 1), size(1, 1)],
@@ -203,7 +202,7 @@ export const widgets = {
   },
   cpu: {
     title: 'CPU',
-    description: 'The processor’s use now, each core, the load and the last two minutes.',
+    description: 'CPU use now and over the last two minutes, each core, and the load.',
     icon: CpuIcon,
     group: 'Router',
     sizes: [size(2, 1), size(1, 2), size(4, 1), size(1, 1)],
@@ -211,7 +210,7 @@ export const widgets = {
   },
   memory: {
     title: 'Memory',
-    description: 'Memory in use, with the buffers and cache Linux frees when they’re needed.',
+    description: 'Memory in use, with buffers and cache.',
     icon: MemoryStickIcon,
     group: 'Router',
     sizes: [size(1, 1), size(2, 1)],
@@ -219,7 +218,7 @@ export const widgets = {
   },
   system: {
     title: 'System',
-    description: 'How long the router has been up, its firmware, storage and connections.',
+    description: 'The router’s uptime, firmware, storage and connections.',
     icon: RouterIcon,
     group: 'Router',
     sizes: [size(1, 1), size(2, 1)],
@@ -227,7 +226,7 @@ export const widgets = {
   },
   temperatures: {
     title: 'Temperatures',
-    description: 'Each sensor’s reading, with its low and high over the last minutes or hour.',
+    description: 'Each sensor’s temperature, with its recent low and high.',
     icon: ThermometerIcon,
     group: 'Router',
     sizes: [size(4, 1), size(2, 1), size(1, 2), size(1, 1)],
@@ -237,7 +236,7 @@ export const widgets = {
   },
   schedules: {
     title: 'Scheduled Tasks',
-    description: 'The next restart, Wi-Fi switch or other scheduled job, by the router’s clock.',
+    description: 'The next restart, Wi-Fi switch or other scheduled task.',
     icon: CalendarClockIcon,
     group: 'Router',
     sizes: [size(1, 1)],
@@ -245,7 +244,7 @@ export const widgets = {
   },
   'guest-wifi': {
     title: 'Guest & IoT',
-    description: 'Your guest & smart-home networks, their devices, and their passwords and join codes behind Show.',
+    description: 'Your guest & smart-home networks, with their devices, passwords and join codes.',
     icon: UsersIcon,
     group: 'Wi-Fi',
     sizes: [size(2, 1), size(1, 1)],
@@ -255,7 +254,7 @@ export const widgets = {
   },
   banip: {
     title: 'banIP',
-    description: 'The addresses on its block lists, and what it blocked in the last hour.',
+    description: 'How many addresses are on the block lists, and what was blocked in the last hour.',
     icon: ShieldXIcon,
     group: 'Security',
     sizes: [size(1, 1), size(2, 1)],
@@ -265,7 +264,7 @@ export const widgets = {
   },
   adguardhome: {
     title: 'AdGuard Home',
-    description: 'The share of your devices’ lookups it blocked, and how quickly it answers.',
+    description: 'The share of lookups it blocked, and how quickly it answers.',
     icon: ShieldBanIcon,
     group: 'Security',
     sizes: [size(1, 1)],
@@ -275,7 +274,7 @@ export const widgets = {
   },
   vpn: {
     title: 'VPN',
-    description: 'Whether your devices’ traffic goes through a VPN, and how much has.',
+    description: 'Whether your devices use a VPN, and how much traffic went through it.',
     icon: RouteIcon,
     group: 'VPN',
     sizes: [size(1, 1)],
@@ -285,7 +284,7 @@ export const widgets = {
   },
   'remote-access': {
     title: 'WireGuard',
-    description: 'Which phones and laptops are connected to the WireGuard server.',
+    description: 'The phones and laptops connected to the WireGuard server.',
     icon: SmartphoneIcon,
     group: 'VPN',
     sizes: [size(1, 1)],

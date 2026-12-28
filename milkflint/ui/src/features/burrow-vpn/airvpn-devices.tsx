@@ -73,8 +73,8 @@ export function AirvpnDevicesPanel({
         <div>
           <h3 className="text-sm font-medium">AirVPN devices</h3>
           <p className="text-xs text-muted-foreground">
-            Each AirVPN tunnel binds exclusively to one device ({String(count)}/{String(AIRVPN_DEVICE_CAP)} used). Burrow never
-            deletes devices automatically.
+            Each AirVPN tunnel needs a device of its own ({String(count)}/{String(AIRVPN_DEVICE_CAP)} used). Burrow never deletes
+            devices by itself.
           </p>
         </div>
         <Button
@@ -102,7 +102,7 @@ export function AirvpnDevicesPanel({
         <Field
           id={`airvpn-new-device-${accountId}`}
           label="New device name (optional)"
-          hint="Leave blank to let Burrow generate a name. AirVPN may take up to a minute to mark a new device ready."
+          hint="Burrow picks a name if you leave this blank. A new device can take up to a minute to be ready."
         >
           <Input
             id={`airvpn-new-device-${accountId}`}
@@ -135,7 +135,7 @@ export function AirvpnDevicesPanel({
       {devices === undefined ? (
         <p className="mt-3 text-xs text-muted-foreground">Loading AirVPN devices…</p>
       ) : devices.length === 0 ? (
-        <p className="mt-3 text-xs text-muted-foreground">No AirVPN devices on this account yet. Add one above first.</p>
+        <p className="mt-3 text-xs text-muted-foreground">No AirVPN devices on this account yet. Add one above.</p>
       ) : (
         <div className="mt-3 flex flex-col gap-2">
           {devices.map((device) => {
@@ -242,7 +242,7 @@ export function AirvpnDevicesPanel({
             <DialogDescription>
               {removeTarget !== undefined
                 ? `This removes “${deviceDisplayName(removeTarget)}” from your AirVPN account and cannot be undone.`
-                : 'This operation cannot be undone.'}
+                : 'This cannot be undone.'}
             </DialogDescription>
           </DialogHeader>
           {removeErr !== undefined && <p className="text-sm text-destructive">{removeErr}</p>}

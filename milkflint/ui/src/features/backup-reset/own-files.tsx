@@ -47,7 +47,7 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
 
   const path = draft.trim();
   const wrong =
-    path === '' ? undefined : files?.some((f) => f.path === path) === true ? 'It is on the list.' : ownFileError(path);
+    path === '' ? undefined : files?.some((f) => f.path === path) === true ? 'It is already on the list.' : ownFileError(path);
   const total = (files ?? []).reduce((sum, f) => sum + (f.kb ?? 0), 0);
   const error = failed ?? wrong;
   return (
@@ -57,7 +57,7 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
           {files.map((f) => (
             <li key={f.path} className="flex items-center gap-3 px-3 py-1.5">
               <span className="min-w-0 flex-1 font-mono text-xs break-all">{f.path}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{f.kb === null ? 'not there now' : size(f.kb)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{f.kb === null ? 'not found' : size(f.kb)}</span>
               <Button
                 type="button"
                 size="icon"
@@ -74,8 +74,8 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
       )}
       {total > MANY_KB && (
         <p className="text-warning">
-          {size(total)} is a lot: an upgrade carries it in the router’s memory, and Restore takes backups up to 32 MB. Keep single
-          folders, not everything.
+          {size(total)} is a lot. An upgrade holds it in the router’s memory, and Restore takes backups up to 32 MB. Keep only the
+          folders you need.
         </p>
       )}
       <form

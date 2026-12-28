@@ -148,7 +148,7 @@ export function PackagesPage(): ReactElement {
     <>
       <PageHeader
         title="Software & Packages"
-        description="Manage extra apk packages safely. MilkFlint’s core packages stay pinned and snapshot kernel modules are blocked."
+        description="Search, install, and remove extra apk packages."
         actions={
           <Button
             variant="outline"
@@ -169,9 +169,9 @@ export function PackagesPage(): ReactElement {
           <AlertTitle>Kernel modules stay built into firmware</AlertTitle>
           <AlertDescription>
             <p>
-              Kernel packages (<code>kmod-*</code>) from public snapshots do not match the kernel of this router and are blocked
-              here. Core packages patched by MilkFlint4 ({pinnedCount} pinned) are locked so upgrades cannot break Wi-Fi or the
-              UI.
+              Kernel packages (<code>kmod-*</code>) from public snapshots do not match this router’s kernel, so they are blocked.
+              Core packages patched by MilkFlint4 ({pinnedCount} pinned) are locked, so upgrades cannot break Wi-Fi or the web
+              interface.
             </p>
           </AlertDescription>
         </Alert>
@@ -300,7 +300,7 @@ export function PackagesPage(): ReactElement {
           <Card>
             <CardHeading
               title="Install a package"
-              description="Search configured OpenWrt apk feeds. Update index first if empty."
+              description="Searches OpenWrt’s apk feeds. If you find nothing, update the index first."
             />
             <CardContent className="flex flex-col gap-4">
               <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => void runSearch(e)}>
@@ -309,9 +309,9 @@ export function PackagesPage(): ReactElement {
                     id="pkg-search"
                     label="Package name"
                     {...explain(
-                      'Searches available user-space tools such as tcpdump, htop, or iperf3. Snapshot kernel modules (kmod-*) are shown as blocked so they cannot mismatch the kernel.',
+                      'Finds tools such as tcpdump, htop, or iperf3. Kernel modules (kmod-*) are shown as blocked.',
                       [],
-                      { recommended: 'Click Update index before searching on a fresh boot' },
+                      { recommended: 'Click Update index before the first search after a restart' },
                     )}
                     error={searchError !== '' ? searchError : undefined}
                   >
@@ -413,8 +413,8 @@ export function PackagesPage(): ReactElement {
           <DialogHeader>
             <DialogTitle>Remove {confirmRemove}?</DialogTitle>
             <DialogDescription>
-              This runs <code className="font-mono">apk del -- {confirmRemove}</code>. Any service or script depending on it will
-              stop working until reinstalled.
+              This runs <code className="font-mono">apk del -- {confirmRemove}</code>. Services and scripts that depend on it stop
+              working until you reinstall it.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

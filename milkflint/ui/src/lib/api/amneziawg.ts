@@ -82,7 +82,7 @@ export function disguiseError(d: Disguise): string | undefined {
   // the kernel tells the four kinds of packet apart by these
   const headers = [1, 2, 3, 4].map((n) => bounds(d[`awg_h${String(n)}`] ?? String(n)));
   if (headers.some(([lo, hi], i) => headers.some(([lo2, hi2], j) => j > i && lo <= hi2 && lo2 <= hi)))
-    return 'Its H1, H2, H3 and H4 overlap: each has to be different.';
+    return 'Its H1, H2, H3 and H4 overlap. Each has to be different.';
   if (d['awg_jmin'] !== undefined && d['awg_jmax'] !== undefined && Number(d['awg_jmin']) > Number(d['awg_jmax']))
     return 'Its Jmin is larger than its Jmax.';
   if (d['awg_header_protection_key'] !== undefined && [1, 2, 3, 4].some((n) => Number(d[`awg_s${String(n)}`] ?? 0) < 12))

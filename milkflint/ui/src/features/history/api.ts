@@ -27,7 +27,7 @@ export async function loadChanges(id: number): Promise<SectionChange[]> {
     { id },
     z.object({ changes: z.array(changeSchema).optional(), error: z.string().optional() }),
   );
-  if (r.changes === undefined) throw new Error(r.error ?? 'The router can not read this step.');
+  if (r.changes === undefined) throw new Error(r.error ?? 'The router cannot read this step.');
   return r.changes;
 }
 
@@ -44,7 +44,7 @@ export async function goBack(id: number): Promise<boolean> {
       error: z.string().optional(),
     }),
   );
-  if (r.ok !== true) throw new Error(r.error ?? 'The router did not go back.');
+  if (r.ok !== true) throw new Error(r.error ?? 'The router did not restore the old settings.');
   const configs = r.configs ?? [];
   if (configs.length === 0) return false;
   watchUndo(r.seconds ?? 60, configs.includes('wireless'));

@@ -284,10 +284,10 @@ export function TimePage(): ReactElement {
               <Field
                 id="zonename"
                 label="Time zone"
-                {...explain(
-                  'Search by city or region, or by an abbreviation like GMT or CET. The zone’s name and its POSIX rule (such as GMT0BST,M3.5.0/1,M10.5.0) are stored together.',
-                  ['system.@system[0].zonename', 'system.@system[0].timezone'],
-                )}
+                {...explain('Search by city or region, or by an abbreviation like GMT or CET.', [
+                  'system.@system[0].zonename',
+                  'system.@system[0].timezone',
+                ])}
               >
                 <SearchSelect
                   id="zonename"
@@ -312,7 +312,7 @@ export function TimePage(): ReactElement {
               <Field
                 id="ntp"
                 label="Internet time"
-                {...explain('Keeps the clock right using time servers (NTP). Leave this on.', ['system.ntp.enabled'])}
+                {...explain('Sets the clock from time servers (NTP). Leave this on.', ['system.ntp.enabled'])}
               >
                 <Switch
                   id="ntp"

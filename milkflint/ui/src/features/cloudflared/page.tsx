@@ -57,7 +57,7 @@ function stateLine(data: TunnelStatus): string {
     case 'off':
       return 'The tunnel is off. Nothing at home is reachable through Cloudflare.';
     case 'starting':
-      return 'cloudflared is running and has no connection to Cloudflare yet.';
+      return 'cloudflared is running but has no connection to Cloudflare yet.';
     case 'connected':
       return `${String(data.connections)} ${data.connections === 1 ? 'connection' : 'connections'} to Cloudflare. Choose what the tunnel reaches in the Cloudflare dashboard.`;
     case 'failing':
@@ -129,8 +129,8 @@ export function CloudflaredPage(): ReactElement {
                 <AlertDescription>
                   <p>
                     {data.enabled
-                      ? 'A firmware upgrade removes programs that are not part of the image. The router installs it again by itself when the internet is up, and the tunnel starts then. You can also start the install here.'
-                      : 'It is not part of the image, because it is large and most routers do not need it. The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes it, and the router then downloads it again by itself. Do not rely on the tunnel as your only way in.'}
+                      ? 'Firmware upgrades remove cloudflared. The router installs it again and starts the tunnel when the internet is up. You can also install it here.'
+                      : 'The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes cloudflared, and the router then downloads it again by itself. Do not rely on the tunnel as your only way in.'}
                   </p>
                   {data.install_error !== '' && (
                     <>
@@ -159,7 +159,7 @@ export function CloudflaredPage(): ReactElement {
                   id="cloudflared-on"
                   label="Cloudflare Tunnel"
                   {...explain(
-                    'Off until you turn it on. The router then connects out to Cloudflare, and starts the tunnel again after a reboot. No port is opened in the firewall. Anyone who can change the tunnel in your Cloudflare account can reach devices on this network, so protect that account with two-step login. If you publish this router’s own page, put Cloudflare Access in front of it.',
+                    'The router connects out to Cloudflare and opens no port in the firewall. The tunnel starts again after a restart. Anyone who can change the tunnel in your Cloudflare account can reach devices on this network, so protect that account with two-step login. If you publish this router’s own page, put Cloudflare Access in front of it.',
                     ['milkflint.cloudflared.enabled'],
                     { recommended: 'Off, unless you use a tunnel' },
                   )}
@@ -190,7 +190,7 @@ export function CloudflaredPage(): ReactElement {
                     id="cloudflared-token"
                     label="Tunnel token"
                     {...explain(
-                      'Paste the token, or the whole install command, from the Cloudflare dashboard. Make a tunnel there under Zero Trust, Networks, and choose cloudflared. The token is a password for your tunnel. It is saved in a file that only the router’s root account can read, and it is never shown again. It is kept through upgrades, and it is in the backups you download.',
+                      'Paste the token or the whole install command. To get one, make a tunnel in the Cloudflare dashboard under Zero Trust, Networks, and choose cloudflared. The token is a password for your tunnel. Only the router’s root account can read it, and this page never shows it again. Upgrades keep it, and the backups you download contain it.',
                       [],
                     )}
                     status={data.has_token && data.tunnel !== '' ? <>Saved for tunnel {data.tunnel}</> : undefined}
@@ -259,8 +259,8 @@ export function CloudflaredPage(): ReactElement {
           <DialogHeader>
             <DialogTitle>Remove the tunnel token?</DialogTitle>
             <DialogDescription>
-              The tunnel is turned off and the token is deleted from the router. If you are connected through this tunnel, you
-              lose the connection. The tunnel itself stays in your Cloudflare account.
+              The router turns the tunnel off and deletes the token. If you are connected through this tunnel, you lose the
+              connection. The tunnel itself stays in your Cloudflare account.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

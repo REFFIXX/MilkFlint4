@@ -5,8 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'cloudflared',
   title: 'Cloudflare Tunnel',
-  description:
-    'Reach services at home through Cloudflare, with no open port. Installed only when you want it, and off until you turn it on.',
+  description: 'Reach services at home through Cloudflare, with no open port. Off until you turn it on.',
   icon: CloudIcon,
   group: 'vpn',
   order: 50,

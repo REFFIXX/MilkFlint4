@@ -94,9 +94,8 @@ export function QualityOff(): ReactElement {
   return (
     <Frame badge={<Badge variant="outline">Off</Badge>} description="Nothing is measured">
       <p className="max-w-prose text-sm">
-        Turn Network Quality on at the top of the page and save to measure latency continuously. Each round sends one small ping
-        to the gateway and the internet target and a DNS query to each DNS server, and once a minute a ping to each of three test
-        servers.
+        Turn Network Quality on at the top of the page and save. Each round pings the gateway and the internet target and sends a
+        DNS query to each DNS server. Once a minute, the router also pings three test servers.
       </p>
     </Frame>
   );
@@ -135,7 +134,7 @@ export function QualityNow({
     >
       {stale && (
         <Note tone="warning" icon={<ActivityIcon />} title="No new measurements">
-          The probe hasn’t reported for a while; it restarts by itself if it stopped.
+          The probe hasn’t reported for a while. It restarts by itself if it stopped.
         </Note>
       )}
       <div className="grid gap-6 xl:grid-cols-2 xl:gap-0">
@@ -199,7 +198,7 @@ export function QualityNow({
           ))}
           {summary.gatewaySilent && (
             <p className="pt-2 text-xs text-muted-foreground">
-              The gateway doesn’t answer pings (common with providers), so it’s left out of the score.
+              The gateway doesn’t answer pings, which is common with providers. The score leaves it out.
             </p>
           )}
         </section>

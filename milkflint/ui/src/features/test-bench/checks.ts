@@ -232,7 +232,7 @@ function lanLoss(x: Context): Check {
     id: 'lan-loss' as const,
     title: 'Loss on the home network',
     uses: ['lanLoss' as const],
-    why: 'Wi-Fi resends lost frames itself, so loss that a device or the router sees means a queue dropped packets.',
+    why: 'Wi-Fi resends lost frames itself, so any loss seen here means a queue dropped packets.',
   };
   const run = { from: x.t0, to: x.end };
   const sources: { who: string; lost: number; sent: number }[] = [];
@@ -256,7 +256,7 @@ function lanLoss(x: Context): Check {
     }
   }
   if (sources.length === 0)
-    return { ...skip({ ...base, detail: 'Nothing measured it: no pings were answered and no devices were paired.' }), notes };
+    return { ...skip({ ...base, detail: 'Not measured. No pings were answered and no devices were paired.' }), notes };
   const top = sources.reduce((a, b) => (b.lost / b.sent > a.lost / a.sent ? b : a));
   const share = top.lost / top.sent;
   return {
@@ -319,9 +319,7 @@ function sqm(x: Context): Check {
       values.push(`${arrow[dir]} ${ms(delay)}`);
       notes.push(
         `${arrow[dir]} full for ${count(full.length)} s: CAKE’s delay ${ms(delay)} typical, ${ms(delays[delays.length - 1] ?? 0)} at most; ${count(full.reduce((a, s) => a + s.drops, 0))} drops, ${count(full.reduce((a, s) => a + s.marks, 0))} ECN marks.` +
-          (signals === 0
-            ? ' It neither dropped nor marked anything, so the queue that kept the line full may be somewhere else.'
-            : ''),
+          (signals === 0 ? ' It dropped and marked nothing, so the queue that kept the line full may be somewhere else.' : ''),
       );
     } else {
       const peak = Math.max(...secs.map((s) => s.mbit));
@@ -329,7 +327,7 @@ function sqm(x: Context): Check {
       if (share < 0.7) {
         statuses.push('info');
         notes.push(
-          `${arrow[dir]} the line never came near the shaped rate (at most ${pct(share)} of it): Smart Queue wasn’t what limited it.`,
+          `${arrow[dir]} the line never came near the shaped rate (at most ${pct(share)} of it), so Smart Queue wasn’t the limit.`,
         );
       } else {
         notes.push(`${arrow[dir]} at the shaped rate for only ${count(full.length)} s, too short to judge.`);
@@ -343,10 +341,10 @@ function sqm(x: Context): Check {
     value: values.length === 0 ? undefined : values.join(' · '),
     detail:
       values.length > 0
-        ? 'CAKE’s average delay, weighted by what each of its queues sent, while it sent at 90% of its rate or more.'
+        ? 'CAKE’s average delay while it sent at 90% of its rate or more, weighted by what each queue sent.'
         : status === 'info'
-          ? 'The line never came near the shaped rate, so Smart Queue wasn’t what limited it.'
-          : 'The line was never full for long enough to judge.',
+          ? 'The line never came near the shaped rate, so Smart Queue wasn’t the limit.'
+          : 'The line was never full long enough to judge.',
     notes,
   };
 }
@@ -356,7 +354,7 @@ function shaperReach(x: Context): Check {
     id: 'shaper' as const,
     title: 'Shaped rate reached',
     uses: ['shaperReach' as const],
-    why: 'Tells the line’s or a server’s limit from the shaper’s.',
+    why: 'Shows whether the shaper, the line or a server was the limit.',
   };
   const rates = shaper(x.data.meta.settings);
   if (rates === undefined) return skip({ ...base, detail: 'Smart Queue is off, so there’s no shaped rate to compare with.' });
@@ -390,8 +388,8 @@ function shaperReach(x: Context): Check {
     value: values.join(' · '),
     detail:
       status === 'info'
-        ? 'Short of the shaped rate: something else was the limit (the line, the server, a device or its link).'
-        : 'What CAKE sent, of the rate it shapes to.',
+        ? 'Below the shaped rate. Something else was the limit (the line, the server, a device or its link).'
+        : 'What CAKE sent, as a share of its shaped rate.',
     notes,
   };
 }
@@ -401,7 +399,7 @@ function cpu(x: Context): Check {
     id: 'cpu' as const,
     title: 'Router CPU',
     uses: ['cpu' as const],
-    why: 'Forwarding and CAKE run in softirqs: a core that’s pegged queues and drops packets.',
+    why: 'Forwarding and CAKE run in softirqs. A fully busy core queues and drops packets.',
   };
   const ws = x.windows.filter((w) => LOAD_KINDS.has(w.phase.kind));
   const busiest = x.data.router.flatMap((l) => {
@@ -432,7 +430,7 @@ function cpu(x: Context): Check {
     status: pegged ? 'fail' : grade('cpu', p95 * 100, x.t),
     value: `${pct(p95)} (p95)`,
     detail: `The busiest core each second under load: ${pct(p95)} at the 95th percentile, ${pct(Math.max(...busiest))} at most.`,
-    notes: pegged ? [`A core stayed at ${pct(warnAt)} or more for ${count(longest)} s running.`] : [],
+    notes: pegged ? [`A core stayed at ${pct(warnAt)} or more for ${count(longest)} s in a row.`] : [],
   };
 }
 
@@ -441,7 +439,7 @@ function softnet(x: Context): Check {
     id: 'softnet' as const,
     title: 'softnet',
     uses: ['squeeze' as const],
-    why: 'Drops mean a CPU’s backlog of packets overflowed; squeezes mean NAPI ran out of budget, which now and then is normal.',
+    why: 'Drops mean a CPU’s packet backlog overflowed. Squeezes mean NAPI ran out of budget, which is normal now and then.',
   };
   let drops = 0;
   let squeezed = 0;
@@ -470,7 +468,7 @@ function drops(x: Context): Check {
     id: 'drops' as const,
     title: 'Interface and driver drops',
     uses: ['ifDrops' as const],
-    why: 'Packets an interface or its driver dropped or got wrong.',
+    why: 'Packets that were dropped or bad at an interface or its driver.',
   };
   const loaded = x.windows.filter((w) => LOAD_KINDS.has(w.phase.kind));
   const idle = x.windows.filter((w) => w.phase.kind === 'idle');
@@ -525,7 +523,7 @@ function drops(x: Context): Check {
     value: top.bad === 0 ? 'none' : `${pct(share)} on ${top.dev}`,
     detail:
       top.bad === 0
-        ? 'No interface dropped or got a packet wrong under load.'
+        ? 'No interface had dropped or bad packets under load.'
         : `The most: ${top.dev}, ${count(top.bad)} of ${count(top.packets)} packets under load.`,
     notes,
   };
@@ -536,7 +534,7 @@ function offload(x: Context): Check {
     id: 'offload' as const,
     title: 'Connections offloaded',
     uses: ['offload' as const],
-    why: 'A connection that isn’t offloaded takes the slow path through the firewall for every packet.',
+    why: 'Every packet of a connection that isn’t offloaded takes the slow path through the firewall.',
   };
   if (x.data.meta.settings.firewall.flow_offloading !== '1') return skip({ ...base, detail: 'Flow offloading is off.' });
   const ws = x.windows.filter((w) => WAN_KINDS.has(w.phase.kind));
@@ -554,14 +552,13 @@ function offload(x: Context): Check {
   }
   const off = [...per.values()].reduce((a, v) => a + v[0], 0);
   const est = [...per.values()].reduce((a, v) => a + v[1], 0);
-  if (est === 0)
-    return skip({ ...base, detail: 'The connection scans saw no established connections from the devices under load.' });
+  if (est === 0) return skip({ ...base, detail: 'The scans found no established connections from the devices under load.' });
   const share = Math.min(1, off / est);
   return {
     ...base,
     status: grade('offload', share * 100, x.t),
     value: pct(share),
-    detail: 'Of the devices’ established connections the router’s scans saw under load (those to the router itself left out).',
+    detail: 'Share of the devices’ established connections the router saw under load, without those to the router itself.',
     notes: [...per].map(([id, [o, e]]) => `${x.name(id)}: ${count(o)} of ${count(e)}`),
   };
 }
@@ -571,7 +568,7 @@ function wifi(x: Context): Check {
     id: 'wifi' as const,
     title: 'Wi-Fi links',
     uses: ['wifiRetries' as const, 'wifiFailed' as const, 'wifiSignal' as const],
-    why: 'Many retries or failed frames mean a weak or crowded link; a weak signal means a slow rate.',
+    why: 'Many retries or failed frames mean a weak or crowded link. A weak signal means a slow rate.',
   };
   const loaded = x.windows.filter((w) => LOAD_KINDS.has(w.phase.kind));
   const statuses: Status[] = [];
@@ -620,7 +617,7 @@ function dns(x: Context): Check {
     id: 'dns' as const,
     title: 'DNS',
     uses: ['dnsCached' as const, 'dnsUpstream' as const],
-    why: 'Lookups dnsmasq answers from its cache should take no time; those it passes on take as long as its upstream.',
+    why: 'Lookups that dnsmasq answers from its cache should take no time. Those it passes on take as long as its upstream.',
   };
   if (!x.windows.some((w) => w.phase.kind === 'dns' || w.phase.kind === 'household'))
     return skip({ ...base, detail: 'The plan has no DNS or busy-household phase.' });
@@ -660,8 +657,8 @@ function dns(x: Context): Check {
       .join(' · '),
     detail:
       x.data.dns.via === 'adguardhome'
-        ? 'The router’s own lookups, the way your devices’ go (through AdGuard Home, then dnsmasq), typical over the sites: a site’s name from dnsmasq’s cache, and a made-up name it had to pass on.'
-        : 'The router’s own lookups, typical over the sites: a site’s name from dnsmasq’s cache, and a made-up name it had to pass on.',
+        ? 'The router’s own lookups, which go through AdGuard Home and dnsmasq like your devices’. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.'
+        : 'The router’s own lookups. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.',
     notes,
   };
 }
@@ -671,7 +668,7 @@ function overhead(x: Context): Check {
     id: 'overhead' as const,
     title: 'The bench’s own cost',
     uses: ['overhead' as const],
-    why: 'The recorder mustn’t change what it measures.',
+    why: 'The recorder must not change what it measures.',
   };
   const shares = x.data.router.flatMap((l) =>
     l.self === undefined || l.t < x.t0 || l.t >= x.end ? [] : [l.self.reduce((a, b) => a + b, 0)],
@@ -703,7 +700,7 @@ function quality(x: Context): Check {
     id: 'quality' as const,
     title: 'Data quality',
     uses: ['clock' as const],
-    why: 'The figures are only as good as the devices’ clocks, and their pages staying open.',
+    why: 'The figures need accurate device clocks and pages that stay open.',
   };
   const reached = phasesReached(reportRun(x.data), x.data.meta.schedule.phases);
   const statuses: Status[] = [];
@@ -719,7 +716,7 @@ function quality(x: Context): Check {
     const t = memberTiming(recs, reached);
     clock = Math.max(clock, t.uncertainty ?? 0);
     if (t.marked < t.phases) notes.push(`${m.name} started ${count(t.marked)} of its ${count(t.phases)} phases.`);
-    if (t.hidden) notes.push(`${m.name}’s page was hidden for part of the run: its loads stopped meanwhile.`);
+    if (t.hidden) notes.push(`${m.name}’s page was hidden for part of the run, so its loads stopped meanwhile.`);
     if (t.lost) notes.push(`${m.name} lost the router for a while.`);
     if (t.marked < t.phases || t.hidden || t.lost) statuses.push('warn');
   }
@@ -734,7 +731,7 @@ function quality(x: Context): Check {
     status: worst(statuses),
     value: `clock ±${ms(clock)}`,
     detail:
-      'How far a device’s clock sync could be off at worst, whether every device started its phases, and stayed in front and in touch.',
+      'How far a device’s clock could be off at worst, and whether every device started its phases, stayed in front and kept in touch.',
     notes,
   };
 }
@@ -761,7 +758,7 @@ export function runChecks(data: RunData, t: Thresholds): Check[] {
       'wanAdded',
       ['internet', 'wan', 'far'],
       WAN_KINDS,
-      'CAKE aims for 5 ms each way; at around 30 ms more, calls and games start to suffer.',
+      'CAKE aims for 5 ms each way. With around 30 ms more, calls and games start to suffer.',
     ),
     addedCheck(
       x,
@@ -770,7 +767,7 @@ export function runChecks(data: RunData, t: Thresholds): Check[] {
       'lanAdded',
       ['router', 'ping'],
       LOAD_KINDS,
-      'Wi-Fi’s airtime queues keep a busy device’s queue near their target, so the rest of the home stays quick.',
+      'Wi-Fi’s airtime queues keep a busy device from slowing down the rest of the home.',
     ),
     spikes(x),
     lanLoss(x),

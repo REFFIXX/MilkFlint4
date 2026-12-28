@@ -31,7 +31,7 @@ export function SaveBar({
     >
       <p aria-live="polite" className={cn('text-sm', invalid ? 'font-medium text-destructive' : 'text-muted-foreground')}>
         {trying
-          ? 'Keep or undo the change that you are trying first.'
+          ? 'First keep or undo the change you are trying.'
           : invalid
             ? 'Fix the highlighted fields to save.'
             : busy
