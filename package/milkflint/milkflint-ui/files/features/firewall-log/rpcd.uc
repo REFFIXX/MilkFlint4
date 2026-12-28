@@ -171,7 +171,8 @@ return {
 				return {
 					installed: installed,
 					rules: w.installed == true,
-					zone_found: w.zone_found == true,
+					// it looks for the zone only in verdict mode, and no answer is not "no zone"
+					zone_found: w.zone_found != false || w.mode == 'probe',
 					port_count: ports,
 					geoip: g.available == true,
 					geo_reason: type(g.reason) == 'string' ? g.reason : '',
