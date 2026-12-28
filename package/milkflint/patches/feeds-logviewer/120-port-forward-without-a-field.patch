@@ -1,0 +1,40 @@
+config_get without a default ends a script with "set -u" when the option is not there. One port forward without
+a destination port, or without a name, and the status ended halfway: the page said that there is no WAN zone.
+
+--- a/root/usr/sbin/infra-port-watch
++++ b/root/usr/sbin/infra-port-watch
+@@ -105,7 +105,7 @@
+   [ -r "$FIREWALL_CONFIG" ] || return 0
+   config_load firewall 2>/dev/null || true
+   check_zone() {
+-    config_get zone_name "$1" name
++    config_get zone_name "$1" name ''
+     [ "$zone_name" = "$want" ] && found=1
+     return 0
+   }
+@@ -125,7 +125,7 @@
+   [ "$forward_enabled" = 0 ] && return 0
+   config_get target "$section" target DNAT
+   [ "$target" = DNAT ] || return 0
+-  config_get source_ports "$section" src_dport
++  config_get source_ports "$section" src_dport ''
+   [ -n "$source_ports" ] || return 0
+   add_forward_spec "$source_ports"
+ }
+@@ -453,12 +453,12 @@
+     [ "$redirect_enabled" = 0 ] && return 0
+     config_get target "$section" target DNAT
+     [ "$target" = DNAT ] || return 0
+-    config_get source_zone "$section" src
+-    config_get source_ports "$section" src_dport
++    config_get source_zone "$section" src ''
++    config_get source_ports "$section" src_dport ''
+     [ -n "$source_zone" ] && [ -n "$source_ports" ] || return 0
+-    config_get name "$section" name
++    config_get name "$section" name ''
+     config_get protocol "$section" proto tcp
+-    config_get destination_port "$section" dest_port
++    config_get destination_port "$section" dest_port ''
+     [ "$first" = 1 ] || printf ','
+     first=0
+     printf '{"name":"%s","source_zone":"%s","source_ports":"%s","destination_port":"%s","protocol":"%s"}' \

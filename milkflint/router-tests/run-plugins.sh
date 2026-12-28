@@ -41,7 +41,7 @@ in_openwrt 'ash /tests/sqm-port.sh /usr/libexec/milkflint/sqm-uci-defaults' >"$r
 sqm=$!
 in_openwrt 'ash /tests/mwan3-ipv6.sh /usr/libexec/milkflint/mwan3-uci-defaults' >"$root/mwan3" 2>&1 &
 mwan3=$!
-in_openwrt 'ash /tests/plugins.sh && ucode /tests/bad-input.uc && ucode /tests/pause-race.uc && ucode /tests/history.uc && ucode /tests/terminal.uc && ash /tests/cloudflared.sh && ash /tests/packages.sh && ash /tests/adguardhome.sh && ucode /tests/adguard-lookups.uc && ucode /tests/address.uc && ucode /tests/own-files.uc && ucode /tests/dns-allowed.uc && ucode /tests/geo.uc && ucode /tests/banip-lists.uc && ucode /tests/fan.uc /tmp/fan && PATH=/tmp/mesh-bin:$PATH ucode /tests/mesh-status.uc /tmp/mesh-bin'
+in_openwrt 'ash /tests/plugins.sh && ucode /tests/bad-input.uc && ucode /tests/pause-race.uc && ucode /tests/history.uc && ucode /tests/terminal.uc && ash /tests/cloudflared.sh && ash /tests/firewall-log.sh && ash /tests/packages.sh && ash /tests/adguardhome.sh && ucode /tests/adguard-lookups.uc && ucode /tests/address.uc && ucode /tests/own-files.uc && ucode /tests/dns-allowed.uc && ucode /tests/geo.uc && ucode /tests/banip-lists.uc && ucode /tests/fan.uc /tmp/fan && PATH=/tmp/mesh-bin:$PATH ucode /tests/mesh-status.uc /tmp/mesh-bin'
 code=0
 wait "$newest" || code=$?
 wait "$sqm" || code=$?
