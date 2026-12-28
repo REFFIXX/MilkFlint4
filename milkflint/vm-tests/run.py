@@ -43,21 +43,23 @@ class Broken(Exception):
 
 
 class Router:
-    def __init__(self, name: str, image: Path, out: Path, port: int) -> None:
+    def __init__(self, name: str, image: Path | None, out: Path, port: int) -> None:
         self.name, self.out, self.ssh_port, self.web_port = name, out, port, port + 1
         self.failures: list[str] = []
         self.process: subprocess.Popen[bytes] | None = None
         self.disk = out / f"{name}.img"
+        self.usb = out / f"{name}-usb.img"
+        self.key = out / f"{name}-key"
+        if image is None:  # reconnect to a lab disk
+            return
         # the image has padding after the compressed part, which gzip reports
         with gzip.open(image) as source, self.disk.open("wb") as target:
             try:
                 shutil.copyfileobj(source, target, 1 << 20)
             except gzip.BadGzipFile:
                 pass
-        self.usb = out / f"{name}-usb.img"
         with self.usb.open("wb") as file:
             file.truncate(300 << 20)
-        self.key = out / f"{name}-key"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "vm-test-runner", "-f", str(self.key)], check=True)
 
     def say(self, text: str) -> None:
@@ -65,12 +67,12 @@ class Router:
             for line in text.splitlines():
                 print(f"[{self.name}] {line}", flush=True)
 
-    def start(self) -> None:
+    def start(self, *, accel: str = "kvm", detached: bool = False) -> None:
         # restrict: the VM reaches nothing outside, so a list or a server on the internet cannot fail the test
         lan = f"user,id=lan,net=192.168.1.0/24,host=192.168.1.2,restrict=on,hostfwd=tcp:127.0.0.1:{self.ssh_port}-192.168.1.1:22,hostfwd=tcp:127.0.0.1:{self.web_port}-192.168.1.1:80"
         serial = self.out / f"{self.name}-serial.log"
         command = [
-            QEMU, "-accel", "kvm", "-cpu", "host", "-smp", "2", "-m", "1536", "-display", "none", "-monitor", "none",
+            QEMU, "-accel", accel, "-cpu", "host" if accel == "kvm" else "max", "-smp", "2", "-m", "1536", "-display", "none", "-monitor", "none",
             "-serial", f"file:{serial}",
             "-drive", f"file={self.disk},format=raw,if=virtio",
             "-device", "qemu-xhci,id=xhci",
@@ -82,7 +84,7 @@ class Router:
         if serial.exists():
             with (self.out / f"{self.name}-serial-all.log").open("ab") as old:
                 old.write(serial.read_bytes())
-        self.process = subprocess.Popen(command, stdout=(self.out / f"{self.name}-qemu.log").open("ab"), stderr=subprocess.STDOUT)
+        self.process = subprocess.Popen(command, start_new_session=detached, stdin=subprocess.DEVNULL, stdout=(self.out / f"{self.name}-qemu.log").open("ab"), stderr=subprocess.STDOUT)
 
     def cut_power(self) -> None:
         if self.process:
