@@ -25,7 +25,7 @@ export function MemoryCard({
       <NeedsPackage
         page="zram"
         name="Compressed memory"
-        what={`Your router has ${String(m.total)} MB of memory. With this it packs what it seldom uses, so there is more room for AdGuard Home, banIP, and other hungry packages. It costs a little work of the CPU, and writes nothing to the flash.`}
+        what={`Your router has ${String(m.total)} MB of memory. This packs what it seldom uses, so there is more room for AdGuard Home, banIP, and other hungry packages. It uses a little CPU, and writes nothing to the flash.`}
         onDone={onDone}
         {...(addon === undefined ? {} : { addon })}
       />
@@ -36,7 +36,7 @@ export function MemoryCard({
       <CardHeading
         title="Compressed memory"
         action={<Badge variant="success">On</Badge>}
-        description="The router packs what it seldom uses, so that more fits in its memory. It writes nothing to the flash."
+        description="Packs what the router seldom uses, so more fits in its memory. Writes nothing to the flash."
         status={`${String(m.zram_used)} of ${String(m.zram)} MB in use.`}
       />
       <CardContent className="pt-3 text-sm text-muted-foreground">

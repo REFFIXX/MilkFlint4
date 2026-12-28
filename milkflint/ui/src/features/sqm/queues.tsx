@@ -163,7 +163,7 @@ export function QueuesCard({
             {spread && mqDownload && (
               <p className="text-xs text-muted-foreground">
                 Downloads use queues 2–4, on CPUs 1–3. Queue 1 stays for CPU 0, which sends everything and handles the interrupts,
-                so it carries little: that’s by design, not a stuck queue.
+                so it carries little.
               </p>
             )}
             {rssNote !== undefined && mqDownload && (

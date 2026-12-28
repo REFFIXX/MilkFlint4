@@ -85,14 +85,14 @@ export function readForm(mesh: Section[], milkflint: Section[] = []): MeshForm {
 
 export function validateForm(form: MeshForm, hasMeshInterface = false): string | undefined {
   if (form.enabled && !form.autoConfig && !hasMeshInterface) {
-    return 'Add a wireless interface in mesh mode or turn on Auto-config before enabling mesh11sd.';
+    return 'Add a wireless interface in mesh mode or turn on Auto-config before you turn on mesh11sd.';
   }
   if (form.autoMeshId.trim() === '') return 'Mesh ID is required on every node.';
   const cleanGateSsid = form.gateSsid.replace(/\s+/g, '');
   if (cleanGateSsid === '') return 'Gate SSID is required.';
   const maxSsid = form.ssidSuffix ? 22 : 30;
   if (cleanGateSsid.length > maxSsid) {
-    return `Gate SSID must be ≤${maxSsid} characters${form.ssidSuffix ? ' when the suffix is on' : ''}.`;
+    return `Gate SSID can have at most ${maxSsid} characters${form.ssidSuffix ? ' when the suffix is on' : ''}.`;
   }
   if (form.gateEncryption !== '0' && form.gateEncryption !== '4') {
     if (form.gateKey.trim() === '') return 'Gate key is required for this encryption mode.';

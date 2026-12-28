@@ -81,7 +81,7 @@ function LanAnswer({ saved }: { saved: LanForm }): ReactElement {
             </>
           )
         ) : (
-          'The DHCP server is off: devices need a fixed address, or another DHCP server. Turn it on below.'
+          'The DHCP server is off. Turn it on below, or give each device a fixed address.'
         )}
       </AnswerCell>
       <AnswerCell title="Network size" value={<Figure>/{saved.prefix}</Figure>}>
@@ -164,7 +164,7 @@ function SettingsTab({
               id="dhcp"
               label="DHCP server"
               {...explain(
-                'Hands out addresses to your devices automatically. Off, each device needs a fixed address, or another DHCP server on the network.',
+                'Gives your devices addresses automatically. When off, each device needs a fixed address, or another DHCP server on the network.',
                 ['dhcp.lan.ignore'],
               )}
             >
@@ -181,10 +181,9 @@ function SettingsTab({
             <Field
               id="prefix"
               label="Network size"
-              {...explain(
-                'How many addresses your network has. A larger one fits more devices; changing it moves the router like a new address does.',
-                [form.cidrStyle ? 'network.lan.ipaddr (as address/prefix)' : 'network.lan.netmask'],
-              )}
+              {...explain('How many addresses your network has. A larger one fits more devices.', [
+                form.cidrStyle ? 'network.lan.ipaddr (as address/prefix)' : 'network.lan.netmask',
+              ])}
             >
               <Select
                 value={form.prefix}
@@ -212,7 +211,7 @@ function SettingsTab({
                 <Field
                   id="start"
                   label="First address"
-                  {...explain("Offset from the network's start. The router hands out addresses from there.", ['dhcp.lan.start'])}
+                  {...explain('Where the DHCP range starts, counted from the start of the network.', ['dhcp.lan.start'])}
                   error={errors.start}
                 >
                   <Input
@@ -291,7 +290,7 @@ function SettingsTab({
             ? {
                 title: `Move the router to ${form.ipaddr}?`,
                 description:
-                  'Every device loses its connection for a moment and gets a new address. This page continues at the new address. If something goes wrong, you can reach the router again by resetting it.',
+                  'Every device loses its connection for a moment and gets a new address. This page continues at the new address. If something goes wrong, you can reset the router to reach it again.',
                 action: 'Move the router',
               }
             : undefined
@@ -333,7 +332,7 @@ export function LanPage(): ReactElement {
     <>
       <PageHeader
         title="LAN"
-        description="The router’s address and DHCP pool, the leases it has handed out, and live connections through it."
+        description="The router’s address, the DHCP pool and its leases, and live connections."
         actions={<GoLink href={href('vlans')}>Manage VLANs &amp; ports</GoLink>}
       />
       <div className="flex flex-col gap-4">

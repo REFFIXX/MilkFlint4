@@ -98,7 +98,7 @@ function stateOf(data: UplinkData): { badge: ReactElement; detail: string; clash
     ? {
         badge: <Badge variant="warning">Not joined</Badge>,
         detail:
-          'It is not in reach, or the password is wrong. The router looks for it again every few minutes, and your own Wi-Fi goes on.',
+          'It is not in reach, or the password is wrong. The router tries again every few minutes, and your own Wi-Fi goes on.',
         clash,
       }
     : {
@@ -190,8 +190,7 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
           )}
           {live?.clash !== undefined && (
             <Note tone="warning" icon={<TriangleAlertIcon />} title="Both networks use the same addresses">
-              {saved?.ssid} and your own network ({live.clash}) have the same range, so traffic can’t find its way. Give your own
-              network another address on{' '}
+              {saved?.ssid} and your own network ({live.clash}) have the same range. Give your own network another address on{' '}
               <a href={href('lan')} className="font-medium link">
                 LAN
               </a>
@@ -325,7 +324,7 @@ function JoinDialog({
       <DialogHeader>
         <DialogTitle>{isNew ? 'Join a Wi-Fi network' : 'Internet over Wi-Fi'}</DialogTitle>
         <DialogDescription>
-          The other network counts as the internet: the firewall protects you from it. The main connection stays first.
+          The firewall treats the other network as the internet. The main connection stays first.
         </DialogDescription>
       </DialogHeader>
 
@@ -468,7 +467,7 @@ function JoinDialog({
             {...explain(
               canFailover
                 ? 'Multi-WAN tests both connections, and moves traffic to the Wi-Fi network when the main one stops answering, also while its cable is in. Without this, it takes over only when the main connection loses its link or address. IPv6 is not backed up.'
-                : 'This needs Multi-WAN, which is not on your router yet: install it on its page. Without it, the Wi-Fi network takes over only when the main connection loses its link or address.',
+                : 'This needs Multi-WAN. Install it on its page first. Without it, the Wi-Fi network takes over only when the main connection loses its link or address.',
               ['mwan3', 'network.wwan.metric'],
               canFailover ? { recommended: 'on' } : undefined,
             )}

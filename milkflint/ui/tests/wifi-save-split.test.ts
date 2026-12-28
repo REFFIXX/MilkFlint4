@@ -246,7 +246,7 @@ test('turning a band off, or every band', () => {
   ]);
   const allOff = saved.map((f) => ({ ...f, enabled: false }));
   assert.deepEqual(impactLines(networkImpacts(allOff, saved, false, options), true), [
-    'Wi-Fi turns off on every band: devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.',
+    'Wi-Fi turns off on every band. Devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.',
   ]);
 });
 

@@ -628,7 +628,7 @@ test('what saving does to devices on networks on air now', () => {
   const second = form({ id: 'guest2', label: 'Smart home', ipaddr: '192.168.10.1' });
   // a new network and an unchanged one: nothing
   assert.deepEqual(saveWarnings([on, second], [on], radios), []);
-  assert.deepEqual(saveWarnings([form({ enabled: false })], [on], radios), ['Guests goes off the air: its devices lose it.']);
+  assert.deepEqual(saveWarnings([form({ enabled: false })], [on], radios), ['Guests goes off the air, and its devices lose it.']);
   assert.deepEqual(saveWarnings([form({ shared: { ...on.shared, key: 'another-long-key' } })], [on], radios), [
     'Devices on Guests have to join again with its new password.',
   ]);
@@ -636,10 +636,10 @@ test('what saving does to devices on networks on air now', () => {
     'Devices on Guests have to join again with its new name and password.',
   ]);
   assert.deepEqual(saveWarnings([form({ isolate: false })], [on], radios), [
-    'Guests’s Wi-Fi restarts where it changes: its devices reconnect within a few seconds.',
+    'Guests’s Wi-Fi restarts where it changes. Its devices reconnect within a few seconds.',
   ]);
   assert.deepEqual(saveWarnings([form({ bands: { radio0: true, radio1: false } })], [on], radios), [
-    'Guests’s Wi-Fi restarts where it changes: its devices reconnect within a few seconds.',
+    'Guests’s Wi-Fi restarts where it changes. Its devices reconnect within a few seconds.',
   ]);
   // a speed limit or a label: its devices stay
   assert.deepEqual(saveWarnings([form({ downMbit: '20', label: 'Visitors' })], [on], radios), []);

@@ -23,7 +23,7 @@ export function VlanCard({ id }: { id: GuestId }): ReactElement | null {
     <Card>
       <CardHeading
         title={net.vid === null ? 'No VLAN ID' : `VLAN ID ${String(net.vid)}`}
-        description="Send this network to another access point or a switch, over the same cable as your main network."
+        description="Send this network to another access point or switch, over the same cable as your main network."
         status={lines.length > 0 ? lines.join(' ') : 'On no cable: only the Wi-Fi of this router has it.'}
       />
       <CardContent className="pt-3">

@@ -350,7 +350,7 @@ function NtfsSymbol(): ReactElement {
         <TriangleAlertIcon aria-hidden className="size-4" />
       </TooltipTrigger>
       <TooltipContent className="text-pretty" collisionPadding={8}>
-        This disk uses a Windows file system (NTFS). Reliability on this router is not guaranteed. Keep a copy of important files.
+        The router may not handle its Windows file system (NTFS) reliably. Keep a copy of important files.
       </TooltipContent>
     </Tooltip>
   );
@@ -453,7 +453,7 @@ function NextStep({
   if (part === undefined)
     return box(
       'The router cannot open this disk',
-      'It can be damaged, or it can have a format that the router does not know. It can still contain files. Try it on a computer before you erase it.',
+      'It can be damaged, or have a format that the router does not know. It can still contain files. Try it on a computer before you erase it.',
       <>
         {button('Check again', true, onCheckAgain)}
         {button('Erase and format…', false, format)}

@@ -64,21 +64,20 @@ export function LanConnections(): ReactElement {
     <div className="flex flex-col gap-4">
       <Answer columns={3} label="Connections now">
         <AnswerCell title="Tracked now" value={<Figure>{formatNumber(data.count)}</Figure>}>
-          {data.max === null ? 'Open flows the firewall is tracking.' : `Of ${formatNumber(data.max)} the kernel will hold.`}
+          {data.max === null ? 'Open flows the firewall is tracking.' : `Of at most ${formatNumber(data.max)}.`}
         </AnswerCell>
         <AnswerCell title="In this table" value={<Figure>{shown.length}</Figure>}>
           Top flows by bytes{query.trim() === '' ? '' : ', matching the search'}.
         </AnswerCell>
         <AnswerCell title="Busiest host" value={<Figure>{data.hosts[0] === undefined ? '—' : data.hosts[0].ip}</Figure>}>
           {data.hosts[0] === undefined
-            ? 'No LAN host stood out yet.'
+            ? 'No busy device yet.'
             : `${formatNumber(data.hosts[0].connections)} flows · ${formatBytes(data.hosts[0].bytes)}`}
         </AnswerCell>
       </Answer>
 
       <Note tone="info" icon={<InfoIcon />} title="From conntrack">
-        Live connections come from the kernel’s conntrack table (the same place Smart Queue and banIP look). The table is a sample
-        of the largest flows — not every packet path — so it’s for spotting who is talking where, not for accounting.
+        This table is a sample of the largest flows, not of all traffic. Use it to see who is talking to whom, not for accounting.
       </Note>
 
       {data.byProto.length > 0 && (

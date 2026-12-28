@@ -113,6 +113,6 @@ export function scanPlan(blocks: number, seconds: number): { ok: boolean; text: 
   const total = blocks * (valid ? seconds : 0);
   if (blocks === 0) return { ok: false, text: 'Pick at least one block.', total };
   if (!valid) return { ok: false, text: `Choose between ${String(MIN_S)} and ${String(MAX_S)} seconds.`, total };
-  if (total > MAX_TOTAL_S) return { ok: false, text: 'At most two hours in all: pick fewer blocks or a shorter time.', total };
+  if (total > MAX_TOTAL_S) return { ok: false, text: 'At most two hours in all. Pick fewer blocks or a shorter time.', total };
   return { ok: true, text: `The 5 GHz network will be off for about ${minutes(total)}.`, total };
 }

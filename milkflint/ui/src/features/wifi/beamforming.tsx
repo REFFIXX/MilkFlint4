@@ -58,7 +58,7 @@ export function BeamformingCard({ className }: { className?: string }): ReactEle
     <Card className={className}>
       <CardHeading
         title="Beamforming"
-        description="Aims the signal at each device instead of spreading it evenly, for more speed and range; devices need Wi-Fi 5 or newer to use it."
+        description="Aims the signal at each device for more speed and range. Devices need Wi-Fi 5 or newer to use it."
         status={
           <>
             What each band runs with now. Switch it on{' '}

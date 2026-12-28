@@ -52,9 +52,9 @@ export function twtPresetHint(preset: TwtPreset | 'custom'): string {
     case 'responsive':
       return 'Devices wake at least once a second, so nothing waits long for them.';
     case 'battery':
-      return 'Devices may sleep up to 4 minutes at a time. Anything sent to them waits that long. A group key change can drop one that sleeps through it; it joins again by itself.';
+      return 'Devices may sleep up to 4 minutes at a time. Anything sent to them waits that long. A group key change can drop a device that sleeps through it. It joins again by itself.';
     case 'custom':
-      return 'Limits of your own. Only new requests go by them: the agreements devices have stay until they end.';
+      return 'Your own limits. They apply only to new requests. Existing agreements stay until they end.';
   }
 }
 
@@ -72,7 +72,7 @@ export const TWT_TRIGGER_LABELS: Record<TwtTrigger, string> = {
 export function twtTriggerHint(trigger: TwtTrigger): string {
   switch (trigger) {
     case 'allow':
-      return 'In a trigger-enabled schedule a device sends when the router asks, during its wake times. Many devices ask for these.';
+      return 'The device sends when the router asks, during its wake times. Many devices ask for these schedules.';
     case 'never':
       return 'A device that asks for one is offered a schedule without. Try this if a device has trouble sending on a schedule.';
   }

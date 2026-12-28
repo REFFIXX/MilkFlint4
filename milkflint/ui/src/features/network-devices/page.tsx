@@ -128,7 +128,7 @@ export function NetworkDevicesPage(): ReactElement {
     <>
       <PageHeader
         title="Interfaces & Devices"
-        description="Manage physical ports, bridges, VLAN devices, MAC address overrides, MTU, and logical interfaces."
+        description="Ports, bridges, VLANs, and the interfaces that use them."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -203,10 +203,7 @@ export function NetworkDevicesPage(): ReactElement {
 
             <TabPanel prefix="netdev" id="devices" value={tab}>
               <Card className="pb-0">
-                <CardHeading
-                  title="Network devices"
-                  description="Configure MAC address overrides, MTU, IPv6, bridges, and 802.1q VLANs."
-                />
+                <CardHeading title="Network devices" description="MAC addresses, MTU, IPv6, bridges, and 802.1q VLANs." />
                 <CardContent className="border-t p-0">
                   <Table>
                     <TableHeader>
@@ -291,7 +288,7 @@ export function NetworkDevicesPage(): ReactElement {
               <Card className="pb-0">
                 <CardHeading
                   title="Logical interfaces"
-                  description="Manage protocols, attached devices, and live up/down/restart state."
+                  description="Set protocols and devices, and start, stop or restart interfaces."
                 />
                 <CardContent className="border-t p-0">
                   <Table>
@@ -465,7 +462,7 @@ export function NetworkDevicesPage(): ReactElement {
               <DialogDescription>
                 {confirm.kind === 'iface-down'
                   ? `Stopping "${confirm.name}" can cut internet access or disconnect this browser from the router.`
-                  : 'This removes the UCI configuration section immediately when applied.'}
+                  : 'This deletes its settings from the router at once.'}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>

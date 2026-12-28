@@ -148,7 +148,7 @@ export function VlansPage(): ReactElement {
     <>
       <PageHeader
         title="VLANs & Ports"
-        description="Isolate networks with VLANs and assign physical Ethernet ports and Wi-Fi SSIDs to each network."
+        description="Isolate networks with VLANs and assign Ethernet ports and Wi-Fi to each."
         actions={
           <Button
             disabled={data === undefined || busy}
@@ -247,8 +247,8 @@ export function VlansPage(): ReactElement {
 
             {mainLockoutRisk && (
               <Note tone="warning" icon={<TriangleAlertIcon />} title="Main Network has no ports or Wi-Fi left">
-                Moving every port and Wi-Fi SSID off Main Network could cut off your connection to MilkFlint. Keep at least one
-                connected port or Wi-Fi network on Main Network before saving.
+                You could lose your connection to MilkFlint. Keep at least one connected port or Wi-Fi network on Main Network
+                before you save.
               </Note>
             )}
 
@@ -378,7 +378,7 @@ export function VlansPage(): ReactElement {
                                 aria-pressed={isUntaggedHere || isTaggedHere}
                                 title={
                                   isTaggedHere
-                                    ? `Tagged 802.1Q trunk (${p.device}.${String(net.vid ?? '')}) — edit VLAN to change`
+                                    ? `Tagged 802.1Q trunk (${p.device}.${String(net.vid ?? '')}). Edit the VLAN to change it.`
                                     : taggedOther !== undefined
                                       ? `${p.label} is tagged in ${taggedOther.label}. Edit that VLAN first.`
                                       : isUntaggedHere
@@ -540,21 +540,20 @@ export function VlansPage(): ReactElement {
                       <a href={href(isIotNetwork(deleteTarget.label) ? 'wifi-iot' : 'wifi-guest')} className="underline">
                         {isIotNetwork(deleteTarget.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'}
                       </a>{' '}
-                      page. Its OpenWrt bridge (<code>{deleteTarget.bridgeName}</code>) is kept unchanged so existing devices and
-                      firewall rules stay intact across upgrades.
+                      page. Its bridge (<code>{deleteTarget.bridgeName}</code>) stays, so existing devices and firewall rules
+                      survive upgrades.
                     </>
                   ) : (
                     <>
-                      Any untagged ports ({deleteTarget?.untaggedPorts.length ?? 0}), tagged trunk ports (
-                      {deleteTarget?.taggedPorts.length ?? 0}), and Wi-Fi networks ({deleteTarget?.ssids.length ?? 0}) bound to{' '}
-                      {deleteTarget?.label} will be updated so you don’t lose connectivity — untagged ports and Wi-Fi return to
-                      Main Network (<code>{mainId}</code>). Its DHCP pool, bridge, and firewall zone will be removed.
+                      Untagged ports ({deleteTarget?.untaggedPorts.length ?? 0}), tagged trunk ports (
+                      {deleteTarget?.taggedPorts.length ?? 0}), and Wi-Fi networks ({deleteTarget?.ssids.length ?? 0}) on{' '}
+                      {deleteTarget?.label} will change. Untagged ports and Wi-Fi return to Main Network (<code>{mainId}</code>).
+                      The DHCP pool, bridge, and firewall zone are removed.
                       {deleteVpnRule && (
                         <>
                           {' '}
                           <span className="font-medium text-warning">
-                            Note: this VLAN is currently routed through Send Through a VPN; deleting it removes its VPN routing
-                            rules too.
+                            This VLAN goes through Send Through a VPN. Deleting it also removes its VPN routing rules.
                           </span>
                         </>
                       )}

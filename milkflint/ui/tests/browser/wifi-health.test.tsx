@@ -93,7 +93,7 @@ test('Wi-Fi health shows weak clients, roaming/mesh status, and plain-language e
 
   await expect.element(screen.getByRole('heading', { name: 'Wi-Fi Health', level: 1 })).toBeVisible();
   await expect.element(screen.getByRole('table').getByText('Hallway-Phone')).toBeVisible();
-  await expect.element(screen.getByText('1 weak client connected')).toBeVisible();
+  await expect.element(screen.getByText('1 weak device connected')).toBeVisible();
   await expect.element(screen.getByText('ap-hallway · -58 dBm')).toBeVisible();
   await expect.element(screen.getByText('Fast Transition (802.11r) roam')).toBeVisible();
 

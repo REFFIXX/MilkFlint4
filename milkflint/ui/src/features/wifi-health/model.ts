@@ -76,7 +76,7 @@ export function classifyClientLink(
     return {
       grade: 'strong',
       snr,
-      summary: 'Strong, clean Wi-Fi signal with high link headroom.',
+      summary: 'Strong, clean Wi-Fi signal.',
       advice: 'No action needed.',
     };
   }
@@ -84,7 +84,7 @@ export function classifyClientLink(
     return {
       grade: 'good',
       snr,
-      summary: 'Healthy link suitable for everyday streaming and calls.',
+      summary: 'Good enough for everyday streaming and calls.',
       advice: 'No action needed.',
     };
   }
@@ -102,15 +102,15 @@ export function classifyClientLink(
     return {
       grade: 'weak',
       snr,
-      summary: `Weak signal (${String(signal)} dBm) — throughput may drop and latency can spike.`,
-      advice: 'Move closer, switch to 2.4 GHz or another mesh AP, or enable 802.11k/v roaming + usteer.',
+      summary: `Weak signal (${String(signal)} dBm). Speed may drop and latency can spike.`,
+      advice: 'Move closer, switch to 2.4 GHz or another access point, or turn on 802.11k/v roaming and usteer.',
     };
   }
   return {
     grade: 'poor',
     snr,
-    summary: `Very poor signal (${String(signal)} dBm) — likely experiencing stalls or sudden disconnects.`,
-    advice: 'Check placement or add a wired/mesh access point nearby.',
+    summary: `Very poor signal (${String(signal)} dBm). The device may stall or disconnect suddenly.`,
+    advice: 'Check placement or add a wired or mesh access point nearby.',
   };
 }
 
@@ -132,8 +132,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
         kind: 'radar',
         mac,
         title: 'Radar detected during passive scan',
-        explanation:
-          'A passive 5 GHz radar scan heard radar on this DFS channel; the radio only listened and put those channels off limits for 30 minutes.',
+        explanation: 'The 5 GHz radio heard radar while it was only listening. Those channels are off limits for 30 minutes.',
         raw,
         source,
       };
@@ -143,7 +142,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
         kind: 'radar',
         mac,
         title: 'Radar detected on DFS channel',
-        explanation: 'The 5 GHz radio heard radar and moved to a clear channel as required by regulations.',
+        explanation: 'The 5 GHz radio heard radar and moved to a clear channel, as the rules require.',
         raw,
         source,
       };
@@ -153,7 +152,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
         kind: 'radar',
         mac,
         title: 'DFS channel usable again',
-        explanation: 'The 30-minute non-occupancy period after radar ended, so this 5 GHz channel may be used again.',
+        explanation: 'The 30 minutes after radar are over, so this 5 GHz channel can be used again.',
         raw,
         source,
       };
@@ -163,7 +162,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
         kind: 'radar',
         mac,
         title: 'Passive radar scan started',
-        explanation: 'A passive 5 GHz radar scan started listening for radar on a DFS channel.',
+        explanation: 'The 5 GHz radio started to listen for radar on a DFS channel.',
         raw,
         source,
       };
@@ -197,8 +196,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       mac,
       title: rejected ? 'Steering suggestion declined' : 'Steering / 802.11v transition',
       explanation: rejected
-        ? `${who} declined a BSS Transition request to move to a stronger AP.`
-        : `${who} was nudged via 802.11v / usteer toward a stronger or less busy AP.`,
+        ? `${who} declined a request to move to a stronger access point.`
+        : `${who} was asked to move to a better access point (802.11v, usteer).`,
       raw,
       source,
     };
@@ -222,7 +221,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       mac,
       title: failed ? 'Roaming attempt failed' : 'Fast Transition (802.11r) roam',
       explanation: failed
-        ? `${who} tried to roam or re-authenticate but did not finish cleanly.`
+        ? `${who} tried to roam or sign in again but did not finish.`
         : `${who} roamed using 802.11r Fast Transition without a full reconnect.`,
       raw,
       source,
@@ -256,7 +255,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       kind: 'connect',
       mac,
       title: 'Client connected',
-      explanation: `${who} completed association and authentication on Wi-Fi.`,
+      explanation: `${who} joined the Wi-Fi.`,
       raw,
       source,
     };
@@ -266,7 +265,7 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     kind: 'other',
     mac,
     title: 'Wi-Fi daemon event',
-    explanation: 'Logged by the router’s wireless subsystem.',
+    explanation: 'Logged by the router’s Wi-Fi service.',
     raw,
     source,
   };
@@ -298,7 +297,7 @@ export function summarizeWifiHealth({
     findings.push({
       severity: 'destructive',
       title: 'A radio failed to start',
-      detail: `${failedRadios.map((r) => r.band.toUpperCase()).join(', ')} could not start hostapd. Check country code and channel settings.`,
+      detail: `${failedRadios.map((r) => r.band.toUpperCase()).join(', ')} could not start. Check country code and channel settings.`,
     });
   }
 
@@ -306,7 +305,7 @@ export function summarizeWifiHealth({
     findings.push({
       severity: 'warning',
       title: 'Full wpad not detected',
-      detail: '802.11k/r/v roaming features require wpad-mbedtls.',
+      detail: '802.11k/r/v roaming needs wpad-mbedtls.',
     });
   }
 
@@ -315,15 +314,15 @@ export function summarizeWifiHealth({
     findings.push({
       severity: 'warning',
       title: 'Steering needs 802.11k and 802.11v',
-      detail: 'usteer is running, but at least one active SSID has 802.11k or 802.11v off.',
+      detail: 'usteer is running, but at least one active network has 802.11k or 802.11v off.',
     });
   }
 
   if (weakCount > 0) {
     findings.push({
       severity: 'warning',
-      title: `${String(weakCount)} weak ${weakCount === 1 ? 'client' : 'clients'} connected`,
-      detail: 'Weak clients use more airtime at low rates and can slow down other devices on the same band.',
+      title: `${String(weakCount)} weak ${weakCount === 1 ? 'device' : 'devices'} connected`,
+      detail: 'Devices with a weak signal use more airtime and can slow down others on the same band.',
     });
   }
 
@@ -331,7 +330,7 @@ export function summarizeWifiHealth({
     findings.push({
       severity: 'info',
       title: `${String(disconnectCount)} recent disconnects logged`,
-      detail: 'Frequent disconnects can happen when a device sits on the edge of coverage or bounces between bands.',
+      detail: 'This can happen when a device is at the edge of coverage or bounces between bands.',
     });
   }
 
@@ -344,7 +343,7 @@ export function summarizeWifiHealth({
       ? 'A Wi-Fi radio needs attention'
       : status === 'attention'
         ? weakCount > 0
-          ? `${String(weakCount)} ${weakCount === 1 ? 'client has' : 'clients have'} weak Wi-Fi signal`
+          ? `${String(weakCount)} ${weakCount === 1 ? 'device has' : 'devices have'} weak Wi-Fi signal`
           : 'Roaming or radio configuration needs attention'
         : radios.some((r) => r.up)
           ? 'Radios and connected links look healthy'

@@ -200,7 +200,7 @@ export function CountryCard({
               labelHidden
               className="pt-1 pb-0"
               {...explain(
-                'Its rules set every band’s channels and power, and following them is up to you. Set the country the router is in. A fresh install uses GB until you save another. Each country’s law decides which Wi-Fi channels may be used, how much power they may transmit, which are indoors only, and where Wi-Fi must listen for and give way to radar (weather, aviation, military). The wrong country can break those rules and interfere with radar. The limits shown come from wireless-regdb, the list of country rules OpenWrt and Linux use, and may be out of date or incomplete: check them where you are.',
+                'Sets every band’s channels and power, so choose the country the router is in. Following its rules is up to you. A fresh install uses GB until you save another. The rules decide which channels and how much power Wi-Fi may use, which channels are indoors only, and where it must listen for and give way to radar (weather, aviation, military). The wrong country can break those rules and interfere with radar. The limits shown may be out of date or incomplete, so check them where you are.',
                 radios.map((r) => `wireless.${r}.country`),
               )}
             >
@@ -208,7 +208,7 @@ export function CountryCard({
             </Field>
             {unregulated && (
               <Note tone="warning" icon={<TriangleAlertIcon />}>
-                This router has no Wi-Fi rules for {value}, so the radio ignores it and keeps the rules it had. Choose the country
+                This router has no Wi-Fi rules for {value}, so the radio ignores it and keeps its old rules. Choose the country
                 the router is in.
               </Note>
             )}
@@ -216,7 +216,7 @@ export function CountryCard({
               <Note tone="warning" icon={<TriangleAlertIcon />}>
                 The bands have different countries (
                 {mixed.map((r) => `${bandLabel(r.band)}: ${r.code === '' ? 'not set' : r.code}`).join(', ')}
-                ), set outside this page; the router uses one of them for every band. Choose the country the router is in: saving
+                ), set outside this page. The router uses one of them for every band. Choose the country the router is in. Saving
                 sets it on every band.
               </Note>
             )}
