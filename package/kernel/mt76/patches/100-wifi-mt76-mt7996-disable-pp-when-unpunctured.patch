@@ -1,0 +1,30 @@
+From: misaki-qwq <56309699+misaki-qwq@users.noreply.github.com>
+Subject: wifi: mt76: mt7996: disable forced preamble puncturing when unpunctured
+
+Commit 46ed43b ("wifi: mt76: mt7996: pass the puncturing bitmap to the
+firmware") unconditionally sends UNI_CMD_PP_EN_CTRL with
+force_bitmap_ctrl = 2 (forced user mode) on 5/6 GHz channel setup even
+when chandef->punctured is 0.
+
+On MT7996 (WM firmware 20260721), that enables the hardware preamble
+puncturing / MU-PP path on an unpunctured wide channel. Under multi-user
+downlink traffic, MU MPDU success drops and all clients on the band lock
+at MCS 2 (~150-300 Mbit/s on 160 MHz) until the channel width changes.
+This affects the GL-BE14000 (Flint 4) as reported in openwrt/mt76#1204.
+
+Only set force_bitmap_ctrl = 2 when the channel is actually punctured.
+
+Link: https://github.com/openwrt/mt76/issues/1204
+Link: https://github.com/openwrt/mt76/pull/1229
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -9146,7 +9146,7 @@ int mt7996_mcu_set_punct(struct mt7996_phy *phy)
+ 		.len = cpu_to_le16(sizeof(req) - 4),
+ 		.mgmt_mode = 1,
+ 		.band_idx = phy->mt76->band_idx,
+-		.force_bitmap_ctrl = 2,
++		.force_bitmap_ctrl = chandef->punctured ? 2 : 0,
+ 		.bitmap = cpu_to_le16(chandef->punctured),
+ 	};
+
+ 	if (chandef->chan->band == NL80211_BAND_2GHZ)

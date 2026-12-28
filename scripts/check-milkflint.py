@@ -1208,7 +1208,9 @@ HELD_PINS = {
     "firewall4": ("package/network/config/firewall4/Makefile", "59a9db83258a532563e12eb61baac54f839d6634"),
 }
 # The three fixes of 3.2.5 are in this mt76. A local patch that must not get lost goes here.
-MT76_LOCAL_PATCHES: tuple[str, ...] = ()
+MT76_LOCAL_PATCHES: tuple[str, ...] = (
+    "100-wifi-mt76-mt7996-disable-pp-when-unpunctured.patch",
+)
 
 
 def check_wifi_makefiles_and_pins() -> None:
