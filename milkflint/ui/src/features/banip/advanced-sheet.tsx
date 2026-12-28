@@ -79,8 +79,8 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
       fields: [
         {
           name: 'ban_autodetect',
-          label: 'Find it by itself',
-          hint: 'banIP finds the interfaces with the default route, their devices and addresses at each start. On by default.',
+          label: 'Find it automatically',
+          hint: 'banIP finds the internet interfaces, their devices and addresses at each start. On by default.',
         },
         { name: 'ban_protov4', label: 'IPv4', hint: 'Block over IPv4.', when: autoOff },
         { name: 'ban_protov6', label: 'IPv6', hint: 'Block over IPv6.', when: autoOff },
@@ -95,7 +95,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_dev',
           label: 'Devices',
-          hint: 'The ports or tunnels traffic to the internet goes through, e.g. eth1 or pppoe-wan. To filter devices sent through a VPN too, add its tunnel.',
+          hint: 'The ports or tunnels that carry internet traffic, e.g. eth1 or pppoe-wan. To filter devices sent through a VPN too, add its tunnel.',
           when: autoOff,
           now: (c) => c.runtime?.devices.join(' '),
         },
@@ -107,7 +107,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_trigger',
           label: 'Start when these come up',
-          hint: 'banIP starts (or refreshes its own addresses) when these interfaces come up. MilkFlint sets the internet zone’s.',
+          hint: 'banIP starts, or refreshes its own addresses, when these come up. MilkFlint sets this to the internet zone’s interfaces.',
           now: (c) => c.runtime?.triggers.join(' '),
         },
         {
@@ -126,7 +126,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_blockpolicy',
           label: 'Coming in',
-          hint: 'Drop says nothing back (banIP’s default, and what the router’s stealth mode expects). Reject answers, which tells a scanner something is there. Your devices’ blocked connections are always refused at once.',
+          hint: 'Drop sends no reply. This is banIP’s default, and the router’s stealth mode expects it. Reject answers, which tells a scanner something is there. Your devices’ blocked connections are always refused at once.',
           choices: [
             { value: 'drop', label: 'Drop silently' },
             { value: 'reject', label: 'Reject' },
@@ -135,24 +135,24 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_nftpriority',
           label: 'Chain priority',
-          hint: 'Where banIP’s chains run among the firewall’s: lower runs earlier. -100 by default, before the firewall’s own (0).',
+          hint: 'When banIP’s rules run. Lower runs earlier. The default is -100, before the firewall’s own rules (0).',
           now: nft('priority'),
         },
         {
           name: 'ban_allowflag',
           label: 'Always let through',
-          hint: 'Protocols and ports coming in that no list blocks, e.g. “tcp 22 443”. MilkFlint adds WireGuard’s UDP port only when Let WireGuard through country blocks is on.',
+          hint: 'Incoming protocols and ports that no list blocks, e.g. “tcp 22 443”. MilkFlint adds WireGuard’s UDP port only when Let WireGuard through country blocks is on.',
           placeholder: 'tcp udp 443',
         },
         {
           name: 'ban_vlanallow',
           label: 'Allow these networks out',
-          hint: 'Bridge or VLAN devices whose traffic out no list blocks, e.g. br-lan.20.',
+          hint: 'Bridge or VLAN devices whose outgoing traffic no list blocks, e.g. br-lan.20.',
         },
         {
           name: 'ban_vlanblock',
           label: 'Block these networks out',
-          hint: 'Devices whose traffic to the internet is always refused.',
+          hint: 'Devices whose internet traffic is always refused.',
         },
         {
           name: 'ban_bcp38',
@@ -167,35 +167,35 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_icmplimit',
           label: 'ICMP',
-          hint: 'Packets a second from the internet, all together; 0 is off. Off here: one allowance for the whole internet, so a flood would also drop your own ping replies and IPv6’s neighbour messages. banIP’s default is 25.',
+          hint: 'Packets a second from the whole internet. 0 turns the limit off. It’s off here because a flood would also drop your own ping replies and IPv6’s neighbour messages. banIP’s default is 25.',
           unit: '/s',
         },
         {
           name: 'ban_icmpburstlimit',
           label: 'ICMP burst',
-          hint: 'How many may come at once before the limit above counts. 5 by default.',
+          hint: 'How many may come at once before the limit above applies. 5 by default.',
         },
         {
           name: 'ban_synlimit',
           label: 'New TCP connections',
-          hint: 'Off here: the firewall already limits them for each address (one allowance for all would let a flood shut out the rest). banIP’s default is 10.',
+          hint: 'Off here because the firewall already limits them for each address. One shared limit would let a flood shut out everyone else. banIP’s default is 10.',
           unit: '/s',
         },
         {
           name: 'ban_synburstlimit',
           label: 'New TCP burst',
-          hint: 'How many may come at once before the limit above counts. 5 by default.',
+          hint: 'How many may come at once before the limit above applies. 5 by default.',
         },
         {
           name: 'ban_udplimit',
           label: 'New UDP flows',
-          hint: 'Off here: it would count Remote access, games and peer-to-peer traffic too. banIP’s default is 100.',
+          hint: 'Off here because it would also count Remote access, games and peer-to-peer traffic. banIP’s default is 100.',
           unit: '/s',
         },
         {
           name: 'ban_udpburstlimit',
           label: 'New UDP burst',
-          hint: 'How many may come at once before the limit above counts. 5 by default.',
+          hint: 'How many may come at once before the limit above applies. 5 by default.',
         },
       ],
     },
@@ -205,7 +205,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_nftpolicy',
           label: 'Set layout',
-          hint: 'Memory (banIP’s default) or speed. The lists are only checked for new connections.',
+          hint: 'Saves memory (banIP’s default) or time. The lists are only checked for new connections.',
           choices: [
             { value: 'memory', label: 'Less memory' },
             { value: 'performance', label: 'Faster lookups' },
@@ -215,18 +215,18 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_splitsize',
           label: 'Load in parts of',
-          hint: 'Entries at a time (512 at least, 0 for all at once): less memory while a big list loads, more time.',
+          hint: 'Entries at a time (at least 512, or 0 for all at once). Smaller parts need less memory but more time.',
           unit: 'entries',
         },
         {
           name: 'ban_nftretry',
           label: 'Load attempts',
-          hint: 'Tries to load a list into the firewall before giving up on it. 3 by default.',
+          hint: 'How many times banIP tries to load a list into the firewall. 3 by default.',
         },
         {
           name: 'ban_cores',
           label: 'Lists at once',
-          hint: 'How many lists banIP fetches and loads at the same time. By default one a CPU core, fewer when memory is short.',
+          hint: 'How many lists banIP fetches and loads at once. By default one per CPU core, fewer when memory is short.',
         },
       ],
     },
@@ -238,12 +238,12 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_nftcount',
           label: 'Count hits',
-          hint: 'Each rule and each entry counts what it blocked: the Activity numbers and the drops over time. Costs a little memory an entry (in the estimate). On here; banIP’s default is off.',
+          hint: 'Counts what each rule and entry blocked, for the Activity numbers and the drops over time. Uses a little memory for each entry (in the estimate). On here, off by banIP’s default.',
         },
         {
           name: 'ban_logprerouting',
           label: 'Log what the flood limits drop',
-          hint: 'Each packet dropped before the lists, in the system log.',
+          hint: 'Writes each packet dropped before the lists to the system log.',
         },
         {
           name: 'ban_nftloglevel',
@@ -254,10 +254,10 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_logratelimit',
           label: 'Lines a second',
-          hint: 'At most this many firewall lines a second, for all of banIP’s rules together (0: no limit). 10 by default.',
+          hint: 'The most firewall lines a second for all of banIP’s rules together. 0 means no limit. 10 by default.',
         },
-        { name: 'ban_logburstlimit', label: 'Burst', hint: 'Lines let through at once above that. 5 by default.' },
-        { name: 'ban_debug', label: 'Debug log', hint: 'banIP says much more in its log, for chasing a problem.' },
+        { name: 'ban_logburstlimit', label: 'Burst', hint: 'Lines that may come at once above that limit. 5 by default.' },
+        { name: 'ban_debug', label: 'Debug log', hint: 'Makes banIP log much more, for tracking down a problem.' },
       ],
     },
     {
@@ -266,33 +266,33 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_loglimit',
           label: 'Log lines in mails',
-          hint: 'banIP watches the system log for failed sign-ins and blocks their source; 0 turns that off. Otherwise, the lines of its log a mail includes.',
+          hint: 'How many lines of banIP’s log a mail includes. 0 also turns off the log monitor, which blocks addresses that fail to sign in.',
         },
         {
           name: 'ban_logcount',
           label: 'Failures before a block',
-          hint: 'Times the same address must fail before it’s blocked. 1 by default.',
+          hint: 'How many times the same address must fail before it’s blocked. 1 by default.',
         },
         {
           name: 'ban_nftexpiry',
           label: 'Forget them after',
-          hint: 'e.g. 2h, 1d or 1h30m: blocked addresses expire (and aren’t written to the blocklist). Empty: kept for good.',
+          hint: 'How long an address stays blocked, e.g. 2h, 1d or 1h30m. It’s then not added to the blocklist. Empty: for good.',
           placeholder: 'kept for good',
         },
         {
           name: 'ban_autoblocklist',
           label: 'Write them to the blocklist',
-          hint: 'Without an expiry, each one goes into the blocklist file too.',
+          hint: 'Without an expiry, each address also goes into the blocklist file.',
         },
         {
           name: 'ban_autoblocksubnet',
           label: 'Block their whole network',
-          hint: 'Asks the address’s registry (RDAP) for its network and blocks that. Off by default.',
+          hint: 'Gets the address’s network from its registry (RDAP) and blocks all of it. Off by default.',
         },
         {
           name: 'ban_logreadfile',
           label: 'Read this file instead',
-          hint: 'A log file to watch rather than the system log (syslog-ng and the like).',
+          hint: 'A log file to watch instead of the system log (syslog-ng and the like).',
           placeholder: '/var/log/messages',
         },
         {
@@ -303,7 +303,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_remotetoken',
           label: 'Token',
-          hint: '3 to 20 letters, digits, dots or colons: a request carries it as <token>=<address>.',
+          hint: '3 to 20 letters, digits, dots or colons. A request carries it as <token>=<address>.',
           when: (o) => effective(o, 'ban_remotelog') === '1',
         },
       ],
@@ -316,7 +316,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_fetchcmd',
           label: 'Download with',
-          hint: 'uclient-fetch is in the firmware. curl and wget download only lists that changed (ETag) and try again on errors, once installed.',
+          hint: 'uclient-fetch is in the firmware. Once installed, curl and wget download only lists that changed (ETag) and retry after errors.',
           choices: [
             { value: 'uclient-fetch', label: 'uclient-fetch' },
             { value: 'curl', label: 'curl' },
@@ -327,17 +327,17 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_fetchretry',
           label: 'Attempts',
-          hint: 'Downloads tried before a list counts as failed (not with uclient-fetch). 5 by default.',
+          hint: 'Download attempts before a list counts as failed (not with uclient-fetch). 5 by default.',
         },
         {
           name: 'ban_fetchinsecure',
           label: 'Skip certificate checks',
-          hint: 'Don’t check the lists’ servers are who they say: anyone between could change the lists. Off by default.',
+          hint: 'Doesn’t check the identity of the lists’ servers. Anyone in between could change the lists. Off by default.',
         },
         {
           name: 'ban_resolver',
           label: 'DNS server for names',
-          hint: 'For the domain names in your lists. The router’s own DNS by default.',
+          hint: 'Looks up the domain names in your lists. The router’s own DNS by default.',
           placeholder: 'the router’s',
         },
       ],
@@ -348,26 +348,26 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_deduplicate',
           label: 'Remove duplicates',
-          hint: 'An address in two lists is kept in the first only: less memory. On by default.',
+          hint: 'Keeps an address in two lists only in the first, to save memory. On by default.',
         },
         {
           name: 'ban_nicelimit',
           label: 'CPU priority',
-          hint: 'From -20 (first) to 19 (last); 0 by default. Higher keeps banIP’s updates further out of the way.',
+          hint: 'From -20 (first) to 19 (last), 0 by default. With a higher number, banIP’s updates get in the way less.',
         },
         {
           name: 'ban_filelimit',
           label: 'Open files',
-          hint: 'banIP’s limit; raise it for many lists loaded in parts. 1024 by default.',
+          hint: 'Raise this limit for many lists loaded in parts. 1024 by default.',
         },
         { name: 'ban_basedir', label: 'Working directory', hint: 'In memory (/tmp) by default.' },
         {
           name: 'ban_backupdir',
           label: 'Backups',
-          hint: 'The last copy of each list, used when a download fails. /tmp/banIP-backup by default (in memory: gone at a restart).',
+          hint: 'The last copy of each list, used when a download fails. /tmp/banIP-backup by default, in memory, so lost at a restart.',
         },
         { name: 'ban_reportdir', label: 'Reports', hint: '/tmp/banIP-report by default.' },
-        { name: 'ban_errordir', label: 'Errors', hint: 'What banIP couldn’t load, for a look. /tmp/banIP-error by default.' },
+        { name: 'ban_errordir', label: 'Errors', hint: 'What banIP couldn’t load. /tmp/banIP-error by default.' },
       ],
     },
   ],
@@ -382,7 +382,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_mailprofile',
           label: 'msmtp account',
-          hint: 'The account in msmtp’s settings: ban_notify by default (the one below).',
+          hint: 'The account in msmtp’s settings. ban_notify by default (the one below).',
         },
       ],
     },
@@ -642,8 +642,8 @@ function LogTerms({ o, set }: { o: Options; set: (n: OptionName, v: OptionValue)
         </Button>
       </form>
       <p className="text-xs text-muted-foreground">
-        Patterns (regular expressions) for log lines; banIP takes the last address in the line, or the first with “first:” in
-        front (web server logs).
+        Regular expressions for log lines. banIP takes the last address in the line, or the first if the pattern starts with
+        “first:” (web server logs).
       </p>
     </div>
   );
@@ -691,10 +691,10 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
     <section className="flex flex-col gap-3 border-t pt-5">
       <h3 className="text-sm font-semibold">Your own lists’ file</h3>
       <p className="text-xs text-muted-foreground">
-        banIP reads /etc/banip/banip.custom.feeds instead of its own catalogue when it isn’t empty. MilkFlint keeps it as banIP’s
-        catalogue with your lists added, and again after an upgrade brings a new catalogue.{' '}
+        banIP reads /etc/banip/banip.custom.feeds instead of its own catalogue when the file isn’t empty. MilkFlint fills it with
+        banIP’s catalogue and your lists, and updates it when an upgrade brings a new catalogue.{' '}
         {c.custom?.state === 'edited'
-          ? 'It was changed outside this page: take it over to edit your lists here, or restore banIP’s defaults.'
+          ? 'The file was changed outside this page. Take it over to edit your lists here, or restore banIP’s defaults.'
           : own.length === 0
             ? 'You have no lists of your own now.'
             : `Yours: ${own.map((f) => f.name).join(', ')}.`}
@@ -706,7 +706,7 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
             variant="outline"
             disabled={busy !== undefined}
             onClick={() => {
-              run('adopt', () => customFile('adopt'), 'Taken over: its lists that differ from banIP’s are yours now.');
+              run('adopt', () => customFile('adopt'), 'Taken over. The lists that differ from banIP’s are now yours.');
             }}
           >
             {busy === 'adopt' && <LoaderCircleIcon className="animate-spin" />}
@@ -801,8 +801,8 @@ function MailAccountForm({ c, onChanged }: { c: BanipConfig; onChanged: () => vo
       <section className="flex flex-col gap-3 border-t pt-5">
         <h3 className="text-sm font-semibold">Sending them</h3>
         <p className="text-xs text-muted-foreground">
-          banIP sends mail with msmtp, which isn’t in the firmware. It’s a small package from OpenWrt’s feed (the router needs the
-          internet).
+          banIP sends mail with msmtp, a small package from OpenWrt’s feed that isn’t in the firmware. Installing it needs the
+          internet.
         </p>
         {install?.package === 'msmtp' && install.busy ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -815,7 +815,7 @@ function MailAccountForm({ c, onChanged }: { c: BanipConfig; onChanged: () => vo
             className="w-fit"
             disabled={busy !== undefined}
             onClick={() => {
-              run('install', () => installPackage('msmtp'), 'Installing: this takes a moment.');
+              run('install', () => installPackage('msmtp'), 'Installing. This takes a moment.');
             }}
           >
             <DownloadIcon /> Install msmtp
@@ -854,8 +854,9 @@ function MailAccountForm({ c, onChanged }: { c: BanipConfig; onChanged: () => vo
     <section className="flex flex-col gap-3 border-t pt-5">
       <h3 className="text-sm font-semibold">Sending them</h3>
       <p className="text-xs text-muted-foreground">
-        The mail server msmtp sends through, as the account {m?.profile ?? 'ban_notify'} in /etc/msmtprc (only root can read it).
-        {m?.elsewhere === true ? ' That file has an account of this name of its own too: the one here comes after it.' : ''}
+        Set the mail server for msmtp. It’s saved as the account {m?.profile ?? 'ban_notify'} in /etc/msmtprc (only root can read
+        it).
+        {m?.elsewhere === true ? ' That file already has its own account of this name. This one comes after it.' : ''}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {input('host', 'Server', { placeholder: 'smtp.example.com', mono: true })}
@@ -900,7 +901,7 @@ function MailAccountForm({ c, onChanged }: { c: BanipConfig; onChanged: () => vo
           variant="outline"
           disabled={busy !== undefined}
           onClick={() => {
-            run('test', testMail, 'Sent: it goes out with the next minute. msmtp’s answer is in the system log.');
+            run('test', testMail, 'Sent. It goes out within a minute. msmtp’s answer is in the system log.');
           }}
         >
           Send a test mail
@@ -944,7 +945,7 @@ export function AdvancedSheet({
     if (e !== null) errors[n] = ERR[e] ?? e;
   }
   const split = Number(effective(o, 'ban_splitsize'));
-  if (split > 0 && split < 512) errors.ban_splitsize = '0, or 512 and more.';
+  if (split > 0 && split < 512) errors.ban_splitsize = '0, or at least 512.';
   const wrong = new Set(Object.keys(errors).map((k) => tabOf(k as OptionName)));
   const changes = optionChanges(saved, o);
   const count = Object.keys(changes).length;
@@ -961,7 +962,7 @@ export function AdvancedSheet({
           <div className="px-6">
             <SheetTitle className="pr-8">Advanced banIP settings</SheetTitle>
             <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
-              All supported banIP settings. Only what you change is saved; most changes restart banIP briefly.
+              Only what you change is saved. Most changes restart banIP briefly.
             </SheetDescription>
           </div>
           <Tabs
@@ -1016,7 +1017,7 @@ export function AdvancedSheet({
                   {t.id === 'firewall' && (c.managed?.wireguard.length ?? 0) > 0 && (
                     <p className="text-xs text-muted-foreground">
                       {c.milkflint?.['country_mode'] === 'allow'
-                        ? 'Allow only these countries does not open WireGuard’s port. A phone in a country that is not on the list cannot connect.'
+                        ? 'Allow only these does not open WireGuard’s port. A phone in a country that is not on the list cannot connect.'
                         : c.milkflint?.['wg_through'] === '1'
                           ? `WireGuard’s UDP port ${c.managed?.wireguard.join(', ') ?? ''} is let through country blocks.`
                           : 'WireGuard is not let through country blocks. A phone in a blocked country cannot connect.'}

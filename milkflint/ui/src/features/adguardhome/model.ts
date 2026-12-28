@@ -22,7 +22,7 @@ export interface Credentials {
 export function validateCredentials(c: Credentials): Partial<Record<keyof Credentials, string>> {
   const e: Partial<Record<keyof Credentials, string>> = {};
   if (!USER.test(c.user)) e.user = 'Letters, digits and . _ @ -, up to 64.';
-  else if (c.user === API_USER) e.user = 'That one is MilkFlint’s own: choose another.';
+  else if (c.user === API_USER) e.user = 'MilkFlint uses that name itself. Choose another.';
   // bcrypt uses 72 bytes of a password; golang's refuses longer ones
   const bytes = new TextEncoder().encode(c.password).length;
   if (c.password.length < 8) e.password = 'At least 8 characters.';
@@ -42,8 +42,8 @@ export function describeState(s: AdGuardStatus): { tone: Tone; label: string; te
       label: 'Your own',
       text:
         s.theirs.dns_port === 53
-          ? 'It was set up without this page and answers lookups on this router. Nothing here changes it.'
-          : `It was set up without this page and answers lookups on port ${String(s.theirs.dns_port)}. Nothing here changes it.`,
+          ? 'It was set up without this page and answers lookups on this router. This page can’t change it.'
+          : `It was set up without this page and answers lookups on port ${String(s.theirs.dns_port)}. This page can’t change it.`,
     };
   const state: State = s.enabled === true ? (s.state ?? 'starting') : 'off';
   if (s.mode === 'ap')
@@ -53,13 +53,13 @@ export function describeState(s: AdGuardStatus): { tone: Tone; label: string; te
       return {
         tone: 'success',
         label: 'Filtering',
-        text: 'Your devices’ lookups go through AdGuard Home, then to the DNS page’s servers.',
+        text: 'Your devices’ lookups go through AdGuard Home, then to the servers on the DNS page.',
       };
     case 'starting':
       return {
         tone: 'info',
         label: 'Starting',
-        text: 'It’s loading its lists. Until it answers, the router answers your devices’ lookups itself, unfiltered.',
+        text: 'AdGuard Home is loading its lists. Until it answers, the router answers lookups itself, unfiltered.',
       };
     case 'fallback':
       return {
@@ -67,8 +67,8 @@ export function describeState(s: AdGuardStatus): { tone: Tone; label: string; te
         label: s.reason === 'stopped' ? 'Stopped' : 'Not answering',
         text:
           s.reason === 'stopped'
-            ? 'AdGuard Home stopped. Your devices still get answers, unfiltered, from the router itself; it’s started again every few minutes.'
-            : 'AdGuard Home isn’t answering. Your devices still get answers, unfiltered, from the router itself, until it does again.',
+            ? 'AdGuard Home stopped. The router answers your devices’ lookups itself, unfiltered, and tries to start AdGuard Home every few minutes.'
+            : 'AdGuard Home isn’t answering. Until it does, the router answers your devices’ lookups itself, unfiltered.',
       };
     case 'blocking':
       return {
@@ -76,11 +76,15 @@ export function describeState(s: AdGuardStatus): { tone: Tone; label: string; te
         label: s.reason === 'stopped' ? 'Stopped' : 'Not answering',
         text:
           s.reason === 'stopped'
-            ? 'AdGuard Home stopped. Your devices’ lookups fail until it’s back, so nothing gets through unfiltered; it’s started again every 30 seconds.'
-            : 'AdGuard Home isn’t answering. Your devices’ lookups fail until it does again, so nothing gets through unfiltered.',
+            ? 'AdGuard Home stopped. Your devices’ lookups fail until it’s back, so nothing gets through unfiltered. The router tries to start it every 30 seconds.'
+            : 'AdGuard Home isn’t answering. Your devices’ lookups fail until it does, so nothing gets through unfiltered.',
       };
     case 'off':
-      return { tone: 'muted', label: 'Off', text: 'Your devices’ lookups go straight to the DNS page’s servers, unfiltered.' };
+      return {
+        tone: 'muted',
+        label: 'Off',
+        text: 'Your devices’ lookups go straight to the servers on the DNS page, unfiltered.',
+      };
   }
 }
 
@@ -254,7 +258,7 @@ const REASONS: Readonly<Record<string, string>> = {
   FilteredInvalid: 'Blocked: not a valid lookup',
   NotFilteredWhiteList: 'Allowed by a rule',
   Rewrite: 'Answered by a rewrite',
-  RewriteEtcHosts: 'Answered by a name of the router',
+  RewriteEtcHosts: 'Answered by one of the router’s names',
   RewriteRule: 'Answered by a rule',
 };
 
@@ -266,5 +270,5 @@ export function lookupOutcome(l: Lookup): string {
   if (l.blocked) return 'Blocked';
   if (l.status === 'NXDOMAIN') return 'No such name';
   if (l.status !== '' && l.status !== 'NOERROR') return `Failed: ${l.status}`;
-  return l.cached ? 'Answered from memory' : `Answered in ${l.ms < 1 ? 'under 1' : String(Math.round(l.ms))} ms`;
+  return l.cached ? 'Answered from the cache' : `Answered in ${l.ms < 1 ? 'under 1' : String(Math.round(l.ms))} ms`;
 }

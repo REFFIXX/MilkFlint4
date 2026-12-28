@@ -145,7 +145,7 @@ function Answer({
           }
         >
           {saved.enabled
-            ? 'Devices on your network can open ports on your internet address to themselves for a while; the router closes each when the device lets go of it or its time runs out.'
+            ? 'Devices on your network can open ports on your internet address for a while. The router closes each port when the device lets go of it or its time runs out.'
             : 'Devices can’t open ports themselves, so games and consoles may report a strict NAT type. Ports you open by hand still work.'}
         </Cell>
         <Cell
@@ -211,7 +211,7 @@ function OpenPorts({
     <Card className="pb-0">
       <CardHeading
         title="Ports devices opened"
-        description="Live IPv4 mappings and IPv6 pinholes. To open a permanent port, use Port Forwards."
+        description="IPv4 mappings and IPv6 pinholes open now. To open a permanent port, use Port Forwards."
         action={
           <Button variant="outline" size="sm" disabled={clearing || rows.length === 0} onClick={onClear}>
             {clearing ? <LoaderCircleIcon className="animate-spin" /> : <EraserIcon />}
@@ -358,9 +358,9 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                   id="upnp-enabled"
                   label="Automatic port opening"
                   {...explain(
-                    'Lets games, consoles, and calls open temporary ports automatically. Off means devices may report a strict NAT type, while manual port forwards still work.',
+                    'Lets games, consoles, and calls open temporary ports. When off, devices may report a strict NAT type. Manual port forwards still work.',
                     ['upnpd.config.enabled'],
-                    { recommended: 'On for gaming/consoles; Off for maximum lockdown' },
+                    { recommended: 'On for games and consoles, off for a locked-down network' },
                   )}
                 >
                   <Switch
@@ -375,7 +375,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                   id="upnp-secure"
                   label="Secure mode"
                   {...explain(
-                    'A device can only open ports to itself. Without it, any device on your network can open a port on your internet address to any other device, such as a camera or printer.',
+                    'A device can only open ports to itself. When off, any device can open a port on your internet address to any other device, such as a camera or printer.',
                     ['upnpd.config.secure_mode'],
                     { recommended: 'On' },
                   )}
@@ -399,7 +399,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                   id="upnp-upnp"
                   label="UPnP IGD"
                   {...explain(
-                    'Used by most consoles, games, and apps. Turn off only if every device on your network uses NAT-PMP / PCP instead.',
+                    'Most consoles, games and apps use it. Turn it off only if every device on your network uses NAT-PMP / PCP.',
                     ['upnpd.config.enable_upnp'],
                     { recommended: 'On' },
                   )}
@@ -415,11 +415,9 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                 <Field
                   id="upnp-natpmp"
                   label="NAT-PMP / PCP"
-                  {...explain(
-                    'Used by Apple devices and modern apps to request temporary port mappings.',
-                    ['upnpd.config.enable_natpmp'],
-                    { recommended: 'On' },
-                  )}
+                  {...explain('Apple devices and modern apps use it to open temporary ports.', ['upnpd.config.enable_natpmp'], {
+                    recommended: 'On',
+                  })}
                 >
                   <Switch
                     id="upnp-natpmp"
@@ -447,8 +445,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
           <DialogHeader>
             <DialogTitle>Clear all UPnP mappings?</DialogTitle>
             <DialogDescription>
-              Closes every temporary port currently opened by games and apps. Devices that still need them may re-open them
-              automatically.
+              This closes every port that games and apps have open. Devices that still need one may open it again.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -528,7 +525,7 @@ export function UpnpPage(): ReactElement {
         <NeedsPackage
           page="upnp"
           name="UPnP"
-          what="Games and consoles can then open the ports that they need. It stays off until you turn it on."
+          what="Games and consoles can then open the ports they need. It stays off until you turn it on."
           onDone={reload}
         >
           <Alert variant="warning">
@@ -536,8 +533,8 @@ export function UpnpPage(): ReactElement {
             <AlertTitle>Not in this firmware</AlertTitle>
             <AlertDescription>
               <p>
-                The miniupnpd package isn’t installed, so devices can’t open ports themselves. Open the ports a game or a console
-                needs by hand instead.
+                The miniupnpd package isn’t installed, so devices can’t open ports themselves. Open the ports a game or console
+                needs by hand.
               </p>
               <Button variant="outline" size="sm" className="mt-2" asChild>
                 <a href={href('port-forwards')}>

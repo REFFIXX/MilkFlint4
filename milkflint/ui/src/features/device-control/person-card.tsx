@@ -215,7 +215,7 @@ export function PersonCard({
         {(entry.own?.byHand.length ?? 0) > 0 && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
             {entry.own?.byHand.length === 1 ? 'One rule was' : `${String(entry.own?.byHand.length)} rules were`} changed on the
-            Firewall page, so it’s left as it is there.{' '}
+            Firewall page, so it’s left as it is.{' '}
             <a href={href('firewall')} className="link underline-offset-4">
               Firewall
             </a>
@@ -288,12 +288,12 @@ export function PersonCard({
             </p>
             {open === 'extra' && extraOk === 'old' ? (
               <p className="text-sm text-muted-foreground">
-                What’s off now is an older rule made on the Firewall page, which extra time can’t lift. Edit it here once and
-                Device Control takes it over; then extra time works.
+                The time off now comes from an older rule on the Firewall page, which extra time can’t lift. Edit it here once to
+                move it to Device Control. Extra time then works.
               </p>
             ) : confirmMe !== undefined ? (
               <Note tone="warning" icon={<TriangleAlertIcon />} title="That’s the device you’re using">
-                Pausing it cuts this page off too, until the pause ends or someone resumes it from another device.
+                Pausing it also cuts off this page, until the pause ends or someone resumes it from another device.
               </Note>
             ) : null}
             <div className="grid grid-cols-2 gap-2">
@@ -341,7 +341,7 @@ export function PersonCard({
                 </Button>
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  {open === 'pause' ? 'Open connections end too.' : 'Their times come back by themselves when it ends.'}
+                  {open === 'pause' ? 'Open connections end too.' : 'The set times apply again when it ends.'}
                 </span>
               )}
               <Button

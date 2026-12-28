@@ -33,7 +33,7 @@ async function cron(action: 'enable' | 'reload'): Promise<void> {
  */
 export async function saveCrontab(text: string, before: string): Promise<void> {
   if ((await readCrontab()) !== before)
-    throw new Error('The crontab changed on the router since this page read it. Reload the page, then make the change again.');
+    throw new Error('The crontab on the router changed after this page read it. Reload the page, then make the change again.');
   await exec('file', 'write', { path: CRONTAB, data: text, mode: 0o600 });
   await cron('enable');
   await cron('reload');

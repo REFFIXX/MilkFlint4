@@ -42,7 +42,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 const TITLE = 'Startup';
 const DESCRIPTION =
-  'Enable services at boot, start or stop them now, and edit the commands that run once every boot finishes (/etc/rc.local).';
+  'Choose which services start at boot, start or stop them now, and edit the commands that run after every boot (/etc/rc.local).';
 
 const ACTION_LABELS: Record<ServiceAction, string> = {
   enable: 'Enable',
@@ -116,10 +116,7 @@ function ServicesTab({
   const rows = sortServices(services);
   return (
     <Card className="pb-0">
-      <CardHeading
-        title="Init scripts"
-        description="Enable or disable for the next boot. Start, restart, reload or stop run now."
-      />
+      <CardHeading title="Init scripts" description="Enable and disable apply from the next boot. The other actions run now." />
       <CardContent className="border-t pt-4">
         <Note tone="warning" icon={<TriangleAlertIcon />} title="Essential services">
           Disabling or stopping network, firewall, DNS (dnsmasq / odhcpd), the web server (uhttpd), SSH (dropbear) or rpcd can
@@ -223,13 +220,13 @@ function ServicesTab({
 function LocalStartupTab({ text, onChange }: { text: string; onChange: (next: string) => void }): ReactElement {
   return (
     <Card>
-      <CardHeading title="Local startup" description="Shell commands that run once after every boot finishes, before exit 0." />
+      <CardHeading title="Local startup" description="Shell commands that run as root after every boot." />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="rc-local"
           label="/etc/rc.local"
           labelHidden
-          {...explain('Runs as root after all enabled init scripts. Keep exit 0 at the end so the boot is marked complete.', [
+          {...explain('They run after all enabled init scripts. Keep exit 0 at the end so the boot is marked complete.', [
             '/etc/rc.local',
           ])}
         >
@@ -298,7 +295,7 @@ export function StartupPage(): ReactElement {
       try {
         await refreshServices();
       } catch (err) {
-        setActionError(`Action ran for ${name}, but refreshing service status failed: ${errorMessage(err)}`);
+        setActionError(`${name}: the action ran, but its status could not be read again: ${errorMessage(err)}`);
       }
       setBusy(undefined);
     },
@@ -393,7 +390,7 @@ export function StartupPage(): ReactElement {
             <DialogDescription>{confirm === undefined ? '' : criticalStopHint(confirm.name, confirm.action)}</DialogDescription>
           </DialogHeader>
           <Note tone="destructive" icon={<TriangleAlertIcon />} title="This can lock you out">
-            Prefer a cable or serial console ready before you continue.
+            Have a cable or serial console ready before you continue.
           </Note>
           <DialogFooter>
             <Button

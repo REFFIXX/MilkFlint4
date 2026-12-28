@@ -202,7 +202,7 @@ export function validateSsh(form: SshForm, keyCount: number, taken: readonly num
   const portErr = validatePort(form.port, taken, savedPort);
   if (portErr !== undefined) e.port = portErr;
   if ((!form.passwordAuth || !form.rootPasswordAuth) && !canDisablePasswordAuth(keyCount)) {
-    e.passwordAuth = 'Add an SSH key before turning off password logins, or you could lock yourself out.';
+    e.passwordAuth = 'Add an SSH key before you turn off password sign-in, or you could lock yourself out.';
   }
   return e;
 }

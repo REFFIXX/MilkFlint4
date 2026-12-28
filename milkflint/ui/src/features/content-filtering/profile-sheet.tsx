@@ -81,7 +81,7 @@ export function ProfileSheet({
           }}
           title="Custom filtering for this person"
           {...explain(
-            'Overrides global category, SafeSearch and app settings specifically for their devices. When off, their devices follow the network-wide policy (or Device Control SafeSearch only).',
+            'Replaces the network’s category, SafeSearch and app settings for this person’s devices. When off, their devices follow the network-wide policy (or Device Control SafeSearch only).',
             [`milkflint.cf_${person.id}.enabled`],
           )}
         />
@@ -104,7 +104,7 @@ export function ProfileSheet({
               setForm((f) => ({ ...f, enabled: true, preset: 'custom', adult }));
             }}
             title="Block adult content"
-            hint="Uses AdGuard Home parental filtering for adult sites."
+            hint="Uses AdGuard Home’s parental filter."
           />
           <SwitchRow
             id={`${id}-malware`}
@@ -113,7 +113,7 @@ export function ProfileSheet({
               setForm((f) => ({ ...f, enabled: true, preset: 'custom', malware }));
             }}
             title="Block malware & phishing"
-            hint="Protects their devices against malicious domains and scams."
+            hint="Blocks malicious domains and scams on their devices."
           />
           <SwitchRow
             id={`${id}-ads`}
@@ -122,7 +122,7 @@ export function ProfileSheet({
               setForm((f) => ({ ...f, enabled: true, preset: 'custom', ads }));
             }}
             title="Block ads & trackers"
-            hint="Enables configured network blocklists for this person."
+            hint="Applies the network’s blocklists to this person."
           />
           <div className="grid gap-2">
             <SwitchRow
@@ -132,7 +132,7 @@ export function ProfileSheet({
                 setForm((f) => ({ ...f, enabled: true, preset: 'custom', safeSearch }));
               }}
               title="SafeSearch & YouTube Restricted Mode"
-              hint="Enforces safe results on search engines and YouTube."
+              hint="Forces safe results on search engines and YouTube."
             />
             <SafeSearchEnginesPicker
               enabled={form.safeSearch}
@@ -167,7 +167,7 @@ export function ProfileSheet({
         <div className="grid gap-4 rounded-lg border p-3">
           <DomainListEditor
             label="Always block for this person"
-            hint="Blocks these domains and their subdomains only for their devices."
+            hint="Blocks these domains and their subdomains on their devices only."
             placeholder="e.g. discord.com"
             domains={form.blockDomains}
             onChange={(blockDomains) => {
@@ -176,7 +176,7 @@ export function ProfileSheet({
           />
           <DomainListEditor
             label="Always allow for this person"
-            hint="Allows these domains even if matched by a category or blocklist."
+            hint="Allows these domains even if a category or blocklist blocks them."
             placeholder="e.g. scratch.mit.edu"
             domains={form.allowDomains}
             onChange={(allowDomains) => {

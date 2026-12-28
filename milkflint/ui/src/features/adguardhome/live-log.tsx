@@ -49,7 +49,7 @@ export function LiveLogCard(): ReactElement {
     <Card>
       <CardHeading
         title="Live log"
-        description="Each name that a device looks up, as it comes in. It reads only while this page is open. The whole log is in AdGuard Home’s own web interface."
+        description="Each name a device looks up, as it comes in. The whole log is in AdGuard Home’s web interface."
         status={live ? (search === '' ? 'New lookups show within 3 seconds' : 'Searches again every 10 seconds') : 'Paused'}
         action={
           <Button
@@ -125,12 +125,12 @@ function Rows({ live, search, blocked }: { live: boolean; search: string; blocke
       trouble ?? (
         <p className="text-sm text-muted-foreground">
           {off
-            ? 'The query log is turned off in AdGuard Home. You turn it on in its own web interface, under Settings, General settings.'
+            ? 'The query log is off. Turn it on in AdGuard Home’s web interface, under Settings, General settings.'
             : search !== ''
               ? `Nothing in the log for “${search}”.`
               : blocked
                 ? 'Nothing blocked yet.'
-                : 'No lookups yet. Open a site on a device at home, and it shows here.'}
+                : 'No lookups yet. Open a site on a device at home and it shows here.'}
         </p>
       )
     );

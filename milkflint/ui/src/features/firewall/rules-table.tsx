@@ -577,12 +577,12 @@ export function RulesTable({
         </div>
       </Card>
       <p className="hidden max-w-prose text-xs text-muted-foreground lg:block">
-        Within a chain the first matching rule wins: drag the grip to reorder (or focus it and use ↑ ↓). Click a rule to edit or
+        The first matching rule in a chain decides. Drag the grip to reorder, or focus it and use ↑ ↓. Click a rule to edit or
         delete it. Hits count since the firewall last started.
       </p>
       <p className="text-xs text-muted-foreground lg:hidden">
-        Within a chain the first matching rule wins: move a rule with its arrows. Its edit button opens it, to change or delete
-        it. Hits count since the firewall last started.
+        The first matching rule in a chain decides. Move a rule with its arrows, and use its edit button to change or delete it.
+        Hits count since the firewall last started.
       </p>
     </div>
   );

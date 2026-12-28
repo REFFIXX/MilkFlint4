@@ -31,7 +31,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
     <Card id={id} className="scroll-mt-6">
       <CardHeading
         title="HTTPS"
-        description="An encrypted connection to MilkFlint, with the router’s own certificate. On by default, as on OpenWrt."
+        description="An encrypted connection to MilkFlint, with the router’s own certificate."
         action={
           <Switch
             checked={form.https}
@@ -50,7 +50,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
             id="https-redirect"
             label="Always use HTTPS"
             {...explain(
-              'Opening the router’s HTTP address sends you on to HTTPS. Off, HTTP keeps working beside HTTPS; on, every request is redirected so nothing crosses the network unencrypted.',
+              'Opening the router’s HTTP address sends you on to HTTPS. When off, HTTP keeps working beside HTTPS.',
               ['uhttpd.main.redirect_https'],
               { recommended: 'On' },
             )}
@@ -69,7 +69,7 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
           <Note
             tone="warning"
             icon={<TriangleAlertIcon />}
-            title={form.https ? 'Set to on, but not served' : 'Can’t be turned on here'}
+            title={form.https ? 'On, but not working' : 'Can’t be turned on here'}
             className="border-t pt-3"
           >
             {cantServeText(status)}{' '}
@@ -81,9 +81,9 @@ export function HttpsCard({ h, id }: { h: Https; id: string }): ReactElement | n
         )}
         {serve && form.https && (
           <Note tone="info" icon={<InfoIcon />} className="border-t pt-3">
-            The first time, your browser warns that the connection isn’t private: the certificate is the router’s own, not one
-            from an authority browsers know. Check that the fingerprint it shows matches the one under Certificate, then continue.
-            Each address (and each browser) asks once.
+            The first time, your browser warns that the connection isn’t private, because the router made its certificate itself.
+            Check that the fingerprint it shows matches the one under Certificate, then continue. Each browser asks once for each
+            address.
           </Note>
         )}
       </CardContent>
@@ -144,10 +144,10 @@ export function CertificateCard({ h }: { h: Https }): ReactElement | null {
                 >
                   Reload it
                 </button>{' '}
-                in a few seconds: your browser asks about the new certificate, and you sign in again.
+                in a few seconds. Your browser asks about the new certificate, and you sign in again.
               </>
             ) : (
-              'The web server restarts with it in a few seconds; its fingerprint shows here then.'
+              'The web server restarts with it in a few seconds. Its fingerprint then shows here.'
             )}
           </Note>
         )}
@@ -157,7 +157,7 @@ export function CertificateCard({ h }: { h: Https }): ReactElement | null {
           </Note>
         )}
         {!present ? (
-          <p className="text-sm text-muted-foreground">None yet. The web server makes one as it starts with HTTPS on.</p>
+          <p className="text-sm text-muted-foreground">None yet. The web server makes one when it starts with HTTPS on.</p>
         ) : (
           <div className="flex flex-col">
             {fingerprint !== undefined && (
@@ -187,7 +187,7 @@ export function CertificateCard({ h }: { h: Https }): ReactElement | null {
           </div>
         )}
         {expired && canRenew && (
-          <p className="text-sm text-muted-foreground">Browsers warn about an expired certificate: make a new one.</p>
+          <p className="text-sm text-muted-foreground">Browsers warn about an expired certificate. Make a new one.</p>
         )}
       </CardContent>
       <Dialog
@@ -200,8 +200,8 @@ export function CertificateCard({ h }: { h: Https }): ReactElement | null {
           <DialogHeader>
             <DialogTitle>Make a new certificate?</DialogTitle>
             <DialogDescription>
-              The router replaces its certificate and restarts its web server, which takes a few seconds. Browsers that accepted
-              the old one ask again, with the new fingerprint.
+              The router replaces its certificate and restarts its web server, which takes a few seconds. Browsers then ask again,
+              with the new fingerprint.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -227,7 +227,7 @@ export function Moved({ url, fingerprint }: { url: string; fingerprint: string |
   return (
     <Alert variant="info">
       <LockIcon />
-      <AlertTitle>Saved: carry on over {https ? 'HTTPS' : 'HTTP'}</AlertTitle>
+      <AlertTitle>Saved. Continue over {https ? 'HTTPS' : 'HTTP'}</AlertTitle>
       <AlertDescription>
         <p>
           Open{' '}

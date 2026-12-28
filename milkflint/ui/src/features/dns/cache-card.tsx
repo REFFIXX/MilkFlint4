@@ -75,7 +75,7 @@ export function CacheCard({
         id="dns-quick"
         label="Keep using expired answers"
         {...explain(
-          'Devices get the old answer at once while the router fetches a new one. Rarely, a site that has just moved won’t load first time; reloading fixes it.',
+          'Devices get the old answer at once while the router fetches a new one. Rarely, a site that has just moved won’t load the first time. Reloading fixes that.',
           proxy ? ['dnsproxy.cache.enabled', 'dnsproxy.cache.cache_optimistic'] : [`${DNSMASQ}.use_stale_cache`],
         )}
       >
@@ -122,14 +122,8 @@ export function CacheCard({
     <Card>
       <CardHeading
         title="DNS cache"
-        description={
-          form.cacheOn ? 'The router remembers the answers it gets, so repeat lookups don’t wait for the DNS server.' : undefined
-        }
-        status={
-          form.cacheOn
-            ? undefined
-            : 'Off: every lookup goes out to the DNS server, and devices wait for the answer each time. Turn it on with the switch.'
-        }
+        description={form.cacheOn ? 'The router remembers answers, so repeat lookups don’t wait for the DNS server.' : undefined}
+        status={form.cacheOn ? undefined : 'Every lookup goes out to the DNS server, and devices wait for the answer each time.'}
         action={
           <Switch
             id="dns-cache-on"
@@ -145,13 +139,13 @@ export function CacheCard({
         <CardContent className="flex flex-col gap-4">
           {form.devices.own && (
             <Note tone="info" icon={<InfoIcon />}>
-              Your devices ask another server, so only lookups that still reach the router use this cache.
+              Your devices ask another server. Only lookups that still reach the router use this cache.
             </Note>
           )}
           {adguard && !form.devices.own && (
             <Note tone="info" icon={<InfoIcon />}>
-              AdGuard Home keeps a small cache of its own in front of this one, so your devices’ repeat lookups don’t wait for the
-              round trip to it. This one keeps what AdGuard Home passes on, and the router’s own lookups.
+              AdGuard Home keeps a small cache of its own for your devices’ repeat lookups. This one covers what AdGuard Home
+              passes on and the router’s own lookups.
             </Note>
           )}
           <section aria-labelledby="dns-keeps" className="flex flex-col">

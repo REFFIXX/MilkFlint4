@@ -204,8 +204,8 @@ export function StatusCard({
       >
         <span>
           {on && !ap
-            ? `Blocked connections per five minutes, over the last day${drops?.source === 'log' ? ': the ones logged (turn on counting for all of them, in Advanced)' : ''}.`
-            : 'Blocked connections, per five minutes, show here while banIP is on.'}
+            ? `Blocked connections per five minutes, over the last day${drops?.source === 'log' ? '. Only logged ones are shown. To see all, turn on counting in Advanced' : ''}.`
+            : 'Blocked connections per five minutes show here while banIP is on.'}
         </span>
         {/* as apk, LuCI's Software page and banIP's own status give it: the -rN is banIP's update number */}
         {s.version !== null && s.version !== undefined && <span>banIP {s.version}</span>}

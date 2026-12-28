@@ -17,9 +17,9 @@ export interface FeedForm {
 /** What's wrong with the form, field by field (banIP's own checks: name, description, addresses, rule, flag). */
 export function checkFeedForm(f: FeedForm, taken: readonly string[], editing: boolean): Partial<Record<keyof FeedForm, string>> {
   const e: Partial<Record<keyof FeedForm, string>> = {};
-  if (!/^[a-z0-9]{3,15}$/.test(f.name)) e.name = '3 to 15 small letters or digits.';
-  else if (!editing && taken.includes(f.name)) e.name = 'There’s a list of that name already.';
-  else if (f.name === 'allowlist' || f.name === 'blocklist') e.name = 'That one is banIP’s own.';
+  if (!/^[a-z0-9]{3,15}$/.test(f.name)) e.name = '3 to 15 lowercase letters or digits.';
+  else if (!editing && taken.includes(f.name)) e.name = 'There’s already a list of that name.';
+  else if (f.name === 'allowlist' || f.name === 'blocklist') e.name = 'banIP has a list of that name.';
   if (f.descr.trim().length < 3 || f.descr.length > 40 || /["\\]/.test(f.descr)) e.descr = '3 to 40 characters, without " or \\.';
   if (f.url_4 === '' && f.url_6 === '') e.url_4 = 'At least one address, for IPv4 or IPv6.';
   if (f.url_4 !== '' && !URL.test(f.url_4)) e.url_4 = 'A web address (http or https), without spaces.';

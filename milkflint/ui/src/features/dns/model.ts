@@ -151,7 +151,7 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
     if (f.pair !== 'one') {
       if (f.backup === 'custom' && !ok(f.backupCustom)) form.backupCustom = message;
       if (f.backup !== 'custom' && f.backup === f.provider) {
-        form.backup = 'Pick another provider: an outage usually takes all of one provider’s servers down together.';
+        form.backup = 'Pick another provider. An outage usually takes down all of one provider’s servers together.';
       }
     }
   }

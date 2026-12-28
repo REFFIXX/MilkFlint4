@@ -60,7 +60,7 @@ export function NoWireGuard({ onDone }: { onDone: () => void }): ReactElement {
     <NeedsPackage
       page="wireguard"
       name="WireGuard"
-      what="WireGuard is a fast and safe VPN, for a way home from outside and for a VPN provider."
+      what="A fast and safe VPN, to reach home from outside or to use a VPN provider."
       onDone={onDone}
     >
       <Alert>
@@ -68,8 +68,8 @@ export function NoWireGuard({ onDone }: { onDone: () => void }): ReactElement {
         <AlertTitle>WireGuard isn’t installed</AlertTitle>
         <AlertDescription>
           <p>
-            This router’s image has no WireGuard (kmod-wireguard and wireguard-tools), or not the VPN pages’ part of the web
-            interface. MilkFlint’s releases include both: upgrade to get them.
+            This router’s image lacks WireGuard (kmod-wireguard and wireguard-tools) or the web interface’s part for the VPN
+            pages. MilkFlint’s releases include both. Upgrade to get them.
           </p>
           <Button size="sm" className="mt-2" asChild>
             <a href={href('upgrade')}>

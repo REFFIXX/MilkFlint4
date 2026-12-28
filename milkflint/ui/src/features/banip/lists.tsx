@@ -48,15 +48,15 @@ function download(name: string, text: string): void {
 const TEXT: Record<ListName, { title: string; description: string; empty: string; icon: typeof ShieldCheckIcon }> = {
   allowlist: {
     title: 'Allowlist',
-    description: 'Always let through, ahead of every list: addresses, networks, devices (MAC addresses) and domain names.',
+    description: 'Addresses, networks, devices (MAC addresses) and domain names that no list blocks.',
     empty:
-      'Nothing allowed yet. Add an address that a list blocks by mistake, or use Always allow from a lookup or the Activity tab.',
+      'Nothing allowed yet. Add an address that a list blocks by mistake, or use Always allow in a lookup or on the Activity tab.',
     icon: ShieldCheckIcon,
   },
   blocklist: {
     title: 'Blocklist',
-    description: 'Always blocked, both ways. A device’s MAC address here loses its internet access (not the router’s pages).',
-    empty: 'Nothing blocked by hand yet. banIP’s log monitor adds addresses here too, when they fail to sign in.',
+    description: 'Always blocked, both ways. A device listed by MAC address loses its internet access (not the router’s pages).',
+    empty: 'Nothing on the blocklist yet. banIP’s log monitor also adds addresses that fail to sign in.',
     icon: ShieldXIcon,
   },
 };
@@ -139,10 +139,10 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
           nothingChanged: false,
           note:
             r.pending === true
-              ? `Saved. With big lists loaded, the change takes a few seconds to reach them (${String(r.added ?? 0)} to add, ${String(r.removed ?? 0)} to take out).`
+              ? `Saved. With big lists loaded, the change takes a few seconds to apply (${String(r.added ?? 0)} to add, ${String(r.removed ?? 0)} to remove).`
               : r.applied === true
-                ? `In effect now: ${String(r.added ?? 0)} added, ${String(r.removed ?? 0)} taken out of the loaded lists.`
-                : 'Saved: banIP reads it when it next starts.',
+                ? `In effect now: ${String(r.added ?? 0)} added, ${String(r.removed ?? 0)} removed from the loaded lists.`
+                : 'Saved. banIP reads it at its next start.',
         });
         load();
         onSaved();
@@ -210,7 +210,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
               setState({ phase: 'applying' });
               listEntry(list, 'add', quick.trim()).then(
                 () => {
-                  setState({ phase: 'done', nothingChanged: false, note: 'Added, and in effect now.' });
+                  setState({ phase: 'done', nothingChanged: false, note: 'Added and in effect.' });
                   setQuick('');
                   load();
                 },
@@ -244,8 +244,8 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
         )}
         {tooBig ? (
           <p className="text-sm text-muted-foreground">
-            This list is too big to edit here ({formatNumber(Math.round(saved.length / 1024))} KB). Export it to look through it;
-            adding one entry above still works.
+            This list is too big to edit here ({formatNumber(Math.round(saved.length / 1024))} KB). Export it to look through it.
+            You can still add single entries above.
           </p>
         ) : (
           <div className="flex h-80 overflow-hidden rounded-md border bg-card focus-within:ring-2 focus-within:ring-ring">
@@ -301,14 +301,14 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
             .join(', ')
             .replace(/^$/, 'Empty')}
           {summary.managed > 0 &&
-            `. ${String(summary.managed)} kept up by MilkFlint and banIP (your networks, the internet connection): changes to those come back`}
+            `. ${String(summary.managed)} belong to MilkFlint and banIP (your networks, the internet connection) and come back if you change them`}
           .
         </p>
         {problems.length > 0 && (
           <ul className="flex flex-col gap-1 text-xs text-destructive">
             {problems.slice(0, 5).map((p) => (
               <li key={p.line}>
-                Line {p.line}: {ENTRY_PROBLEMS[p.e.reason ?? 'unknown'] ?? 'Not an entry banIP takes.'}
+                Line {p.line}: {ENTRY_PROBLEMS[p.e.reason ?? 'unknown'] ?? 'banIP doesn’t accept this.'}
               </li>
             ))}
             {problems.length > 5 && <li>And {problems.length - 5} more.</li>}
@@ -321,7 +321,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
               .slice(0, 3)
               .map((x) => `${x.value} is on your own network (${x.iface})`)
               .join('; ')}
-            : the router won’t save that.
+            , so the router won’t save it.
           </p>
         )}
         {dirty && (
@@ -357,8 +357,8 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
           <DialogHeader>
             <DialogTitle>Import into the {list}</DialogTitle>
             <DialogDescription>
-              {formatNumber((importing ?? '').split('\n').filter((l) => l.trim() !== '').length)} lines. Add them to what’s there,
-              or replace it? Nothing is saved until you save.
+              {formatNumber((importing ?? '').split('\n').filter((l) => l.trim() !== '').length)} lines. Add them to the list, or
+              replace it? Nothing is saved until you save.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -413,7 +413,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
         setState({
           phase: 'done',
           nothingChanged: false,
-          note: c.enabled === true ? 'banIP is loading its lists again with these.' : undefined,
+          note: c.enabled === true ? 'banIP is loading its lists again.' : undefined,
         });
         onSaved();
       },
@@ -432,7 +432,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
             id="banip-autoallow"
             label="Keep it up to date"
             {...explain(
-              'Adds your internet connection’s own addresses and resolved allowlist domains at each update so you do not accidentally lock yourself out.',
+              'Adds your internet connection’s addresses and the addresses of allowlist domains at each update, so you don’t lock yourself out.',
               ['banip.global.ban_autoallowlist'],
               { recommended: 'On' },
             )}
@@ -449,7 +449,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
             id="banip-uplink"
             label="Your internet connection"
             {...explain(
-              'Prevents blocking your ISP gateway or uplink subnet. Selecting Its whole subnet is banIP’s safest default.',
+              'Keeps your provider’s gateway or subnet from being blocked. Its whole subnet is the safest choice and banIP’s default.',
               ['banip.global.ban_autoallowuplink'],
               { recommended: 'Its whole subnet' },
             )}
@@ -474,7 +474,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           <Field
             id="banip-allowurl"
             label="Allowlists from the internet"
-            hint="Web addresses of lists to allow as well, e.g. a country’s networks in allowlist-only mode."
+            hint="Web addresses of more lists to allow, e.g. a country’s networks in allowlist-only mode."
           >
             <div className="flex flex-col gap-2">
               {urls.map((u) => (
@@ -528,7 +528,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
             id="banip-only"
             label="Allowlist only"
             {...explain(
-              'Blocks the entire internet except entries on your allowlist, both ways. Only turn this on for a tightly locked-down router or device set.',
+              'Blocks the whole internet, both ways, except the entries on your allowlist. Turn it on only for a tightly locked-down router or set of devices.',
               ['banip.global.ban_allowlistonly'],
               { recommended: 'Off for normal home networks' },
             )}
@@ -546,7 +546,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
             <Field
               id="banip-monitorallowed"
               label="Watch allowed addresses too"
-              hint="The log monitor may block an attacker inside an allowed range; your own allowlist entries stay exempt."
+              hint="The log monitor may block an attacker inside an allowed range. Your own allowlist entries are never blocked."
             >
               <Switch
                 id="banip-monitorallowed"
@@ -580,8 +580,8 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           <DialogHeader>
             <DialogTitle>Block everything but the allowlist?</DialogTitle>
             <DialogDescription>
-              Every device loses the internet except the addresses in your allowlist (and its lists from the internet), both ways.
-              The router itself, its pages and WireGuard keep working.
+              Every device loses the internet, both ways, except for the addresses on your allowlist and its lists from the
+              internet. The router, its pages and WireGuard keep working.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

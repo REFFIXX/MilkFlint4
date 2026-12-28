@@ -228,7 +228,7 @@ function FallbackCard({
     <Card>
       <CardHeading
         title="If it stops answering"
-        description="When AdGuard Home crashes or hangs after it has started. While it starts (after a reboot, or a change made here), the router answers your devices’ lookups itself, unfiltered, either way."
+        description="Applies when AdGuard Home crashes or hangs. While it starts, the router always answers your devices’ lookups itself, unfiltered."
         action={
           <Switch
             aria-label="Answer them unfiltered"
@@ -249,13 +249,12 @@ function FallbackCard({
           {on ? (
             <>
               <span className="font-medium">Answer them unfiltered.</span> The router answers your devices’ lookups itself until
-              AdGuard Home is back: the internet keeps working, but ads and trackers get through meanwhile.
+              AdGuard Home is back. The internet keeps working, but ads and trackers get through.
             </>
           ) : (
             <>
-              <span className="font-medium">Let them fail.</span> Your devices’ lookups keep going to AdGuard Home and fail until
-              it’s back, so nothing gets through unfiltered, but nothing new loads either. A stopped AdGuard Home is started again
-              every 30 seconds. Turn this on to have the router answer them meanwhile.
+              <span className="font-medium">Let them fail.</span> Your devices’ lookups fail until AdGuard Home is back. Nothing
+              gets through unfiltered, but nothing new loads either. Turn this on to let the router answer instead.
             </>
           )}
         </p>
@@ -288,10 +287,10 @@ function SignInCard({
             <Label htmlFor="agh-router-login">Use router login</Label>
             <p className="max-w-prose text-xs text-muted-foreground">
               {switchOn
-                ? 'Opening AdGuard Home from this page signs you in for an hour, and signing out here signs you out there too. Direct sign-in at its address stays locked, so there’s no second password to keep.'
+                ? 'Opening AdGuard Home from this page signs you in for an hour. Signing out here signs you out there too. You can’t sign in directly at its address.'
                 : routerLogin
-                  ? 'Still on until you save a separate user name and password below. Switch back on to keep using your router login.'
-                  : 'Turn on to sign straight in from this page with your router login instead of keeping a separate password. Direct sign-in at its address will be locked.'}
+                  ? 'Router login stays on until you save a separate user name and password below.'
+                  : 'Turn on to sign in from this page with your router login instead of a separate password. You then can’t sign in directly at its address.'}
             </p>
           </div>
           <Switch
@@ -307,7 +306,7 @@ function SignInCard({
                 run(
                   'router_login',
                   enableRouterLogin,
-                  'Saved: open AdGuard Home from this page to sign in with your router login.',
+                  'Saved. Open AdGuard Home from this page to sign in with your router login.',
                 );
               }
             }}
@@ -319,8 +318,8 @@ function SignInCard({
           <div className="flex flex-col gap-3 border-t pt-4">
             <p className="max-w-prose text-sm text-muted-foreground">
               {routerLogin
-                ? 'Set a user name and password for AdGuard Home’s web interface and third-party apps. Saving turns off router login and restarts AdGuard Home; the router answers DNS meanwhile.'
-                : 'Change the user name or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home; the router answers DNS meanwhile.'}
+                ? 'Set a user name and password for AdGuard Home’s web interface and third-party apps. Saving turns off router login and restarts AdGuard Home. The router answers lookups meanwhile.'
+                : 'Change the user name or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home. The router answers lookups meanwhile.'}
             </p>
             <CredentialsForm
               key={s.user ?? ''}
@@ -331,7 +330,7 @@ function SignInCard({
                 run(
                   'credentials',
                   () => setCredentials(c.user, c.password),
-                  'Saved: sign in to AdGuard Home with the new password.',
+                  'Saved. Sign in to AdGuard Home with the new password.',
                 );
               }}
             />
@@ -352,19 +351,19 @@ function SetupSection({
   run: (what: string, fn: () => Promise<unknown>, done?: string) => void;
 }): ReactElement {
   const [routerLogin, setRouterLogin] = useState(defaultRouterLogin);
-  const doneNote = 'AdGuard Home is on. It answers once it has started; choose its lists in its web interface.';
+  const doneNote = 'AdGuard Home is on and starting. Choose its lists in its web interface.';
   return (
     <div className="flex flex-col gap-4 border-t px-5 pt-4 pb-5">
       <p className="max-w-prose text-sm">
-        Your devices keep asking the router, which sends their lookups through AdGuard Home. You choose the lists in its web
-        interface. If it stops answering, lookups fail until it’s back, unless you let the router answer them meanwhile.
+        The router sends your devices’ lookups through AdGuard Home. You choose the lists in its web interface. If it stops
+        answering, lookups fail until it’s back, unless you let the router answer them meanwhile.
       </p>
       <div className="flex items-start justify-between gap-4 border-t pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Label htmlFor="agh-setup-router-login">Use router login</Label>
           <p className="max-w-prose text-xs text-muted-foreground">
             {routerLogin
-              ? 'Opening AdGuard Home from this page signs you straight in using your router session. Direct sign-in at its address stays locked.'
+              ? 'Opening AdGuard Home from this page signs you in with your router login. You can’t sign in directly at its address.'
               : 'Set a separate user name and password for AdGuard Home’s web interface and third-party apps.'}
           </p>
         </div>
@@ -437,7 +436,7 @@ function OwnersCard({ s, header }: { s: AdGuardStatus; header: ReactElement }): 
             </Button>
           )}
           <p className="max-w-prose min-w-0 text-sm text-muted-foreground">
-            Its lists, rules, and numbers are there. Content Filtering and the numbers on Home need an AdGuard Home that this page
+            Its lists, rules and numbers are there. Content Filtering and the numbers on Home need an AdGuard Home that this page
             set up.
           </p>
         </div>
@@ -519,7 +518,7 @@ function Answer({
             label="AdGuard Home"
             className="py-0"
             {...explain(
-              'This starts AdGuard Home, the program that answers DNS lookups. Content filter is a separate switch: it chooses adult sites, ads, SafeSearch and app blocks, and it only applies while this program is running. Turning this off leaves those choices saved, and the router answers lookups itself until AdGuard Home is back. Turning Content filter off leaves AdGuard Home running, including lists you added on its own page.',
+              'AdGuard Home answers and filters your devices’ DNS lookups. The Content filter switch is separate and only works while AdGuard Home is on. Turning AdGuard Home off keeps your filter choices, and the router answers lookups itself. Turning Content filter off keeps AdGuard Home running with the lists you added there.',
               ['adguardhome.config.enabled'],
             )}
           >
@@ -536,8 +535,8 @@ function Answer({
         )}
         {configured && !ap && !on && (
           <p className="max-w-prose text-sm">
-            Turning it on starts it with the lists you chose in it. It runs as a program of its own, using some of the router’s
-            memory, and until it answers, the router answers lookups itself, unfiltered.
+            Turning it on starts AdGuard Home with the lists you chose in it. It uses some of the router’s memory. Until it
+            answers, the router answers lookups itself, unfiltered.
           </p>
         )}
       </div>
@@ -582,18 +581,18 @@ function Answer({
             </Button>
           )}
           <p className="min-w-0 text-sm text-muted-foreground">
-            Its lists and rules are set there:{' '}
-            <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from your home network
+            Set its lists and rules at <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from
+            your home network
             {around?.remoteAdmin === true ? ' and WireGuard' : ''}.{' '}
             {routerLogin ? (
               <>
                 {offHost === undefined ? (
-                  'Open it from here to sign straight in with your router login.'
+                  'Open it from here to sign in with your router login.'
                 ) : (
                   <>
-                    Opened from here, its sign-in can’t reach it: the router login carries over only from the router’s home
-                    address. Open this page at <span className="font-mono text-xs text-foreground">http://{offHost}/</span>{' '}
-                    (signing in there), then open AdGuard Home from it.
+                    The router login only works from the router’s home address. Open this page at{' '}
+                    <span className="font-mono text-xs text-foreground">http://{offHost}/</span> and sign in there, then open
+                    AdGuard Home.
                   </>
                 )}
               </>
@@ -634,7 +633,7 @@ export function AdGuardHomePage(): ReactElement {
   const header = (
     <PageHeader
       title="AdGuard Home"
-      description="Blocks ads and trackers for every device on your networks, with the lists and rules you choose in its own web interface."
+      description="Blocks ads and trackers for every device on your networks, with the lists and rules you choose."
     />
   );
   if (s === undefined) {
@@ -660,8 +659,8 @@ export function AdGuardHomePage(): ReactElement {
             <AlertTitle>Not in this firmware</AlertTitle>
             <AlertDescription>
               <p>
-                AdGuard Home’s package isn’t installed on this router. MilkFlint’s releases include it, off until you turn it on:
-                upgrade to get it. Until then, the DNS page can send lookups to a filtering DNS service instead.
+                AdGuard Home isn’t installed on this router. MilkFlint’s releases include it, so upgrade to get it. Until then,
+                you can choose a filtering DNS service on the DNS page.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" asChild>
@@ -697,7 +696,7 @@ export function AdGuardHomePage(): ReactElement {
       className="mt-2 w-fit"
       disabled={busy !== undefined}
       onClick={() => {
-        run('repair', repairAdGuard, 'Put back. AdGuard Home restarted; the router answered DNS itself meanwhile.');
+        run('repair', repairAdGuard, 'Restored. AdGuard Home restarted, and the router answered DNS itself meanwhile.');
       }}
     >
       {busy?.what === 'repair' ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} Put back
@@ -716,8 +715,8 @@ export function AdGuardHomePage(): ReactElement {
             <AlertTitle>Not used in access point mode</AlertTitle>
             <AlertDescription>
               <p>
-                Another router gives your devices their addresses and answers their DNS lookups, so AdGuard Home here would filter
-                nothing: it stays off. Run it on that router, or on another server your devices use.
+                The main router gives your devices their addresses and answers their DNS lookups, so AdGuard Home would filter
+                nothing here. Run it on the main router, or on another server your devices use.
               </p>
               <a href={href('mode')} className={`mt-1 inline-flex items-center gap-0.5 ${link}`}>
                 Operating Mode <ChevronRightIcon className="size-4" />
@@ -733,9 +732,9 @@ export function AdGuardHomePage(): ReactElement {
                 : 'AdGuard Home isn’t answering: lookups aren’t filtered'
             }
           >
-            Your devices still get answers, from the router itself, with the DNS page’s servers. MilkFlint sends their lookups
-            back to AdGuard Home once it answers
-            {s.reason === 'stopped' ? ', and starts it again every few minutes' : ''}. Its messages are on the{' '}
+            The router answers your devices’ lookups itself, with the servers on the DNS page. Filtering resumes once AdGuard Home
+            answers
+            {s.reason === 'stopped' ? '. The router tries to start it every few minutes' : ''}. Its messages are on the{' '}
             <a href={href('logs')} className={link}>
               Logs page
             </a>
@@ -750,9 +749,9 @@ export function AdGuardHomePage(): ReactElement {
                 : 'AdGuard Home isn’t answering: your devices’ lookups fail'
             }
           >
-            Nothing gets through unfiltered: their lookups keep going to AdGuard Home
-            {s.reason === 'stopped' ? ', which is started again every 30 seconds' : ''}, and work again once it answers. To keep
-            DNS working meanwhile, turn on “Answer them unfiltered” below. Its messages are on the{' '}
+            Lookups work again once AdGuard Home answers
+            {s.reason === 'stopped' ? '. The router tries to start it every 30 seconds' : ''}. To keep DNS working meanwhile, turn
+            on “Answer them unfiltered” below. Its messages are on the{' '}
             <a href={href('logs')} className={link}>
               Logs page
             </a>
@@ -784,8 +783,8 @@ export function AdGuardHomePage(): ReactElement {
         )}
         {!ap && on && around?.ownServer === true && (
           <Problem title="Your devices use another DNS server">
-            The DNS page tells your home network’s devices to ask another server on your network directly, so AdGuard Home on the
-            router doesn’t filter their lookups (only the guest networks’ and WireGuard’s).{' '}
+            The DNS page tells your home network’s devices to ask another server on your network directly. AdGuard Home on the
+            router filters only the lookups from guest networks and WireGuard.{' '}
             <a href={href('dns')} className={link}>
               DNS page
             </a>
@@ -814,8 +813,8 @@ export function AdGuardHomePage(): ReactElement {
               <div className="flex flex-col gap-4 py-4">
                 <ul className="flex max-w-4xl list-disc flex-col gap-2 pl-4 text-sm text-muted-foreground">
                   <li>
-                    Your devices keep asking the router (its own address, port 53): it hands their lookups to AdGuard Home with
-                    their own address, and AdGuard Home sends what it doesn’t block to the router’s DNS, which uses the{' '}
+                    Your devices ask the router, which hands their lookups to AdGuard Home. What AdGuard Home doesn’t block goes
+                    to the router’s DNS, which uses the{' '}
                     <a href={href('dns')} className={link}>
                       DNS page
                     </a>
@@ -826,12 +825,12 @@ export function AdGuardHomePage(): ReactElement {
                     work, but keep names in one place.
                   </li>
                   <li>
-                    AdGuard Home knows devices by address. To give one its own rules, give it an address that doesn’t change (a
-                    reservation on the{' '}
+                    AdGuard Home knows devices by address. To give a device its own rules, give it an address that doesn’t change
+                    (a reservation on the{' '}
                     <a href={href('clients')} className={link}>
                       Clients page
                     </a>
-                    ), or a whole network its rules by its subnet:
+                    ). To give a whole network its own rules, use its subnet:
                   </li>
                 </ul>
                 {rows.length > 0 && (
@@ -849,8 +848,8 @@ export function AdGuardHomePage(): ReactElement {
                   </div>
                 )}
                 <p className="max-w-4xl text-xs text-muted-foreground">
-                  WireGuard’s devices reach its web interface only when WireGuard lets them open the router’s pages. The guest
-                  networks and the internet never do.
+                  WireGuard devices can open its web interface only if WireGuard lets them open the router’s pages. Guest networks
+                  and the internet can’t open it.
                 </p>
               </div>
             </MoreSettings>

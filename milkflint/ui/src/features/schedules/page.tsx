@@ -241,7 +241,7 @@ function TaskRow({
 
 const timeZoneNote = (
   <>
-    Times are the router’s clock, in the time zone set on{' '}
+    Times use the router’s clock, in the time zone set on{' '}
     <a href={href('time')} className="font-medium link">
       Name &amp; time
     </a>
@@ -278,22 +278,17 @@ function TasksView({
   if (tasks.length === 0) {
     return (
       <Card>
-        <CardHeading
-          title="Nothing is scheduled"
-          description="A task runs at the same time on the days you pick, by the router’s clock."
-        />
+        <CardHeading title="Nothing is scheduled" description="A task runs at the same time on the days you pick." />
         <CardContent className="flex flex-col gap-5">
           <ul className="flex flex-col gap-2 text-sm">
             <li>
               <span className="font-medium">Restart the router</span>
-              <span className="text-muted-foreground">
-                : the internet and Wi-Fi drop for about a minute, then come back with the same settings.
-              </span>
+              <span className="text-muted-foreground">: the internet and Wi-Fi drop for about a minute.</span>
             </li>
             <li>
               <span className="font-medium">Turn Wi-Fi off, and on again</span>
               <span className="text-muted-foreground">
-                : wireless devices lose the network until it’s back on; wired ones keep it.
+                : wireless devices lose the network until it’s back on. Wired ones keep it.
               </span>
             </li>
           </ul>
@@ -339,7 +334,7 @@ function TasksView({
         title="Tasks"
         status={
           on.length === 0
-            ? 'All turned off: nothing will run.'
+            ? 'All turned off. Nothing will run.'
             : on.length <= 3
               ? `${on.map(sentence).join('. ')}.`
               : `${String(on.length)} of ${String(tasks.length)} turned on.`
@@ -398,9 +393,9 @@ function CrontabView({ text, setText, before }: { text: string; setText: (text: 
         title="Crontab"
         description={
           <>
-            <code className="font-mono text-xs">{CRONTAB}</code>, as cron reads it: a line per job, its minute, hour, day of the
+            <code className="font-mono text-xs">{CRONTAB}</code>, as cron reads it. Each line has a job’s minute, hour, day of the
             month, month and day of the week (<code className="font-mono text-xs">*</code> for any), then the command. A line
-            starting with <code className="font-mono text-xs">#</code> is a note, or a job switched off.
+            starting with <code className="font-mono text-xs">#</code> is a note, or a job that is turned off.
           </>
         }
       />
@@ -443,7 +438,7 @@ function CrontabView({ text, setText, before }: { text: string; setText: (text: 
             {problems.slice(0, 6).map((p) => (
               <li key={p.n} className={p.old ? 'text-muted-foreground' : 'text-destructive'}>
                 Line {p.n}: {p.error}
-                {p.old && ' (it was there already: cron skips it)'}
+                {p.old && ' (it was already there, and cron skips it)'}
               </li>
             ))}
             {problems.length > 6 && <li className="text-muted-foreground">and {problems.length - 6} more</li>}
@@ -456,7 +451,7 @@ function CrontabView({ text, setText, before }: { text: string; setText: (text: 
               <a href={href('banip')} className="font-medium link">
                 banIP page
               </a>
-              : a change to it here comes back.{' '}
+              . Changes to it here are undone.{' '}
             </>
           )}
           {timeZoneNote}
@@ -498,7 +493,7 @@ export function SchedulesPage(): ReactElement {
     <>
       <PageHeader
         title="Scheduled Tasks"
-        description="Restart the router, turn Wi-Fi off and on, or run your own commands at set times on the router’s clock."
+        description="Restart the router, turn Wi-Fi off and on, or run your own commands at set times."
         actions={
           data !== undefined && (
             <Segmented<View>

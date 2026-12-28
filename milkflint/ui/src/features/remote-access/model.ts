@@ -223,7 +223,7 @@ export function validate(f: ServerForm, d: ServerData): Errors {
     e['address'] = `Not the first or last address of its /${String(f.prefix)}.`;
   else {
     const c = clashes(ip, f.prefix, d);
-    if (c !== undefined) e['address'] = `It overlaps ${c === 'your home network' ? c : `the ${c} network`}: pick another.`;
+    if (c !== undefined) e['address'] = `It overlaps ${c === 'your home network' ? c : `the ${c} network`}. Pick another.`;
   }
   const endpoint = f.endpoint.trim();
   if (endpoint !== '' && ipToInt(endpoint) === undefined && !isIpv6(endpoint) && !HOSTNAME.test(endpoint))
@@ -368,11 +368,11 @@ export interface Line {
 
 /** What the settings set up, one line per part, for "What this sets up". */
 export function describe(f: ServerForm, d: ServerData): Line[] {
-  if (!f.enabled) return [{ ok: false, text: 'Off: no port is open on the internet side, and no device can connect.' }];
+  if (!f.enabled) return [{ ok: false, text: 'Off. No port is open on the internet side, and no device can connect.' }];
   return [
     {
       ok: true,
-      text: `Opens UDP port ${f.port} on the internet side, to the router only. WireGuard answers nothing without a device’s key, so the router still looks closed to scans.`,
+      text: `Opens UDP port ${f.port} on the internet side, to the router only. WireGuard answers only devices with a key, so the router still looks closed to scans.`,
     },
     {
       ok: f.internet,
@@ -389,8 +389,8 @@ export function describe(f: ServerForm, d: ServerData): Line[] {
     {
       ok: true,
       text: d.dnsIntercept
-        ? 'Devices ask this router for names (DNS), so the DNS page’s settings cover them, even ones set to use their own DNS.'
-        : 'Devices ask this router for names (DNS), so the DNS page’s settings cover them.',
+        ? 'Devices ask this router for names (DNS), even ones set to use their own DNS. The DNS page’s settings cover them.'
+        : 'Devices ask this router for names (DNS). The DNS page’s settings cover them.',
     },
   ];
 }
@@ -401,12 +401,12 @@ export function summary(before: ServerForm | undefined, after: ServerForm): stri
   if (after.enabled && before?.enabled !== true)
     out.push(`Opened UDP port ${after.port} on the internet side, to the router only.`);
   if (before?.enabled === true && !after.enabled)
-    out.push(`Closed UDP port ${before.port}: no device can connect until you turn it back on.`);
+    out.push(`Closed UDP port ${before.port}. No device can connect until you turn it back on.`);
   if (before?.enabled === true && after.enabled && before.port !== after.port) {
-    out.push(`Moved the open port from UDP ${before.port} to ${after.port}: every device needs its config again.`);
+    out.push(`Moved the open port from UDP ${before.port} to ${after.port}. Every device needs its config again.`);
   }
   if (before !== undefined && before.address !== after.address && before.peers.length > 0) {
-    out.push(`Moved the tunnel to ${subnetOf(after.address, after.prefix)}: every device needs its config again.`);
+    out.push(`Moved the tunnel to ${subnetOf(after.address, after.prefix)}. Every device needs its config again.`);
   }
   const flag = (key: 'internet' | 'lan' | 'admin' | 'between', yes: string, no: string): void => {
     if (before !== undefined && before[key] !== after[key]) out.push(after[key] ? yes : no);
@@ -421,12 +421,12 @@ export function summary(before: ServerForm | undefined, after: ServerForm): stri
   flag('between', 'Devices can now reach each other.', 'Devices can no longer reach each other.');
   for (const p of after.peers) {
     const old = before?.peers.find((x) => x.section === p.section);
-    if (old === undefined) out.push(`Added ${peerLabel(p)}: show its QR code to connect it.`);
+    if (old === undefined) out.push(`Added ${peerLabel(p)}. Show its QR code to connect it.`);
     else if (old.enabled !== p.enabled)
-      out.push(p.enabled ? `${peerLabel(p)} can connect again.` : `Paused ${peerLabel(p)}: it can’t connect.`);
+      out.push(p.enabled ? `${peerLabel(p)} can connect again.` : `Paused ${peerLabel(p)}. It can’t connect.`);
   }
   for (const p of before?.peers ?? [])
-    if (!after.peers.some((x) => x.section === p.section)) out.push(`Removed ${peerLabel(p)}: its key no longer works.`);
+    if (!after.peers.some((x) => x.section === p.section)) out.push(`Removed ${peerLabel(p)}. Its key no longer works.`);
   if (out.length === 0) out.push('Saved.');
   return out;
 }

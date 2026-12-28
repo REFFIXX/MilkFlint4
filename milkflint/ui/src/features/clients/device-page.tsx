@@ -67,7 +67,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
               label={way === 'down' ? 'Download' : 'Upload'}
               error={errors[way]}
               {...explain(
-                'The most this device gets from the internet. Copying between devices at home is not limited. Empty: no limit. While any device has a limit, hardware flow offloading is off, so a very fast line uses more of the router’s CPU.',
+                'The most this device gets from the internet. Copying between devices at home is not limited. Empty means no limit. While any device has a limit, hardware flow offloading is off, so a very fast line uses more of the router’s CPU.',
                 [`milkflint.@device_limit.${way}`],
                 { recommended: 'Empty' },
               )}
@@ -132,7 +132,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
     else if (other === undefined)
       text = on
         ? network === undefined || network === 'lan'
-          ? 'It is the only device in the VPN. Turn the VPN off on its own page.'
+          ? 'This is the only device in the VPN. Turn the VPN off on its own page.'
           : 'Its whole network goes through the VPN.'
         : 'Its network does not go through the VPN.';
     else text = on ? 'Its internet goes through the VPN.' : 'Its internet goes straight out.';
@@ -289,7 +289,7 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
           <CardContent>
             {blocked.error !== undefined && <p className="text-sm text-destructive">{errorMessage(blocked.error)}</p>}
             {blocked.data !== undefined && sites.length === 0 && (
-              <p className="text-sm text-muted-foreground">Nothing lately. AdGuard Home blocks and lists them when it is on.</p>
+              <p className="text-sm text-muted-foreground">Nothing lately. AdGuard Home lists what it blocks when it is on.</p>
             )}
             {sites.slice(0, 12).map((s) => (
               <InfoRow key={s.domain} label={s.domain}>

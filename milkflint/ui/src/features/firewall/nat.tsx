@@ -118,7 +118,7 @@ export function NatSheet({
   return (
     <EditorSheet
       title={nat === undefined ? 'New NAT rule' : (nat.name ?? 'Edit NAT rule')}
-      description="Which address traffic leaves with. Rarely needed: zones that share the router’s address already do it for everything."
+      description="Which address traffic leaves with. Rarely needed, because zones that share the router’s address already do it for everything."
       onClose={onClose}
       status={
         nat !== undefined &&
@@ -374,7 +374,7 @@ export function NatTable({
       }}
     />
   );
-  const empty = `None: ${masq.length === 0 ? 'no zone shares the router’s address' : `${masq.join(', ')} share${masq.length === 1 ? 's' : ''} the router’s address (masquerading)`}, which covers ordinary use.`;
+  const empty = `None. ${masq.length === 0 ? 'No zone shares the router’s address.' : `${masq.join(', ')} share${masq.length === 1 ? 's' : ''} the router’s address (masquerading), which covers ordinary use.`}`;
   return (
     <Card className="gap-0 overflow-hidden py-0">
       <div className="hidden overflow-x-auto lg:block">

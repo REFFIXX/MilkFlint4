@@ -135,8 +135,8 @@ test('a server that doesn’t check DNSSEC is warned about, as the main server o
   assert.match(dnssecWarning(pick('cleanbrowsing', 'Family Filter')) ?? '', /^CleanBrowsing Family Filter doesn’t check DNSSEC/);
   const cb = pick('cleanbrowsing', 'Security Filter');
   assert.equal(backupDnssecWarning(quad9, 'parallel'), undefined);
-  assert.match(backupDnssecWarning(cb, 'parallel') ?? '', /with both asked at once/);
-  assert.match(backupDnssecWarning(cb, 'fallback') ?? '', /while the main server isn’t answering/);
+  assert.match(backupDnssecWarning(cb, 'parallel') ?? '', /With both asked at once/);
+  assert.match(backupDnssecWarning(cb, 'fallback') ?? '', /While the main server isn’t answering/);
 });
 
 test('plain DNS: one server is all its addresses, two the first of each, the main one’s first', () => {
@@ -172,7 +172,7 @@ test('short names, and the page’s sentence for each setup', () => {
   assert.equal(describe('encrypted', cloudflare, undefined, 'one'), 'Lookups go encrypted to Cloudflare.');
   assert.equal(
     describe('encrypted', cloudflare, google, 'parallel'),
-    'Each lookup goes encrypted to Cloudflare and Google at once; the first answer is used.',
+    'Each lookup goes encrypted to Cloudflare and Google at once, and the first answer is used.',
   );
   assert.equal(
     describe('encrypted', cloudflare, google, 'fallback'),

@@ -132,27 +132,27 @@ export const CURATED_BLOCKLISTS: readonly CuratedListSpec[] = [
   {
     id: 'adult',
     label: 'Adult & NSFW domains',
-    hint: 'HaGeZi NSFW blocklist — deep domain coverage beyond standard parental DNS.',
+    hint: 'HaGeZi NSFW blocklist. Covers more domains than standard parental DNS.',
   },
   {
     id: 'gambling',
     label: 'Gambling domains',
-    hint: 'HaGeZi Gambling Mini — blocks casinos, betting sites and sportsbooks.',
+    hint: 'HaGeZi Gambling Mini. Blocks casinos, betting sites and sportsbooks.',
   },
   {
     id: 'malware',
     label: 'Malware & phishing',
-    hint: 'HaGeZi Threat Intelligence Mini — blocks active malware and phishing hosts.',
+    hint: 'HaGeZi Threat Intelligence Mini. Blocks active malware and phishing hosts.',
   },
   {
     id: 'ads',
     label: 'Ads, trackers & telemetry',
-    hint: 'HaGeZi Pro Mini — blocks advertising, trackers and device telemetry.',
+    hint: 'HaGeZi Pro Mini. Blocks advertising, trackers and device telemetry.',
   },
   {
     id: 'doh_bypass',
     label: 'Public DoH & proxy bypass',
-    hint: 'HaGeZi DoH/VPN/Proxy Bypass — closes encrypted DNS endpoints by domain name.',
+    hint: 'HaGeZi DoH/VPN/Proxy Bypass. Blocks encrypted DNS servers by domain name.',
   },
 ] as const;
 
@@ -246,7 +246,7 @@ export const PRESET_DESCRIPTIONS: Record<
   Exclude<ProtectionPreset, 'custom'>,
   { readonly label: string; readonly hint: string }
 > = {
-  off: { label: 'Off', hint: 'Do not apply MilkFlint content filtering rules.' },
+  off: { label: 'Off', hint: 'No content filtering.' },
   safe: { label: 'Safe', hint: 'Blocks malware, phishing, ads and known gambling apps.' },
   family: {
     label: 'Family',
@@ -254,7 +254,7 @@ export const PRESET_DESCRIPTIONS: Record<
   },
   strict: {
     label: 'Strict',
-    hint: 'Family protection plus Social media, curated Adult/Malware/Bypass blocklists, and DoT + Private Relay anti-bypass.',
+    hint: 'Family protection plus Social media, the Adult, Malware and Bypass blocklists, and blocks on DoT and Private Relay.',
   },
 };
 

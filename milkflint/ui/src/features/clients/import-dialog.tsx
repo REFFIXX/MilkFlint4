@@ -93,9 +93,9 @@ export function ImportDialog({
           <DialogHeader>
             <DialogTitle>Import DHCP reservations</DialogTitle>
             <DialogDescription>
-              A dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name. About eighty reservations is fine.{' '}
+              A dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name.{' '}
               {ap
-                ? 'This is an access point, so the main router gives out the addresses. Here your devices get their names.'
+                ? 'This is an access point, so the main router gives out the addresses. Only the names are used here.'
                 : `This LAN is ${routerIp}/${String(prefix)}.`}
             </DialogDescription>
           </DialogHeader>
@@ -157,8 +157,8 @@ export function ImportDialog({
                 {!ap && tally.outside > 0 && (
                   <Note tone="warning" icon={<TriangleAlertIcon />}>
                     {String(tally.outside)} {tally.outside === 1 ? 'address is' : 'addresses are'} outside {routerIp}/
-                    {String(prefix)}. GL.iNet often uses 192.168.8.0/24. They can still be imported, and they will not answer
-                    until the LAN matches.
+                    {String(prefix)}. GL.iNet often uses 192.168.8.0/24. You can still import them, but they have no effect until
+                    the LAN matches.
                   </Note>
                 )}
                 {preview.length > 0 && (

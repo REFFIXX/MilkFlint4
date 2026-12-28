@@ -46,7 +46,7 @@ function MakeAKeyCard(): ReactElement {
           id="ssh-tip-mac"
           label="Mac or Linux"
           {...explain(
-            'In Terminal: ssh-keygen -t ed25519 -C "you@home". Press Enter for the defaults. Then open ~/.ssh/id_ed25519.pub and paste that one line here.',
+            'Run this in Terminal and press Enter for the defaults. Then open ~/.ssh/id_ed25519.pub and paste its one line here.',
             [],
             <p>Keep id_ed25519 private. Only the .pub file goes on the router.</p>,
           )}
@@ -59,7 +59,7 @@ function MakeAKeyCard(): ReactElement {
           id="ssh-tip-win"
           label="Windows"
           {...explain(
-            'In PowerShell or Windows Terminal, the same ssh-keygen command works. The public key is usually in %USERPROFILE%\\.ssh\\id_ed25519.pub. PuTTYgen users: export the OpenSSH public key line, not the .ppk private file.',
+            'The same ssh-keygen command works in PowerShell or Windows Terminal. The public key is usually in %USERPROFILE%\\.ssh\\id_ed25519.pub. From PuTTYgen, export the OpenSSH public key line, not the .ppk private file.',
             [],
           )}
         >
@@ -97,7 +97,7 @@ export function SshKeysPanel(): ReactElement {
         setState({
           phase: 'done',
           nothingChanged: false,
-          note: 'New sessions use these keys. Open ones keep whatever they already used.',
+          note: 'New sessions use these keys. Open sessions don’t change.',
         });
         reload();
       } catch (err) {
@@ -131,7 +131,7 @@ export function SshKeysPanel(): ReactElement {
     if (!canRemoveKey(shown.length, passwordAuth)) {
       setState({
         phase: 'failed',
-        message: 'Turn password authentication back on before removing the last SSH key, or you could lock yourself out.',
+        message: 'Turn password authentication back on before you remove the last SSH key, or you could lock yourself out.',
       });
       return;
     }
@@ -157,7 +157,7 @@ export function SshKeysPanel(): ReactElement {
           {!passwordAuth && shown.length === 0 && (
             <Alert variant="destructive">
               <TriangleAlertIcon />
-              <AlertTitle>No keys, and password logins are off</AlertTitle>
+              <AlertTitle>No keys, and password sign-in is off</AlertTitle>
               <AlertDescription>
                 Add a public key before you lose this session, or turn password authentication back on under SSH.
               </AlertDescription>
@@ -166,7 +166,7 @@ export function SshKeysPanel(): ReactElement {
           <Card>
             <CardHeading
               title="SSH keys"
-              description="Public keys in /etc/dropbear/authorized_keys. Dropbear accepts these for root."
+              description="The public keys Dropbear accepts for root (/etc/dropbear/authorized_keys)."
             />
             <CardContent className="px-0">
               {shown.length === 0 ? (

@@ -120,13 +120,13 @@ test('the top lists: names and counts, devices by the router’s names, five unt
 test('nothing blocked yet: says where its blocklists are chosen', async () => {
   answer.insights = { ...busy(), top_blocked: [], total_blocked: 0 };
   const screen = await draw();
-  await expect.element(screen.getByText('Nothing blocked yet. Its blocklists are chosen in its web interface.')).toBeVisible();
+  await expect.element(screen.getByText('Nothing blocked yet. Choose blocklists in AdGuard Home’s web interface.')).toBeVisible();
 });
 
 test('not giving its figures yet (starting): says so, and that it tries again', async () => {
   answer.insights = { running: true, error: 'stats' };
   const screen = await draw();
   await expect.element(screen.getByText('What it’s seeing', { exact: true })).toBeVisible();
-  await expect.element(screen.getByText(/It isn’t giving its figures yet/)).toBeVisible();
+  await expect.element(screen.getByText(/No figures yet/)).toBeVisible();
   await expect.element(screen.getByRole('region', { name: 'Asked for most' })).not.toBeInTheDocument();
 });

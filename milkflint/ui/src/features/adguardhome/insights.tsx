@@ -47,17 +47,17 @@ export function InsightsCard(): ReactElement {
     <Card>
       <CardHeading
         title={span === undefined ? 'What it’s seeing' : `What it’s seeing, last ${span}`}
-        description="From AdGuard Home’s own counts, read only while this page is open. Its query log and full lists are in its web interface."
+        description="The query log and full lists are in AdGuard Home’s web interface."
         status={ready && data.at !== undefined ? `Updated ${clock(data.at)} · refreshes every minute` : 'Refreshes every minute'}
       />
       <CardContent className="flex flex-col gap-6">
         {data === undefined ? (
           <p className="text-sm text-muted-foreground">
-            {error === undefined ? 'Reading its figures…' : 'The router couldn’t read its figures. It tries again in a minute.'}
+            {error === undefined ? 'Reading the figures…' : 'The router couldn’t read the figures. It tries again in a minute.'}
           </p>
         ) : !ready ? (
           <p className="text-sm text-muted-foreground">
-            It isn’t giving its figures yet: it may still be starting. The page tries again in a minute.
+            No figures yet. AdGuard Home may still be starting. The page tries again in a minute.
           </p>
         ) : (
           <>
@@ -71,7 +71,7 @@ export function InsightsCard(): ReactElement {
                   color="bg-chart-2"
                   empty={
                     (data.total ?? 0) > 0
-                      ? 'Nothing blocked yet. Its blocklists are chosen in its web interface.'
+                      ? 'Nothing blocked yet. Choose blocklists in AdGuard Home’s web interface.'
                       : 'Nothing blocked yet.'
                   }
                 />

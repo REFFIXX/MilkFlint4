@@ -80,10 +80,10 @@ function source(kind: LogKind, status: LogStatus | undefined): string {
     return `kept across restarts${bytes === null ? '' : `, ${formatBytes(bytes)} saved`}`;
   }
   if (kind === 'banip')
-    return `banIP’s runs${status.persist ? ', kept across restarts' : ', since the last restart'}; what it blocked is on the banIP page`;
+    return `banIP’s runs${status.persist ? ', kept across restarts' : ', since the last restart'}. What it blocked is on the banIP page`;
   if (kind === 'crash') {
-    if (status.kfence_active === false) return 'crashes kept until the router loses power; the memory error checker is off';
-    return `crashes kept until the router loses power, memory errors ${status.persist ? 'with the saved logs' : 'since the last restart'}`;
+    if (status.kfence_active === false) return 'crashes, kept until the router loses power (the memory error checker is off)';
+    return `crashes, kept until the router loses power, and memory errors ${status.persist ? 'with the saved logs' : 'since the last restart'}`;
   }
   const bytes =
     kind === 'wifi'
@@ -102,30 +102,28 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
   if (kind === 'wifi' && status?.wifi === false) {
     return (
       <Note tone="info" icon={<WifiOffIcon />} title="The Wi-Fi log is off">
-        Turn it on under What gets logged, below. Older lines from when it was on are still shown.
+        Turn it on under What gets logged, below. Older lines are still shown.
       </Note>
     );
   }
   if (kind === 'radar' && status?.radar === false) {
     return (
       <Note tone="info" icon={<SatelliteDishIcon />} title="The radar log is off">
-        Turn it on under What gets logged, below. Older lines from when it was on are still shown.
+        Turn it on under What gets logged, below. Older lines are still shown.
       </Note>
     );
   }
   if (kind === 'debug' && status !== undefined && !debugOn(status)) {
     return (
       <Note tone="info" icon={<BugOffIcon />} title="The debug log is off">
-        Turn on its counters or its snapshot under What gets logged, below, while chasing a dropout. Older lines from when it was
-        on are still shown.
+        To track down a dropout, turn on its counters or its snapshot under What gets logged, below. Older lines are still shown.
       </Note>
     );
   }
   if (kind === 'dns' && status !== undefined && status.dns !== true) {
     return (
       <Note tone="info" icon={<ServerOffIcon />} title="The DNS log is off">
-        Turn it on under What gets logged, below, while chasing slow pages or apps. Older lines from when it was on are still
-        shown.
+        To track down slow pages or apps, turn it on under What gets logged, below. Older lines are still shown.
       </Note>
     );
   }
@@ -134,13 +132,13 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
       <div className="flex flex-col gap-3">
         {empty && (
           <Note tone="success" icon={<ShieldCheckIcon />} title="No crash reports">
-            If the kernel crashes, its last lines are kept through the restart that follows and show here, until the router loses
-            power. So do the memory errors its checker (KFENCE) catches while it keeps running, when that’s on.
+            If the kernel crashes, its last lines show here after the restart, until the router loses power. Memory errors that
+            the checker (KFENCE) catches show here too, when it’s on.
           </Note>
         )}
         {status?.kfence_active === false && (
           <Note tone="info" icon={<ShieldOffIcon />} title="The memory error checker is off">
-            Turn it on under What gets logged, below, while chasing a crash: the kernel then reports memory it misuses here, with
+            To track down a crash, turn it on under What gets logged, below. The kernel then reports memory it misuses here, with
             the code that did it. Crashes are kept either way.
           </Note>
         )}
@@ -168,7 +166,7 @@ function FirewallEventsTab(): ReactElement {
         <div>
           <h2 className="text-base font-semibold">Firewall dropped connections</h2>
           <p className="text-sm text-muted-foreground">
-            Quick view of recent WAN probes. Open the full Firewall Log page for GeoIP flags, filters, and MaxMind settings.
+            Recent probes from the internet. The Firewall Log page has country flags, filters and MaxMind settings.
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>
@@ -185,11 +183,11 @@ function FirewallEventsTab(): ReactElement {
         </div>
       ) : uninstalled ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Firewall Log package is not installed in this image.
+          Firewall Log is not installed in this image.
         </div>
       ) : disabled ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Firewall Log is currently off. Turn it on from the Firewall Log page to start recording inbound probes.
+          Firewall Log is off. Turn it on from the Firewall Log page to record inbound probes.
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -320,7 +318,7 @@ export function LogsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Logs" description="What the router has logged, newest at the bottom, followed live." />
+      <PageHeader title="Logs" description="What the router has logged, newest at the bottom, updated live." />
       <div className="flex flex-col gap-4">
         <Card className="gap-0 pt-4 pb-5">
           <div className="px-5">

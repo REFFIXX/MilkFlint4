@@ -240,7 +240,7 @@ export function ContentFilteringPage(): ReactElement {
     setSaveMsg(undefined);
     try {
       await enableDnsIntercept(data.interceptMissingZones);
-      setSaveMsg({ kind: 'ok', text: 'Transparent DNS intercept enabled on LAN and guest networks.' });
+      setSaveMsg({ kind: 'ok', text: 'DNS intercept is on for the LAN and guest networks.' });
       reload();
     } catch (e) {
       setSaveMsg({ kind: 'err', text: errorMessage(e) });
@@ -285,7 +285,7 @@ export function ContentFilteringPage(): ReactElement {
     <>
       <PageHeader
         title="Content Filtering"
-        description="Block adult sites, malware, gambling, apps and custom domains across your network or per person—while keeping 10G and Wi-Fi hardware acceleration active."
+        description="Block adult sites, malware, gambling, apps and custom domains across your network or per person."
         actions={<GoLink href={href('device-control')}>Device Control</GoLink>}
       />
 
@@ -322,7 +322,7 @@ export function ContentFilteringPage(): ReactElement {
                 >
                   {data.ready.enabled
                     ? form.enabled
-                      ? 'DNS filtering is on. Flow offload and Smart Queue stay as you set them.'
+                      ? 'DNS filtering is on.'
                       : 'Nothing is filtered.'
                     : 'Nothing is filtered until AdGuard Home is on.'}
                 </AnswerCell>
@@ -349,10 +349,7 @@ export function ContentFilteringPage(): ReactElement {
                   <ShieldAlertIcon />
                   <AlertTitle>AdGuard Home is required for DNS content filtering</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
-                    <span>
-                      MilkFlint filters adult sites, SafeSearch, categories, apps and domain rules through the built-in AdGuard
-                      Home engine while keeping hardware acceleration active.
-                    </span>
+                    <span>AdGuard Home does the filtering for everything on this page, SafeSearch included.</span>
                     <GoLink href={href('adguardhome')}>Open AdGuard Home</GoLink>
                   </AlertDescription>
                 </Alert>
@@ -364,8 +361,7 @@ export function ContentFilteringPage(): ReactElement {
                   <AlertTitle>Transparent DNS intercept is off on some zones</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
                     <span>
-                      Devices configured with their own manual DNS server can skip filtering unless port 53 traffic is redirected
-                      through the router.
+                      Devices with their own DNS server can skip filtering until the router intercepts their lookups (port 53).
                     </span>
                     <Button
                       type="button"
@@ -388,7 +384,7 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ShieldCheckIcon}
                       title="Network-wide policy"
-                      description="Protects every home and guest device that does not have a stricter per-person profile."
+                      description="Applies to every home and guest device, unless a person’s profile is stricter."
                     />
 
                     <SwitchRow
@@ -403,7 +399,7 @@ export function ContentFilteringPage(): ReactElement {
                       }}
                       title="Enable network-wide content filtering"
                       {...explain(
-                        'Applies your chosen preset, category blocks, curated lists and custom domain rules across the network. Leave this off until AdGuard Home is running. Start with Safe. Choose Family when children use the network. This filters DNS names. It does not use Wireless Ethernet Dispatch, and it does not turn Smart Queue off.',
+                        'Applies your preset, category blocks, lists and domain rules across the network. Turn it on once AdGuard Home is running. Start with Safe, or choose Family if children use the network. It filters DNS names and leaves Smart Queue on.',
                         ['milkflint.contentfilter.enabled'],
                       )}
                     />
@@ -426,7 +422,7 @@ export function ContentFilteringPage(): ReactElement {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', adult }));
                         }}
                         title="Block adult websites"
-                        hint="Filters explicit adult content across browsers and apps."
+                        hint="Filters explicit content in browsers and apps."
                       />
                       <SwitchRow
                         id={`${id}-malware`}
@@ -435,7 +431,7 @@ export function ContentFilteringPage(): ReactElement {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', malware }));
                         }}
                         title="Block malware & phishing"
-                        hint="Blocks known malicious hosts, scam links and credential-theft domains."
+                        hint="Blocks known malicious hosts, scam links and sites that steal passwords."
                       />
                       <SwitchRow
                         id={`${id}-ads`}
@@ -444,7 +440,7 @@ export function ContentFilteringPage(): ReactElement {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', ads }));
                         }}
                         title="Block ads & trackers"
-                        hint="Applies enabled blocklists across the network."
+                        hint="Applies the enabled blocklists."
                       />
                       <div className="grid gap-2">
                         <SwitchRow
@@ -454,7 +450,7 @@ export function ContentFilteringPage(): ReactElement {
                             updateForm((f) => ({ ...f, enabled: true, preset: 'custom', safeSearch }));
                           }}
                           title="SafeSearch & YouTube Restricted Mode"
-                          hint="Forces strict search filtering on Google, YouTube, Bing, DuckDuckGo, Pixabay and Yandex."
+                          hint="Forces strict filtering on Google, YouTube, Bing, DuckDuckGo, Pixabay and Yandex."
                         />
                         <SafeSearchEnginesPicker
                           enabled={form.safeSearch}
@@ -473,7 +469,7 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ListFilterIcon}
                       title="Blocked categories & apps"
-                      description="Toggle broad categories like Social media or Games, or open the searchable list to block individual apps."
+                      description="Block whole categories such as Social media or Games, or open the list to block single apps."
                     />
                     <CategoryAppPicker
                       categories={form.categories}
@@ -499,11 +495,11 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={GlobeLockIcon}
                         title="Custom domains"
-                        description="Always block or allow specific domains network-wide (always overrides category lists)."
+                        description="Always block or allow single domains. These rules override category lists."
                       />
                       <DomainListEditor
                         label="Always block"
-                        hint="Matches the domain and every subdomain (e.g. reddit.com)."
+                        hint="Also matches every subdomain, e.g. of reddit.com."
                         placeholder="e.g. tiktok.com"
                         domains={form.blockDomains}
                         onChange={(blockDomains) => {
@@ -512,7 +508,7 @@ export function ContentFilteringPage(): ReactElement {
                       />
                       <DomainListEditor
                         label="Always allow"
-                        hint="Unblocks domains matched by a category, app or curated blocklist."
+                        hint="Unblocks domains that a category, app or blocklist blocks."
                         placeholder="e.g. khanacademy.org"
                         domains={form.allowDomains}
                         onChange={(allowDomains) => {
@@ -527,7 +523,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={SearchIcon}
                         title="Test a domain"
-                        description="Check right now whether a domain is allowed or blocked for the network or a person."
+                        description="Check whether a domain is allowed or blocked for the network or a person."
                       />
                       <div className="grid gap-3">
                         <Field label="Domain name" id={`${id}-test-domain`}>
@@ -606,7 +602,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={UsersIcon}
                         title="Per-person profiles"
-                        description="Uses the same people and devices configured in Device Control so you never maintain two device lists."
+                        description="The people and devices come from Device Control."
                       />
                       <GoLink href={href('device-control')}>Manage people &amp; bedtimes</GoLink>
                     </div>
@@ -614,8 +610,8 @@ export function ContentFilteringPage(): ReactElement {
                     {data.people.length === 0 ? (
                       <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-6">
                         <p className="text-sm text-muted-foreground">
-                          No people or device groups exist yet. Create a group (for example “Kids iPads” or “Sam”) in Device
-                          control to assign custom categories, SafeSearch, or app schedules here.
+                          No people or device groups yet. Create a group (for example “Kids iPads” or “Sam”) in Device Control to
+                          give it its own categories, SafeSearch or app schedules here.
                         </p>
                         <GoLink href={href('device-control')}>Add a person in Device Control</GoLink>
                       </div>
@@ -703,7 +699,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={ActivityIcon}
                         title="Blocked activity"
-                        description="Recent blocked sites and apps, with one-click overrides when something safe needs access."
+                        description="Recently blocked sites and apps. You can allow one that you need."
                       />
                       <Button
                         type="button"
@@ -822,14 +818,14 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ShieldCheckIcon}
                       title="Anti-bypass enforcement"
-                      description="Stops apps, browsers and phones from bypassing MilkFlint filtering using encrypted DNS or Private Relay—without disabling 10G or Wi-Fi hardware acceleration."
+                      description="Stops apps, browsers and phones from getting past the filtering with encrypted DNS or Private Relay."
                     />
 
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
                       <CheckCircle2Icon className="size-4 text-primary" />
                       <span>
-                        <strong>Hardware acceleration stays on:</strong> port-853 and known DoH IP blocks run ahead of flow
-                        offload cleanly, leaving normal traffic offloaded.
+                        <strong>Hardware acceleration stays on:</strong> the router blocks port 853 and known DoH addresses before
+                        flow offload, so normal traffic stays offloaded.
                       </span>
                     </div>
 
@@ -842,7 +838,7 @@ export function ContentFilteringPage(): ReactElement {
                         }}
                         title="Block encrypted DNS bypass (DoT / DoQ on port 853)"
                         {...explain(
-                          'Rejects direct DNS-over-TLS and DNS-over-QUIC lookups so Android Private DNS and apps fall back to the router. Many phones and smart TVs connect directly on TCP/UDP port 853 to bypass local filtering.',
+                          'Rejects DNS over TLS and DNS over QUIC, so Android Private DNS and apps fall back to the router. Many phones and smart TVs use port 853 (TCP and UDP) and get past local filtering that way.',
                           ['milkflint.contentfilter.block_dot'],
                         )}
                       />
@@ -851,7 +847,7 @@ export function ContentFilteringPage(): ReactElement {
                         <div className="border-l-2 pl-4">
                           <DomainListEditor
                             label="Allowed DNS servers"
-                            hint="For your own server, or the Private DNS of a phone. Port 853 stays open to these only. A device that uses one is not filtered."
+                            hint="For your own server, or a phone’s Private DNS. Port 853 stays open to these only. Devices that use one are not filtered."
                             placeholder="dns.example.org or 203.0.113.53"
                             domains={form.allowDns}
                             onChange={(allowDns) => {
@@ -873,7 +869,7 @@ export function ContentFilteringPage(): ReactElement {
                         }}
                         title="Disable browser auto-DoH & Apple Private Relay"
                         {...explain(
-                          'Signals Firefox and iCloud Private Relay to use normal router DNS filtering. It blocks use-application-dns.net, mask.icloud.com and mask-h2.icloud.com, which is the check those features make before they encrypt DNS around the router.',
+                          'Tells Firefox and iCloud Private Relay to use the router’s DNS. It blocks use-application-dns.net, mask.icloud.com and mask-h2.icloud.com, which these features check before they encrypt DNS.',
                           ['milkflint.contentfilter.block_private_relay'],
                         )}
                       />
@@ -886,7 +882,7 @@ export function ContentFilteringPage(): ReactElement {
                         }}
                         title="Block major public DoH servers (port 443)"
                         {...explain(
-                          'Rejects direct HTTPS traffic to well-known public DNS resolvers (Cloudflare, Google, Quad9, AdGuard, NextDNS, Mullvad). Useful for kids’ profiles or strict networks because apps pinning 1.1.1.1 or 8.8.8.8 fall back to router DNS.',
+                          'Rejects HTTPS traffic to well-known public DNS servers (Cloudflare, Google, Quad9, AdGuard, NextDNS, Mullvad). Apps set to 1.1.1.1 or 8.8.8.8 then fall back to the router’s DNS. Useful for children’s profiles or strict networks.',
                           ['milkflint.contentfilter.block_doh'],
                         )}
                       />
@@ -903,12 +899,12 @@ export function ContentFilteringPage(): ReactElement {
                         {
                           value: 'all',
                           label: 'All home & guest devices',
-                          hint: 'Applies DoT/DoQ and DoH blocks across every inside network.',
+                          hint: 'Blocks DoT, DoQ and DoH on every inside network.',
                         },
                         {
                           value: 'profiles',
                           label: 'Only filtered person profiles',
-                          hint: 'Restricts port-853 and DoH IP blocks to devices inside an enabled Content Filtering profile.',
+                          hint: 'Blocks them only for devices in an enabled Content Filtering profile.',
                         },
                       ]}
                     />
@@ -921,7 +917,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={ListFilterIcon}
                         title="Curated category blocklists"
-                        description="Lightweight open-source AdGuard-compatible lists managed directly by MilkFlint alongside your custom AdGuard Home lists."
+                        description="Open-source lists that MilkFlint manages alongside the lists you added in AdGuard Home."
                       />
                       <Button
                         type="button"
