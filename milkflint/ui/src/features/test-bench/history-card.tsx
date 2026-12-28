@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePoll } from '@/hooks/use-poll';
 import { formatBytes } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn, errorMessage } from '@/lib/utils';
 import { deleteRun, getRuns, memberRuns, type RunSummary } from './api';
 import { parseExport } from './export';
@@ -15,7 +16,7 @@ import { type RunData, type RunReader, useRunData } from './run-data';
 import { RunReport } from './run-report';
 
 const when = (epoch: number): string =>
-  new Date(epoch * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
+  new Date(epoch * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 
 function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => void }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -223,7 +224,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
             </div>
             <RunReport
               data={file.data}
-              note={`From a file saved ${new Date(file.exported).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}. The checks use this browser’s thresholds.`}
+              note={`From a file saved ${new Date(file.exported).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}. The checks use this browser’s thresholds.`}
             />
           </div>
         )}

@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { usePoll } from '@/hooks/use-poll';
 import { getHostHints } from '@/lib/api/network';
+import { LOCALE } from '@/lib/locale';
 import { cn, errorMessage } from '@/lib/utils';
 import { deviceLabel } from '../clients/model';
 import { getLookups, type Lookup } from './api';
@@ -28,7 +29,7 @@ const clock = (time: string): string => {
   const at = new Date(time);
   return Number.isNaN(at.getTime())
     ? '—'
-    : at.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    : at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 };
 
 export function LiveLogCard(): ReactElement {

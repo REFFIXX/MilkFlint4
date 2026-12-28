@@ -14,6 +14,7 @@ import { type Owned, reconcile, type Wanted } from '@/lib/api/owned';
 import { list, type Section } from '@/lib/api/uci';
 import { type Disguise, DISGUISE_FIELDS, disguiseError, isDisguised } from '@/lib/api/amneziawg';
 import { isKey, joinEndpoint, type WgConf } from '@/lib/api/wireguard';
+import { LOCALE } from '@/lib/locale';
 import { isMac } from '../firewall/model';
 import type { GuestId } from '../wifi-guest/guest';
 import { overlaps } from '../wifi-guest/model';
@@ -652,7 +653,7 @@ function whoText(f: ClientForm, d: ClientData): string {
   const guests = f.guests.map((g) => `everything on ${d.guestZones.find((z) => z.id === g)?.label ?? g}`);
   const vlans = (f.vlans ?? []).map((v) => `everything on ${d.vlanZones?.find((z) => z.id === v)?.label ?? v}`);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
-  return parts.length === 0 ? 'nothing' : new Intl.ListFormat('en-US').format(parts);
+  return parts.length === 0 ? 'nothing' : new Intl.ListFormat(LOCALE).format(parts);
 }
 
 /** Who uses it, in a few words for the page's answer: "Every home device", "Only 2 devices and Guest Wi-Fi". */
@@ -664,7 +665,7 @@ export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones' | 'vl
   const vlans = (f.vlans ?? []).map((v) => d.vlanZones?.find((z) => z.id === v)?.label ?? v);
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   if (parts.length === 0) return 'No one';
-  const text = new Intl.ListFormat('en-US').format(parts);
+  const text = new Intl.ListFormat(LOCALE).format(parts);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

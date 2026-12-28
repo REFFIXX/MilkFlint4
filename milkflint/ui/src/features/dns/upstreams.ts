@@ -5,6 +5,7 @@
 // cache).
 // No imports from the app, so the tests (ui/tests) load it as it is.
 
+import { LOCALE } from '@/lib/locale';
 import {
   type Block,
   blockLabels,
@@ -101,7 +102,7 @@ export function serverLabel(pick: ServerPick): string {
 function blockList(blocks: readonly Block[]): string {
   const names = blocks.map((b) => blockLabels[b]);
   const last = names.pop();
-  return last === undefined ? 'nothing' : names.length === 0 ? last : new Intl.ListFormat('en-US').format([...names, last]);
+  return last === undefined ? 'nothing' : names.length === 0 ? last : new Intl.ListFormat(LOCALE).format([...names, last]);
 }
 
 /**

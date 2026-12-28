@@ -4,6 +4,7 @@
 // is a job that's switched off: LuCI's Scheduled Tasks and the Scheduled
 // tasks page both show it so. Then each job's times: when it next runs, and
 // in words. Plain data, so the tests check it.
+import { LOCALE } from '@/lib/locale';
 
 export type Fields = readonly [string, string, string, string, string];
 
@@ -253,7 +254,7 @@ export function describeTimes(fields: Fields): string {
   if (hourStep !== undefined) return `every ${String(hourStep)} hours at :${pad(m)}${daily}`;
   if (t.hours.length <= 4) {
     const times = t.hours.map((h) => clock(h, m));
-    const list = new Intl.ListFormat('en-US').format(times);
+    const list = new Intl.ListFormat(LOCALE).format(times);
     return `at ${list} ${days}`;
   }
   return raw;

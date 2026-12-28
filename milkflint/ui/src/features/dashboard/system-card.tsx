@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, formatDuration, formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import type { Dashboard } from './use-dashboard';
 import { Widget, WidgetLink } from './widget';
@@ -49,7 +50,7 @@ export function SystemCard({ d }: { d: Dashboard }): ReactElement {
   const narrow = useWidgetInfo().size.w === 1;
   const release = d.board.release?.version;
   const ct = d.stats.conntrack;
-  const time = new Date(d.info.localtime * 1000).toLocaleString('en-US', {
+  const time = new Date(d.info.localtime * 1000).toLocaleString(LOCALE, {
     timeZone: 'UTC',
     weekday: 'short',
     hour: '2-digit',

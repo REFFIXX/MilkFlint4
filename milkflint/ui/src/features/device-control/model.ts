@@ -13,6 +13,7 @@
 // filled at runtime by the router (milkflint.devicecontrol), never by a save.
 import { type Values, type Wanted, reconcile, type Owned } from '@/lib/api/owned';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { GUEST_IDS } from '../wifi-guest/guest';
 import { type FirewallConfig, isInternetZone, normalizeDay, type Rule, WEEKDAYS, wanZone } from '../firewall/model';
 import {
@@ -856,7 +857,7 @@ function dayRange(days: readonly Day[]): string {
   const parts = runs.map((r) =>
     r.length >= 3 ? `${DAYS[r[0] ?? 0] ?? ''}–${DAYS[r.at(-1) ?? 0] ?? ''}` : r.map((i) => DAYS[i] ?? '').join(', '),
   );
-  return new Intl.ListFormat('en-US').format(parts.join(', ').split(', '));
+  return new Intl.ListFormat(LOCALE).format(parts.join(', ').split(', '));
 }
 
 const FULL: Record<Day, string> = {
@@ -891,7 +892,7 @@ export function windowText(w: Window): string {
 export function scheduleSummary(windows: readonly Window[], always: boolean): string {
   if (always) return 'Always off';
   if (windows.length === 0) return 'No set times';
-  return `Off ${new Intl.ListFormat('en-US').format(windows.map(windowText))}`;
+  return `Off ${new Intl.ListFormat(LOCALE).format(windows.map(windowText))}`;
 }
 
 /** A time from now on the router's clock: "07:00", "Monday 07:00" past the next 24 hours. */

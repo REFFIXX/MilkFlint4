@@ -17,6 +17,7 @@ import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { prefixLength } from '@/lib/api/network';
 import { bool, getConfig, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { routerUrl } from '@/lib/router-url';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
@@ -86,7 +87,7 @@ function LanAnswer({ saved }: { saved: LanForm }): ReactElement {
       </AnswerCell>
       <AnswerCell title="Network size" value={<Figure>/{saved.prefix}</Figure>}>
         <span className="font-mono text-xs text-foreground">{netmaskOf(prefix)}</span> ·{' '}
-        {hostCount(prefix).toLocaleString('en-US')} addresses
+        {hostCount(prefix).toLocaleString(LOCALE)} addresses
       </AnswerCell>
     </Answer>
   );
@@ -197,7 +198,7 @@ function SettingsTab({
                 <SelectContent>
                   {prefixes.map((p) => (
                     <SelectItem key={p} value={p}>
-                      /{p} · {netmaskOf(Number(p))} · {hostCount(Number(p)).toLocaleString('en-US')} addresses
+                      /{p} · {netmaskOf(Number(p))} · {hostCount(Number(p)).toLocaleString(LOCALE)} addresses
                     </SelectItem>
                   ))}
                   {!(prefixes as readonly string[]).includes(form.prefix) && (

@@ -3,6 +3,7 @@
 // with what that band is doing now), and what can go wrong with it. Off, it
 // is one short explanation and the switch; the page saves (page.tsx).
 import { useDevice } from '@/lib/device';
+import { LOCALE } from '@/lib/locale';
 import { EyeIcon, EyeOffIcon, FlaskConicalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { explain } from '@/components/explain';
@@ -23,7 +24,7 @@ import { radioLabel, bandOrder, type RadioForm } from './model';
 /** "5 GHz", "5 GHz and 6 GHz", "2.4 GHz, 5 GHz and 6 GHz". */
 function sentenceList(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
-  return new Intl.ListFormat('en-US').format(items);
+  return new Intl.ListFormat(LOCALE).format(items);
 }
 
 /**

@@ -11,6 +11,7 @@ import { CardHeading } from '@/components/card-heading';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePoll } from '@/hooks/use-poll';
 import { getRadar, getWirelessStatus, type Radar, type RadarEvent } from '@/lib/api/wireless';
+import { LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 import { blockAround, describeChannels } from './channels';
 import { Note } from '@/components/note';
@@ -174,7 +175,7 @@ function rowsOf(events: readonly RadarEvent[], dfs: ReadonlySet<number>): Row[] 
 }
 
 function time(ms: number): string {
-  return new Date(ms).toLocaleString('en-US', {
+  return new Date(ms).toLocaleString(LOCALE, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

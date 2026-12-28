@@ -32,6 +32,7 @@ import { useLoad } from '@/hooks/use-load';
 import { ADDON } from '@/lib/product';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
+import { LOCALE } from '@/lib/locale';
 import { IperfCard } from './iperf-card';
 import {
   type DiagnosticRunResult,
@@ -715,7 +716,7 @@ function PhyTab({
               {(history ?? []).map((h, i) => {
                 const hasErr = h.rx_errors + h.tx_errors + h.rx_crc_errors > 0;
                 const speedText = h.link ? (h.speed_mbps !== null && h.speed_mbps > 0 ? speedLabel(h.speed_mbps) : 'Up') : 'Down';
-                const title = `${new Date(h.t * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
+                const title = `${new Date(h.t * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })} · ${h.port}: ${speedText} · ${String(h.carrier_changes)} flap${h.carrier_changes === 1 ? '' : 's'} · ${String(h.rx_errors + h.tx_errors)} err · ${String(h.rx_crc_errors)} CRC`;
                 return (
                   <span
                     key={`${String(h.t)}-${h.port}-${String(i)}`}

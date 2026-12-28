@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ApplyState } from '@/hooks/use-apply';
 import { reboot } from '@/lib/api/system';
+import { LOCALE } from '@/lib/locale';
 import { errorMessage } from '@/lib/utils';
 import {
   type ConfigSnapshot,
@@ -354,7 +355,7 @@ export function BackupResetPage(): ReactElement {
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground">{s.label}</p>
                       <p className="text-muted-foreground tabular">
-                        {new Date(s.created * 1000).toLocaleString('en-US', {
+                        {new Date(s.created * 1000).toLocaleString(LOCALE, {
                           dateStyle: 'medium',
                           timeStyle: 'medium',
                           hourCycle: 'h23',
@@ -475,7 +476,7 @@ export function BackupResetPage(): ReactElement {
             <DialogDescription>
               Replaces <code className="font-mono">/etc/config</code> with this snapshot from{' '}
               {snapRestore !== undefined
-                ? new Date(snapRestore.created * 1000).toLocaleString('en-US', {
+                ? new Date(snapRestore.created * 1000).toLocaleString(LOCALE, {
                     dateStyle: 'medium',
                     timeStyle: 'medium',
                     hourCycle: 'h23',

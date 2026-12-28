@@ -1,8 +1,9 @@
+import { LOCALE } from '@/lib/locale';
 import type { Week } from './api';
 
 /** "December 21 – 27". */
 export function weekLabel(w: Pick<Week, 'start'>): string {
-  const day = (t: number, opts: Intl.DateTimeFormatOptions): string => new Date(t * 1000).toLocaleDateString('en-US', opts);
+  const day = (t: number, opts: Intl.DateTimeFormatOptions): string => new Date(t * 1000).toLocaleDateString(LOCALE, opts);
   // noon: a change to or from summer time in the week does not move the day
   const from = w.start + 12 * 3600;
   const to = from + 6 * 86400;

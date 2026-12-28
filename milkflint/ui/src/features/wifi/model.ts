@@ -8,6 +8,7 @@ import { withTwin } from '@/lib/twins';
 import { isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import type { Change, Section } from '@/lib/api/uci';
 import type { Country, Frequency, MuruStatus, RegRule, SpatialReuse } from '@/lib/api/wireless';
+import { LOCALE } from '@/lib/locale';
 import {
   type AirtimeBandKey,
   type AirtimeBands,
@@ -776,7 +777,7 @@ export function driverImpacts(
 }
 
 function list(items: readonly string[]): string {
-  return new Intl.ListFormat('en-US').format(items);
+  return new Intl.ListFormat(LOCALE).format(items);
 }
 
 /**

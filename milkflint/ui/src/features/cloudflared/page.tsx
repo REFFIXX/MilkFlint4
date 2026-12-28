@@ -21,6 +21,7 @@ import type { ApplyState } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
+import { LOCALE } from '@/lib/locale';
 import { errorAdvice, errorText, phaseText, refusals, refusalText, tokenIn, tunnelStates, type TunnelState } from './model';
 
 const statusSchema = z.object({
@@ -241,7 +242,7 @@ export function CloudflaredPage(): ReactElement {
                   <Note
                     tone={data.state === 'connected' ? 'info' : 'destructive'}
                     icon={<TriangleAlertIcon />}
-                    title={`Last error, ${new Date(data.error_time * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}`}
+                    title={`Last error, ${new Date(data.error_time * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}`}
                   >
                     <p className="break-words">{errorText(data.error_text)}</p>
                     {data.state !== 'connected' && errorAdvice(data.error_text) !== undefined && (

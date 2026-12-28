@@ -28,6 +28,7 @@ import {
   type SystemInfo,
 } from '@/lib/api/system';
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { href, useSubPath } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
 import { sensorBand } from '../dashboard/sensors';
@@ -280,7 +281,7 @@ export function SystemOverviewPage(): ReactElement {
             <Cell label="Firmware">{firmwareName(board.release) ?? '—'}</Cell>
             <Cell label="Up for">{formatDuration(info.uptime)}</Cell>
             <Cell label="Router time">
-              {time.toLocaleString('en-US', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}
+              {time.toLocaleString(LOCALE, { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}
             </Cell>
           </dl>
         </Card>

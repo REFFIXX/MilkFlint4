@@ -3,6 +3,7 @@
 // whether a scan of the chosen ones and length may start. Pure, so it's
 // tested (tests/radar-scan-model.test.ts).
 import type { Radar } from '@/lib/api/wireless';
+import { LOCALE } from '@/lib/locale';
 import { describeChannels } from '../wifi/channels';
 import type { BlockRequest } from './api';
 
@@ -104,7 +105,7 @@ export function radarSummary(radar: Radar | undefined, options: readonly BlockOp
   ].filter((p) => p !== undefined);
   if (parts.length === 0) return 'This radio has no radar channels in this country.';
   const blocks = `${String(options.length)} block${options.length === 1 ? '' : 's'}`;
-  return `${blocks}: ${new Intl.ListFormat('en-US').format(parts)}.`;
+  return `${blocks}: ${new Intl.ListFormat(LOCALE).format(parts)}.`;
 }
 
 /** Whether a scan of `blocks`, `seconds` each, may start, and if not why; if so, what it costs. */

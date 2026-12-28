@@ -8,6 +8,7 @@
 // drop; rules and port forwards are TCP and UDP unless they say otherwise.
 import { devctlPart } from '../device-control/names';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { INTERCEPT_SECTIONS, isInterceptSection } from '../dns/intercept';
 import type { FeatureId } from '../ids';
 import { SERVER, SERVER_FIREWALL } from '../remote-access/sections';
@@ -491,7 +492,7 @@ export function protoText(proto: readonly string[]): string {
 export function portsText(ports: readonly string[]): string {
   const shown = ports.map((p) => p.replace(/[-:]/, '–'));
   const plural = shown.length > 1 || shown.some((p) => p.includes('–'));
-  const joined = new Intl.ListFormat('en-US').format(shown);
+  const joined = new Intl.ListFormat(LOCALE).format(shown);
   return `${plural ? 'ports' : 'port'} ${joined}`;
 }
 

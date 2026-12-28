@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import type { Change } from '@/lib/api/uci';
 import { call } from '@/lib/ubus';
+import { LOCALE } from './locale';
 
 /** The settings that decide whether a device can reach this page. */
 export const RISKY_CONFIGS = ['network', 'wireless', 'firewall', 'uhttpd'] as const;
@@ -227,7 +228,7 @@ const NAMES: Record<string, string> = { network: 'network', wireless: 'Wi-Fi', f
 /** "network and Wi-Fi" for the settings that went back; "last" when none has a name people know. */
 export function undoneText(configs: readonly string[]): string {
   const known = configs.flatMap((c) => NAMES[c] ?? []);
-  return known.length === 0 ? 'last' : new Intl.ListFormat('en-US').format(known);
+  return known.length === 0 ? 'last' : new Intl.ListFormat(LOCALE).format(known);
 }
 
 export function timeLeft(ms: number): string {

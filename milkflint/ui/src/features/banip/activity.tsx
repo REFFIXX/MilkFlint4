@@ -27,6 +27,7 @@ import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { getHostHints, type HostHint, hintName } from '@/lib/api/network';
 import { formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn, errorMessage } from '@/lib/utils';
 import {
   allowAddress,
@@ -54,8 +55,8 @@ const PAGE = 50;
 function timeText(t: number): string {
   const d = new Date(t * 1000);
   return new Date().toDateString() === d.toDateString()
-    ? d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-    : d.toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    ? d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    : d.toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 /** "tcp/22" → "SSH (TCP 22)", "icmp" → "ICMP" */

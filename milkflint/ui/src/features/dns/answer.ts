@@ -1,6 +1,7 @@
 // The DNS page's opening answer, in plain words from the saved settings: who
 // your devices ask, where the router sends their lookups, and what the cache
 // and protection do. Plain functions, so ui/tests can run them.
+import { LOCALE } from '@/lib/locale';
 import { keepLabel } from './cache-stages';
 import { splitAddresses } from './device-dns';
 import { backupPick, DEFAULT_CACHE_SIZE, type DnsForm, type Mode, mainPick } from './model';
@@ -71,7 +72,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
   const size = f.cacheSize === '' ? DEFAULT_CACHE_SIZE : f.cacheSize;
   const cache = !f.cacheOn
     ? 'Every lookup goes out to the DNS server.'
-    : `Keeps up to ${Number(size).toLocaleString('en-US')} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
+    : `Keeps up to ${Number(size).toLocaleString(LOCALE)} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
   const caught = f.devices.own
     ? undefined
     : f.intercept

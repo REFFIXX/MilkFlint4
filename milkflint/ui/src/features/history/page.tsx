@@ -21,6 +21,7 @@ import {
 import type { ApplyState } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { cn, errorMessage } from '@/lib/utils';
+import { LOCALE } from '@/lib/locale';
 import { featureById } from '..';
 import { featureIds } from '../ids';
 import { clearHistory, goBack, loadChanges, loadSteps, type Step } from './api';
@@ -32,7 +33,7 @@ const titleOf = (page: string): string | undefined => {
 };
 
 const clock = (at: number): string =>
-  new Date(at * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  new Date(at * 1000).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function Changes({ id }: { id: number }): ReactElement {
   const { data, error, reload } = useLoad(() => loadChanges(id));

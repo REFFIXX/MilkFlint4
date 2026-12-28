@@ -4,6 +4,7 @@
 // command of your own) and when; the edits the Tasks view makes, each to its
 // own line of the file, leaving every other line as it was; and the next one
 // to run. Plain data, so the tests check it.
+import { LOCALE } from '@/lib/locale';
 import {
   clock,
   crontabText,
@@ -202,6 +203,6 @@ export function whenText(r: NextRun): string {
           ? `on ${name}`
           : r.inDays === 7
             ? `next ${name}`
-            : `on ${d.toLocaleDateString('en-US', { timeZone: 'UTC', day: 'numeric', month: 'long' })}`;
+            : `on ${d.toLocaleDateString(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'long' })}`;
   return `${on} at ${time}`;
 }

@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { href } from '@/lib/router';
+import { LOCALE } from '@/lib/locale';
 import type { FirewallData } from './api';
 import { zoneTitle } from './model';
 import { firewallSummary, namesText, plural, type Reach } from './summary';
@@ -56,7 +57,7 @@ export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: numbe
     router.reach === 'open'
       ? 'The internet zone accepts every connection to the router (its input policy), including its sign-in page.'
       : router.reach === 'some'
-        ? `Open through ${new Intl.ListFormat('en-US').format(
+        ? `Open through ${new Intl.ListFormat(LOCALE).format(
             [
               router.opened.length > 0 ? namesText(router.opened) : undefined,
               router.forwards > 0 ? plural(router.forwards, 'port forward') : undefined,
@@ -71,9 +72,9 @@ export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: numbe
   ].filter((x) => x !== undefined);
   const devicesText =
     devices.reach === 'open'
-      ? `Any connection from the internet may go on to ${new Intl.ListFormat('en-US').format(devices.zones.map((z) => zoneTitle(z, data.cfg)))}.`
+      ? `Any connection from the internet may go on to ${new Intl.ListFormat(LOCALE).format(devices.zones.map((z) => zoneTitle(z, data.cfg)))}.`
       : devices.reach === 'some'
-        ? `Open through ${new Intl.ListFormat('en-US').format(opened)}${devices.dmz ? ', one of them every port (DMZ)' : ''}.`
+        ? `Open through ${new Intl.ListFormat(LOCALE).format(opened)}${devices.dmz ? ', one of them every port (DMZ)' : ''}.`
         : `Only replies to what they started get in${openwrtTail(devices.openwrt)}`;
 
   const extra = [

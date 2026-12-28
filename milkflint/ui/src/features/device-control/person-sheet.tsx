@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import type { Change, Section } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import type { FirewallConfig } from '../firewall/model';
@@ -464,7 +465,7 @@ export function PersonSheet({
           {manualError !== undefined && <p className="text-xs font-medium text-destructive">{manualError}</p>}
           {privateOnes.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {new Intl.ListFormat('en-US').format(privateOnes.map((m) => deviceName(m) ?? m))}{' '}
+              {new Intl.ListFormat(LOCALE).format(privateOnes.map((m) => deviceName(m) ?? m))}{' '}
               {privateOnes.length === 1 ? 'uses a private Wi-Fi address' : 'use private Wi-Fi addresses'}. That address stays the
               same on your network, but is new on Guest Wi-Fi, or every so often if set to rotate. In the device’s Wi-Fi settings,
               set it to Fixed (iPhone, iPad) or to use the device’s MAC (Android).

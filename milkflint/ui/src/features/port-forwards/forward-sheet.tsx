@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Change } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { type FirewallData, unreservedDevice, zoneForIp } from '../firewall/api';
 import { splitList } from '../firewall/forms';
 import {
@@ -191,7 +192,7 @@ export function ForwardSheet({
           {!valid && (
             <p className="text-xs text-muted-foreground">
               {missing.length > 0
-                ? `Still needed: ${new Intl.ListFormat('en-US').format(missing)}.`
+                ? `Still needed: ${new Intl.ListFormat(LOCALE).format(missing)}.`
                 : 'Fix what’s marked to save.'}
             </p>
           )}
@@ -364,7 +365,7 @@ export function ForwardSheet({
           <Alert variant="destructive">
             <TriangleAlertIcon />
             <AlertTitle>
-              This opens the router’s {new Intl.ListFormat('en-US').format(services)} to {from}
+              This opens the router’s {new Intl.ListFormat(LOCALE).format(services)} to {from}
             </AlertTitle>
             <AlertDescription>
               Anyone there can reach it and try to sign in. To reach the router from outside, a VPN such as WireGuard is safer.

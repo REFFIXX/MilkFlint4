@@ -31,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { usePoll } from '@/hooks/use-poll';
 import { getRadar, getWirelessStatus, type Radar } from '@/lib/api/wireless';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { cn, errorMessage } from '@/lib/utils';
 import { describeChannels } from '../wifi/channels';
@@ -65,7 +66,7 @@ async function loadRadio(): Promise<Radio | null> {
 }
 
 function time(unixS: number): string {
-  return new Date(unixS * 1000).toLocaleString('en-US', {
+  return new Date(unixS * 1000).toLocaleString(LOCALE, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

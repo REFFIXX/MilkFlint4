@@ -20,6 +20,7 @@ import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { getTimezones, getUnixtime, setLocaltime } from '@/lib/api/system';
 import { bool, type Change, getConfig, list, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { explain } from '@/components/explain';
@@ -155,7 +156,7 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
           <p className="text-3xl font-semibold tracking-tight tabular">
             {shown === undefined
               ? '—'
-              : shown.toLocaleTimeString('en-US', {
+              : shown.toLocaleTimeString(LOCALE, {
                   timeZone,
                   hour: '2-digit',
                   minute: '2-digit',
@@ -166,7 +167,7 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
           <p className="text-sm text-muted-foreground">
             {shown === undefined
               ? 'Reading the router’s clock…'
-              : shown.toLocaleDateString('en-US', {
+              : shown.toLocaleDateString(LOCALE, {
                   timeZone,
                   weekday: 'long',
                   day: 'numeric',

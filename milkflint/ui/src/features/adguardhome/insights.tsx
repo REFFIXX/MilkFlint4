@@ -15,6 +15,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { usePoll } from '@/hooks/use-poll';
 import { getHostHints } from '@/lib/api/network';
 import { formatNumber } from '@/lib/format';
+import { LOCALE } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 import { deviceLabel } from '../clients/model';
 import { TimeChart } from '../dashboard/time-chart';
@@ -33,7 +34,7 @@ const LOOKUPS = 'var(--chart-1)';
 const BLOCKED = 'var(--chart-2)';
 
 const clock = (t: number): string =>
-  new Date(t * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  new Date(t * 1000).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export function InsightsCard(): ReactElement {
   const { data, error } = usePoll(getAdGuardInsights, INSIGHTS_MS);
