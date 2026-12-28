@@ -20,9 +20,9 @@ export function qosMapValue(choice: Exclude<QosMapChoice, 'custom'>): string | u
 export function qosMapHint(choice: QosMapChoice): string {
   switch (choice) {
     case 'edge':
-      return 'Follows RFC 8325: calls first, then video, background transfers last. Traffic marked as network control is ordinary traffic here, so nothing can take the voice queue by marking itself so.';
+      return 'Follows RFC 8325: calls first, then video, background transfers last. Traffic marked as network control is ordinary traffic here, so that mark can’t take the voice queue.';
     case 'openwrt':
-      return 'OpenWrt’s own map. Anything marked as network control, or with a mark above it, takes the voice queue, ahead of everything else.';
+      return 'OpenWrt’s own map. Traffic marked as network control or higher takes the voice queue, ahead of everything else.';
     case 'custom':
       return 'Set some other way (qos_map_set), and left as it is.';
   }

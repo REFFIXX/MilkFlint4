@@ -69,7 +69,7 @@ export function NetworkCard({ status }: { status: MeshStatus | undefined }): Rea
           error === undefined ? (
             <Skeleton className="h-80 w-full rounded-xl" />
           ) : (
-            <p className="text-sm text-muted-foreground">The map cannot be read now. It tries again by itself.</p>
+            <p className="text-sm text-muted-foreground">Couldn’t read the map. The page tries again by itself.</p>
           )
         ) : (
           <>

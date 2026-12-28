@@ -371,9 +371,7 @@ export function BandCard({
                   id={id('ssid')}
                   label="Network name"
                   error={errors.ssid}
-                  {...explain('The name devices see in their list of Wi-Fi networks. 1 to 32 characters.', [
-                    `wireless.${iface}.ssid`,
-                  ])}
+                  {...explain('The name devices see in their Wi-Fi list. 1 to 32 characters.', [`wireless.${iface}.ssid`])}
                 >
                   <Input
                     id={id('ssid')}
@@ -409,7 +407,7 @@ export function BandCard({
                   id={id('security')}
                   label="Security"
                   {...explain(
-                    `${security?.hint ?? 'Set outside this page.'} ${security === undefined ? '' : `In OpenWrt’s terms: ${security.label} (${security.value}).`} The cipher is further down this card.`,
+                    `${security?.hint ?? 'Set outside this page.'} ${security === undefined ? '' : `In OpenWrt’s terms: ${security.label} (${security.value}).`}`,
                     [`wireless.${iface}.encryption`],
                   )}
                 >

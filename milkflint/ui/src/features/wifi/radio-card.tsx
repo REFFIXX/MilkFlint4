@@ -143,7 +143,7 @@ export function RadioFields({
               id={id('band')}
               label="Band"
               {...explain(
-                'This radio runs on one band at a time. 2.4 GHz reaches furthest and every device has it; 5 GHz is faster; 6 GHz is the least crowded, for newer devices. Another band starts with the usual channel, width and power for it.',
+                'This radio runs on one band at a time. 2.4 GHz reaches furthest, and every device has it. 5 GHz is faster. 6 GHz is the least crowded, for newer devices. Another band starts with its usual channel, width and power.',
                 [`${radio}.band`],
               )}
             >
@@ -216,7 +216,7 @@ export function RadioFields({
             id={id('width')}
             label="Channel width"
             {...explain(
-              'Wider is faster; narrower reaches further and meets less interference. On 2.4 GHz leave 20 MHz. On 5 GHz leave 80 MHz unless nearby networks crowd the channel.',
+              'Wider is faster, but narrower reaches further and meets less interference. On 2.4 GHz leave 20 MHz. On 5 GHz leave 80 MHz unless nearby networks crowd the channel.',
               [`${radio}.htmode`],
             )}
             // an error, not an explanation: it shows in every theme
@@ -252,13 +252,13 @@ export function RadioFields({
           {...explain(
             form.band === '6g'
               ? block === undefined
-                ? 'Choose a Preferred Scanning Channel (PSC: 5, 21, 37, 53, …) rather than Auto. 37 is a good one. Phones mainly scan PSCs; non-PSC channels are harder to find.'
-                : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}. Prefer a Preferred Scanning Channel (PSC: 5, 21, 37, 53, …) as primary so phones find the AP quickly; non-PSC primaries rely on out-of-band discovery. Channel ${form.channel} is the primary.`
+                ? 'Choose a channel that phones mainly scan (PSC: 5, 21, 37, 53, …) rather than Auto. 37 is a good one. Other channels are harder to find.'
+                : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}. Channel ${form.channel} is the primary. Phones find the network fastest on a Preferred Scanning Channel (PSC: 5, 21, 37, 53, …).`
               : block === undefined
                 ? 'Auto picks the quietest one at start-up.'
                 : block.length === 1
                   ? `One 20 MHz channel${dfs.size > 0 ? '; DFS marks the ones that need a radar check first' : ''}.`
-                  : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}${fixedBlocks ? ', whichever of them you pick' : ''}. Channel ${form.channel} is the primary: the network announces itself there, and devices that can’t use the whole width use the part it’s in.`,
+                  : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}${fixedBlocks ? ', whichever of them you pick' : ''}. Channel ${form.channel} is the primary. The network announces itself there, and devices that can’t use the whole width use that part.`,
             [`${radio}.channel`],
           )}
         >
@@ -292,7 +292,7 @@ export function RadioFields({
             id={id('dfs')}
             label="Use radar channels (DFS)"
             {...explain(
-              'More channels, often quieter. On one, the router first listens for radar for a minute or more, and moves away if radar appears. Off, Auto keeps to the others and they leave the channel list.',
+              'More channels, often quieter. The router first listens for radar for a minute or more, and moves away if radar appears. When off, Auto avoids these channels and they leave the channel list.',
               [`${radio}.acs_exclude_dfs`],
             )}
           >
@@ -313,10 +313,10 @@ export function RadioFields({
           label="Transmit power"
           {...explain(
             limit === undefined
-              ? 'Maximum allowed lets the radio use the highest power permitted by your country code and hardware. You can also choose a specific value up to 30 dBm (1000 mW). The driver (cfg80211/regdb) and radio calibration still clamp actual output to legal and hardware limits. You are responsible for complying with local regulations; MilkFlint4 takes no responsibility for radio power settings.'
+              ? 'Maximum allowed uses the highest power your country code and hardware permit. You can also choose a value up to 30 dBm (1000 mW). The driver and radio calibration still hold actual output to legal and hardware limits. You are responsible for complying with local regulations; MilkFlint4 takes no responsibility for radio power settings.'
               : form.channel === 'auto'
-                ? `Country limit is up to ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW), depending on the channel Auto picks. You can request higher values up to 30 dBm (1000 mW), though cfg80211/regdb and hardware calibration may clamp actual output. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`
-                : `Country limit is ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW) on channel ${form.channel}. You can request higher values up to 30 dBm (1000 mW), though cfg80211/regdb and hardware calibration may clamp actual output. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`,
+                ? `Country limit is up to ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW), depending on the channel Auto picks. You can request up to 30 dBm (1000 mW), but the driver and hardware calibration may hold actual output lower. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`
+                : `Country limit is ${String(limit)} dBm (${String(Math.round(10 ** (limit / 10)))} mW) on channel ${form.channel}. You can request up to 30 dBm (1000 mW), but the driver and hardware calibration may hold actual output lower. You are responsible for local regulatory compliance; MilkFlint4 takes no responsibility for radio power settings.`,
             [`${radio}.txpower`],
             { recommended: 'Maximum allowed' },
           )}
@@ -350,9 +350,8 @@ export function RadioFields({
             </Select>
             {overLimit && (
               <p className="text-xs text-warning">
-                Above the {limit} dBm country limit. Actual output may still be clamped by the driver and hardware calibration.
-                You are responsible for complying with local regulations; MilkFlint4 assumes no liability for radio power
-                settings.
+                Above the {limit} dBm country limit. The driver and hardware calibration may still hold actual output lower. You
+                are responsible for complying with local regulations; MilkFlint4 assumes no liability for radio power settings.
               </p>
             )}
           </div>
@@ -384,7 +383,7 @@ export function RadioFields({
                   id={id('custom-bssid')}
                   label="Custom BSSID (MAC)"
                   {...explain(
-                    'Optional fixed hardware address (BSSID). It has to be this radio’s factory address, or that address with only the first byte changed, and it has to be different from the other networks on the band. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot answer one.',
+                    'Optional fixed hardware address (BSSID). Only the first byte may differ from this radio’s factory address, and no other network on the band may use it. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot use one.',
                     [`${iface}.macaddr`],
                   )}
                   error={bssidError}
@@ -454,7 +453,7 @@ export function RadioFields({
                   id={id('beamforming')}
                   label="Beamforming"
                   {...explain(
-                    'Aims the signal at each device instead of spreading it evenly, for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi Driver page.',
+                    'Aims the signal at each device for more speed and range. Devices need Wi-Fi 5 or newer to use it. What each band runs with now is on the Wi-Fi Driver page.',
                     [`${radio}.su_beamformer`, `${radio}.he_su_beamformer`],
                   )}
                 >
@@ -473,7 +472,7 @@ export function RadioFields({
                   label="MU-MIMO"
                   status={form.beamforming ? undefined : 'Needs beamforming.'}
                   {...explain(
-                    'Beamforming to several devices at once for better multi-client throughput. Recommended: On. Turn Off if a particular client keeps dropping when the air is busy — some older cards mishandle MU-MIMO.',
+                    'Sends to several devices at once for more total speed. Turn it off if a device keeps dropping when the air is busy. Some older cards mishandle MU-MIMO.',
                     [`${radio}.mu_beamformer`, `${radio}.he_mu_beamformer`, `${radio}.mu_beamformee`],
                   )}
                 >

@@ -36,7 +36,7 @@ test('explainWifiEvent translates roaming, steering, disconnect, and radar lines
   const scanRadar = explainWifiEvent('radar-scan: DFS-RADAR-DETECTED freq=5260 scan=1 after=12');
   assert.equal(scanRadar.kind, 'radar');
   assert.doesNotMatch(scanRadar.explanation, /moved to a clear channel/i);
-  assert.match(scanRadar.explanation, /only listened/i);
+  assert.match(scanRadar.explanation, /only listening/i);
 
   assert.equal(explainWifiEvent('hostapd: phy1-ap0: DFS-CAC-COMPLETED success=1 freq=5260').kind, 'radar');
   assert.equal(explainWifiEvent('hostapd: phy1-ap0: DFS-NOP-FINISHED freq=5260').kind, 'radar');

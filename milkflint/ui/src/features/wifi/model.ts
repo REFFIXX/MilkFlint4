@@ -24,7 +24,7 @@ import { keyError, needsPassword } from './security';
 import { type SprSetting, sprDriverMode, sprOption, sprRadioOptions } from './spatial-reuse';
 import { type TwtSetting, twtDriverOptions, twtRadioOptions, twtRestarts } from './twt';
 
-export const noFaster = 'It’s no faster: the router’s Wi-Fi chip encrypts with every one of these ciphers in hardware.';
+export const noFaster = 'It’s no faster. The router’s Wi-Fi chip encrypts with every one of these ciphers in hardware.';
 
 // LuCI's "Cipher": the part of OpenWrt's `encryption` after its first '+'
 // (sae-mixed+gcmp). Auto leaves it off, which is CCMP for every mode above.
@@ -38,26 +38,26 @@ export const cipherOptions = [
     value: 'gcmp',
     label: 'GCMP',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Devices without GCMP can’t join, and many don’t have it, older ones especially.',
+    warning: 'Devices without GCMP can’t join. Many don’t have it, older ones especially.',
   },
   {
     value: 'ccmp256',
     label: 'CCMP-256',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Few devices have CCMP-256: the rest can’t join.',
+    warning: 'Few devices have CCMP-256. The rest can’t join.',
   },
   {
     value: 'gcmp256',
     label: 'GCMP-256',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Few devices have GCMP-256: the rest can’t join.',
+    warning: 'Few devices have GCMP-256. The rest can’t join.',
   },
   {
     value: 'tkip+ccmp',
     label: 'TKIP and CCMP (AES)',
     modes: ['psk-mixed'],
     warning:
-      'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. TKIP is long outdated: use it only while a WPA-only device needs it.',
+      'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. Use it only while a WPA-only device needs it.',
   },
 ] as const;
 
@@ -808,7 +808,7 @@ export function impactLines(impacts: readonly Impact[], allOff = false): string[
       case 'off':
         lines.push(
           allOff
-            ? 'Wi-Fi turns off on every band: devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.'
+            ? 'Wi-Fi turns off on every band. Devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.'
             : `${bands} ${one ? 'turns' : 'turn'} off: ${one ? 'its' : 'their'} devices lose Wi-Fi, ${thisOne}.`,
         );
         break;

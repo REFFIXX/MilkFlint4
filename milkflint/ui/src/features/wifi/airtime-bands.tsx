@@ -149,18 +149,17 @@ export function AirtimeBandsTable({
             <AskButton about={title} open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />
           </div>
           <AskPanel id={ask.panelId} open={ask.open}>
-            A device’s class goes by its useful rate: the rate the router sends to it at, times the share of its frames that get
-            through.{' '}
+            A device’s class depends on its useful rate. That is the rate the router sends to it at, times the share of its frames
+            that get through.{' '}
             {strength === undefined ? (
               <>
-                A goal is the most of the time that class is sent to while a device with a good link is waiting. Alone, it gets
-                all of it.
+                A goal is the most airtime that class gets while a device with a good link is waiting. Alone, it gets all of it.
               </>
             ) : (
               <>
-                Held back, its share of the air goes {STRENGTH_WORDS[strength]}, against the devices wanting the air at that
-                moment (a good link counts as {rate(fullN)} Mbit/s), never under {rate(lost)}%, and its pacing is trimmed to what
-                it’s measured taking.
+                When held back, its share of the air goes {STRENGTH_WORDS[strength]}, against the devices that want the air then
+                (a good link counts as {rate(fullN)} Mbit/s), never under {rate(lost)}%. Its pacing is trimmed to what it’s
+                measured taking.
               </>
             )}
             {example !== undefined && <p className="mt-1.5 tabular">{example}</p>}
@@ -240,7 +239,7 @@ export function AirtimeBandsTable({
                       {workedOut ? (
                         <span
                           className="text-xs whitespace-nowrap text-muted-foreground tabular"
-                          title="Worked out from the good-link rate and the strength: below it, a device’s share beside one good link would be under four fifths of an even split"
+                          title="Set by the good-link rate and the strength. Below it, a device’s share beside one good link would be under four fifths of an even split"
                         >
                           {autoPace === undefined ? '…' : `from ${rate(autoPace)} Mbit/s`}
                         </span>

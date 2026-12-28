@@ -74,12 +74,10 @@ export function WhatItGets({
   form,
   access,
   others,
-  scope = 'guest',
 }: {
   form: NetForm;
   access: Access;
   others: readonly NetForm[];
-  scope?: 'guest' | 'iot';
 }): ReactElement {
   const limit = [
     form.downMbit === '' ? undefined : `${form.downMbit} Mbit/s down`,
@@ -119,12 +117,11 @@ export function WhatItGets({
           </p>
         )}
         <p className="border-t pt-3 text-xs text-muted-foreground">
-          This {scope === 'iot' ? 'IoT' : 'guest'} network uses coordinated network, wireless, firewall, and DHCP settings. Manage
-          its access on the{' '}
+          Manage this network’s access on the{' '}
           <a href={zones} className="font-medium link underline-offset-4">
             Firewall page
-          </a>{' '}
-          — it’s zone <span className="font-mono">{form.id}</span>.
+          </a>
+          , zone <span className="font-mono">{form.id}</span>.
         </p>
       </CardContent>
     </Card>

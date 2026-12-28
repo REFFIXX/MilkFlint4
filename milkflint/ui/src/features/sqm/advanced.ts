@@ -270,8 +270,7 @@ const int = (v: string, min: number, max: number): boolean => /^-?\d+$/.test(v) 
 export function validateAdvanced(f: AdvancedForm, data: AdvancedData): AdvancedErrors {
   const e: AdvancedErrors = {};
   // the kernel refuses it with multi-queue CAKE, and the download then goes unshaped
-  if (f.down.autorate && downloadMq(f, data))
-    e['down.autorate'] = 'Not with multi-queue CAKE, which can’t: turn Multi-queue off first.';
+  if (f.down.autorate && downloadMq(f, data)) e['down.autorate'] = 'Multi-queue CAKE can’t do this. Turn Multi-queue off first.';
   for (const dir of ['down', 'up'] as const) {
     const d = f[dir];
     if (d.rtt !== '' && !(RTT_PRESETS as readonly string[]).includes(d.rtt) && !TIME.test(d.rtt))

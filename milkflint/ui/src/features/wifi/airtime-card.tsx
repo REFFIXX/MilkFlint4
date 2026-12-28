@@ -354,7 +354,7 @@ function DeviceRow({
             className="text-xs text-muted-foreground tabular"
             title={
               d.rate > 0
-                ? `The router sends to it at ${mbit(d.rate)} and ${formatPercent(d.delivery)} of what it sends gets a frame through, which is worth ${mbit(d.useful)}.`
+                ? `The router sends to it at ${mbit(d.rate)}. ${formatPercent(d.delivery)} of its frames get through, which is worth ${mbit(d.useful)}.`
                 : undefined
             }
           >
@@ -479,7 +479,7 @@ function LastMinute({ band, history, now }: { band: string; history: AirtimeRadi
         <div className="relative min-w-0 flex-1">
           <div
             role="img"
-            aria-label={`The air on ${band} in each of the last ${String(SECONDS)} seconds, on a scale of all of it: this band’s devices by class, then other networks and noise. The most this band’s devices took in one second: ${percent(peak)}.`}
+            aria-label={`The air on ${band} in each of the last ${String(SECONDS)} seconds: this band’s devices by class, then other networks and noise. The most this band’s devices took in one second: ${percent(peak)}.`}
             className="relative flex h-28 gap-px overflow-hidden rounded-md bg-muted/60"
             onPointerLeave={() => {
               setPointed(undefined);
@@ -543,7 +543,7 @@ function LastMinute({ band, history, now }: { band: string; history: AirtimeRadi
                       className="ml-auto pl-4 tabular"
                       title={
                         part.share === null
-                          ? 'The channel wasn’t measured that second: it’s only measured while this page is open.'
+                          ? 'Not measured that second. The channel is only measured while this page is open.'
                           : undefined
                       }
                     >
@@ -603,14 +603,14 @@ function RadioPanel({ radio, band, now }: { radio: AirtimeRadio; band: string; n
         </div>
         {state === 'watching' && (
           <p className="text-xs text-muted-foreground">
-            The policy is off on this band, so the router’s own airtime fairness applies: an equal share for every busy device,
-            however slow its link. Each device’s class is what the policy would make of its link.
+            The policy is off on this band, so every busy device gets an equal share, however slow its link. The classes show what
+            the policy would make of each link.
           </p>
         )}
         {state === 'unsupported' && (
           <p className="text-xs text-muted-foreground">
-            The policy is on for this band, but this radio’s driver doesn’t share the air by weight, so there is nothing for it to
-            set. Each device’s class is what the policy makes of its link.
+            The policy is on for this band, but this radio’s driver doesn’t share the air by weight. The classes only show what
+            the policy makes of each link.
           </p>
         )}
       </div>
@@ -685,7 +685,7 @@ export function AirtimeLive(): ReactElement {
         <p className="text-sm text-muted-foreground">Reading the air…</p>
       ) : !data.running ? (
         <p className="text-sm text-muted-foreground">
-          Nothing to show yet: the measuring has only just started, or the airtime service isn’t running.
+          Nothing to show yet. The measuring has only just started, or the airtime service isn’t running.
         </p>
       ) : radios.length === 0 ? (
         <p className="text-sm text-muted-foreground">No band is on air.</p>

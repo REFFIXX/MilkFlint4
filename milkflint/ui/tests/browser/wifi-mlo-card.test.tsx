@@ -110,7 +110,7 @@ test('off, the card says what Multi-Link is and who it is for, and offers only t
 
   await expect.element(screen.getByRole('heading', { name: 'Multi-Link network', level: 2 })).toBeVisible();
   await expect.element(screen.getByText(/a Wi-Fi 7 device \(most phones and laptops from 2024 on\)/)).toBeVisible();
-  await expect.element(screen.getByText(/Older devices gain nothing from it/)).toBeVisible();
+  await expect.element(screen.getByText(/Older devices keep using each band’s own network/)).toBeVisible();
   await expect.element(screen.getByText('Off: turn it on with the switch.')).toBeVisible();
   await expect.element(screen.getByLabelText('Network name')).not.toBeInTheDocument();
   await expect.element(screen.getByRole('switch', { name: 'Link 5 GHz' })).not.toBeInTheDocument();
@@ -222,7 +222,7 @@ test('the password can be shown, the network is WPA3 only, and a saved network h
   await password.fill('another one');
   expect(onChange).toHaveBeenLastCalledWith('key', 'another one');
 
-  await expect.element(screen.getByText('WPA3 only: a device that only knows WPA2 can’t join this network.')).toBeVisible();
+  await expect.element(screen.getByText('WPA3 only. A device that only knows WPA2 can’t join this network.')).toBeVisible();
   await expect.element(screen.getByText(/Multi-Link is still young in OpenWrt/)).toBeVisible();
   // the code joins what's on air, not what's being typed
   await expect.element(screen.getByRole('img', { name: 'QR code to join home-7' })).toBeVisible();
@@ -251,7 +251,7 @@ test('a hand-made WPA2/WPA3 network says WPA2 devices join too, and its code say
   const screen = await render(card({ mlo: mixed, saved: mixed }).ui);
 
   await expect
-    .element(screen.getByText('WPA2/WPA3, as it was set up by hand: a device that only knows WPA2 can join this network too.'))
+    .element(screen.getByText('WPA2/WPA3, set up by hand. A device that only knows WPA2 can join this network too.'))
     .toBeVisible();
   await expect.element(screen.getByText(/WPA3 only/)).not.toBeInTheDocument();
   const code = screen.getByRole('img', { name: 'QR code to join home-7' }).element().querySelector('path');
@@ -285,11 +285,11 @@ test('on with every band’s own network off, it warns that older devices can’
   const screen = await render(card({ bands }).ui);
 
   await expect.element(screen.getByText('Every band’s own network is off')).toBeVisible();
-  await expect.element(screen.getByText(/one without WPA3 can’t join your Wi-Fi at all/)).toBeVisible();
-  await expect.element(screen.getByText(/Older devices gain nothing from it/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/One without WPA3 can’t join your Wi-Fi at all/)).toBeVisible();
+  await expect.element(screen.getByText(/Older devices keep using each band’s own network/)).not.toBeInTheDocument();
 
   // one band's own network on: as before
   await screen.rerender(card({ bands: [band('radio0', '2g'), ...bands.slice(1)] }).ui);
   await expect.element(screen.getByText('Every band’s own network is off')).not.toBeInTheDocument();
-  await expect.element(screen.getByText(/Older devices gain nothing from it/)).toBeVisible();
+  await expect.element(screen.getByText(/Older devices keep using each band’s own network/)).toBeVisible();
 });

@@ -34,7 +34,7 @@ export function secondPortChanges(c: SecondPortConfigs, board: readonly string[]
   if (!board.includes(port)) return no('That port is not on this router.');
   const wan = c.network.find((s) => isInterface(s) && s['.name'] === 'wan');
   if (wan === undefined || str(wan, 'proto') === 'none' || (str(wan, 'device') ?? '') === '') {
-    return no('The router has no internet port of its own now (Access Point mode), so there is nothing to back up.');
+    return no('There is no internet port to back up in Access Point mode.');
   }
   if (c.network.some((s) => isInterface(s) && s['.name'] === SECOND)) {
     return no(`There is a second internet connection already (${SECOND}). Take that one back first.`);

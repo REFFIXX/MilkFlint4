@@ -90,9 +90,9 @@ function SetUp(): ReactElement {
       <div className="flex flex-col gap-2 lg:pr-6">
         <h3 className="text-sm font-medium">What it does</h3>
         <p className="max-w-prose text-sm">
-          When the line is full, a queue builds up in your modem or at your provider, and everything waits behind it, calls and
-          games included. Smart Queue shapes traffic just below your line’s speed, so the queue stays on the router, where CAKE
-          keeps it short and fair.
+          When the line is full, a queue builds up in your modem or at your provider. Everything waits behind it, calls and games
+          included. Smart Queue shapes traffic just below your line’s speed, so the queue stays on the router, where CAKE keeps it
+          short and fair.
         </p>
       </div>
       <div className="flex flex-col gap-2 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
@@ -158,7 +158,7 @@ export function ShapingNow({
                 <span key={p}>{p}</span>
               ))}
               <span>
-                sqm-scripts may have failed to start CAKE with these settings: the <PageLink to="logs">Logs</PageLink> have its
+                sqm-scripts may have failed to start CAKE with these settings. The <PageLink to="logs">Logs</PageLink> have its
                 messages.
               </span>
             </div>

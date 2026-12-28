@@ -57,7 +57,7 @@ function WifiOffNotice({ forms, onTurnOn }: { forms: readonly RadioForm[]; onTur
       <AlertTitle>{turningOn ? 'Wi-Fi turns on when you save' : 'Wi-Fi is off'}</AlertTitle>
       <AlertDescription className="gap-3">
         {turningOn ? (
-          <p>Every band is on below: check each one’s network name and password, then save.</p>
+          <p>Every band is on below. Check each one’s network name and password, then save.</p>
         ) : (
           <>
             <p>Your Wi-Fi network is off on every band. Turn it on, give it a name and a password, and save.</p>
@@ -137,7 +137,7 @@ export function WifiPage(): ReactElement {
     !forms.some((f) => f.enabled && f.band === '2g') &&
     forms.some((f, i) => f.band !== saved[i]?.band)
   )
-    warnings.push('No radio is left on 2.4 GHz: smart plugs, bulbs and older devices often have only that band.');
+    warnings.push('No radio is left on 2.4 GHz. Smart plugs, bulbs and older devices often have only that band.');
   const turningOff = impacts.filter((im) => im.kind === 'off').map(radioLabel);
   const confirm: SaveConfirm | undefined =
     turningOff.length === 0
@@ -146,12 +146,12 @@ export function WifiPage(): ReactElement {
         ? {
             title: 'Turn off Wi-Fi?',
             description:
-              'Every band turns off when you save. Devices on Wi-Fi lose their connection, this one too if it’s on Wi-Fi: then only a cable reaches the router.',
+              'Every band turns off when you save. Devices on Wi-Fi lose their connection, this one too if it’s on Wi-Fi. Then only a cable reaches the router.',
             action: 'Turn off Wi-Fi',
           }
         : {
             title: `Turn off ${turningOff.join(' and ')}?`,
-            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there: then it reaches the router over another band or a cable.`,
+            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there. It then reaches the router over another band or a cable.`,
             action: `Turn off ${turningOff.join(' and ')}`,
           };
 
@@ -234,7 +234,7 @@ export function WifiPage(): ReactElement {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"
               >
                 <span>
-                  Please select your Wi-Fi country below before turning on Wi-Fi (currently defaulted to{' '}
+                  Choose your Wi-Fi country below before you turn on Wi-Fi (now set to{' '}
                   <span className="font-mono font-semibold">{country === '' ? 'GB' : country}</span> so 5 GHz can start).
                 </span>
                 <Button

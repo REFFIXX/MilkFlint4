@@ -167,12 +167,12 @@ function InternetAnswer({
   const stateText = reading
     ? error === undefined
       ? 'From the WAN port.'
-      : 'The router didn’t answer; it tries again in a few seconds.'
+      : 'The router didn’t answer. It tries again in a few seconds.'
     : up
       ? `${proto === undefined ? 'Connected' : (protoLabels[proto] ?? proto)}, through the WAN port.`
       : (reason ??
         (trying
-          ? 'If it stays like this, check the WAN cable, and whether your provider needs a VLAN ID (More settings, below).'
+          ? 'If this stays, check the WAN cable, and whether your provider needs a VLAN ID (More settings, below).'
           : 'Check the WAN cable, and the connection settings below.'));
 
   return (
@@ -228,7 +228,7 @@ function InternetAnswer({
               {!link.wedged
                 ? portText
                 : base === 'wan'
-                  ? `${portText} It has a link and reports no speed.${wedges ? ' If the internet doesn’t work, turn the router off and on again: its 10G chip sometimes needs that.' : ''}`
+                  ? `${portText} It has a link and reports no speed.${wedges ? ' If the internet doesn’t work, turn the router off and on again. Its 10G chip sometimes needs that.' : ''}`
                   : `${portText} It doesn’t report its speed.`}
             </span>
           </span>
@@ -344,7 +344,7 @@ export function InternetPage(): ReactElement {
                   {...explain(
                     queueTo === undefined
                       ? 'PPPoE when your provider gave you a username and password.'
-                      : `Smart Queue moves to ${queueTo} with it, where CAKE can read your traffic.`,
+                      : `Smart Queue then moves to ${queueTo}, where CAKE can read your traffic.`,
                     ['network.wan.proto'],
                   )}
                 >
@@ -482,7 +482,7 @@ export function InternetPage(): ReactElement {
                     id="clientid"
                     label="Provider’s client ID (option 61)"
                     {...explain(
-                      'Only if your provider asks for one, as Sky does; leave it empty otherwise. DHCP option 61: the router sends it when it asks your provider for an address. Sky’s looks like username@skydsl|password. Type it as text or as hex: OpenWrt keeps it as hex.',
+                      'Only if your provider asks for one, as Sky does. The router sends it with its address request (DHCP option 61). Sky’s looks like username@skydsl|password. Type it as text or hex. OpenWrt keeps it as hex.',
                       ['network.wan.clientid'],
                     )}
                     error={errors.clientId}
@@ -535,7 +535,7 @@ export function InternetPage(): ReactElement {
                   id="vlan"
                   label="VLAN ID"
                   {...explain(
-                    'Only if your provider asks for one, e.g. 911 or 101; leave it empty otherwise. The connection then runs on an 802.1q VLAN device on the WAN port, which wan (and wan6) use instead of the port itself.',
+                    'Only if your provider asks for one, e.g. 911 or 101. The connection then runs on an 802.1q VLAN device on the WAN port.',
                     ['network.wan.device', `network.${data?.vlanSection ?? 'wan_vlan'}.vid`],
                   )}
                   error={errors.vlan}
@@ -555,10 +555,9 @@ export function InternetPage(): ReactElement {
                 <Field
                   id="wan-macaddr"
                   label="Custom MAC address"
-                  {...explain(
-                    'Override the hardware MAC address the router presents to your ISP modem/ONT. Leave blank to keep the factory MAC.',
-                    [`network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.macaddr`],
-                  )}
+                  {...explain('Replaces the MAC address your modem or ONT sees. Leave blank to keep the factory one.', [
+                    `network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.macaddr`,
+                  ])}
                   error={errors.macaddr}
                 >
                   <div className="flex flex-wrap gap-2">
@@ -602,7 +601,7 @@ export function InternetPage(): ReactElement {
                   id="wan-mtu"
                   label="MTU"
                   {...explain(
-                    'Maximum packet size on the WAN link (typically 1500 for Ethernet/DHCP, 1492 for PPPoE, or up to 9000 for jumbo frames). Leave blank for link default.',
+                    'Largest packet on the WAN link. Usually 1500 for Ethernet, 1492 for PPPoE, and up to 9000 for jumbo frames. Leave blank for the default.',
                     [`network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.mtu`],
                   )}
                   error={errors.mtu}
@@ -623,10 +622,9 @@ export function InternetPage(): ReactElement {
                   <Field
                     id="wan-dhcp-hostname"
                     label="Hostname sent with DHCP"
-                    {...explain(
-                      'Optional hostname included in DHCP requests to your internet provider (option 12). Leave blank for none.',
-                      ['network.wan.hostname'],
-                    )}
+                    {...explain('Sent to your provider with DHCP requests (option 12). Leave blank for none.', [
+                      'network.wan.hostname',
+                    ])}
                     error={errors.dhcpHostname}
                   >
                     <Input

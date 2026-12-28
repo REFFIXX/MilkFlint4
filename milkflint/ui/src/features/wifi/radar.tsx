@@ -320,7 +320,7 @@ export function RadarCard({ id, className }: { id?: string; className?: string }
     <Card id={id} className={cn('scroll-mt-20', className)}>
       <CardHeading
         title="Radar detection"
-        description="Some 5 GHz channels are shared with weather and military radar. Before using them the router listens for radar (about a minute, with 5 GHz off), and if it hears any it leaves them for 30 minutes. What it has heard and done, kept on the router."
+        description="Some 5 GHz channels are shared with weather and military radar. Before the router uses one, it listens for about a minute, with 5 GHz off. If it hears radar, it leaves those channels for 30 minutes."
       />
       <CardContent className="flex flex-col gap-4">
         {bands.map((b) =>

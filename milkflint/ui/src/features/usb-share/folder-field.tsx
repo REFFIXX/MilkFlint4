@@ -273,7 +273,7 @@ function Summary({
     <>
       {choice.kind === 'whole' ? (
         <p className="text-xs [overflow-wrap:anywhere]">
-          Shares everything on <b>{disk.name}</b>, also files that you add later.
+          Shares everything on <b>{disk.name}</b>, including files that you add later.
         </p>
       ) : (
         <p className="text-xs [overflow-wrap:anywhere]">

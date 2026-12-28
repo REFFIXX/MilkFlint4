@@ -72,7 +72,7 @@ function ModeAnswer({ status }: { status: ModeStatus }): ReactElement {
           )}
         </AnswerCell>
         <AnswerCell title="Main router" value={<Figure>{now?.gateway ?? status.lan.gateway ?? '—'}</Figure>}>
-          Its own settings page runs addresses, the firewall and the internet connection.
+          Runs addresses, the firewall and the internet connection.
         </AnswerCell>
       </Answer>
     );
@@ -133,7 +133,7 @@ function ToAccessPoint({
   const network = status.uplink?.up === true ? addressText(status.uplink) : undefined;
   return (
     <Card>
-      <CardHeading title="Switch to access point mode" description="Your other settings stay, for when you switch back." />
+      <CardHeading title="Switch to access point mode" description="Your other settings stay for when you switch back." />
       <CardContent className="flex flex-col gap-6">
         <section aria-labelledby="ap-address" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
@@ -169,12 +169,12 @@ function ToAccessPoint({
               {
                 value: 'dhcp',
                 label: 'From your main router',
-                hint: 'Its DHCP server gives MilkFlint an address: look for MilkFlint in its list of devices.',
+                hint: 'It gives MilkFlint an address. Look for MilkFlint in its list of devices.',
               },
               {
                 value: 'static',
                 label: 'A fixed address',
-                hint: 'One you pick on its network, outside the range its DHCP server hands out, so it always answers there.',
+                hint: 'One you pick, outside the range your main router hands out, so it always answers there.',
               },
             ]}
           />
@@ -256,11 +256,11 @@ function ToAccessPoint({
               or into any port.
             </ChangeItem>
             <ChangeItem icon={ServerOffIcon}>
-              MilkFlint stops handing out addresses and IPv6 settings: your main router does that for every device.
+              MilkFlint stops handing out addresses and IPv6 settings. Your main router does that for every device.
             </ChangeItem>
             <ChangeItem icon={RouterIcon}>
-              Smart Queue, UPnP and guest Wi-Fi turn off. Their pages leave the menu, with the others only a router needs:
-              Internet, LAN, IPv6, Firewall, DNS, VPN and Data Usage.
+              Smart Queue, UPnP and guest Wi-Fi turn off. Their pages leave the menu, and so do Internet, LAN, IPv6, Firewall,
+              DNS, VPN and Data Usage.
             </ChangeItem>
             <ChangeItem icon={WifiIcon}>Your Wi-Fi networks keep their names and passwords.</ChangeItem>
             <ChangeItem icon={Undo2Icon}>
@@ -291,7 +291,7 @@ function ToAccessPoint({
           <RadioTowerIcon />
           Switch to access point mode
         </Button>
-        <p className="text-xs text-muted-foreground">This page loses its connection; it asks first.</p>
+        <p className="text-xs text-muted-foreground">This page then loses its connection.</p>
       </CardFooter>
     </Card>
   );
@@ -307,7 +307,7 @@ function ToRouter({ status, busy, onSwitch }: { status: ModeStatus; busy: boolea
         title={handmade ? 'Switch to router mode' : 'Back to router mode'}
         status={
           handmade
-            ? 'This access point was set up outside this page, so MilkFlint takes OpenWrt’s router settings.'
+            ? 'This access point was set up outside this page, so MilkFlint uses OpenWrt’s router settings.'
             : 'MilkFlint takes back the settings it had before.'
         }
       />
@@ -323,8 +323,7 @@ function ToRouter({ status, busy, onSwitch }: { status: ModeStatus; busy: boolea
               {handmade ? ', its firewall and IPv6 settings, turned on if they were off' : ''}.
             </ChangeItem>
             <ChangeItem icon={CableIcon}>
-              The WAN port goes back to the internet (or to your main router, as its internet). Move the cable if it’s in a LAN
-              port.
+              The WAN port goes back to the internet or to your main router. Move the cable if it’s in a LAN port.
             </ChangeItem>
             <ChangeItem icon={RouterIcon}>
               {handmade
@@ -340,7 +339,7 @@ function ToRouter({ status, busy, onSwitch }: { status: ModeStatus; busy: boolea
           <RouterIcon />
           Switch to router mode
         </Button>
-        <p className="text-xs text-muted-foreground">This page loses its connection; it asks first.</p>
+        <p className="text-xs text-muted-foreground">This page then loses its connection.</p>
       </CardFooter>
     </Card>
   );
@@ -419,7 +418,7 @@ function SwitchStatus({
         <AlertDescription>
           <span>
             {reachable ? 'This page stops answering in a moment. ' : 'This page has lost the router, as expected. '}
-            Reconnect your device (rejoin the Wi-Fi, or unplug and replug the cable), then open MilkFlint{' '}
+            Rejoin the Wi-Fi, or unplug and replug the cable. Then open MilkFlint{' '}
             {url !== undefined ? (
               <>
                 at{' '}
@@ -434,7 +433,7 @@ function SwitchStatus({
             {left !== undefined &&
               (left > 0
                 ? `If the new mode doesn’t work, it goes back by itself in about ${String(left)} s, and this page works again.`
-                : 'If the new mode didn’t work, it is back as it was: reload this page.')}
+                : 'If the new mode didn’t work, the old one is back. Reload this page.')}
           </span>
         </AlertDescription>
       </Alert>

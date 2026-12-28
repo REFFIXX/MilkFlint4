@@ -47,7 +47,7 @@ export function holds(radio: string, sections: readonly Section[], own: string |
     (s) => s['.type'] === 'wifi-iface' && s['.name'] !== own && !bool(s, 'disabled') && ifaceOnRadio(s, radio),
   );
   const held = others.some(isMloIface)
-    ? 'The Multi-Link network uses this radio on this band. Take it out of there first.'
+    ? 'The Multi-Link network uses this radio on this band. Remove it there first.'
     : others.some((s) => (str(s, 'mode') ?? 'ap') !== 'ap')
       ? 'A link to another router or mesh runs on this radio, and it needs this band.'
       : undefined;

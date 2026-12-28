@@ -135,7 +135,7 @@ function valid(f: ServiceForm, existing: boolean, duplicate: boolean): string | 
     return 'Enter the installed provider ID using letters, numbers, dots, or hyphens.';
   if (f.domain.trim() === '' || !f.domain.includes('.')) return 'Enter the hostname you registered with your provider.';
   if (f.enabled && f.password.trim() === '' && (!f.passwordSet || f.clearPassword))
-    return 'Add a provider token or password before enabling automatic updates.';
+    return 'Add a provider token or password before you turn on automatic updates.';
   if (f.enabled && f.provider !== 'duckdns.org' && f.username.trim() === '')
     return 'Enter the username or authorization value required by this provider.';
   if (!/^[0-9]+$/.test(f.checkMinutes) || Number(f.checkMinutes) < 5 || Number(f.checkMinutes) > 1440)
@@ -206,9 +206,8 @@ export function DynamicDnsPage(): ReactElement {
         }
       />
       <ApplyStatus state={state} />
-      <Note tone="warning" icon={<ShieldCheckIcon />} title="Protect your provider token">
-        Use a token limited to DNS updates for this hostname. Dynamic DNS makes the name resolve to your router; it does not open
-        firewall ports. Do not expose a private service without securing it.
+      <Note tone="warning" icon={<ShieldCheckIcon />} title="Dynamic DNS doesn’t open firewall ports">
+        It makes the hostname lead to your router. Do not expose a private service without securing it.
       </Note>
       {error !== undefined && data === undefined ? (
         <LoadError error={error} retry={reload} />
@@ -217,13 +216,10 @@ export function DynamicDnsPage(): ReactElement {
       ) : (
         <>
           <Card>
-            <CardHeading
-              title="Configured services"
-              description="Each hostname gets its own service. Use a separate service for IPv4 and IPv6."
-            />
+            <CardHeading title="Configured services" description="Each hostname gets its own service." />
             <CardContent className="flex flex-col gap-3">
               {data.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No Dynamic DNS service is configured yet.</p>
+                <p className="text-sm text-muted-foreground">No Dynamic DNS service yet.</p>
               ) : (
                 data.map((s) => {
                   const name = value(s, '.name');
@@ -275,7 +271,7 @@ export function DynamicDnsPage(): ReactElement {
                 description="Credentials stay on the router. A saved token is never sent back to this page."
               />
               <CardContent className="flex flex-col">
-                <Field id="ddns-name" label="Service name" hint="A short unique name used to identify this updater.">
+                <Field id="ddns-name" label="Service name" hint="A short, unique name for this service.">
                   <Input
                     id="ddns-name"
                     value={form.name}
@@ -285,7 +281,7 @@ export function DynamicDnsPage(): ReactElement {
                     }}
                   />
                 </Field>
-                <Field id="ddns-provider" label="Provider" hint="Choose the provider whose update protocol matches your account.">
+                <Field id="ddns-provider" label="Provider" hint="The provider where you registered the hostname.">
                   <Select
                     value={form.provider.startsWith('cloudflare.com-') ? 'cloudflare' : form.provider}
                     onValueChange={(v) => {
@@ -329,7 +325,7 @@ export function DynamicDnsPage(): ReactElement {
                   hint={
                     form.provider.startsWith('cloudflare.com-')
                       ? 'Enter host@zone, such as router@example.net. Use @example.net for the zone apex.'
-                      : 'The fully qualified DNS record to update, such as router.example.net.'
+                      : 'The full DNS record to update, such as router.example.net.'
                   }
                 >
                   <Input
@@ -346,9 +342,9 @@ export function DynamicDnsPage(): ReactElement {
                   label={form.provider.startsWith('cloudflare.com-') ? 'Cloudflare authorization' : 'Username'}
                   hint={
                     form.provider.startsWith('cloudflare.com-')
-                      ? 'For an API token, enter Bearer. For the legacy Global API Key, enter the Cloudflare account email. The hostname field uses host@zone format.'
+                      ? 'For an API token, enter Bearer. For the legacy Global API Key, enter the Cloudflare account email.'
                       : form.provider === 'duckdns.org'
-                        ? 'DuckDNS uses the token as its password; username may be left blank.'
+                        ? 'DuckDNS needs only the token. You can leave this blank.'
                         : 'The account name required by this provider.'
                   }
                 >
@@ -366,10 +362,9 @@ export function DynamicDnsPage(): ReactElement {
                   label={form.passwordSet ? 'Replace provider token' : 'Provider token or password'}
                   hint={
                     form.passwordSet
-                      ? 'A credential is already stored. Leave blank to keep it, or enter a replacement.'
-                      : 'Use a token with permission to update only the required DNS record.'
+                      ? 'Leave blank to keep the saved credential.'
+                      : 'Use a token that can update only this DNS record.'
                   }
-                  why="The secret is stored in the router’s protected ddns configuration. It is not returned when this page loads."
                 >
                   <div className="flex flex-col gap-2">
                     <Input
@@ -396,7 +391,7 @@ export function DynamicDnsPage(): ReactElement {
                     )}
                   </div>
                 </Field>
-                <Field id="ddns-interface" label="Internet interface" hint="The connection whose address should be watched.">
+                <Field id="ddns-interface" label="Internet interface" hint="The connection whose address is watched.">
                   <Select
                     value={form.ipv6 ? 'wan6' : form.interface}
                     onValueChange={(v) => {
@@ -413,11 +408,7 @@ export function DynamicDnsPage(): ReactElement {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field
-                  id="ddns-ipv6"
-                  label="Address family"
-                  hint="IPv4 and IPv6 updates are separate services at the DNS provider. Cloudflare switches to the matching update script automatically."
-                >
+                <Field id="ddns-ipv6" label="Address family" hint="Use a separate service for IPv4 and for IPv6.">
                   <Select
                     value={form.ipv6 ? '6' : '4'}
                     onValueChange={(v) => {
@@ -442,7 +433,7 @@ export function DynamicDnsPage(): ReactElement {
                   id="ddns-detection"
                   label="Address detection"
                   {...explain(
-                    'Use the router interface directly when you have a public WAN IP, or ask an HTTPS service what address it sees behind carrier-grade NAT.',
+                    'Use the router interface if the WAN port has a public IP. Behind carrier-grade NAT, use the public address check, which asks an HTTPS service.',
                     ['ddns.@service.ip_source'],
                     { recommended: 'Router interface (when WAN has a public IP)' },
                   )}
@@ -466,7 +457,7 @@ export function DynamicDnsPage(): ReactElement {
                   id="ddns-check"
                   label="Check interval"
                   {...explain(
-                    'How often to check whether the public address changed. Lower intervals react faster; providers may rate-limit very frequent checks (minimum 5 minutes).',
+                    'How often to check for a new public address. Shorter intervals react faster, but providers may limit very frequent checks. The minimum is 5 minutes.',
                     ['ddns.@service.check_interval'],
                     { recommended: '10 minutes' },
                   )}
@@ -484,7 +475,7 @@ export function DynamicDnsPage(): ReactElement {
                   id="ddns-force"
                   label="Refresh interval"
                   {...explain(
-                    'Sends a periodic refresh even when the IP has not changed so free DDNS providers do not expire your hostname.',
+                    'Sends an update even when the address has not changed, so free providers don’t expire your hostname.',
                     ['ddns.@service.force_interval'],
                     { recommended: '72 hours' },
                   )}
@@ -501,7 +492,7 @@ export function DynamicDnsPage(): ReactElement {
                 <Field
                   id="ddns-enabled"
                   label="Run automatically"
-                  hint="Start updates when the router detects an internet address change and keep checking in the background."
+                  hint="Update when the internet address changes, and keep checking in the background."
                 >
                   <Switch
                     id="ddns-enabled"
@@ -546,7 +537,7 @@ export function DynamicDnsPage(): ReactElement {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remove {remove}?</DialogTitle>
-            <DialogDescription>This stops updates for the hostname and removes the saved provider credential.</DialogDescription>
+            <DialogDescription>This stops updates for the hostname and removes its saved credential.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button

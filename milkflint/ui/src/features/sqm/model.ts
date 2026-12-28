@@ -337,7 +337,7 @@ export function validate(f: SqmForm, data: SqmData): SqmErrors {
     if (raw === '' || !Number.isFinite(v) || v < 0)
       e[key] = 'Enter your line speed in Mbit/s, or 0 to leave that direction unshaped.';
     else if (v === 0) continue;
-    else if (kbit(raw) < 1) e[key] = 'Too slow to shape: at least 0.001 Mbit/s, or 0 to leave it unshaped.';
+    else if (kbit(raw) < 1) e[key] = 'Too slow to shape. Use at least 0.001 Mbit/s, or 0 for unshaped.';
     else if (v > 10_000) e[key] = 'That’s more than 10 Gbit/s.';
   }
   // Both at 0 shapes nothing. An existing off queue already saved that way is left alone.
@@ -348,7 +348,7 @@ export function validate(f: SqmForm, data: SqmData): SqmErrors {
     kbit(f.downloadMbit) === kbit(data.form.downloadMbit) &&
     kbit(f.uploadMbit) === kbit(data.form.uploadMbit);
   if (bothZero && !alreadyBothZero) {
-    const msg = 'Set a speed on at least one side. 0 leaves only that direction unshaped.';
+    const msg = 'Set a speed for at least one direction.';
     e.downloadMbit ??= msg;
     e.uploadMbit ??= msg;
   }
@@ -361,7 +361,7 @@ export function validate(f: SqmForm, data: SqmData): SqmErrors {
     words(data.iqdiscOpts).includes('autorate-ingress')
   ) {
     e.multiQueue =
-      'Multi-queue CAKE can’t estimate the line’s speed (autorate-ingress, in Advanced): turn one of them off, or downloads go unshaped.';
+      'Multi-queue CAKE can’t estimate the line’s speed (autorate-ingress, in Advanced). Turn one of them off, or downloads go unshaped.';
   }
   return e;
 }
